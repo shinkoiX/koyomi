@@ -4,6 +4,7 @@ import type {
   LibraryCatalog,
   Shelf,
   ShelfDto,
+  UploadedShelfFile,
   UpdateShelfRequest,
 } from '@/features/library/models/types';
 
@@ -21,6 +22,7 @@ export interface LibraryGateway {
   createShelf(input: CreateShelfRequest): Promise<Shelf>;
   deleteShelf(shelfId: string): Promise<void>;
   getCatalog(): Promise<LibraryCatalog>;
+  uploadShelfFile(shelfId: string, file: File): Promise<UploadedShelfFile>;
   updateShelf(shelfId: string, input: UpdateShelfRequest): Promise<Shelf>;
 }
 
@@ -56,6 +58,17 @@ class ApiLibraryGateway implements LibraryGateway {
     });
 
     return mapShelfDto(shelf);
+  }
+
+  async uploadShelfFile(shelfId: string, file: File): Promise<UploadedShelfFile> {
+    return apiRequest<UploadedShelfFile>(`/api/shelves/${shelfId}/upload`, {
+      body: file,
+      headers: {
+        'Content-Type': 'application/octet-stream',
+        'X-Upload-Filename': encodeURIComponent(file.name),
+      },
+      method: 'POST',
+    });
   }
 
   async updateShelf(shelfId: string, input: UpdateShelfRequest): Promise<Shelf> {
