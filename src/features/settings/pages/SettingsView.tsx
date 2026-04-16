@@ -35,14 +35,21 @@ const settingsTabs: SettingsTab[] = [
   {id: 'shelves', label: messages.settings.shelves, icon: Library},
 ];
 
+const shelfBookTypeOptions = ['Novel', 'Manga', 'Comic'] as const;
+
 export function SettingsView() {
   const [searchParams, setSearchParams] = useSearchParams();
   const tab = searchParams.get('tab');
   const activeTab = isSettingsTabId(tab) ? tab : 'theme';
   const [activeUploadShelf, setActiveUploadShelf] = useState<string | null>(null);
   const [activeShelfSettings, setActiveShelfSettings] = useState<string | null>(null);
+  const [isCreateShelfOpen, setIsCreateShelfOpen] = useState(false);
   const [isBookTypeDropdownOpen, setIsBookTypeDropdownOpen] = useState(false);
   const [selectedBookType, setSelectedBookType] = useState('Novel');
+  const [isCreateBookTypeDropdownOpen, setIsCreateBookTypeDropdownOpen] = useState(false);
+  const [newShelfName, setNewShelfName] = useState('');
+  const [newShelfStoragePath, setNewShelfStoragePath] = useState('/media/books');
+  const [newShelfBookType, setNewShelfBookType] = useState('Novel');
 
   const content = useMemo(() => {
     switch (activeTab) {
@@ -55,6 +62,10 @@ export function SettingsView() {
       case 'shelves':
         return (
           <ShelfManagementPanel
+            onCreateShelf={() => {
+              setIsCreateShelfOpen(true);
+              setIsCreateBookTypeDropdownOpen(false);
+            }}
             onOpenSettings={(shelfName) => {
               setActiveShelfSettings(shelfName);
               setIsBookTypeDropdownOpen(false);
@@ -103,6 +114,152 @@ export function SettingsView() {
 
         <section className="min-w-0 flex-1 pt-2">{content}</section>
       </motion.div>
+
+      <AnimatePresence>
+        {isCreateShelfOpen && (
+          <motion.div
+            animate={{opacity: 1}}
+            className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm"
+            exit={{opacity: 0}}
+            initial={{opacity: 0}}
+            onClick={() => {
+              setIsCreateShelfOpen(false);
+              setIsCreateBookTypeDropdownOpen(false);
+            }}
+          >
+            <motion.div
+              animate={{opacity: 1, scale: 1, y: 0}}
+              className="w-full max-w-md overflow-hidden rounded-3xl bg-surface p-8 shadow-2xl"
+              exit={{opacity: 0, scale: 0.95, y: 20}}
+              initial={{opacity: 0, scale: 0.95, y: 20}}
+              onClick={(event) => event.stopPropagation()}
+            >
+              <div className="mb-8 flex items-center justify-between">
+                <h3 className="text-2xl font-bold text-fg-primary">Create New Shelf</h3>
+                <button
+                  className="rounded-full p-2 text-fg-tertiary transition-colors hover:bg-surface-muted hover:text-fg-secondary"
+                  onClick={() => {
+                    setIsCreateShelfOpen(false);
+                    setIsCreateBookTypeDropdownOpen(false);
+                  }}
+                  type="button"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+
+              <div className="space-y-6">
+                <div>
+                  <label className="mb-2 block text-sm font-medium text-fg-secondary">Shelf Name</label>
+                  <input
+                    className="w-full rounded-xl border border-border-subtle bg-surface-muted px-4 py-3 text-sm outline-none transition-all focus:bg-surface focus:ring-2 focus:ring-accent"
+                    onChange={(event) => setNewShelfName(event.target.value)}
+                    placeholder="Enter a shelf name"
+                    type="text"
+                    value={newShelfName}
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-2 block text-sm font-medium text-fg-secondary">Book Type</label>
+                  <div className="relative">
+                    <button
+                      className="flex w-full items-center justify-between rounded-xl border border-border-subtle bg-surface-muted px-4 py-3 text-left text-sm transition-all focus:outline-none focus:ring-2 focus:ring-accent focus:bg-surface"
+                      onClick={() => setIsCreateBookTypeDropdownOpen((current) => !current)}
+                      type="button"
+                    >
+                      <span className="text-fg-secondary">{newShelfBookType}</span>
+                      <ChevronDown
+                        className={`h-4 w-4 text-fg-tertiary transition-transform ${
+                          isCreateBookTypeDropdownOpen ? 'rotate-180' : ''
+                        }`}
+                      />
+                    </button>
+
+                    <AnimatePresence>
+                      {isCreateBookTypeDropdownOpen && (
+                        <motion.div
+                          animate={{opacity: 1, y: 0}}
+                          className="absolute z-50 mt-2 w-full overflow-hidden rounded-xl border border-border-subtle bg-surface shadow-lg"
+                          exit={{opacity: 0, y: -10}}
+                          initial={{opacity: 0, y: -10}}
+                        >
+                          {shelfBookTypeOptions.map((type) => (
+                            <button
+                              key={type}
+                              className="w-full px-4 py-3 text-left text-sm text-fg-secondary transition-colors hover:bg-accent-soft hover:text-accent"
+                              onClick={() => {
+                                setNewShelfBookType(type);
+                                setIsCreateBookTypeDropdownOpen(false);
+                              }}
+                              type="button"
+                            >
+                              {type}
+                            </button>
+                          ))}
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="mb-2 block text-sm font-medium text-fg-secondary">Storage Path</label>
+                  <div className="flex gap-2">
+                    <input
+                      className="flex-1 rounded-xl border border-border-subtle bg-surface-muted px-4 py-3 text-sm outline-none transition-all focus:bg-surface focus:ring-2 focus:ring-accent"
+                      onChange={(event) => setNewShelfStoragePath(event.target.value)}
+                      type="text"
+                      value={newShelfStoragePath}
+                    />
+                    <button
+                      className="rounded-xl bg-surface-muted px-5 py-3 text-sm font-medium text-fg-secondary transition-colors hover:bg-surface"
+                      type="button"
+                    >
+                      Browse
+                    </button>
+                  </div>
+                </div>
+
+                <div className="space-y-6 border-t border-border-subtle pt-4">
+                  <SettingsToggleRow
+                    enabled
+                    description="Automatically fetch metadata after the shelf starts receiving books."
+                    title="Enable Scraping"
+                  />
+                  <SettingsToggleRow
+                    description="Allow metadata changes to be written back when supported by the source."
+                    title="Metadata Write-back"
+                  />
+                </div>
+              </div>
+
+              <div className="mt-10 flex justify-end gap-3">
+                <button
+                  className="rounded-full px-6 py-2.5 text-sm font-medium text-fg-secondary transition-colors hover:bg-surface-muted"
+                  onClick={() => {
+                    setIsCreateShelfOpen(false);
+                    setIsCreateBookTypeDropdownOpen(false);
+                  }}
+                  type="button"
+                >
+                  Cancel
+                </button>
+                <button
+                  className="rounded-full bg-fg-primary px-6 py-2.5 text-sm font-medium text-surface shadow-md transition-colors hover:bg-accent"
+                  onClick={() => {
+                    setIsCreateShelfOpen(false);
+                    setIsCreateBookTypeDropdownOpen(false);
+                  }}
+                  type="button"
+                >
+                  Create Shelf
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <AnimatePresence>
         {activeUploadShelf && (
@@ -184,6 +341,15 @@ export function SettingsView() {
 
               <div className="space-y-6">
                 <div>
+                  <label className="mb-2 block text-sm font-medium text-fg-secondary">Shelf Name</label>
+                  <input
+                    className="w-full rounded-xl border border-border-subtle bg-surface-muted px-4 py-3 text-sm outline-none transition-all focus:bg-surface focus:ring-2 focus:ring-accent"
+                    defaultValue={activeShelfSettings}
+                    type="text"
+                  />
+                </div>
+
+                <div>
                   <label className="mb-2 block text-sm font-medium text-fg-secondary">Book Type</label>
                   <div className="relative">
                     <button
@@ -207,7 +373,7 @@ export function SettingsView() {
                           exit={{opacity: 0, y: -10}}
                           initial={{opacity: 0, y: -10}}
                         >
-                          {['Novel', 'Manga / Comic'].map((type) => (
+                          {shelfBookTypeOptions.map((type) => (
                             <button
                               key={type}
                               className="w-full px-4 py-3 text-left text-sm text-fg-secondary transition-colors hover:bg-accent-soft hover:text-accent"
@@ -370,9 +536,11 @@ function ReadingSettingsPanel() {
 }
 
 function ShelfManagementPanel({
+  onCreateShelf,
   onOpenUpload,
   onOpenSettings,
 }: {
+  onCreateShelf: () => void;
   onOpenUpload: (shelfName: string) => void;
   onOpenSettings: (shelfName: string) => void;
 }) {
@@ -382,7 +550,7 @@ function ShelfManagementPanel({
         <SectionTitle>{messages.settings.shelvesTitle}</SectionTitle>
         <div className="flex gap-2">
           <IconActionButton icon={RefreshCw} label="Scan files" />
-          <IconActionButton icon={Plus} label="Add shelf" />
+          <IconActionButton icon={Plus} label="Add shelf" onClick={onCreateShelf} />
         </div>
       </div>
 
@@ -452,13 +620,16 @@ function FormField({
 function IconActionButton({
   icon: Icon,
   label,
+  onClick,
 }: {
   icon: ComponentType<{className?: string}>;
   label: string;
+  onClick?: () => void;
 }) {
   return (
     <button
       className="rounded-full p-2.5 text-fg-secondary transition-colors hover:bg-accent-soft hover:text-accent"
+      onClick={onClick}
       title={label}
       type="button"
     >
