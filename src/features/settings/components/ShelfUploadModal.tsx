@@ -18,22 +18,39 @@ interface ShelfUploadModalProps {
 
 interface UploadBatchItem {
   error: string | null;
-  fileName: string;
   size: number;
+  sourcePath: string;
   status: 'pending' | 'uploading' | 'success' | 'failed';
   storedPath: string | null;
 }
 
+interface UploadCandidate {
+  file: File;
+  sourcePath: string;
+}
+
 export function ShelfUploadModal({isOpen, onClose, shelf}: ShelfUploadModalProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const [dragState, setDragState] = useState<'idle' | 'active'>('idle');
+  const collectionInputRef = useRef<HTMLInputElement>(null);
+  const [dragTarget, setDragTarget] = useState<'files' | 'collection' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const [uploadBatch, setUploadBatch] = useState<UploadBatchItem[]>([]);
 
   useEffect(() => {
+    const collectionInput = collectionInputRef.current;
+
+    if (!collectionInput) {
+      return;
+    }
+
+    collectionInput.setAttribute('webkitdirectory', '');
+    collectionInput.setAttribute('directory', '');
+  }, []);
+
+  useEffect(() => {
     if (!isOpen) {
-      setDragState('idle');
+      setDragTarget(null);
       setError(null);
       setIsUploading(false);
       setUploadBatch([]);
@@ -50,25 +67,25 @@ export function ShelfUploadModal({isOpen, onClose, shelf}: ShelfUploadModalProps
   const successCount = uploadBatch.filter((item) => item.status === 'success').length;
   const summaryTone = isUploading || failedCount > 0 ? 'muted' : 'success';
 
-  async function uploadFiles(files: File[]) {
-    if (files.length === 0) {
+  async function uploadFiles(candidates: UploadCandidate[]) {
+    if (candidates.length === 0) {
       return;
     }
 
     setError(null);
     setIsUploading(true);
     setUploadBatch(
-      files.map((file) => ({
+      candidates.map((candidate) => ({
         error: null,
-        fileName: file.name,
-        size: file.size,
+        size: candidate.file.size,
+        sourcePath: candidate.sourcePath,
         status: 'pending',
         storedPath: null,
       })),
     );
 
     try {
-      for (const [index, file] of files.entries()) {
+      for (const [index, candidate] of candidates.entries()) {
         setUploadBatch((current) =>
           current.map((item, itemIndex) =>
             itemIndex === index
@@ -81,14 +98,15 @@ export function ShelfUploadModal({isOpen, onClose, shelf}: ShelfUploadModalProps
         );
 
         try {
-          const result = await libraryGateway.uploadShelfFile(shelf.id, file);
+          const result = await libraryGateway.uploadShelfFile(shelf.id, candidate.file, {
+            relativePath: candidate.sourcePath,
+          });
 
           setUploadBatch((current) =>
             current.map((item, itemIndex) =>
               itemIndex === index
                 ? {
                     ...item,
-                    fileName: result.fileName,
                     size: result.size,
                     status: 'success',
                     storedPath: result.storedPath,
@@ -122,9 +140,9 @@ export function ShelfUploadModal({isOpen, onClose, shelf}: ShelfUploadModalProps
     }
   }
 
-  function handleDrop(event: DragEvent<HTMLButtonElement>) {
+  function handleFileDrop(event: DragEvent<HTMLButtonElement>) {
     event.preventDefault();
-    setDragState('idle');
+    setDragTarget(null);
 
     const files = toFiles(event.dataTransfer.files);
 
@@ -132,7 +150,29 @@ export function ShelfUploadModal({isOpen, onClose, shelf}: ShelfUploadModalProps
       return;
     }
 
-    void uploadFiles(files);
+    void uploadFiles(files.map((file) => ({file, sourcePath: file.name})));
+  }
+
+  async function handleCollectionDrop(event: DragEvent<HTMLButtonElement>) {
+    event.preventDefault();
+    setDragTarget(null);
+
+    const candidates = await collectCollectionCandidates(
+      Array.from(event.dataTransfer.items ?? []),
+      event.dataTransfer.files,
+    );
+
+    if (candidates.success === false) {
+      setError(candidates.error);
+      return;
+    }
+
+    if (candidates.items.length === 0) {
+      setError(messages.settings.shelfUpload.emptyCollection);
+      return;
+    }
+
+    void uploadFiles(candidates.items);
   }
 
   return (
@@ -176,22 +216,42 @@ export function ShelfUploadModal({isOpen, onClose, shelf}: ShelfUploadModalProps
                 const files = toFiles(event.target.files);
 
                 if (files.length > 0) {
-                  void uploadFiles(files);
+                  void uploadFiles(files.map((file) => ({file, sourcePath: file.name})));
                 }
               }}
               type="file"
               multiple
             />
 
+            <input
+              ref={collectionInputRef}
+              className="hidden"
+              onChange={(event) => {
+                const files = toFiles(event.target.files);
+                const candidates = files.map((file) => ({
+                  file,
+                  sourcePath: getUploadSourcePath(file),
+                }));
+
+                if (candidates.length === 0) {
+                  setError(messages.settings.shelfUpload.emptyCollection);
+                  return;
+                }
+
+                void uploadFiles(candidates);
+              }}
+              type="file"
+            />
+
             <button
               className={`flex-1 border-b border-border-subtle bg-surface p-8 transition-colors duration-300 hover:bg-surface-muted md:border-b-0 md:border-r ${
-                dragState === 'active' ? 'bg-accent-soft' : ''
+                dragTarget === 'files' ? 'bg-accent-soft' : ''
               }`}
               disabled={isUploading}
               onClick={() => fileInputRef.current?.click()}
               onDragEnter={(event) => {
                 event.preventDefault();
-                setDragState('active');
+                setDragTarget('files');
               }}
               onDragLeave={(event) => {
                 event.preventDefault();
@@ -199,15 +259,15 @@ export function ShelfUploadModal({isOpen, onClose, shelf}: ShelfUploadModalProps
                   return;
                 }
 
-                setDragState('idle');
+                setDragTarget(null);
               }}
               onDragOver={(event) => {
                 event.preventDefault();
-                if (dragState !== 'active') {
-                  setDragState('active');
+                if (dragTarget !== 'files') {
+                  setDragTarget('files');
                 }
               }}
-              onDrop={handleDrop}
+              onDrop={handleFileDrop}
               type="button"
             >
               <div className="group relative flex h-full cursor-pointer flex-col items-center justify-center overflow-hidden">
@@ -227,7 +287,35 @@ export function ShelfUploadModal({isOpen, onClose, shelf}: ShelfUploadModalProps
               </div>
             </button>
 
-            <div className="flex-1 cursor-pointer overflow-hidden bg-surface p-8 transition-colors duration-300 hover:bg-surface-muted">
+            <button
+              className={`flex-1 overflow-hidden bg-surface p-8 text-left transition-colors duration-300 hover:bg-surface-muted ${
+                dragTarget === 'collection' ? 'bg-accent-soft' : ''
+              }`}
+              disabled={isUploading}
+              onClick={() => collectionInputRef.current?.click()}
+              onDragEnter={(event) => {
+                event.preventDefault();
+                setDragTarget('collection');
+              }}
+              onDragLeave={(event) => {
+                event.preventDefault();
+                if (event.currentTarget.contains(event.relatedTarget as Node | null)) {
+                  return;
+                }
+
+                setDragTarget(null);
+              }}
+              onDragOver={(event) => {
+                event.preventDefault();
+                if (dragTarget !== 'collection') {
+                  setDragTarget('collection');
+                }
+              }}
+              onDrop={(event) => {
+                void handleCollectionDrop(event);
+              }}
+              type="button"
+            >
               <div className="group relative flex h-full flex-col items-center justify-center">
                 <div className="pointer-events-none relative z-10 flex flex-col items-center">
                   <div className="mb-6 flex h-16 w-16 items-center justify-center rounded-2xl border border-border-subtle bg-surface text-fg-secondary shadow-sm transition-all duration-300 group-hover:scale-110 group-hover:border-fg-primary group-hover:bg-fg-primary group-hover:text-surface">
@@ -241,7 +329,7 @@ export function ShelfUploadModal({isOpen, onClose, shelf}: ShelfUploadModalProps
                   </p>
                 </div>
               </div>
-            </div>
+            </button>
           </div>
 
           {error ? (
@@ -270,12 +358,12 @@ export function ShelfUploadModal({isOpen, onClose, shelf}: ShelfUploadModalProps
               <div className="mt-4 max-h-64 space-y-3 overflow-y-auto">
                 {uploadBatch.map((item, index) => (
                   <div
-                    key={`${item.fileName}-${item.size}-${index}`}
+                    key={`${item.sourcePath}-${item.size}-${index}`}
                     className="rounded-2xl border border-border-subtle bg-surface-muted px-4 py-3"
                   >
                     <div className="flex items-start justify-between gap-4">
                       <div className="min-w-0">
-                        <div className="truncate text-sm font-semibold text-fg-primary">{item.fileName}</div>
+                        <div className="truncate text-sm font-semibold text-fg-primary">{item.sourcePath}</div>
                         <div className="mt-1 text-xs text-fg-secondary">
                           {messages.settings.shelfUpload.sizeLabel}: {formatFileSize(item.size)}
                         </div>
@@ -322,4 +410,94 @@ function formatFileSize(size: number) {
 
 function toFiles(fileList: FileList | null) {
   return fileList ? (Array.from(fileList) as File[]) : [];
+}
+
+function getUploadSourcePath(file: File) {
+  const relativePath = file.webkitRelativePath?.trim();
+
+  return relativePath ? relativePath.replace(/\\/g, '/').replace(/\/+/g, '/') : file.name;
+}
+
+async function collectCollectionCandidates(
+  items: DataTransferItem[],
+  fileList: FileList,
+): Promise<{success: true; items: UploadCandidate[]} | {success: false; error: string}> {
+  const entries = items
+    .map((item) => item.webkitGetAsEntry?.() ?? null)
+    .filter((entry): entry is FileSystemEntry => entry !== null);
+
+  if (entries.length > 0) {
+    const nestedFiles = await Promise.all(entries.map((entry) => readDroppedEntry(entry, '')));
+
+    return {
+      success: true,
+      items: nestedFiles.flat().sort((left, right) => left.sourcePath.localeCompare(right.sourcePath)),
+    };
+  }
+
+  const fallbackFiles = toFiles(fileList).map((file) => ({
+    file,
+    sourcePath: getUploadSourcePath(file),
+  }));
+
+  if (fallbackFiles.some((item) => item.file.webkitRelativePath)) {
+    return {success: true, items: fallbackFiles};
+  }
+
+  return {success: false, error: messages.settings.shelfUpload.unsupportedCollectionDrop};
+}
+
+async function readDroppedEntry(
+  entry: FileSystemEntry,
+  parentPath: string,
+): Promise<UploadCandidate[]> {
+  if (entry.isFile) {
+    const file = await readDroppedFile(entry as FileSystemFileEntry);
+
+    return [
+      {
+        file,
+        sourcePath: joinUploadPath(parentPath, file.name),
+      },
+    ];
+  }
+
+  if (entry.isDirectory) {
+    const nextParentPath = joinUploadPath(parentPath, entry.name);
+    const childEntries = await readDroppedDirectoryEntries(entry as FileSystemDirectoryEntry);
+    const nestedFiles = await Promise.all(
+      childEntries.map((childEntry) => readDroppedEntry(childEntry, nextParentPath)),
+    );
+
+    return nestedFiles.flat();
+  }
+
+  return [];
+}
+
+function readDroppedFile(entry: FileSystemFileEntry) {
+  return new Promise<File>((resolve, reject) => {
+    entry.file(resolve, reject);
+  });
+}
+
+async function readDroppedDirectoryEntries(entry: FileSystemDirectoryEntry) {
+  const reader = entry.createReader();
+  const entries: FileSystemEntry[] = [];
+
+  while (true) {
+    const batch = await new Promise<FileSystemEntry[]>((resolve, reject) => {
+      reader.readEntries(resolve, reject);
+    });
+
+    if (batch.length === 0) {
+      return entries;
+    }
+
+    entries.push(...batch);
+  }
+}
+
+function joinUploadPath(parentPath: string, entryName: string) {
+  return parentPath ? `${parentPath}/${entryName}` : entryName;
 }
