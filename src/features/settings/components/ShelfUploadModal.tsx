@@ -100,7 +100,7 @@ export function ShelfUploadModal({isOpen, onClose, shelf}: ShelfUploadModalProps
               />
 
               {hasUploadQueue ? (
-                <div className="flex min-h-[320px] flex-1 flex-col md:min-h-0">
+                <div className="flex h-56 shrink-0 flex-col md:h-auto md:min-h-0 md:flex-1 md:shrink">
                   {activeUploadTarget === 'files' ? (
                     <FileUploadCard
                       dragTarget={dragTarget}

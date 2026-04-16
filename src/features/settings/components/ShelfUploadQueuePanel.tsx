@@ -20,7 +20,7 @@ export function ShelfUploadQueuePanel({
   uploadBatch,
 }: ShelfUploadQueuePanelProps) {
   return (
-    <aside className="flex min-h-0 h-full flex-col border-t border-border-subtle bg-surface p-5 md:border-l md:border-t-0">
+    <aside className="flex h-full min-h-0 flex-col border-t border-border-subtle bg-surface p-4 md:border-l md:border-t-0 md:p-5">
       <div className="flex items-start justify-between gap-3">
         <InlineNotice tone={summary.tone}>
           <div className="font-semibold">
@@ -49,11 +49,11 @@ export function ShelfUploadQueuePanel({
         ) : null}
       </div>
 
-      <div className="mt-4 min-h-0 flex-1 space-y-3 overflow-y-auto pr-1">
+      <div className="mt-3 min-h-0 flex-1 space-y-2 overflow-y-auto pr-1 md:mt-4 md:space-y-3">
         {uploadBatch.map((item, index) => (
           <div
             key={`${item.sourcePath}-${item.size}-${index}`}
-            className="rounded-2xl border border-border-subtle bg-surface-muted px-4 py-3"
+            className="rounded-2xl border border-border-subtle bg-surface-muted px-3 py-2.5 md:px-4 md:py-3"
           >
             <div className="flex items-start justify-between gap-4">
               <div className="min-w-0">
