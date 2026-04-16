@@ -1,11 +1,13 @@
 import express from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
+import {pipeline} from 'node:stream/promises';
 
 import {
   createShelf,
   deleteShelf,
   DuplicateShelfNameError,
+  getShelfById,
   listShelves,
   ShelfNotFoundError,
   updateShelf,
@@ -16,6 +18,7 @@ import {
   type DirectoryBrowseResult,
   type ShelfBookType,
   type UpdateShelfInput,
+  type UploadedShelfFile,
 } from './types.js';
 
 const serverPort = Number(process.env.PORT ?? process.env.SERVER_PORT ?? 4000);
@@ -73,6 +76,33 @@ app.post('/api/shelves', (request, response) => {
     response.status(500).json({error: 'Failed to create shelf.'});
   }
 });
+
+app.post(
+  '/api/shelves/:shelfId/upload',
+  async (request, response) => {
+    const shelf = getShelfById(request.params.shelfId);
+
+    if (!shelf) {
+      response.status(404).json({error: 'Shelf not found.'});
+      return;
+    }
+
+    const fileName = parseUploadFileName(request.header('x-upload-filename'));
+
+    if (!fileName) {
+      response.status(400).json({error: 'Upload filename is required.'});
+      return;
+    }
+
+    try {
+      const uploadedFile = await saveUploadedShelfFile(shelf.uploadsPath, fileName, request);
+      response.status(201).json(uploadedFile);
+    } catch (error) {
+      console.error('Failed to upload shelf file', error);
+      response.status(500).json({error: 'Failed to upload file.'});
+    }
+  },
+);
 
 app.put('/api/shelves/:shelfId', (request, response) => {
   const parsedInput = parseCreateShelfInput(request.body);
@@ -278,4 +308,75 @@ function toStoredRelativePath(relativePath: string) {
 
 function toAbsoluteClientPath(absolutePath: string) {
   return path.normalize(absolutePath).split(path.sep).join('/');
+}
+
+function resolveStoredShelfPath(storedPath: string) {
+  if (!storedPath || storedPath === './' || storedPath === '.') {
+    return appRootPath;
+  }
+
+  return path.isAbsolute(storedPath) ? path.resolve(storedPath) : path.resolve(appRootPath, storedPath);
+}
+
+function parseUploadFileName(value: string | undefined) {
+  if (!value) {
+    return '';
+  }
+
+  try {
+    return path.basename(decodeURIComponent(value)).trim();
+  } catch {
+    return '';
+  }
+}
+
+async function saveUploadedShelfFile(
+  uploadsPath: string,
+  requestedFileName: string,
+  inputStream: NodeJS.ReadableStream,
+): Promise<UploadedShelfFile> {
+  const targetDirectoryPath = resolveStoredShelfPath(uploadsPath);
+  const targetFilePath = getAvailableUploadPath(targetDirectoryPath, requestedFileName);
+
+  fs.mkdirSync(path.dirname(targetFilePath), {recursive: true});
+
+  try {
+    await pipeline(inputStream, fs.createWriteStream(targetFilePath));
+    const fileStat = await fs.promises.stat(targetFilePath);
+
+    if (fileStat.size === 0) {
+      await fs.promises.rm(targetFilePath, {force: true});
+      throw new Error('Upload body is empty.');
+    }
+
+    return {
+      fileName: path.basename(targetFilePath),
+      size: fileStat.size,
+      storedPath: toClientPath(targetFilePath),
+    };
+  } catch (error) {
+    await fs.promises.rm(targetFilePath, {force: true});
+    throw error;
+  }
+}
+
+function getAvailableUploadPath(directoryPath: string, fileName: string) {
+  const parsedFile = path.parse(fileName);
+  const normalizedBaseName = parsedFile.name || 'upload';
+  const normalizedExtension = parsedFile.ext;
+  let candidateIndex = 0;
+
+  while (true) {
+    const candidateFileName =
+      candidateIndex === 0
+        ? `${normalizedBaseName}${normalizedExtension}`
+        : `${normalizedBaseName} (${candidateIndex})${normalizedExtension}`;
+    const candidatePath = path.join(directoryPath, candidateFileName);
+
+    if (!fs.existsSync(candidatePath)) {
+      return candidatePath;
+    }
+
+    candidateIndex += 1;
+  }
 }

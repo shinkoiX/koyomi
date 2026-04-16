@@ -1,5 +1,7 @@
 import type {ShelfBookType} from '@/features/library/models/types';
 
+export const shelfBookTypeOptions: ShelfBookType[] = ['Novel', 'Manga', 'Comic'];
+
 export interface ShelfListItem {
   id: string;
   name: string;

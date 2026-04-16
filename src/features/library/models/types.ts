@@ -42,6 +42,12 @@ export interface DirectoryBrowseResult {
   parentPath: string | null;
 }
 
+export interface UploadedShelfFile {
+  fileName: string;
+  size: number;
+  storedPath: string;
+}
+
 export interface BookBase {
   id: string;
   title: string;

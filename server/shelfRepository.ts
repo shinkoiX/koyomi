@@ -39,6 +39,18 @@ export function listShelves() {
   return rows.map(mapShelfRow);
 }
 
+export function getShelfById(id: string) {
+  const row = database
+    .prepare(`
+      SELECT id, name, book_type, watched_path, uploads_path, created_at, updated_at
+      FROM shelves
+      WHERE id = ?
+    `)
+    .get(id) as ShelfRow | undefined;
+
+  return row ? mapShelfRow(row) : null;
+}
+
 export function createShelf(input: CreateShelfInput) {
   const timestamp = new Date().toISOString();
   const shelf: ShelfRecord = {

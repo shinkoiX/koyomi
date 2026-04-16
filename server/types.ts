@@ -31,3 +31,9 @@ export interface DirectoryBrowseResult {
   directories: DirectoryEntry[];
   parentPath: string | null;
 }
+
+export interface UploadedShelfFile {
+  fileName: string;
+  size: number;
+  storedPath: string;
+}

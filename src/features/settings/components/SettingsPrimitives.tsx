@@ -5,6 +5,7 @@ import {AnimatePresence, motion} from 'motion/react';
 import {ChevronDown} from 'lucide-react';
 
 import type {ShelfBookType} from '@/features/library/models/types';
+import {messages} from '@/i18n';
 import {themeClasses} from '@/theme/tokens';
 
 export function SectionTitle({children}: {children: ReactNode}) {
@@ -78,6 +79,59 @@ export function IconOverlayButton({
     >
       <Icon className="h-4 w-4" />
     </button>
+  );
+}
+
+export function InlineNotice({
+  children,
+  tone = 'danger',
+}: {
+  children: ReactNode;
+  tone?: 'danger' | 'muted' | 'success';
+}) {
+  const className =
+    tone === 'success'
+      ? themeClasses.noticeSuccess
+      : tone === 'muted'
+        ? themeClasses.noticeMuted
+        : themeClasses.noticeDanger;
+
+  return <div className={className}>{children}</div>;
+}
+
+export function PathBrowseField({
+  label,
+  onBrowse,
+  onChange,
+  placeholder,
+  value,
+}: {
+  label: string;
+  onBrowse: () => void;
+  onChange: (value: string) => void;
+  placeholder: string;
+  value: string;
+}) {
+  return (
+    <div>
+      <SectionLabel>{label}</SectionLabel>
+      <div className="mt-2 flex gap-3">
+        <input
+          className={`${themeClasses.formInput} min-w-0 flex-1`}
+          onChange={(event) => onChange(event.target.value)}
+          placeholder={placeholder}
+          type="text"
+          value={value}
+        />
+        <button
+          className={themeClasses.controlButton}
+          onClick={onBrowse}
+          type="button"
+        >
+          {messages.common.browse}
+        </button>
+      </div>
+    </div>
   );
 }
 
