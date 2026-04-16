@@ -1,8 +1,10 @@
 import type {
   CreateShelfRequest,
+  DirectoryBrowseResult,
   LibraryCatalog,
   Shelf,
   ShelfDto,
+  UpdateShelfRequest,
 } from '@/features/library/models/types';
 
 import {
@@ -15,11 +17,24 @@ import {
 import {apiRequest} from '@/services/http/apiClient';
 
 export interface LibraryGateway {
-  getCatalog(): Promise<LibraryCatalog>;
+  browseDirectories(path: string): Promise<DirectoryBrowseResult>;
   createShelf(input: CreateShelfRequest): Promise<Shelf>;
+  deleteShelf(shelfId: string): Promise<void>;
+  getCatalog(): Promise<LibraryCatalog>;
+  updateShelf(shelfId: string, input: UpdateShelfRequest): Promise<Shelf>;
 }
 
 class ApiLibraryGateway implements LibraryGateway {
+  async browseDirectories(path: string): Promise<DirectoryBrowseResult> {
+    const searchParams = new URLSearchParams();
+
+    if (path) {
+      searchParams.set('path', path);
+    }
+
+    return apiRequest<DirectoryBrowseResult>(`/api/directories?${searchParams.toString()}`);
+  }
+
   async getCatalog(): Promise<LibraryCatalog> {
     const shelves = await apiRequest<ShelfDto[]>('/api/shelves');
 
@@ -41,6 +56,21 @@ class ApiLibraryGateway implements LibraryGateway {
     });
 
     return mapShelfDto(shelf);
+  }
+
+  async updateShelf(shelfId: string, input: UpdateShelfRequest): Promise<Shelf> {
+    const shelf = await apiRequest<ShelfDto>(`/api/shelves/${shelfId}`, {
+      body: JSON.stringify(input),
+      method: 'PUT',
+    });
+
+    return mapShelfDto(shelf);
+  }
+
+  async deleteShelf(shelfId: string): Promise<void> {
+    await apiRequest(`/api/shelves/${shelfId}`, {
+      method: 'DELETE',
+    });
   }
 }
 

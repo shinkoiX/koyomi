@@ -1,5 +1,10 @@
+import {useState} from 'react';
 import type {ComponentType, ReactNode} from 'react';
 
+import {AnimatePresence, motion} from 'motion/react';
+import {ChevronDown} from 'lucide-react';
+
+import type {ShelfBookType} from '@/features/library/models/types';
 import {themeClasses} from '@/theme/tokens';
 
 export function SectionTitle({children}: {children: ReactNode}) {
@@ -130,6 +135,58 @@ export function SettingsToggleRow({
           }`}
         />
       </div>
+    </div>
+  );
+}
+
+export function BookTypeDropdown({
+  onChange,
+  options,
+  value,
+}: {
+  onChange: (bookType: ShelfBookType) => void;
+  options: readonly ShelfBookType[];
+  value: ShelfBookType;
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+
+  return (
+    <div className="relative">
+      <button
+        className="flex w-full items-center justify-between rounded-xl border border-border-subtle bg-surface-muted px-4 py-3 text-left text-sm transition-all focus:outline-none focus:ring-2 focus:ring-accent focus:bg-surface"
+        onClick={() => setIsOpen((current) => !current)}
+        type="button"
+      >
+        <span className="text-fg-secondary">{value}</span>
+        <ChevronDown
+          className={`h-4 w-4 text-fg-tertiary transition-transform ${isOpen ? 'rotate-180' : ''}`}
+        />
+      </button>
+
+      <AnimatePresence>
+        {isOpen ? (
+          <motion.div
+            animate={{opacity: 1, y: 0}}
+            className="absolute z-50 mt-2 w-full overflow-hidden rounded-xl border border-border-subtle bg-surface shadow-lg"
+            exit={{opacity: 0, y: -10}}
+            initial={{opacity: 0, y: -10}}
+          >
+            {options.map((option) => (
+              <button
+                key={option}
+                className="w-full px-4 py-3 text-left text-sm text-fg-secondary transition-colors hover:bg-accent-soft hover:text-accent"
+                onClick={() => {
+                  onChange(option);
+                  setIsOpen(false);
+                }}
+                type="button"
+              >
+                {option}
+              </button>
+            ))}
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
     </div>
   );
 }

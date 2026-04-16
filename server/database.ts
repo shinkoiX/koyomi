@@ -16,7 +16,8 @@ function initializeDatabase() {
       id TEXT PRIMARY KEY,
       name TEXT NOT NULL UNIQUE COLLATE NOCASE,
       book_type TEXT NOT NULL,
-      storage_path TEXT NOT NULL,
+      watched_path TEXT NOT NULL,
+      uploads_path TEXT NOT NULL,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     )

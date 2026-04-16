@@ -10,21 +10,33 @@ import {BookDetailView} from '@/features/library/pages/BookDetailView';
 import {HomeView} from '@/features/library/pages/HomeView';
 import {ShelfDetailView} from '@/features/library/pages/ShelfDetailView';
 import {SettingsView} from '@/features/settings/pages/SettingsView';
-import type {CreateShelfRequest, LibraryCatalog} from '@/features/library/models/types';
+import type {CreateShelfRequest, LibraryCatalog, UpdateShelfRequest} from '@/features/library/models/types';
 import {ReaderOverlay} from '@/features/reader/components/ReaderOverlay';
 import {themeClasses} from '@/theme/tokens';
 
 interface AppRoutesProps {
   catalog: LibraryCatalog;
   isCreatingShelf: boolean;
+  isDeletingShelf: boolean;
+  isUpdatingShelf: boolean;
   onCreateShelf: (input: CreateShelfRequest) => Promise<void>;
+  onDeleteShelf: (shelfId: string) => Promise<void>;
+  onUpdateShelf: (shelfId: string, input: UpdateShelfRequest) => Promise<void>;
 }
 
 interface CatalogRouteProps {
   catalog: LibraryCatalog;
 }
 
-export function AppRoutes({catalog, isCreatingShelf, onCreateShelf}: AppRoutesProps) {
+export function AppRoutes({
+  catalog,
+  isCreatingShelf,
+  isDeletingShelf,
+  isUpdatingShelf,
+  onCreateShelf,
+  onDeleteShelf,
+  onUpdateShelf,
+}: AppRoutesProps) {
   return (
     <Routes>
       <Route element={<HomeRoute catalog={catalog} />} path={appRoutes.home} />
@@ -32,7 +44,11 @@ export function AppRoutes({catalog, isCreatingShelf, onCreateShelf}: AppRoutesPr
         element={
           <SettingsView
             isCreatingShelf={isCreatingShelf}
+            isDeletingShelf={isDeletingShelf}
+            isUpdatingShelf={isUpdatingShelf}
             onCreateShelf={onCreateShelf}
+            onDeleteShelf={onDeleteShelf}
+            onUpdateShelf={onUpdateShelf}
             shelfBooksByShelfId={catalog.shelfBooksByShelfId}
             shelves={catalog.shelves}
           />

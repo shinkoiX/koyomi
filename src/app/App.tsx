@@ -12,7 +12,18 @@ import {themeClasses} from '@/theme/tokens';
 
 export default function App() {
   const navigate = useNavigate();
-  const {catalog, createShelf, error, isCreatingShelf, isLoading, retryLoad} = useLibraryCatalogViewModel();
+  const {
+    catalog,
+    createShelf,
+    deleteShelf,
+    error,
+    isCreatingShelf,
+    isDeletingShelf,
+    isLoading,
+    isUpdatingShelf,
+    retryLoad,
+    updateShelf,
+  } = useLibraryCatalogViewModel();
 
   useEffect(() => {
     document.title = appConfig.appName;
@@ -56,7 +67,15 @@ export default function App() {
       <AppHeader onHomeClick={() => navigate(appRoutes.home)} />
 
       <main className={themeClasses.pageContainer}>
-        <AppRoutes catalog={catalog} isCreatingShelf={isCreatingShelf} onCreateShelf={createShelf} />
+        <AppRoutes
+          catalog={catalog}
+          isCreatingShelf={isCreatingShelf}
+          isDeletingShelf={isDeletingShelf}
+          isUpdatingShelf={isUpdatingShelf}
+          onCreateShelf={createShelf}
+          onDeleteShelf={deleteShelf}
+          onUpdateShelf={updateShelf}
+        />
       </main>
     </div>
   );

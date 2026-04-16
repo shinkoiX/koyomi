@@ -3,7 +3,7 @@ import {useEffect} from 'react';
 import {motion} from 'motion/react';
 import {useSearchParams} from 'react-router-dom';
 
-import type {CreateShelfRequest, Shelf, ShelfBooksByShelfId} from '@/features/library/models/types';
+import type {CreateShelfRequest, Shelf, ShelfBooksByShelfId, UpdateShelfRequest} from '@/features/library/models/types';
 import {messages} from '@/i18n';
 import {settingsTabs, isSettingsTabId} from '@/features/settings/models/settingsTabs';
 
@@ -18,14 +18,22 @@ import {useShelfManagementViewModel} from '../hooks/useShelfManagementViewModel'
 
 interface SettingsViewProps {
   isCreatingShelf: boolean;
+  isDeletingShelf: boolean;
+  isUpdatingShelf: boolean;
   onCreateShelf: (input: CreateShelfRequest) => Promise<void>;
+  onDeleteShelf: (shelfId: string) => Promise<void>;
+  onUpdateShelf: (shelfId: string, input: UpdateShelfRequest) => Promise<void>;
   shelfBooksByShelfId: ShelfBooksByShelfId;
   shelves: Shelf[];
 }
 
 export function SettingsView({
   isCreatingShelf,
+  isDeletingShelf,
+  isUpdatingShelf,
   onCreateShelf,
+  onDeleteShelf,
+  onUpdateShelf,
   shelfBooksByShelfId,
   shelves,
 }: SettingsViewProps) {
@@ -37,7 +45,11 @@ export function SettingsView({
     shelves,
     shelfBooksByShelfId,
     isCreatingShelf,
+    isDeletingShelf,
+    isUpdatingShelf,
     onCreateShelf,
+    onDeleteShelf,
+    onUpdateShelf,
   });
 
   useEffect(() => {
@@ -116,9 +128,11 @@ export function SettingsView({
         onBookTypeChange={shelfManagement.setCreateShelfBookType}
         onClose={shelfManagement.closeCreateShelfModal}
         onNameChange={shelfManagement.setCreateShelfName}
-        onStoragePathChange={shelfManagement.setCreateShelfStoragePath}
+        onUploadsPathChange={shelfManagement.setCreateShelfUploadsPath}
+        onWatchedPathChange={shelfManagement.setCreateShelfWatchedPath}
         onSubmit={shelfManagement.submitCreateShelf}
-        storagePath={shelfManagement.createShelfFormValues.storagePath}
+        uploadsPath={shelfManagement.createShelfFormValues.uploadsPath}
+        watchedPath={shelfManagement.createShelfFormValues.watchedPath}
       />
 
       <ShelfUploadModal
@@ -128,9 +142,22 @@ export function SettingsView({
       />
 
       <ShelfSettingsModal
+        bookType={shelfManagement.editShelfFormValues.bookType}
+        error={shelfManagement.editShelfError}
         isOpen={shelfManagement.activeShelfSettings !== null}
+        isDeleting={shelfManagement.isDeletingShelf}
+        isSubmitting={shelfManagement.isUpdatingShelf}
+        name={shelfManagement.editShelfFormValues.name}
         onClose={shelfManagement.closeShelfSettingsModal}
+        onBookTypeChange={shelfManagement.setEditShelfBookType}
+        onDelete={shelfManagement.deleteActiveShelf}
+        onNameChange={shelfManagement.setEditShelfName}
+        onSubmit={shelfManagement.submitShelfSettings}
+        onUploadsPathChange={shelfManagement.setEditShelfUploadsPath}
+        onWatchedPathChange={shelfManagement.setEditShelfWatchedPath}
         shelf={shelfManagement.activeShelfSettings}
+        uploadsPath={shelfManagement.editShelfFormValues.uploadsPath}
+        watchedPath={shelfManagement.editShelfFormValues.watchedPath}
       />
     </>
   );

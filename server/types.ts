@@ -5,14 +5,29 @@ export type ShelfBookType = (typeof shelfBookTypes)[number];
 export interface CreateShelfInput {
   name: string;
   bookType: ShelfBookType;
-  storagePath: string;
+  watchedPath: string;
+  uploadsPath: string;
 }
+
+export interface UpdateShelfInput extends CreateShelfInput {}
 
 export interface ShelfRecord {
   id: string;
   name: string;
   bookType: ShelfBookType;
-  storagePath: string;
+  watchedPath: string;
+  uploadsPath: string;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface DirectoryEntry {
+  name: string;
+  relativePath: string;
+}
+
+export interface DirectoryBrowseResult {
+  currentPath: string;
+  directories: DirectoryEntry[];
+  parentPath: string | null;
 }
