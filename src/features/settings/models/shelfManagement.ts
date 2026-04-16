@@ -4,7 +4,8 @@ export interface ShelfListItem {
   id: string;
   name: string;
   bookType: ShelfBookType;
-  storagePath: string;
+  watchedPath: string;
+  uploadsPath: string;
   cover: string;
   count: number;
 }
@@ -12,11 +13,13 @@ export interface ShelfListItem {
 export interface CreateShelfFormValues {
   name: string;
   bookType: ShelfBookType;
-  storagePath: string;
+  watchedPath: string;
+  uploadsPath: string;
 }
 
 export const defaultCreateShelfFormValues: CreateShelfFormValues = {
   name: '',
   bookType: 'Novel',
-  storagePath: '/media/books',
+  watchedPath: '',
+  uploadsPath: './library/uploads',
 };

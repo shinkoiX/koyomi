@@ -2,12 +2,26 @@ import express from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
 
-import {createShelf, DuplicateShelfNameError, listShelves} from './shelfRepository.js';
-import {shelfBookTypes, type CreateShelfInput, type ShelfBookType} from './types.js';
+import {
+  createShelf,
+  deleteShelf,
+  DuplicateShelfNameError,
+  listShelves,
+  ShelfNotFoundError,
+  updateShelf,
+} from './shelfRepository.js';
+import {
+  shelfBookTypes,
+  type CreateShelfInput,
+  type DirectoryBrowseResult,
+  type ShelfBookType,
+  type UpdateShelfInput,
+} from './types.js';
 
 const serverPort = Number(process.env.PORT ?? process.env.SERVER_PORT ?? 4000);
 const serverHost = process.env.HOST ?? process.env.SERVER_HOST ?? '127.0.0.1';
 const app = express();
+const appRootPath = path.resolve(process.cwd());
 const clientDistPath = path.resolve(process.cwd(), 'dist');
 const clientIndexPath = path.join(clientDistPath, 'index.html');
 
@@ -19,6 +33,22 @@ app.get('/api/health', (_request, response) => {
 
 app.get('/api/shelves', (_request, response) => {
   response.json(listShelves());
+});
+
+app.get('/api/directories', (request, response) => {
+  const parsedPath = parseShelfPathInput(getPathQueryValue(request.query.path), {allowEmpty: true});
+
+  if (parsedPath.success === false) {
+    response.status(400).json({error: parsedPath.error});
+    return;
+  }
+
+  try {
+    response.json(browseDirectories(parsedPath.absolutePath));
+  } catch (error) {
+    console.error('Failed to browse directories', error);
+    response.status(500).json({error: 'Failed to browse directories.'});
+  }
 });
 
 app.post('/api/shelves', (request, response) => {
@@ -44,6 +74,48 @@ app.post('/api/shelves', (request, response) => {
   }
 });
 
+app.put('/api/shelves/:shelfId', (request, response) => {
+  const parsedInput = parseCreateShelfInput(request.body);
+
+  if (parsedInput.success === false) {
+    response.status(400).json({error: parsedInput.error});
+    return;
+  }
+
+  try {
+    const shelf = updateShelf(request.params.shelfId, parsedInput.data);
+    response.json(shelf);
+  } catch (error) {
+    if (error instanceof DuplicateShelfNameError) {
+      response.status(409).json({error: error.message});
+      return;
+    }
+
+    if (error instanceof ShelfNotFoundError) {
+      response.status(404).json({error: error.message});
+      return;
+    }
+
+    console.error('Failed to update shelf', error);
+    response.status(500).json({error: 'Failed to update shelf.'});
+  }
+});
+
+app.delete('/api/shelves/:shelfId', (request, response) => {
+  try {
+    deleteShelf(request.params.shelfId);
+    response.status(204).end();
+  } catch (error) {
+    if (error instanceof ShelfNotFoundError) {
+      response.status(404).json({error: error.message});
+      return;
+    }
+
+    console.error('Failed to delete shelf', error);
+    response.status(500).json({error: 'Failed to delete shelf.'});
+  }
+});
+
 if (fs.existsSync(clientIndexPath)) {
   app.use(express.static(clientDistPath, {index: false}));
 
@@ -57,22 +129,27 @@ app.listen(serverPort, serverHost, () => {
 });
 
 function parseCreateShelfInput(body: unknown):
-  | {success: true; data: CreateShelfInput}
+  | {success: true; data: CreateShelfInput | UpdateShelfInput}
   | {success: false; error: string} {
   if (!isRecord(body)) {
     return {success: false, error: 'Invalid request body.'};
   }
 
   const name = typeof body.name === 'string' ? body.name.trim() : '';
-  const storagePath = typeof body.storagePath === 'string' ? body.storagePath.trim() : '';
   const bookType = body.bookType;
+  const watchedPath = parseShelfPathInput(body.watchedPath, {allowEmpty: true});
+  const uploadsPath = parseShelfPathInput(body.uploadsPath, {allowEmpty: false});
 
   if (!name) {
     return {success: false, error: 'Shelf name is required.'};
   }
 
-  if (!storagePath) {
-    return {success: false, error: 'Storage path is required.'};
+  if (watchedPath.success === false) {
+    return {success: false, error: watchedPath.error};
+  }
+
+  if (uploadsPath.success === false) {
+    return {success: false, error: uploadsPath.error};
   }
 
   if (!isShelfBookType(bookType)) {
@@ -84,7 +161,8 @@ function parseCreateShelfInput(body: unknown):
     data: {
       name,
       bookType,
-      storagePath
+      watchedPath: watchedPath.storedPath,
+      uploadsPath: uploadsPath.storedPath
     }
   };
 }
@@ -95,4 +173,109 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function isShelfBookType(value: unknown): value is ShelfBookType {
   return typeof value === 'string' && shelfBookTypes.includes(value as ShelfBookType);
+}
+
+function parseShelfPathInput(
+  value: unknown,
+  options: {allowEmpty: boolean},
+):
+  | {success: true; absolutePath: string; storedPath: string}
+  | {success: false; error: string} {
+  const rawValue = typeof value === 'string' ? value.trim() : '';
+
+  if (!rawValue) {
+    if (options.allowEmpty) {
+      return {success: true, absolutePath: appRootPath, storedPath: ''};
+    }
+
+    return {success: false, error: 'Uploads path is required.'};
+  }
+
+  const isAbsolutePath = path.isAbsolute(rawValue);
+  const resolvedPath = isAbsolutePath ? path.resolve(rawValue) : path.resolve(appRootPath, rawValue);
+
+  return {
+    success: true,
+    absolutePath: resolvedPath,
+    storedPath: isAbsolutePath ? toAbsoluteClientPath(resolvedPath) : toStoredRelativePath(rawValue),
+  };
+}
+
+function browseDirectories(requestedAbsolutePath: string): DirectoryBrowseResult {
+  const currentAbsolutePath = findNearestExistingDirectory(requestedAbsolutePath);
+  const currentPath = toClientPath(currentAbsolutePath);
+  const directories = fs
+    .readdirSync(currentAbsolutePath, {withFileTypes: true})
+    .filter((entry) => entry.isDirectory())
+    .sort((left, right) => left.name.localeCompare(right.name))
+    .map((entry) => {
+      const entryAbsolutePath = path.join(currentAbsolutePath, entry.name);
+
+      return {
+        name: entry.name,
+        relativePath: toClientPath(entryAbsolutePath),
+      };
+    });
+
+  const filesystemRoot = path.parse(currentAbsolutePath).root;
+
+  return {
+    currentPath,
+    directories,
+    parentPath: currentAbsolutePath === filesystemRoot ? null : toClientPath(path.dirname(currentAbsolutePath)),
+  };
+}
+
+function getPathQueryValue(value: unknown) {
+  return typeof value === 'string' ? value : '';
+}
+
+function findNearestExistingDirectory(startAbsolutePath: string) {
+  let currentAbsolutePath = startAbsolutePath;
+
+  while (true) {
+    if (fs.existsSync(currentAbsolutePath) && fs.statSync(currentAbsolutePath).isDirectory()) {
+      return currentAbsolutePath;
+    }
+
+    const parentAbsolutePath = path.dirname(currentAbsolutePath);
+
+    if (parentAbsolutePath === currentAbsolutePath) {
+      return currentAbsolutePath;
+    }
+
+    currentAbsolutePath = parentAbsolutePath;
+  }
+}
+
+function toClientPath(absolutePath: string) {
+  const relativePath = path.relative(appRootPath, absolutePath);
+
+  if (relativePath === '') {
+    return './';
+  }
+
+  if (!relativePath.startsWith('..') && !path.isAbsolute(relativePath)) {
+    return toStoredRelativePath(relativePath);
+  }
+
+  return toAbsoluteClientPath(absolutePath);
+}
+
+function toStoredRelativePath(relativePath: string) {
+  const normalizedRelativePath = relativePath.split(path.sep).join('/').replace(/\/+/g, '/');
+
+  if (!normalizedRelativePath || normalizedRelativePath === '.') {
+    return './';
+  }
+
+  if (normalizedRelativePath.startsWith('./') || normalizedRelativePath.startsWith('../')) {
+    return normalizedRelativePath;
+  }
+
+  return `./${normalizedRelativePath}`;
+}
+
+function toAbsoluteClientPath(absolutePath: string) {
+  return path.normalize(absolutePath).split(path.sep).join('/');
 }

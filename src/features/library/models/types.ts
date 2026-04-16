@@ -6,7 +6,8 @@ export interface Shelf {
   id: string;
   name: string;
   bookType: ShelfBookType;
-  storagePath: string;
+  watchedPath: string;
+  uploadsPath: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -22,10 +23,24 @@ export interface ShelfCard {
 export interface CreateShelfRequest {
   name: string;
   bookType: ShelfBookType;
-  storagePath: string;
+  watchedPath: string;
+  uploadsPath: string;
 }
 
+export interface UpdateShelfRequest extends CreateShelfRequest {}
+
 export interface ShelfDto extends Shelf {}
+
+export interface DirectoryEntry {
+  name: string;
+  relativePath: string;
+}
+
+export interface DirectoryBrowseResult {
+  currentPath: string;
+  directories: DirectoryEntry[];
+  parentPath: string | null;
+}
 
 export interface BookBase {
   id: string;
