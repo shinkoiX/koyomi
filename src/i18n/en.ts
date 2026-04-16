@@ -120,6 +120,7 @@ export const en = {
       watchedPath: 'Watched Path',
     },
     shelfUpload: {
+      emptyCollection: 'The selected folder does not contain any files.',
       failedCountLabel: 'failed',
       failedStatus: 'Failed',
       completeTitle: 'Upload complete',
@@ -135,10 +136,12 @@ export const en = {
       titlePrefix: 'Upload to',
       uploadBooksDescription: 'Drag & drop one or more files here or click to browse local files.',
       uploadBooksTitle: 'Upload Books',
-      uploadCollectionDescription: 'Drag & drop folders here or click to browse local directories.',
+      uploadCollectionDescription: 'Drag & drop a folder here or click to upload it with its structure preserved.',
       uploadCollectionTitle: 'Upload Collection',
       uploadingDescription: 'Uploading files...',
       uploadingStatus: 'Uploading',
+      unsupportedCollectionDrop:
+        'Directory drag & drop is not supported in this browser. Click to choose a folder instead.',
     },
   },
 } as const;

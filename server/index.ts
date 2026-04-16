@@ -87,15 +87,22 @@ app.post(
       return;
     }
 
-    const fileName = parseUploadFileName(request.header('x-upload-filename'));
+    const uploadPath = parseUploadRelativePath(
+      request.header('x-upload-path'),
+      request.header('x-upload-filename'),
+    );
 
-    if (!fileName) {
-      response.status(400).json({error: 'Upload filename is required.'});
+    if (uploadPath.success === false) {
+      response.status(400).json({error: uploadPath.error});
       return;
     }
 
     try {
-      const uploadedFile = await saveUploadedShelfFile(shelf.uploadsPath, fileName, request);
+      const uploadedFile = await saveUploadedShelfFile(
+        shelf.uploadsPath,
+        uploadPath.relativePath,
+        request,
+      );
       response.status(201).json(uploadedFile);
     } catch (error) {
       console.error('Failed to upload shelf file', error);
@@ -318,25 +325,55 @@ function resolveStoredShelfPath(storedPath: string) {
   return path.isAbsolute(storedPath) ? path.resolve(storedPath) : path.resolve(appRootPath, storedPath);
 }
 
-function parseUploadFileName(value: string | undefined) {
-  if (!value) {
-    return '';
+function parseUploadRelativePath(
+  uploadPathValue: string | undefined,
+  uploadFileNameValue: string | undefined,
+): {success: true; relativePath: string} | {success: false; error: string} {
+  const rawValue = uploadPathValue ?? uploadFileNameValue;
+
+  if (!rawValue) {
+    return {success: false, error: 'Upload filename is required.'};
   }
 
+  let decodedValue = '';
+
   try {
-    return path.basename(decodeURIComponent(value)).trim();
+    decodedValue = decodeURIComponent(rawValue).trim();
   } catch {
-    return '';
+    return {success: false, error: 'Upload path is invalid.'};
   }
+
+  if (!decodedValue || decodedValue.includes('\0')) {
+    return {success: false, error: 'Upload path is invalid.'};
+  }
+
+  const normalizedPath = decodedValue.replace(/\\/g, '/').replace(/\/+/g, '/');
+
+  if (
+    normalizedPath.startsWith('/') ||
+    normalizedPath.startsWith('./') ||
+    normalizedPath.startsWith('../') ||
+    /^[A-Za-z]:\//.test(normalizedPath)
+  ) {
+    return {success: false, error: 'Upload path is invalid.'};
+  }
+
+  const segments = normalizedPath.split('/');
+
+  if (segments.some((segment) => !segment || segment === '.' || segment === '..')) {
+    return {success: false, error: 'Upload path is invalid.'};
+  }
+
+  return {success: true, relativePath: segments.join('/')};
 }
 
 async function saveUploadedShelfFile(
   uploadsPath: string,
-  requestedFileName: string,
+  requestedRelativePath: string,
   inputStream: NodeJS.ReadableStream,
 ): Promise<UploadedShelfFile> {
   const targetDirectoryPath = resolveStoredShelfPath(uploadsPath);
-  const targetFilePath = getAvailableUploadPath(targetDirectoryPath, requestedFileName);
+  const targetFilePath = getAvailableUploadPath(targetDirectoryPath, requestedRelativePath);
 
   fs.mkdirSync(path.dirname(targetFilePath), {recursive: true});
 
@@ -360,8 +397,15 @@ async function saveUploadedShelfFile(
   }
 }
 
-function getAvailableUploadPath(directoryPath: string, fileName: string) {
-  const parsedFile = path.parse(fileName);
+function getAvailableUploadPath(directoryPath: string, relativePath: string) {
+  const parsedRelativePath = path.posix.parse(relativePath);
+  const targetSubdirectoryPath = path.resolve(directoryPath, parsedRelativePath.dir || '.');
+
+  if (!isPathWithinDirectory(directoryPath, targetSubdirectoryPath)) {
+    throw new Error('Upload path is invalid.');
+  }
+
+  const parsedFile = path.parse(parsedRelativePath.base);
   const normalizedBaseName = parsedFile.name || 'upload';
   const normalizedExtension = parsedFile.ext;
   let candidateIndex = 0;
@@ -371,7 +415,7 @@ function getAvailableUploadPath(directoryPath: string, fileName: string) {
       candidateIndex === 0
         ? `${normalizedBaseName}${normalizedExtension}`
         : `${normalizedBaseName} (${candidateIndex})${normalizedExtension}`;
-    const candidatePath = path.join(directoryPath, candidateFileName);
+    const candidatePath = path.join(targetSubdirectoryPath, candidateFileName);
 
     if (!fs.existsSync(candidatePath)) {
       return candidatePath;
@@ -379,4 +423,10 @@ function getAvailableUploadPath(directoryPath: string, fileName: string) {
 
     candidateIndex += 1;
   }
+}
+
+function isPathWithinDirectory(directoryPath: string, candidatePath: string) {
+  const relativePath = path.relative(directoryPath, candidatePath);
+
+  return relativePath === '' || (!relativePath.startsWith('..') && !path.isAbsolute(relativePath));
 }

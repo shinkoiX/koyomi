@@ -22,7 +22,11 @@ export interface LibraryGateway {
   createShelf(input: CreateShelfRequest): Promise<Shelf>;
   deleteShelf(shelfId: string): Promise<void>;
   getCatalog(): Promise<LibraryCatalog>;
-  uploadShelfFile(shelfId: string, file: File): Promise<UploadedShelfFile>;
+  uploadShelfFile(
+    shelfId: string,
+    file: File,
+    options?: {relativePath?: string},
+  ): Promise<UploadedShelfFile>;
   updateShelf(shelfId: string, input: UpdateShelfRequest): Promise<Shelf>;
 }
 
@@ -60,12 +64,19 @@ class ApiLibraryGateway implements LibraryGateway {
     return mapShelfDto(shelf);
   }
 
-  async uploadShelfFile(shelfId: string, file: File): Promise<UploadedShelfFile> {
+  async uploadShelfFile(
+    shelfId: string,
+    file: File,
+    options?: {relativePath?: string},
+  ): Promise<UploadedShelfFile> {
     return apiRequest<UploadedShelfFile>(`/api/shelves/${shelfId}/upload`, {
       body: file,
       headers: {
         'Content-Type': 'application/octet-stream',
         'X-Upload-Filename': encodeURIComponent(file.name),
+        ...(options?.relativePath
+          ? {'X-Upload-Path': encodeURIComponent(options.relativePath)}
+          : {}),
       },
       method: 'POST',
     });
