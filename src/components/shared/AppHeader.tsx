@@ -1,4 +1,4 @@
-import {Search} from 'lucide-react';
+import {Search, Settings, User} from 'lucide-react';
 import {Link} from 'react-router-dom';
 
 import {appRoutes} from '@/app/router/paths';
@@ -45,19 +45,20 @@ export function AppHeader({onHomeClick}: AppHeaderProps) {
             />
           </div>
 
-          <button
-            className={`hidden px-4 py-2 text-sm font-semibold transition-colors hover:text-fg-primary sm:block ${themeClasses.textSecondary}`}
-            type="button"
+          <Link
+            aria-label={messages.header.settings}
+            className="rounded-full p-2.5 text-fg-secondary transition-colors hover:bg-accent-soft hover:text-accent"
+            to={`${appRoutes.settings}?tab=theme`}
           >
-            {messages.header.logIn}
-          </button>
-
-          <button
-            className={`rounded-full px-5 py-2.5 text-sm font-semibold ${themeClasses.primaryButton}`}
-            type="button"
+            <Settings className="h-5 w-5" />
+          </Link>
+          <Link
+            aria-label={messages.header.profile}
+            className="rounded-full p-2.5 text-fg-secondary transition-colors hover:bg-accent-soft hover:text-accent"
+            to={`${appRoutes.settings}?tab=user`}
           >
-            {messages.header.signUp}
-          </button>
+            <User className="h-5 w-5" />
+          </Link>
         </div>
       </div>
     </header>

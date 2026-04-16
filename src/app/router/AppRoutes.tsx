@@ -7,6 +7,7 @@ import {messages} from '@/i18n';
 import {BookDetailView} from '@/features/library/pages/BookDetailView';
 import {HomeView} from '@/features/library/pages/HomeView';
 import {ShelfDetailView} from '@/features/library/pages/ShelfDetailView';
+import {SettingsView} from '@/features/settings/pages/SettingsView';
 import {findBookById, findShelfById} from '@/features/library/models/catalogSelectors';
 import type {LibraryCatalog} from '@/features/library/models/types';
 import {ReaderOverlay} from '@/features/reader/components/ReaderOverlay';
@@ -20,6 +21,7 @@ export function AppRoutes({catalog}: AppRoutesProps) {
   return (
     <Routes>
       <Route element={<HomeRoute catalog={catalog} />} path={appRoutes.home} />
+      <Route element={<SettingsView />} path={appRoutes.settings} />
       <Route element={<ShelfRoute catalog={catalog} />} path="/shelf/:shelfId" />
       <Route element={<BookRoute catalog={catalog} />} path="/book/:bookId" />
       <Route element={<ReaderRoute catalog={catalog} />} path="/read/:bookId" />
