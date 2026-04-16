@@ -13,6 +13,8 @@ import {
   type UploadCandidate,
 } from '../models/shelfUpload';
 
+const uploadSuccessDismissDelayMs = 1600;
+
 interface UseShelfUploadViewModelOptions {
   isOpen: boolean;
   shelfId: string | null;
@@ -24,6 +26,7 @@ export function useShelfUploadViewModel({
 }: UseShelfUploadViewModelOptions) {
   const collectionInputRef = useRef<HTMLInputElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const successDismissTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const uploadRunIdRef = useRef(0);
   const [dragTarget, setDragTarget] = useState<'files' | 'collection' | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -37,6 +40,7 @@ export function useShelfUploadViewModel({
     }
 
     uploadRunIdRef.current += 1;
+    clearSuccessDismissTimer(successDismissTimeoutRef);
     setDragTarget(null);
     setError(null);
     setIsUploading(false);
@@ -44,6 +48,8 @@ export function useShelfUploadViewModel({
     setUploadBatch([]);
     resetInputValues(fileInputRef, collectionInputRef);
   }, [isOpen]);
+
+  useEffect(() => () => clearSuccessDismissTimer(successDismissTimeoutRef), []);
 
   const summary = getUploadBatchSummary(uploadBatch, isUploading);
 
@@ -55,13 +61,16 @@ export function useShelfUploadViewModel({
     const runId = uploadRunIdRef.current + 1;
     uploadRunIdRef.current = runId;
 
+    clearSuccessDismissTimer(successDismissTimeoutRef);
     setError(null);
     setIsUploading(true);
     setUploadTarget(target);
     setUploadBatch(createUploadBatch(candidates));
 
+    let uploadResult: Awaited<ReturnType<typeof runConcurrentUploads>> | null = null;
+
     try {
-      await runConcurrentUploads({
+      uploadResult = await runConcurrentUploads({
         candidates,
         concurrency: defaultShelfUploadConcurrency,
         isRunActive: () => uploadRunIdRef.current === runId,
@@ -89,9 +98,30 @@ export function useShelfUploadViewModel({
       }
 
       setIsUploading(false);
-      setUploadTarget(null);
+      if (uploadResult?.failedCount === 0) {
+        successDismissTimeoutRef.current = setTimeout(() => {
+          if (uploadRunIdRef.current !== runId) {
+            return;
+          }
+
+          setUploadBatch([]);
+          setUploadTarget(null);
+          successDismissTimeoutRef.current = null;
+        }, uploadSuccessDismissDelayMs);
+      }
       resetInputValues(fileInputRef, collectionInputRef);
     }
+  }
+
+  function dismissUploadResult() {
+    if (isUploading) {
+      return;
+    }
+
+    clearSuccessDismissTimer(successDismissTimeoutRef);
+    setUploadBatch([]);
+    setUploadTarget(null);
+    setError(null);
   }
 
   function handleFileInputChange(event: ChangeEvent<HTMLInputElement>) {
@@ -156,6 +186,7 @@ export function useShelfUploadViewModel({
   return {
     collectionInputRef,
     dragTarget,
+    dismissUploadResult,
     error,
     fileInputRef,
     handleCollectionDrop,
@@ -191,6 +222,7 @@ async function runConcurrentUploads({
   shelfId: string;
 }) {
   let nextIndex = 0;
+  let failedCount = 0;
 
   async function worker() {
     while (true) {
@@ -219,6 +251,7 @@ async function runConcurrentUploads({
           return;
         }
 
+        failedCount += 1;
         onFailure(
           candidateIndex,
           uploadError instanceof Error ? uploadError.message : messages.settings.shelfUpload.failed,
@@ -230,6 +263,8 @@ async function runConcurrentUploads({
   const workerCount = Math.max(1, Math.min(concurrency, candidates.length));
 
   await Promise.all(Array.from({length: workerCount}, () => worker()));
+
+  return {failedCount};
 }
 
 function updateUploadBatchItem(
@@ -258,6 +293,15 @@ function resetInputValues(
   if (collectionInputRef.current) {
     collectionInputRef.current.value = '';
   }
+}
+
+function clearSuccessDismissTimer(timeoutRef: RefObject<ReturnType<typeof setTimeout> | null>) {
+  if (!timeoutRef.current) {
+    return;
+  }
+
+  clearTimeout(timeoutRef.current);
+  timeoutRef.current = null;
 }
 
 function toFiles(fileList: FileList | null) {

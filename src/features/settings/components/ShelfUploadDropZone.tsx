@@ -1,3 +1,4 @@
+import {motion} from 'motion/react';
 import type {DragEventHandler, ReactNode} from 'react';
 
 interface ShelfUploadDropZoneProps {
@@ -9,6 +10,7 @@ interface ShelfUploadDropZoneProps {
   onDragLeave: DragEventHandler<HTMLButtonElement>;
   onDragOver: DragEventHandler<HTMLButtonElement>;
   onDrop: DragEventHandler<HTMLButtonElement>;
+  layoutId?: string;
   panelClassName: string;
 }
 
@@ -21,21 +23,25 @@ export function ShelfUploadDropZone({
   onDragLeave,
   onDragOver,
   onDrop,
+  layoutId,
   panelClassName,
 }: ShelfUploadDropZoneProps) {
   return (
-    <button
+    <motion.button
       className={`${panelClassName} group ${isActive ? '!bg-surface-muted' : ''}`}
       data-active={isActive ? 'true' : undefined}
       disabled={isDisabled}
+      layout
+      layoutId={layoutId}
       onClick={onClick}
       onDragEnter={onDragEnter}
       onDragLeave={onDragLeave}
       onDragOver={onDragOver}
       onDrop={onDrop}
+      transition={{duration: 0.35, ease: [0.22, 1, 0.36, 1]}}
       type="button"
     >
       {children}
-    </button>
+    </motion.button>
   );
 }
