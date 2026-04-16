@@ -4,6 +4,7 @@ export const en = {
     loading: 'Loading library...',
     notFound: 'The page you requested does not exist.',
     read: 'Read',
+    retry: 'Retry',
   },
   header: {
     brand: 'Koyomi',
@@ -20,6 +21,8 @@ export const en = {
     bookshelfCollections: 'Bookshelf Collections',
     viewAll: 'View All',
     booksLabel: 'Books',
+    emptyShelvesTitle: "You don't have any shelves yet.",
+    createFirstShelf: 'Go to Shelf Management',
     currentlyReading: 'Currently Reading',
     continueReading: 'Continue Reading',
     lastRead: 'Last read',
@@ -27,6 +30,8 @@ export const en = {
   },
   shelf: {
     booksInCollection: 'Books in this collection',
+    emptyTitle: 'No books in this shelf yet',
+    emptyDescription: 'This shelf is connected to the database and ready for future scans or uploads.',
   },
   book: {
     likes: 'Likes',
@@ -81,10 +86,7 @@ export const en = {
     uploadPath: 'Linked path',
     contentType: 'Content type',
     themeOptions: ['Light', 'Dark', 'System'],
-    shelfCards: [
-      {name: 'Cyberpunk Essentials', type: 'Books', path: '/library/cyberpunk'},
-      {name: 'Hard Sci-Fi', type: 'Books', path: '/library/hard-sci-fi'},
-      {name: 'Space Opera', type: 'Books', path: '/library/space-opera'},
-    ],
+    emptyShelvesTitle: "You don't have any shelves yet.",
+    emptyShelvesAction: 'Add Shelf',
   },
 } as const;

@@ -1,9 +1,31 @@
-export interface ShelfCollection {
+export const shelfBookTypes = ['Novel', 'Manga', 'Comic'] as const;
+
+export type ShelfBookType = (typeof shelfBookTypes)[number];
+
+export interface Shelf {
   id: string;
-  title: string;
+  name: string;
+  bookType: ShelfBookType;
+  storagePath: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ShelfCard {
+  id: string;
+  name: string;
+  bookType: ShelfBookType;
   cover: string;
   count: number;
 }
+
+export interface CreateShelfRequest {
+  name: string;
+  bookType: ShelfBookType;
+  storagePath: string;
+}
+
+export interface ShelfDto extends Shelf {}
 
 export interface BookBase {
   id: string;
@@ -48,9 +70,11 @@ export interface BookVolume {
   progress: number;
 }
 
+export type ShelfBooksByShelfId = Record<string, LibraryBook[]>;
+
 export interface LibraryCatalog {
-  shelves: ShelfCollection[];
-  shelfBooks: LibraryBook[];
+  shelves: Shelf[];
+  shelfBooksByShelfId: ShelfBooksByShelfId;
   recentlyAdded: RecentBook[];
   currentlyReading: ReadingBook;
   mockToc: TocChapter[];

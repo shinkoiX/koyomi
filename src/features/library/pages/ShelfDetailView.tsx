@@ -4,10 +4,10 @@ import {motion} from 'motion/react';
 import {messages} from '@/i18n';
 import {themeClasses} from '@/theme/tokens';
 
-import type {LibraryBook, ShelfCollection} from '../models/types';
+import type {LibraryBook, Shelf} from '../models/types';
 
 interface ShelfDetailViewProps {
-  shelf: ShelfCollection;
+  shelf: Shelf;
   books: LibraryBook[];
   onBack: () => void;
   onOpenBook: (book: LibraryBook) => void;
@@ -37,12 +37,19 @@ export function ShelfDetailView({
         </button>
 
         <div>
-          <h2 className="text-2xl font-bold text-fg-primary">{shelf.title}</h2>
+          <h2 className="text-2xl font-bold text-fg-primary">{shelf.name}</h2>
           <p className={`text-sm font-medium ${themeClasses.textSecondary}`}>
-            {shelf.count} {messages.shelf.booksInCollection}
+            {books.length} {messages.shelf.booksInCollection}
           </p>
         </div>
       </div>
+
+      {books.length === 0 ? (
+        <div className={`rounded-3xl p-10 text-center ${themeClasses.panel}`}>
+          <h3 className="text-xl font-semibold text-fg-primary">{messages.shelf.emptyTitle}</h3>
+          <p className={`mt-3 text-sm ${themeClasses.textSecondary}`}>{messages.shelf.emptyDescription}</p>
+        </div>
+      ) : null}
 
       <div className="grid grid-cols-2 gap-6 md:grid-cols-3 lg:grid-cols-5">
         {books.map((book, index) => (

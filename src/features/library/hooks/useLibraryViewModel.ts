@@ -1,9 +1,9 @@
 import {useRef, useState, type UIEvent} from 'react';
 
-import type {LibraryView, SelectableBook, ShelfCollection} from '../models/types';
+import type {LibraryView, SelectableBook, Shelf} from '../models/types';
 
 export function useLibraryViewModel() {
-  const [activeShelf, setActiveShelf] = useState<ShelfCollection | null>(null);
+  const [activeShelf, setActiveShelf] = useState<Shelf | null>(null);
   const [activeBook, setActiveBook] = useState<SelectableBook | null>(null);
   const [isReading, setIsReading] = useState(false);
   const [showReaderUI, setShowReaderUI] = useState(true);
@@ -24,7 +24,7 @@ export function useLibraryViewModel() {
     setShowReaderUI(true);
   };
 
-  const openShelf = (shelf: ShelfCollection) => {
+  const openShelf = (shelf: Shelf) => {
     setActiveShelf(shelf);
     setActiveBook(null);
     setIsReading(false);

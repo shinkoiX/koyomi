@@ -4,24 +4,41 @@ import {Route, Routes, useNavigate, useParams} from 'react-router-dom';
 
 import {appRoutes} from '@/app/router/paths';
 import {messages} from '@/i18n';
+import {getShelfBookCount, getShelfBooks, findBookById, findShelfById} from '@/features/library/models/catalogSelectors';
+import {toShelfCard} from '@/features/library/models/shelfPresentation';
 import {BookDetailView} from '@/features/library/pages/BookDetailView';
 import {HomeView} from '@/features/library/pages/HomeView';
 import {ShelfDetailView} from '@/features/library/pages/ShelfDetailView';
 import {SettingsView} from '@/features/settings/pages/SettingsView';
-import {findBookById, findShelfById} from '@/features/library/models/catalogSelectors';
-import type {LibraryCatalog} from '@/features/library/models/types';
+import type {CreateShelfRequest, LibraryCatalog} from '@/features/library/models/types';
 import {ReaderOverlay} from '@/features/reader/components/ReaderOverlay';
 import {themeClasses} from '@/theme/tokens';
 
 interface AppRoutesProps {
   catalog: LibraryCatalog;
+  isCreatingShelf: boolean;
+  onCreateShelf: (input: CreateShelfRequest) => Promise<void>;
 }
 
-export function AppRoutes({catalog}: AppRoutesProps) {
+interface CatalogRouteProps {
+  catalog: LibraryCatalog;
+}
+
+export function AppRoutes({catalog, isCreatingShelf, onCreateShelf}: AppRoutesProps) {
   return (
     <Routes>
       <Route element={<HomeRoute catalog={catalog} />} path={appRoutes.home} />
-      <Route element={<SettingsView />} path={appRoutes.settings} />
+      <Route
+        element={
+          <SettingsView
+            isCreatingShelf={isCreatingShelf}
+            onCreateShelf={onCreateShelf}
+            shelfBooksByShelfId={catalog.shelfBooksByShelfId}
+            shelves={catalog.shelves}
+          />
+        }
+        path={appRoutes.settings}
+      />
       <Route element={<ShelfRoute catalog={catalog} />} path="/shelf/:shelfId" />
       <Route element={<BookRoute catalog={catalog} />} path="/book/:bookId" />
       <Route element={<ReaderRoute catalog={catalog} />} path="/read/:bookId" />
@@ -30,22 +47,24 @@ export function AppRoutes({catalog}: AppRoutesProps) {
   );
 }
 
-function HomeRoute({catalog}: AppRoutesProps) {
+function HomeRoute({catalog}: CatalogRouteProps) {
   const navigate = useNavigate();
+  const shelves = catalog.shelves.map((shelf) => toShelfCard(shelf, getShelfBookCount(catalog, shelf.id)));
 
   return (
     <HomeView
       currentlyReading={catalog.currentlyReading}
       onContinueReading={(book) => navigate(appRoutes.reader(book.id))}
       onOpenBook={(book) => navigate(appRoutes.book(book.id))}
-      onOpenShelf={(shelf) => navigate(appRoutes.shelf(shelf.id))}
+      onOpenCreateShelf={() => navigate(`${appRoutes.settings}?tab=shelves&create=1`)}
+      onOpenShelf={(shelfId) => navigate(appRoutes.shelf(shelfId))}
       recentlyAdded={catalog.recentlyAdded}
-      shelves={catalog.shelves}
+      shelves={shelves}
     />
   );
 }
 
-function ShelfRoute({catalog}: AppRoutesProps) {
+function ShelfRoute({catalog}: CatalogRouteProps) {
   const navigate = useNavigate();
   const {shelfId = ''} = useParams();
   const shelf = findShelfById(catalog, shelfId);
@@ -56,7 +75,7 @@ function ShelfRoute({catalog}: AppRoutesProps) {
 
   return (
     <ShelfDetailView
-      books={catalog.shelfBooks}
+      books={getShelfBooks(catalog, shelfId)}
       onBack={() => navigate(appRoutes.home)}
       onOpenBook={(book) => navigate(appRoutes.book(book.id))}
       shelf={shelf}
@@ -64,7 +83,7 @@ function ShelfRoute({catalog}: AppRoutesProps) {
   );
 }
 
-function BookRoute({catalog}: AppRoutesProps) {
+function BookRoute({catalog}: CatalogRouteProps) {
   const navigate = useNavigate();
   const {bookId = ''} = useParams();
   const book = findBookById(catalog, bookId);
@@ -83,7 +102,7 @@ function BookRoute({catalog}: AppRoutesProps) {
   );
 }
 
-function ReaderRoute({catalog}: AppRoutesProps) {
+function ReaderRoute({catalog}: CatalogRouteProps) {
   const navigate = useNavigate();
   const {bookId = ''} = useParams();
   const book = findBookById(catalog, bookId);
