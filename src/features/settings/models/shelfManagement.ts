@@ -23,3 +23,24 @@ export const defaultCreateShelfFormValues: CreateShelfFormValues = {
   watchedPath: '',
   uploadsPath: './library/uploads',
 };
+
+export function buildShelfUploadsPath(name: string) {
+  const trimmedName = name.trim();
+
+  if (!trimmedName) {
+    return './library/uploads';
+  }
+
+  const pathSegment = trimmedName
+    .normalize('NFKC')
+    .replace(/[\\/:*?"<>|]+/g, ' ')
+    .replace(/\s+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-|-$/g, '');
+
+  if (!pathSegment) {
+    return './library/uploads';
+  }
+
+  return `./library/uploads/${pathSegment}`;
+}
