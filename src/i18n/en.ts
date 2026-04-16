@@ -2,6 +2,7 @@ export const en = {
   common: {
     back: 'Back',
     loading: 'Loading library...',
+    notFound: 'The page you requested does not exist.',
     read: 'Read',
   },
   header: {
