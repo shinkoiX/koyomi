@@ -6,7 +6,7 @@ import type {
   CreateShelfFormValues,
   ShelfListItem,
 } from '@/features/settings/models/shelfManagement';
-import {defaultCreateShelfFormValues} from '@/features/settings/models/shelfManagement';
+import {buildShelfUploadsPath, defaultCreateShelfFormValues} from '@/features/settings/models/shelfManagement';
 
 interface UseShelfManagementViewModelOptions {
   shelves: Shelf[];
@@ -34,6 +34,7 @@ export function useShelfManagementViewModel({
   const [editShelfError, setEditShelfError] = useState<string | null>(null);
   const [editShelfFormValues, setEditShelfFormValues] = useState<CreateShelfFormValues>(defaultCreateShelfFormValues);
   const [isCreateShelfOpen, setIsCreateShelfOpen] = useState(false);
+  const [isCreateShelfUploadsPathCustomized, setIsCreateShelfUploadsPathCustomized] = useState(false);
   const [createShelfError, setCreateShelfError] = useState<string | null>(null);
   const [createShelfFormValues, setCreateShelfFormValues] = useState<CreateShelfFormValues>(
     defaultCreateShelfFormValues,
@@ -46,11 +47,13 @@ export function useShelfManagementViewModel({
   const openCreateShelfModal = useCallback(() => {
     setCreateShelfError(null);
     setCreateShelfFormValues(defaultCreateShelfFormValues);
+    setIsCreateShelfUploadsPathCustomized(false);
     setIsCreateShelfOpen(true);
   }, []);
 
   const closeCreateShelfModal = useCallback(() => {
     setCreateShelfError(null);
+    setIsCreateShelfUploadsPathCustomized(false);
     setIsCreateShelfOpen(false);
   }, []);
 
@@ -93,6 +96,7 @@ export function useShelfManagementViewModel({
       });
       closeCreateShelfModal();
       setCreateShelfFormValues(defaultCreateShelfFormValues);
+      setIsCreateShelfUploadsPathCustomized(false);
     } catch (error) {
       setCreateShelfError(getErrorMessage(error));
     }
@@ -181,9 +185,17 @@ export function useShelfManagementViewModel({
     openUploadModal: setActiveUploadShelfId,
     setCreateShelfBookType: (bookType: CreateShelfFormValues['bookType']) =>
       updateCreateShelfFormValue('bookType', bookType),
-    setCreateShelfName: (name: string) => updateCreateShelfFormValue('name', name),
-    setCreateShelfUploadsPath: (uploadsPath: string) =>
-      updateCreateShelfFormValue('uploadsPath', uploadsPath),
+    setCreateShelfName: (name: string) => {
+      setCreateShelfFormValues((current) => ({
+        ...current,
+        name,
+        uploadsPath: isCreateShelfUploadsPathCustomized ? current.uploadsPath : buildShelfUploadsPath(name),
+      }));
+    },
+    setCreateShelfUploadsPath: (uploadsPath: string) => {
+      setIsCreateShelfUploadsPathCustomized(normalizePath(uploadsPath) !== normalizePath(buildShelfUploadsPath(createShelfFormValues.name)));
+      updateCreateShelfFormValue('uploadsPath', uploadsPath);
+    },
     setCreateShelfWatchedPath: (watchedPath: string) =>
       updateCreateShelfFormValue('watchedPath', watchedPath),
     setEditShelfBookType: (bookType: CreateShelfFormValues['bookType']) =>
@@ -215,4 +227,8 @@ function getErrorMessage(error: unknown) {
   }
 
   return 'Failed to create shelf.';
+}
+
+function normalizePath(value: string) {
+  return value.trim().replace(/\/+/g, '/');
 }
