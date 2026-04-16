@@ -1,5 +1,7 @@
 import {Search} from 'lucide-react';
+import {Link} from 'react-router-dom';
 
+import {appRoutes} from '@/app/router/paths';
 import {messages} from '@/i18n';
 import {themeClasses} from '@/theme/tokens';
 
@@ -21,15 +23,15 @@ export function AppHeader({onHomeClick}: AppHeaderProps) {
           </button>
 
           <nav className={`hidden items-center gap-6 text-sm font-semibold lg:flex ${themeClasses.textSecondary}`}>
-            <a className="text-fg-primary" href="#">
+            <Link className="text-fg-primary" to={appRoutes.home}>
               {messages.header.nav.home}
-            </a>
-            <a className="transition-colors hover:text-fg-primary" href="#">
+            </Link>
+            <Link className="transition-colors hover:text-fg-primary" to={appRoutes.home}>
               {messages.header.nav.library}
-            </a>
-            <a className="transition-colors hover:text-fg-primary" href="#">
+            </Link>
+            <Link className="transition-colors hover:text-fg-primary" to={appRoutes.home}>
               {messages.header.nav.discover}
-            </a>
+            </Link>
           </nav>
         </div>
 
