@@ -1,20 +1,22 @@
-import {ChevronRight} from 'lucide-react';
+import {ChevronRight, Library} from 'lucide-react';
 import {motion} from 'motion/react';
 
+import {EmptyActionCard} from '@/components/shared/EmptyActionCard';
 import {messages} from '@/i18n';
 import {themeClasses} from '@/theme/tokens';
 
 import type {
   ReadingBook,
   RecentBook,
-  ShelfCollection,
+  ShelfCard,
 } from '../models/types';
 
 interface HomeViewProps {
-  shelves: ShelfCollection[];
+  shelves: ShelfCard[];
   currentlyReading: ReadingBook;
   recentlyAdded: RecentBook[];
-  onOpenShelf: (shelf: ShelfCollection) => void;
+  onOpenShelf: (shelfId: string) => void;
+  onOpenCreateShelf: () => void;
   onOpenBook: (book: RecentBook | ReadingBook) => void;
   onContinueReading: (book: ReadingBook) => void;
 }
@@ -24,6 +26,7 @@ export function HomeView({
   currentlyReading,
   recentlyAdded,
   onOpenShelf,
+  onOpenCreateShelf,
   onOpenBook,
   onContinueReading,
 }: HomeViewProps) {
@@ -43,37 +46,46 @@ export function HomeView({
           </a>
         </div>
 
-        <div className="flex snap-x snap-mandatory gap-6 overflow-x-auto pb-4 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
-          {shelves.map((shelf) => (
-            <motion.button
-              key={shelf.id}
-              className="group flex w-32 shrink-0 snap-start flex-col gap-3 text-left md:w-40 lg:w-48"
-              onClick={() => onOpenShelf(shelf)}
-              transition={{duration: 0.2}}
-              type="button"
-              whileHover={{y: -4}}
-            >
-              <div className={`relative aspect-[2/3] overflow-hidden rounded-lg ${themeClasses.panel}`}>
-                <img
-                  alt={shelf.title}
-                  className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                  referrerPolicy="no-referrer"
-                  src={shelf.cover}
-                />
-                <div className="absolute inset-0 bg-black/10 transition-colors duration-300 group-hover:bg-black/0" />
-              </div>
+        {shelves.length > 0 ? (
+          <div className="flex snap-x snap-mandatory gap-6 overflow-x-auto pb-4 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
+            {shelves.map((shelf) => (
+              <motion.button
+                key={shelf.id}
+                className="group flex w-32 shrink-0 snap-start flex-col gap-3 text-left md:w-40 lg:w-48"
+                onClick={() => onOpenShelf(shelf.id)}
+                transition={{duration: 0.2}}
+                type="button"
+                whileHover={{y: -4}}
+              >
+                <div className={`relative aspect-[2/3] overflow-hidden rounded-lg ${themeClasses.panel}`}>
+                  <img
+                    alt={shelf.name}
+                    className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                    referrerPolicy="no-referrer"
+                    src={shelf.cover}
+                  />
+                  <div className="absolute inset-0 bg-black/10 transition-colors duration-300 group-hover:bg-black/0" />
+                </div>
 
-              <div className="flex flex-col px-1">
-                <h3 className="line-clamp-2 text-center text-sm font-semibold leading-snug text-fg-primary transition-colors group-hover:text-accent">
-                  {shelf.title}
-                </h3>
-                <p className={`mt-1 text-center text-[11px] font-medium ${themeClasses.textTertiary}`}>
-                  {shelf.count} {messages.home.booksLabel}
-                </p>
-              </div>
-            </motion.button>
-          ))}
-        </div>
+                <div className="flex flex-col px-1">
+                  <h3 className="line-clamp-2 text-center text-sm font-semibold leading-snug text-fg-primary transition-colors group-hover:text-accent">
+                    {shelf.name}
+                  </h3>
+                  <p className={`mt-1 text-center text-[11px] font-medium ${themeClasses.textTertiary}`}>
+                    {shelf.count} {messages.home.booksLabel}
+                  </p>
+                </div>
+              </motion.button>
+            ))}
+          </div>
+        ) : (
+          <EmptyActionCard
+            actionLabel={messages.home.createFirstShelf}
+            icon={Library}
+            onAction={onOpenCreateShelf}
+            title={messages.home.emptyShelvesTitle}
+          />
+        )}
       </section>
 
       <section>

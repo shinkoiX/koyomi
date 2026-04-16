@@ -1,9 +1,7 @@
 import type {
   BookVolume,
-  LibraryBook,
   ReadingBook,
   RecentBook,
-  ShelfCollection,
   TocChapter,
 } from '../models/types';
 
@@ -38,81 +36,6 @@ export const currentlyReading: ReadingBook = {
   description:
     'A post-human heist novel set in a future solar system full of memory theft, identity games, and impossible cities.',
 };
-
-export const shelves: ShelfCollection[] = [
-  {id: 's1', title: 'Cyberpunk Essentials', cover: 'https://picsum.photos/seed/cyber/400/600', count: 12},
-  {id: 's2', title: 'Hard Sci-Fi', cover: 'https://picsum.photos/seed/hardsci/400/600', count: 8},
-  {id: 's3', title: 'Space Opera', cover: 'https://picsum.photos/seed/space/400/600', count: 24},
-  {id: 's4', title: 'Dystopian Futures', cover: 'https://picsum.photos/seed/dystopia/400/600', count: 15},
-  {id: 's5', title: 'First Contact', cover: 'https://picsum.photos/seed/contact/400/600', count: 9},
-  {id: 's6', title: 'Time Travel', cover: 'https://picsum.photos/seed/time/400/600', count: 18},
-];
-
-export const shelfBooks: LibraryBook[] = [
-  {
-    id: 'b1',
-    title: 'Neuromancer',
-    author: 'William Gibson',
-    likes: '8.5k',
-    views: '102k',
-    cover: 'https://picsum.photos/seed/neuromancer/400/600',
-    avatar: 'https://picsum.photos/seed/william/100/100',
-    badge: 'PRO',
-    description: 'The original cyberspace fever dream.',
-  },
-  {
-    id: 'b2',
-    title: 'Snow Crash',
-    author: 'Neal Stephenson',
-    likes: '4.3k',
-    views: '55k',
-    cover: 'https://picsum.photos/seed/snowcrash/400/600',
-    avatar: 'https://picsum.photos/seed/neal/100/100',
-    description: 'A fast, loud collision of satire, swords, and the Metaverse.',
-  },
-  {
-    id: 'b3',
-    title: 'Altered Carbon',
-    author: 'Richard K. Morgan',
-    likes: '4.9k',
-    views: '58k',
-    cover: 'https://picsum.photos/seed/carbon/400/600',
-    avatar: 'https://picsum.photos/seed/richard/100/100',
-    description: 'Bodies are replaceable; power is not.',
-  },
-  {
-    id: 'b4',
-    title: 'Do Androids Dream?',
-    author: 'Philip K. Dick',
-    likes: '5.8k',
-    views: '66k',
-    cover: 'https://picsum.photos/seed/androids/400/600',
-    avatar: 'https://picsum.photos/seed/philip/100/100',
-    badge: 'TEAM',
-    description: 'A noir hunt through empathy, illusion, and synthetic life.',
-  },
-  {
-    id: 'b5',
-    title: 'The Matrix Drafts',
-    author: 'Wachowskis',
-    likes: '12k',
-    views: '210k',
-    cover: 'https://picsum.photos/seed/matrix/400/600',
-    avatar: 'https://picsum.photos/seed/wach/100/100',
-    badge: 'PRO',
-    description: 'Concepts, scripts, and visual seeds behind a cyberpunk landmark.',
-  },
-  {
-    id: 'b6',
-    title: 'Ghost in the Shell',
-    author: 'Shirow Masamune',
-    likes: '9.1k',
-    views: '88k',
-    cover: 'https://picsum.photos/seed/ghost/400/600',
-    avatar: 'https://picsum.photos/seed/shirow/100/100',
-    description: 'Identity dissolves at the boundary between body and network.',
-  },
-];
 
 export const recentlyAdded: RecentBook[] = [
   {
