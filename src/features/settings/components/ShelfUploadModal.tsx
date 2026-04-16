@@ -3,7 +3,7 @@ import {useEffect, useRef, useState, type DragEvent} from 'react';
 import {AnimatePresence, motion} from 'motion/react';
 import {FileUp, FolderUp, LoaderCircle, X} from 'lucide-react';
 
-import type {Shelf, UploadedShelfFile} from '@/features/library/models/types';
+import type {Shelf} from '@/features/library/models/types';
 import {messages} from '@/i18n';
 import {libraryGateway} from '@/services/library/libraryGateway';
 import {themeClasses} from '@/theme/tokens';
@@ -16,19 +16,27 @@ interface ShelfUploadModalProps {
   shelf: Shelf | null;
 }
 
+interface UploadBatchItem {
+  error: string | null;
+  fileName: string;
+  size: number;
+  status: 'pending' | 'uploading' | 'success' | 'failed';
+  storedPath: string | null;
+}
+
 export function ShelfUploadModal({isOpen, onClose, shelf}: ShelfUploadModalProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [dragState, setDragState] = useState<'idle' | 'active'>('idle');
   const [error, setError] = useState<string | null>(null);
   const [isUploading, setIsUploading] = useState(false);
-  const [uploadedFile, setUploadedFile] = useState<UploadedShelfFile | null>(null);
+  const [uploadBatch, setUploadBatch] = useState<UploadBatchItem[]>([]);
 
   useEffect(() => {
     if (!isOpen) {
       setDragState('idle');
       setError(null);
       setIsUploading(false);
-      setUploadedFile(null);
+      setUploadBatch([]);
     }
   }, [isOpen]);
 
@@ -36,20 +44,75 @@ export function ShelfUploadModal({isOpen, onClose, shelf}: ShelfUploadModalProps
     return null;
   }
 
-  async function uploadFile(file: File) {
-    if (!file) {
+  const completedCount = uploadBatch.filter((item) => item.status === 'success' || item.status === 'failed').length;
+  const failedCount = uploadBatch.filter((item) => item.status === 'failed').length;
+  const remainingCount = uploadBatch.length - completedCount;
+  const successCount = uploadBatch.filter((item) => item.status === 'success').length;
+  const summaryTone = isUploading || failedCount > 0 ? 'muted' : 'success';
+
+  async function uploadFiles(files: File[]) {
+    if (files.length === 0) {
       return;
     }
 
     setError(null);
-    setUploadedFile(null);
     setIsUploading(true);
+    setUploadBatch(
+      files.map((file) => ({
+        error: null,
+        fileName: file.name,
+        size: file.size,
+        status: 'pending',
+        storedPath: null,
+      })),
+    );
 
     try {
-      const result = await libraryGateway.uploadShelfFile(shelf.id, file);
-      setUploadedFile(result);
-    } catch (uploadError) {
-      setError(uploadError instanceof Error ? uploadError.message : messages.settings.shelfUpload.failed);
+      for (const [index, file] of files.entries()) {
+        setUploadBatch((current) =>
+          current.map((item, itemIndex) =>
+            itemIndex === index
+              ? {
+                  ...item,
+                  status: 'uploading',
+                }
+              : item,
+          ),
+        );
+
+        try {
+          const result = await libraryGateway.uploadShelfFile(shelf.id, file);
+
+          setUploadBatch((current) =>
+            current.map((item, itemIndex) =>
+              itemIndex === index
+                ? {
+                    ...item,
+                    fileName: result.fileName,
+                    size: result.size,
+                    status: 'success',
+                    storedPath: result.storedPath,
+                  }
+                : item,
+            ),
+          );
+        } catch (uploadError) {
+          const uploadErrorMessage =
+            uploadError instanceof Error ? uploadError.message : messages.settings.shelfUpload.failed;
+
+          setUploadBatch((current) =>
+            current.map((item, itemIndex) =>
+              itemIndex === index
+                ? {
+                    ...item,
+                    error: uploadErrorMessage,
+                    status: 'failed',
+                  }
+                : item,
+            ),
+          );
+        }
+      }
     } finally {
       setIsUploading(false);
 
@@ -63,14 +126,13 @@ export function ShelfUploadModal({isOpen, onClose, shelf}: ShelfUploadModalProps
     event.preventDefault();
     setDragState('idle');
 
-    const files = event.dataTransfer.files;
+    const files = toFiles(event.dataTransfer.files);
 
-    if (files.length !== 1) {
-      setError(messages.settings.shelfUpload.singleFileError);
+    if (files.length === 0) {
       return;
     }
 
-    void uploadFile(files[0]);
+    void uploadFiles(files);
   }
 
   return (
@@ -111,13 +173,14 @@ export function ShelfUploadModal({isOpen, onClose, shelf}: ShelfUploadModalProps
               ref={fileInputRef}
               className="hidden"
               onChange={(event) => {
-                const file = event.target.files?.[0];
+                const files = toFiles(event.target.files);
 
-                if (file) {
-                  void uploadFile(file);
+                if (files.length > 0) {
+                  void uploadFiles(files);
                 }
               }}
               type="file"
+              multiple
             />
 
             <button
@@ -187,14 +250,52 @@ export function ShelfUploadModal({isOpen, onClose, shelf}: ShelfUploadModalProps
             </div>
           ) : null}
 
-          {uploadedFile ? (
+          {uploadBatch.length > 0 ? (
             <div className="border-t border-border-subtle px-6 py-4">
-              <InlineNotice tone="success">
-                <div className="font-semibold">{messages.settings.shelfUpload.completeTitle}</div>
-                <div className="mt-2">{messages.settings.shelfUpload.fileLabel}: {uploadedFile.fileName}</div>
-                <div className="mt-1">{messages.settings.shelfUpload.savedToLabel}: {uploadedFile.storedPath}</div>
-                <div className="mt-1">{messages.settings.shelfUpload.sizeLabel}: {formatFileSize(uploadedFile.size)}</div>
+              <InlineNotice tone={summaryTone}>
+                <div className="font-semibold">
+                  {isUploading
+                    ? messages.settings.shelfUpload.progressTitle
+                    : failedCount > 0
+                      ? messages.settings.shelfUpload.summaryTitle
+                      : messages.settings.shelfUpload.completeTitle}
+                </div>
+                <div className="mt-2 text-sm">
+                  {successCount} {messages.settings.shelfUpload.successCountLabel} · {failedCount}{' '}
+                  {messages.settings.shelfUpload.failedCountLabel} · {remainingCount}{' '}
+                  {messages.settings.shelfUpload.remainingCountLabel}
+                </div>
               </InlineNotice>
+
+              <div className="mt-4 max-h-64 space-y-3 overflow-y-auto">
+                {uploadBatch.map((item, index) => (
+                  <div
+                    key={`${item.fileName}-${item.size}-${index}`}
+                    className="rounded-2xl border border-border-subtle bg-surface-muted px-4 py-3"
+                  >
+                    <div className="flex items-start justify-between gap-4">
+                      <div className="min-w-0">
+                        <div className="truncate text-sm font-semibold text-fg-primary">{item.fileName}</div>
+                        <div className="mt-1 text-xs text-fg-secondary">
+                          {messages.settings.shelfUpload.sizeLabel}: {formatFileSize(item.size)}
+                        </div>
+                        {item.storedPath ? (
+                          <div className="mt-1 truncate text-xs text-fg-secondary">
+                            {messages.settings.shelfUpload.savedToLabel}: {item.storedPath}
+                          </div>
+                        ) : null}
+                        {item.error ? <div className="mt-1 text-xs text-red-700">{item.error}</div> : null}
+                      </div>
+
+                      <div className="shrink-0 text-xs font-medium text-fg-secondary">
+                        {item.status === 'uploading' ? messages.settings.shelfUpload.uploadingStatus : null}
+                        {item.status === 'success' ? messages.settings.shelfUpload.successStatus : null}
+                        {item.status === 'failed' ? messages.settings.shelfUpload.failedStatus : null}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
             </div>
           ) : null}
         </motion.div>
@@ -217,4 +318,8 @@ function formatFileSize(size: number) {
   }
 
   return `${(size / (1024 * 1024 * 1024)).toFixed(1)} GB`;
+}
+
+function toFiles(fileList: FileList | null) {
+  return fileList ? (Array.from(fileList) as File[]) : [];
 }
