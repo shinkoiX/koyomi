@@ -1,7 +1,6 @@
 import {FolderOpen} from 'lucide-react';
 
 import {CoverImage} from '@/components/shared/CoverImage';
-import {messages} from '@/i18n';
 import {themeClasses} from '@/theme/tokens';
 
 import type {ShelfCollectionSummary} from '../models/types';
@@ -38,17 +37,8 @@ export function ShelfCollectionCard({
         </div>
         <div className="absolute inset-x-0 bottom-0 p-4 text-left text-white">
           <div className="line-clamp-2 text-sm font-semibold leading-snug">{collection.name}</div>
-          <div className="mt-2 text-[11px] font-medium text-white/80">
-            {formatCollectionSourceLabel(collection.sourceType)}
-          </div>
         </div>
       </button>
     </div>
   );
-}
-
-function formatCollectionSourceLabel(sourceType: ShelfCollectionSummary['sourceType']) {
-  return sourceType === 'upload'
-    ? messages.shelf.collectionSourceUploads
-    : messages.shelf.collectionSourceWatched;
 }

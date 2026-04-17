@@ -4,12 +4,14 @@ import path from 'node:path';
 import {XMLParser} from 'fast-xml-parser';
 import JSZip from 'jszip';
 
+import {writeCoverAssets} from './coverAssetProcessor.js';
 import {coverAssetsDirectoryPath, coverAssetsPublicPath} from './dataPaths.js';
 
 export interface EpubBookMetadata {
   title: string;
   author: string;
   cover: string;
+  coverThumbnail: string;
   description: string;
   publisher: string;
   language: string;
@@ -47,7 +49,7 @@ export async function scanEpubMetadata(input: ScanEpubMetadataInput): Promise<Ep
 
   const metadata = getRecord(packageDocument.metadata) ?? {};
 
-  const cover = await extractCover({
+  const coverAssets = await extractCover({
     contentFingerprint: input.contentFingerprint,
     coverDirectoryPath: input.coverDirectoryPath ?? coverAssetsDirectoryPath,
     coverPublicBasePath: input.coverPublicBasePath ?? coverAssetsPublicPath,
@@ -59,7 +61,8 @@ export async function scanEpubMetadata(input: ScanEpubMetadataInput): Promise<Ep
 
   return {
     author: readJoinedMetadata(metadata['dc:creator']),
-    cover,
+    cover: coverAssets.cover,
+    coverThumbnail: coverAssets.coverThumbnail,
     description: readFirstMetadataText(metadata['dc:description']),
     isbn: readIsbn(metadata['dc:identifier']),
     language: readFirstMetadataText(metadata['dc:language']),
@@ -93,35 +96,37 @@ async function extractCover(input: {
   contentFingerprint: string;
   coverDirectoryPath: string;
   coverPublicBasePath: string;
-}) {
+}): Promise<{cover: string; coverThumbnail: string}> {
   const manifestItems = asArray(getRecord(input.packageDocument.manifest)?.item)
     .map(getRecord)
     .filter((item): item is XmlRecord => item !== null);
   const coverItem = findEpub3CoverItem(manifestItems) ?? findEpub2CoverItem(input.metadata, manifestItems);
 
   if (!coverItem || typeof coverItem.href !== 'string') {
-    return '';
+    return {cover: '', coverThumbnail: ''};
   }
 
   const coverZipPath = resolveZipHref(input.opfDirectoryPath, coverItem.href);
   const coverFile = input.zip.file(coverZipPath);
 
   if (!coverFile) {
-    return '';
+    return {cover: '', coverThumbnail: ''};
   }
 
-  const coverBuffer = await coverFile.async('nodebuffer');
-  const extension = getCoverExtension(coverItem, coverZipPath);
-  const fileName = `${input.contentFingerprint}.${extension}`;
-  const outputPath = path.join(input.coverDirectoryPath, fileName);
+  try {
+    const coverBuffer = await coverFile.async('nodebuffer');
+    const extension = getCoverExtension(coverItem, coverZipPath);
 
-  await fs.promises.mkdir(input.coverDirectoryPath, {recursive: true});
-
-  if (!fs.existsSync(outputPath)) {
-    await fs.promises.writeFile(outputPath, coverBuffer);
+    return await writeCoverAssets({
+      buffer: coverBuffer,
+      contentFingerprint: input.contentFingerprint,
+      coverDirectoryPath: input.coverDirectoryPath,
+      coverPublicBasePath: input.coverPublicBasePath,
+      extension,
+    });
+  } catch {
+    return {cover: '', coverThumbnail: ''};
   }
-
-  return `${input.coverPublicBasePath}/${encodeURIComponent(fileName)}`;
 }
 
 function findEpub3CoverItem(manifestItems: XmlRecord[]) {

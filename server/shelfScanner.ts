@@ -89,6 +89,7 @@ export async function scanShelf(shelf: ShelfRecord): Promise<ShelfScanResult> {
             author: metadata.author,
             contentFingerprint,
             cover: metadata.cover,
+            coverThumbnail: metadata.coverThumbnail,
             description: metadata.description,
             publisher: metadata.publisher,
             language: metadata.language,
@@ -245,6 +246,7 @@ function buildFallbackBookMetadata(fileStem: string, contentFingerprint: string)
   return {
     author: '',
     cover: '',
+    coverThumbnail: '',
     description: '',
     publisher: '',
     language: '',

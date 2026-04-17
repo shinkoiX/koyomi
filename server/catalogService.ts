@@ -45,6 +45,7 @@ export function getLibraryCatalog(): LibraryCatalogPayload {
       title: book.title,
       author: book.author,
       cover: book.cover,
+      coverThumbnail: book.coverThumbnail,
       description: book.description,
       publisher: book.publisher,
       language: book.language,
@@ -107,8 +108,8 @@ function buildShelfCollectionView(shelf: ShelfRecord, books: CatalogBookRecord[]
         existingCollection.bookCount += 1;
       }
 
-      if (!existingCollection.cover && book.cover) {
-        existingCollection.cover = book.cover;
+      if (!existingCollection.cover) {
+        existingCollection.cover = book.coverThumbnail || book.cover;
       }
 
       continue;
@@ -119,7 +120,7 @@ function buildShelfCollectionView(shelf: ShelfRecord, books: CatalogBookRecord[]
       bookCount: 1,
       bookIds: new Set([book.id]),
       books: [toCatalogLibraryBookRecord(book)],
-      cover: book.cover,
+      cover: book.coverThumbnail || book.cover,
     });
   }
 

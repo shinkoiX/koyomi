@@ -13,7 +13,8 @@ import {
   getShelfCollections,
   getShelfStandaloneBooks,
 } from '@/features/library/models/catalogSelectors';
-import {selectShelfCover, toShelfCard} from '@/features/library/models/shelfPresentation';
+import {selectShelfCover} from '@/features/library/models/coverPresentation';
+import {toShelfCard} from '@/features/library/models/shelfPresentation';
 import {BookDetailView} from '@/features/library/pages/BookDetailView';
 import {HomeView} from '@/features/library/pages/HomeView';
 import {ShelfCollectionDetailView} from '@/features/library/pages/ShelfCollectionDetailView';

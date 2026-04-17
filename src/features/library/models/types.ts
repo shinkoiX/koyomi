@@ -63,6 +63,7 @@ export interface BookBase {
   title: string;
   author: string;
   cover: string;
+  coverThumbnail?: string;
   description?: string;
   publisher?: string;
   language?: string;
