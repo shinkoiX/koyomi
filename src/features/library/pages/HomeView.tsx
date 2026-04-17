@@ -23,6 +23,7 @@ interface HomeViewProps {
   onOpenCreateShelf: () => void;
   onOpenBook: (book: RecentBook | ReadingBook) => void;
   onContinueReading: (book: ReadingBook) => void;
+  onViewAllShelves: () => void;
 }
 
 export function HomeView({
@@ -33,6 +34,7 @@ export function HomeView({
   onOpenCreateShelf,
   onOpenBook,
   onContinueReading,
+  onViewAllShelves,
 }: HomeViewProps) {
   const shelfScrollerRef = useRef<HTMLDivElement>(null);
   const shelfControlsHideTimeoutRef = useRef<number | null>(null);
@@ -199,9 +201,13 @@ export function HomeView({
       <section>
         <div className="mb-6 flex items-end justify-between gap-4">
           <h2 className="text-sm font-bold text-fg-primary">{messages.home.bookshelfCollections}</h2>
-          <a className={`flex items-center gap-1 text-sm font-semibold ${themeClasses.accentLink}`} href="#">
+          <button
+            className={`flex items-center gap-1 text-sm font-semibold ${themeClasses.accentLink}`}
+            onClick={onViewAllShelves}
+            type="button"
+          >
             {messages.home.viewAll} <ChevronRight className="h-4 w-4" />
-          </a>
+          </button>
         </div>
 
         {shelves.length > 0 ? (

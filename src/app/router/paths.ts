@@ -1,5 +1,7 @@
 export const appRoutes = {
   home: '/',
+  bookshelfCollections: '/bookshelf-collections',
+  library: '/library',
   book: (bookId: string) => `/book/${bookId}`,
   shelf: (shelfId: string) => `/shelf/${shelfId}`,
   shelfCollection: (shelfId: string, collectionId: string) =>

@@ -95,6 +95,10 @@ export interface ShelfCollectionDetail extends ShelfCollectionSummary {
 
 export type ShelfCollectionsByShelfId = Record<string, ShelfCollectionSummary[]>;
 
+export interface LibraryCollectionItem extends ShelfCollectionSummary {
+  shelfId: string;
+}
+
 export interface ReadingBook extends BookBase {
   progress: number;
   chapter: string;

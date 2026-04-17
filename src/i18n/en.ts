@@ -34,6 +34,9 @@ export const en = {
     lastRead: 'Last read',
     recentlyAdded: 'Recently Added',
   },
+  library: {
+    emptyTitle: 'No books in your library yet.',
+  },
   shelf: {
     backToShelf: 'Back to Shelf',
     booksInCollection: 'Books in this collection',
