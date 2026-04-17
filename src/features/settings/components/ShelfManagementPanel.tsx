@@ -2,26 +2,35 @@ import {useLayoutEffect, useRef, useState} from 'react';
 
 import {Plus, RefreshCw} from 'lucide-react';
 
-import type {ShelfListItem} from '@/features/settings/models/shelfManagement';
-
 import {messages} from '@/i18n';
+import type {ScanFeedback, ShelfListItem} from '@/features/settings/models/shelfManagement';
 
 import {AddFirstShelfHint} from './AddFirstShelfHint';
-import {IconActionButton, SectionTitle} from './SettingsPrimitives';
+import {IconActionButton, InlineNotice, SectionTitle} from './SettingsPrimitives';
 import {ShelfGrid} from './ShelfGrid';
 
 interface ShelfManagementPanelProps {
+  canScanShelves: boolean;
+  hasUnsupportedShelves: boolean;
+  isScanningShelves: boolean;
+  onScanShelves: () => void;
   shelves: ShelfListItem[];
   onCreateShelf: () => void;
   onOpenSettings: (shelfId: string) => void;
   onOpenUpload: (shelfId: string) => void;
+  scanFeedback: ScanFeedback | null;
 }
 
 export function ShelfManagementPanel({
+  canScanShelves,
+  hasUnsupportedShelves,
+  isScanningShelves,
+  onScanShelves,
   shelves,
   onCreateShelf,
   onOpenSettings,
   onOpenUpload,
+  scanFeedback,
 }: ShelfManagementPanelProps) {
   const panelRef = useRef<HTMLDivElement>(null);
   const hintAreaRef = useRef<HTMLDivElement>(null);
@@ -75,9 +84,20 @@ export function ShelfManagementPanel({
           <div ref={createButtonAnchorRef}>
             <IconActionButton icon={Plus} label="Add shelf" onClick={onCreateShelf} />
           </div>
-          <IconActionButton icon={RefreshCw} label="Scan files" />
+          <IconActionButton
+            disabled={!canScanShelves || isScanningShelves}
+            icon={RefreshCw}
+            iconClassName={isScanningShelves ? 'animate-spin' : undefined}
+            label={messages.settings.shelfScan.allAction}
+            onClick={onScanShelves}
+          />
         </div>
       </div>
+
+      {scanFeedback ? <InlineNotice tone={scanFeedback.tone}>{scanFeedback.message}</InlineNotice> : null}
+      {hasUnsupportedShelves ? (
+        <InlineNotice tone="muted">{messages.settings.shelfScan.allUnsupportedHint}</InlineNotice>
+      ) : null}
 
       {isEmpty ? (
         <div ref={hintAreaRef}>

@@ -33,7 +33,12 @@ export const en = {
     recentlyAdded: 'Recently Added',
   },
   shelf: {
+    backToShelf: 'Back to Shelf',
     booksInCollection: 'Books in this collection',
+    collectionEmptyDescription: 'This collection exists but does not currently have any visible books.',
+    collectionEmptyTitle: 'No books in this collection yet',
+    collectionSourceUploads: 'Uploads',
+    collectionSourceWatched: 'Watched',
     emptyTitle: 'No books in this shelf yet',
     emptyDescription: 'This shelf is connected to the database and ready for future scans or uploads.',
   },
@@ -142,6 +147,15 @@ export const en = {
       uploadingStatus: 'Uploading',
       unsupportedCollectionDrop:
         'Directory drag & drop is not supported in this browser. Click to choose a folder instead.',
+    },
+    shelfScan: {
+      allAction: 'Scan files',
+      allUnsupportedHint: 'Scanning is available only for Novel shelves and only imports .epub files in this version.',
+      currentAction: 'Scan This Shelf',
+      currentUnsupported: 'Scanning is disabled for this shelf. v1 only supports Novel shelves with .epub files.',
+      noSupportedShelves: 'No Novel shelves are available to scan yet.',
+      scanningAction: 'Scanning...',
+      uploadDescription: 'Uploading only stores files. Run a scan to add EPUB books from this shelf into the library.',
     },
   },
 } as const;

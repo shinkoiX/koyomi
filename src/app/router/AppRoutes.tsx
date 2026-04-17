@@ -1,26 +1,45 @@
-import {useRef, useState, type UIEvent} from 'react';
+import {useEffect, useRef, useState, type UIEvent} from 'react';
 
 import {Route, Routes, useNavigate, useParams} from 'react-router-dom';
 
 import {appRoutes} from '@/app/router/paths';
+import {ApiError} from '@/services/http/apiClient';
+import {libraryGateway} from '@/services/library/libraryGateway';
 import {messages} from '@/i18n';
-import {getShelfBookCount, getShelfBooks, findBookById, findShelfById} from '@/features/library/models/catalogSelectors';
+import {
+  findBookById,
+  findShelfById,
+  getShelfBookCount,
+  getShelfCollections,
+  getShelfStandaloneBooks,
+} from '@/features/library/models/catalogSelectors';
 import {toShelfCard} from '@/features/library/models/shelfPresentation';
 import {BookDetailView} from '@/features/library/pages/BookDetailView';
 import {HomeView} from '@/features/library/pages/HomeView';
+import {ShelfCollectionDetailView} from '@/features/library/pages/ShelfCollectionDetailView';
 import {ShelfDetailView} from '@/features/library/pages/ShelfDetailView';
 import {SettingsView} from '@/features/settings/pages/SettingsView';
-import type {CreateShelfRequest, LibraryCatalog, UpdateShelfRequest} from '@/features/library/models/types';
+import type {
+  CreateShelfRequest,
+  LibraryCatalog,
+  ScanShelfResult,
+  ShelfCollectionDetail,
+  UpdateShelfRequest,
+} from '@/features/library/models/types';
 import {ReaderOverlay} from '@/features/reader/components/ReaderOverlay';
 import {themeClasses} from '@/theme/tokens';
 
 interface AppRoutesProps {
+  activeScanShelfId: string | null;
   catalog: LibraryCatalog;
   isCreatingShelf: boolean;
   isDeletingShelf: boolean;
+  isScanningShelves: boolean;
   isUpdatingShelf: boolean;
   onCreateShelf: (input: CreateShelfRequest) => Promise<void>;
   onDeleteShelf: (shelfId: string) => Promise<void>;
+  onScanShelf: (shelfId: string) => Promise<ScanShelfResult>;
+  onScanShelves: (shelfIds: string[]) => Promise<ScanShelfResult[]>;
   onUpdateShelf: (shelfId: string, input: UpdateShelfRequest) => Promise<void>;
 }
 
@@ -29,12 +48,16 @@ interface CatalogRouteProps {
 }
 
 export function AppRoutes({
+  activeScanShelfId,
   catalog,
   isCreatingShelf,
   isDeletingShelf,
+  isScanningShelves,
   isUpdatingShelf,
   onCreateShelf,
   onDeleteShelf,
+  onScanShelf,
+  onScanShelves,
   onUpdateShelf,
 }: AppRoutesProps) {
   return (
@@ -43,11 +66,15 @@ export function AppRoutes({
       <Route
         element={
           <SettingsView
+            activeScanShelfId={activeScanShelfId}
             isCreatingShelf={isCreatingShelf}
             isDeletingShelf={isDeletingShelf}
+            isScanningShelves={isScanningShelves}
             isUpdatingShelf={isUpdatingShelf}
             onCreateShelf={onCreateShelf}
             onDeleteShelf={onDeleteShelf}
+            onScanShelf={onScanShelf}
+            onScanShelves={onScanShelves}
             onUpdateShelf={onUpdateShelf}
             shelfBooksByShelfId={catalog.shelfBooksByShelfId}
             shelves={catalog.shelves}
@@ -56,6 +83,7 @@ export function AppRoutes({
         path={appRoutes.settings}
       />
       <Route element={<ShelfRoute catalog={catalog} />} path="/shelf/:shelfId" />
+      <Route element={<ShelfCollectionRoute catalog={catalog} />} path="/shelf/:shelfId/collection/:collectionId" />
       <Route element={<BookRoute catalog={catalog} />} path="/book/:bookId" />
       <Route element={<ReaderRoute catalog={catalog} />} path="/read/:bookId" />
       <Route element={<NotFoundRoute />} path="*" />
@@ -91,8 +119,111 @@ function ShelfRoute({catalog}: CatalogRouteProps) {
 
   return (
     <ShelfDetailView
-      books={getShelfBooks(catalog, shelfId)}
+      collections={getShelfCollections(catalog, shelfId)}
       onBack={() => navigate(appRoutes.home)}
+      onOpenBook={(book) => navigate(appRoutes.book(book.id))}
+      onOpenCollection={(collection) => navigate(appRoutes.shelfCollection(shelfId, collection.id))}
+      shelf={shelf}
+      standaloneBooks={getShelfStandaloneBooks(catalog, shelfId)}
+      totalBookCount={getShelfBookCount(catalog, shelfId)}
+    />
+  );
+}
+
+function ShelfCollectionRoute({catalog}: CatalogRouteProps) {
+  const navigate = useNavigate();
+  const {collectionId = '', shelfId = ''} = useParams();
+  const shelf = findShelfById(catalog, shelfId);
+  const [collection, setCollection] = useState<ShelfCollectionDetail | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isNotFound, setIsNotFound] = useState(false);
+  const [retryKey, setRetryKey] = useState(0);
+
+  useEffect(() => {
+    if (!shelf) {
+      return;
+    }
+
+    let isCancelled = false;
+
+    async function loadCollectionDetail() {
+      setCollection(null);
+      setError(null);
+      setIsLoading(true);
+      setIsNotFound(false);
+
+      try {
+        const detail = await libraryGateway.getShelfCollectionDetail(shelfId, collectionId);
+
+        if (!isCancelled) {
+          setCollection(detail);
+        }
+      } catch (loadError) {
+        if (isCancelled) {
+          return;
+        }
+
+        if (loadError instanceof ApiError && loadError.status === 404) {
+          setIsNotFound(true);
+          return;
+        }
+
+        setError(getErrorMessage(loadError));
+      } finally {
+        if (!isCancelled) {
+          setIsLoading(false);
+        }
+      }
+    }
+
+    void loadCollectionDetail();
+
+    return () => {
+      isCancelled = true;
+    };
+  }, [collectionId, retryKey, shelf, shelfId]);
+
+  if (!shelf || isNotFound) {
+    return <NotFoundRoute />;
+  }
+
+  if (isLoading) {
+    return (
+      <div className={`rounded-2xl p-10 text-center ${themeClasses.panel}`}>
+        <p className={themeClasses.textSecondary}>{messages.common.loading}</p>
+      </div>
+    );
+  }
+
+  if (error || !collection) {
+    return (
+      <div className={`space-y-4 rounded-2xl p-10 text-center ${themeClasses.panel}`}>
+        <p className={themeClasses.textSecondary}>{error ?? messages.common.notFound}</p>
+        <div className="flex justify-center gap-3">
+          <button
+            className={`rounded-full px-6 py-3 text-sm font-semibold ${themeClasses.secondaryButton}`}
+            onClick={() => navigate(appRoutes.shelf(shelf.id))}
+            type="button"
+          >
+            {messages.shelf.backToShelf}
+          </button>
+          <button
+            className={`rounded-full px-6 py-3 text-sm font-semibold ${themeClasses.primaryButton}`}
+            onClick={() => setRetryKey((current) => current + 1)}
+            type="button"
+          >
+            {messages.common.retry}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <ShelfCollectionDetailView
+      collection={collection}
+      onBack={() => navigate(appRoutes.shelf(shelf.id))}
       onOpenBook={(book) => navigate(appRoutes.book(book.id))}
       shelf={shelf}
     />
@@ -187,4 +318,12 @@ function NotFoundRoute() {
       <p className={`mt-3 ${themeClasses.textSecondary}`}>{messages.common.notFound}</p>
     </div>
   );
+}
+
+function getErrorMessage(error: unknown) {
+  if (error instanceof Error && error.message) {
+    return error.message;
+  }
+
+  return 'Request failed.';
 }

@@ -1,32 +1,53 @@
 import {useCallback, useState} from 'react';
 
-import type {CreateShelfRequest, Shelf, ShelfBooksByShelfId, UpdateShelfRequest} from '@/features/library/models/types';
+import type {
+  CreateShelfRequest,
+  ScanShelfResult,
+  Shelf,
+  ShelfBooksByShelfId,
+  UpdateShelfRequest,
+} from '@/features/library/models/types';
 import {toShelfCard} from '@/features/library/models/shelfPresentation';
+import {messages} from '@/i18n';
 import type {
   CreateShelfFormValues,
+  ScanFeedback,
   ShelfListItem,
 } from '@/features/settings/models/shelfManagement';
-import {buildShelfUploadsPath, defaultCreateShelfFormValues} from '@/features/settings/models/shelfManagement';
+import {
+  buildShelfUploadsPath,
+  defaultCreateShelfFormValues,
+  isShelfScanSupported,
+  summarizeScanResults,
+} from '@/features/settings/models/shelfManagement';
 
 interface UseShelfManagementViewModelOptions {
+  activeScanShelfId: string | null;
   shelves: Shelf[];
   shelfBooksByShelfId: ShelfBooksByShelfId;
   isCreatingShelf: boolean;
   isDeletingShelf: boolean;
+  isScanningShelves: boolean;
   isUpdatingShelf: boolean;
   onCreateShelf: (input: CreateShelfRequest) => Promise<void>;
   onDeleteShelf: (shelfId: string) => Promise<void>;
+  onScanShelf: (shelfId: string) => Promise<ScanShelfResult>;
+  onScanShelves: (shelfIds: string[]) => Promise<ScanShelfResult[]>;
   onUpdateShelf: (shelfId: string, input: UpdateShelfRequest) => Promise<void>;
 }
 
 export function useShelfManagementViewModel({
+  activeScanShelfId,
   shelves,
   shelfBooksByShelfId,
   isCreatingShelf,
   isDeletingShelf,
+  isScanningShelves,
   isUpdatingShelf,
   onCreateShelf,
   onDeleteShelf,
+  onScanShelf,
+  onScanShelves,
   onUpdateShelf,
 }: UseShelfManagementViewModelOptions) {
   const [activeUploadShelfId, setActiveUploadShelfId] = useState<string | null>(null);
@@ -36,6 +57,8 @@ export function useShelfManagementViewModel({
   const [isCreateShelfOpen, setIsCreateShelfOpen] = useState(false);
   const [isCreateShelfUploadsPathCustomized, setIsCreateShelfUploadsPathCustomized] = useState(false);
   const [createShelfError, setCreateShelfError] = useState<string | null>(null);
+  const [scanFeedback, setScanFeedback] = useState<ScanFeedback | null>(null);
+  const [uploadScanFeedback, setUploadScanFeedback] = useState<ScanFeedback | null>(null);
   const [createShelfFormValues, setCreateShelfFormValues] = useState<CreateShelfFormValues>(
     defaultCreateShelfFormValues,
   );
@@ -43,6 +66,11 @@ export function useShelfManagementViewModel({
   const shelfListItems = shelves.map((shelf) => toShelfListItem(shelf, shelfBooksByShelfId[shelf.id]?.length ?? 0));
   const activeUploadShelf = shelves.find((shelf) => shelf.id === activeUploadShelfId) ?? null;
   const activeShelfSettings = shelves.find((shelf) => shelf.id === activeShelfSettingsId) ?? null;
+  const supportedScanShelfIds = shelves
+    .filter((shelf) => isShelfScanSupported(shelf.bookType))
+    .map((shelf) => shelf.id);
+  const hasUnsupportedScanShelves = shelves.some((shelf) => !isShelfScanSupported(shelf.bookType));
+  const isActiveUploadShelfScanning = isScanningShelves && activeScanShelfId === activeUploadShelfId;
 
   const openCreateShelfModal = useCallback(() => {
     setCreateShelfError(null);
@@ -60,6 +88,11 @@ export function useShelfManagementViewModel({
   const closeShelfSettingsModal = useCallback(() => {
     setActiveShelfSettingsId(null);
     setEditShelfError(null);
+  }, []);
+
+  const closeUploadModal = useCallback(() => {
+    setActiveUploadShelfId(null);
+    setUploadScanFeedback(null);
   }, []);
 
   function updateCreateShelfFormValue<Key extends keyof CreateShelfFormValues>(
@@ -165,24 +198,79 @@ export function useShelfManagementViewModel({
     setActiveShelfSettingsId(shelfId);
   }
 
+  function openUploadModal(shelfId: string) {
+    setActiveUploadShelfId(shelfId);
+    setUploadScanFeedback(null);
+  }
+
+  async function scanSupportedShelves() {
+    if (isScanningShelves) {
+      return;
+    }
+
+    if (supportedScanShelfIds.length === 0) {
+      setScanFeedback({
+        message: messages.settings.shelfScan.noSupportedShelves,
+        tone: 'muted',
+      });
+      return;
+    }
+
+    try {
+      setScanFeedback(null);
+      const results = await onScanShelves(supportedScanShelfIds);
+      setScanFeedback(formatScanFeedback(results, supportedScanShelfIds.length));
+    } catch (error) {
+      setScanFeedback({
+        message: getErrorMessage(error),
+        tone: 'danger',
+      });
+    }
+  }
+
+  async function scanActiveUploadShelf() {
+    if (!activeUploadShelf || !isShelfScanSupported(activeUploadShelf.bookType) || isScanningShelves) {
+      return;
+    }
+
+    try {
+      setUploadScanFeedback(null);
+      const result = await onScanShelf(activeUploadShelf.id);
+      setUploadScanFeedback(formatScanFeedback([result], 1));
+    } catch (error) {
+      setUploadScanFeedback({
+        message: getErrorMessage(error),
+        tone: 'danger',
+      });
+    }
+  }
+
   return {
     activeShelfSettings,
     activeUploadShelf,
+    activeUploadShelfCanScan: activeUploadShelf ? isShelfScanSupported(activeUploadShelf.bookType) : false,
     closeCreateShelfModal,
     closeShelfSettingsModal,
-    closeUploadModal: () => setActiveUploadShelfId(null),
+    closeUploadModal,
     createShelfError,
     createShelfFormValues,
     deleteActiveShelf,
     editShelfError,
     editShelfFormValues,
+    hasSupportedScanShelves: supportedScanShelfIds.length > 0,
+    hasUnsupportedScanShelves,
     isCreateShelfOpen,
     isCreatingShelf,
     isDeletingShelf,
+    isScanningShelves,
     isUpdatingShelf,
+    isActiveUploadShelfScanning,
     openCreateShelfModal,
     openShelfSettingsModal,
-    openUploadModal: setActiveUploadShelfId,
+    openUploadModal,
+    scanActiveUploadShelf,
+    scanFeedback,
+    scanSupportedShelves,
     setCreateShelfBookType: (bookType: CreateShelfFormValues['bookType']) =>
       updateCreateShelfFormValue('bookType', bookType),
     setCreateShelfName: (name: string) => {
@@ -208,6 +296,7 @@ export function useShelfManagementViewModel({
     shelfListItems,
     submitCreateShelf,
     submitShelfSettings,
+    uploadScanFeedback,
   };
 }
 
@@ -226,9 +315,39 @@ function getErrorMessage(error: unknown) {
     return error.message;
   }
 
-  return 'Failed to create shelf.';
+  return 'Request failed.';
 }
 
 function normalizePath(value: string) {
   return value.trim().replace(/\/+/g, '/');
+}
+
+function formatScanFeedback(results: ScanShelfResult[], shelfCount: number): ScanFeedback {
+  const summary = summarizeScanResults(results);
+  const parts = [
+    `${shelfCount} shelf${shelfCount === 1 ? '' : 'es'} scanned`,
+    `${summary.scannedFileCount} EPUB file${summary.scannedFileCount === 1 ? '' : 's'} checked`,
+    `${summary.importedBookCount} new book${summary.importedBookCount === 1 ? '' : 's'}`,
+  ];
+
+  if (summary.updatedFileCount > 0) {
+    parts.push(`${summary.updatedFileCount} updated file${summary.updatedFileCount === 1 ? '' : 's'}`);
+  }
+
+  if (summary.duplicateFileCount > 0) {
+    parts.push(`${summary.duplicateFileCount} duplicate file${summary.duplicateFileCount === 1 ? '' : 's'}`);
+  }
+
+  if (summary.missingFileCount > 0) {
+    parts.push(`${summary.missingFileCount} missing file${summary.missingFileCount === 1 ? '' : 's'}`);
+  }
+
+  if (summary.errorCount > 0) {
+    parts.push(`${summary.errorCount} error${summary.errorCount === 1 ? '' : 's'}`);
+  }
+
+  return {
+    message: parts.join(' · '),
+    tone: summary.errorCount > 0 ? 'muted' : 'success',
+  };
 }

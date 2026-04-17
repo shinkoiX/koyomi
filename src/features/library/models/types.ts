@@ -48,6 +48,16 @@ export interface UploadedShelfFile {
   storedPath: string;
 }
 
+export interface ScanShelfResult {
+  scannedFileCount: number;
+  importedBookCount: number;
+  updatedFileCount: number;
+  duplicateFileCount: number;
+  missingFileCount: number;
+  skippedFileCount: number;
+  errors: string[];
+}
+
 export interface BookBase {
   id: string;
   title: string;
@@ -62,6 +72,22 @@ export interface LibraryBook extends BookBase {
   avatar?: string;
   badge?: string;
 }
+
+export type ShelfBooksByShelfId = Record<string, LibraryBook[]>;
+
+export interface ShelfCollectionSummary {
+  id: string;
+  name: string;
+  sourceType: 'upload' | 'watch';
+  bookCount: number;
+  cover: string;
+}
+
+export interface ShelfCollectionDetail extends ShelfCollectionSummary {
+  books: LibraryBook[];
+}
+
+export type ShelfCollectionsByShelfId = Record<string, ShelfCollectionSummary[]>;
 
 export interface ReadingBook extends BookBase {
   progress: number;
@@ -91,16 +117,24 @@ export interface BookVolume {
   progress: number;
 }
 
-export type ShelfBooksByShelfId = Record<string, LibraryBook[]>;
-
 export interface LibraryCatalog {
   shelves: Shelf[];
   shelfBooksByShelfId: ShelfBooksByShelfId;
+  shelfCollectionsByShelfId: ShelfCollectionsByShelfId;
+  shelfStandaloneBooksByShelfId: ShelfBooksByShelfId;
   recentlyAdded: RecentBook[];
   currentlyReading: ReadingBook;
   mockToc: TocChapter[];
   mockChapter: string[];
   bookVolumes: BookVolume[];
+}
+
+export interface LibraryCatalogPayload {
+  shelves: Shelf[];
+  shelfBooksByShelfId: ShelfBooksByShelfId;
+  shelfCollectionsByShelfId: ShelfCollectionsByShelfId;
+  shelfStandaloneBooksByShelfId: ShelfBooksByShelfId;
+  recentlyAdded: RecentBook[];
 }
 
 export type LibraryView = 'home' | 'shelf' | 'book';

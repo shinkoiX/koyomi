@@ -3,7 +3,13 @@ import {useEffect} from 'react';
 import {motion} from 'motion/react';
 import {useSearchParams} from 'react-router-dom';
 
-import type {CreateShelfRequest, Shelf, ShelfBooksByShelfId, UpdateShelfRequest} from '@/features/library/models/types';
+import type {
+  CreateShelfRequest,
+  ScanShelfResult,
+  Shelf,
+  ShelfBooksByShelfId,
+  UpdateShelfRequest,
+} from '@/features/library/models/types';
 import {messages} from '@/i18n';
 import {settingsTabs, isSettingsTabId} from '@/features/settings/models/settingsTabs';
 
@@ -17,22 +23,30 @@ import {UserSettingsPanel} from '../components/UserSettingsPanel';
 import {useShelfManagementViewModel} from '../hooks/useShelfManagementViewModel';
 
 interface SettingsViewProps {
+  activeScanShelfId: string | null;
   isCreatingShelf: boolean;
   isDeletingShelf: boolean;
+  isScanningShelves: boolean;
   isUpdatingShelf: boolean;
   onCreateShelf: (input: CreateShelfRequest) => Promise<void>;
   onDeleteShelf: (shelfId: string) => Promise<void>;
+  onScanShelf: (shelfId: string) => Promise<ScanShelfResult>;
+  onScanShelves: (shelfIds: string[]) => Promise<ScanShelfResult[]>;
   onUpdateShelf: (shelfId: string, input: UpdateShelfRequest) => Promise<void>;
   shelfBooksByShelfId: ShelfBooksByShelfId;
   shelves: Shelf[];
 }
 
 export function SettingsView({
+  activeScanShelfId,
   isCreatingShelf,
   isDeletingShelf,
+  isScanningShelves,
   isUpdatingShelf,
   onCreateShelf,
   onDeleteShelf,
+  onScanShelf,
+  onScanShelves,
   onUpdateShelf,
   shelfBooksByShelfId,
   shelves,
@@ -42,13 +56,17 @@ export function SettingsView({
   const shouldOpenCreateShelf = searchParams.get('create') === '1';
   const activeTab = isSettingsTabId(tab) ? tab : 'theme';
   const shelfManagement = useShelfManagementViewModel({
+    activeScanShelfId,
     shelves,
     shelfBooksByShelfId,
     isCreatingShelf,
     isDeletingShelf,
+    isScanningShelves,
     isUpdatingShelf,
     onCreateShelf,
     onDeleteShelf,
+    onScanShelf,
+    onScanShelves,
     onUpdateShelf,
   });
 
@@ -59,7 +77,7 @@ export function SettingsView({
 
     shelfManagement.openCreateShelfModal();
     setSearchParams({tab: 'shelves'});
-  }, [activeTab, setSearchParams, shelfManagement, shouldOpenCreateShelf]);
+  }, [activeTab, setSearchParams, shelfManagement.openCreateShelfModal, shouldOpenCreateShelf]);
 
   let content = <ThemeSettingsPanel />;
 
@@ -77,6 +95,11 @@ export function SettingsView({
         onCreateShelf={shelfManagement.openCreateShelfModal}
         onOpenSettings={shelfManagement.openShelfSettingsModal}
         onOpenUpload={shelfManagement.openUploadModal}
+        onScanShelves={shelfManagement.scanSupportedShelves}
+        canScanShelves={shelfManagement.hasSupportedScanShelves}
+        hasUnsupportedShelves={shelfManagement.hasUnsupportedScanShelves}
+        isScanningShelves={shelfManagement.isScanningShelves}
+        scanFeedback={shelfManagement.scanFeedback}
         shelves={shelfManagement.shelfListItems}
       />
     );
@@ -137,8 +160,12 @@ export function SettingsView({
 
       <ShelfUploadModal
         isOpen={shelfManagement.activeUploadShelf !== null}
+        isScanningShelf={shelfManagement.isActiveUploadShelfScanning}
         onClose={shelfManagement.closeUploadModal}
+        onScanShelf={shelfManagement.scanActiveUploadShelf}
+        scanFeedback={shelfManagement.uploadScanFeedback}
         shelf={shelfManagement.activeUploadShelf}
+        canScan={shelfManagement.activeUploadShelfCanScan}
       />
 
       <ShelfSettingsModal

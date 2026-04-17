@@ -2,6 +2,9 @@ import type {
   CreateShelfRequest,
   DirectoryBrowseResult,
   LibraryCatalog,
+  LibraryCatalogPayload,
+  ScanShelfResult,
+  ShelfCollectionDetail,
   Shelf,
   ShelfDto,
   UploadedShelfFile,
@@ -22,6 +25,8 @@ export interface LibraryGateway {
   createShelf(input: CreateShelfRequest): Promise<Shelf>;
   deleteShelf(shelfId: string): Promise<void>;
   getCatalog(): Promise<LibraryCatalog>;
+  getShelfCollectionDetail(shelfId: string, collectionId: string): Promise<ShelfCollectionDetail>;
+  scanShelf(shelfId: string): Promise<ScanShelfResult>;
   uploadShelfFile(
     shelfId: string,
     file: File,
@@ -42,16 +47,18 @@ class ApiLibraryGateway implements LibraryGateway {
   }
 
   async getCatalog(): Promise<LibraryCatalog> {
-    const shelves = await apiRequest<ShelfDto[]>('/api/shelves');
+    const catalog = await apiRequest<LibraryCatalogPayload>('/api/catalog');
 
     return {
       bookVolumes,
       currentlyReading,
       mockChapter,
       mockToc,
-      recentlyAdded,
-      shelfBooksByShelfId: Object.fromEntries(shelves.map((shelf) => [shelf.id, []])),
-      shelves: shelves.map(mapShelfDto),
+      recentlyAdded: catalog.recentlyAdded.length > 0 ? catalog.recentlyAdded : recentlyAdded,
+      shelfCollectionsByShelfId: catalog.shelfCollectionsByShelfId,
+      shelfBooksByShelfId: catalog.shelfBooksByShelfId,
+      shelfStandaloneBooksByShelfId: catalog.shelfStandaloneBooksByShelfId,
+      shelves: catalog.shelves.map(mapShelfDto),
     };
   }
 
@@ -80,6 +87,18 @@ class ApiLibraryGateway implements LibraryGateway {
       },
       method: 'POST',
     });
+  }
+
+  async scanShelf(shelfId: string): Promise<ScanShelfResult> {
+    return apiRequest<ScanShelfResult>(`/api/shelves/${shelfId}/scan`, {
+      method: 'POST',
+    });
+  }
+
+  async getShelfCollectionDetail(shelfId: string, collectionId: string): Promise<ShelfCollectionDetail> {
+    return apiRequest<ShelfCollectionDetail>(
+      `/api/shelves/${shelfId}/collections/${encodeURIComponent(collectionId)}`,
+    );
   }
 
   async updateShelf(shelfId: string, input: UpdateShelfRequest): Promise<Shelf> {

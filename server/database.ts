@@ -10,6 +10,7 @@ function initializeDatabase() {
   fs.mkdirSync(dataDirectoryPath, {recursive: true});
 
   const database = new Database(databasePath);
+  database.pragma('foreign_keys = ON');
 
   database.exec(`
     CREATE TABLE IF NOT EXISTS shelves (
@@ -20,7 +21,49 @@ function initializeDatabase() {
       uploads_path TEXT NOT NULL,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
-    )
+    );
+
+    CREATE TABLE IF NOT EXISTS books (
+      id TEXT PRIMARY KEY,
+      shelf_id TEXT NOT NULL,
+      content_fingerprint TEXT NOT NULL,
+      title TEXT NOT NULL,
+      author TEXT NOT NULL,
+      cover TEXT NOT NULL,
+      description TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      UNIQUE (shelf_id, content_fingerprint),
+      FOREIGN KEY (shelf_id) REFERENCES shelves(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS book_files (
+      id TEXT PRIMARY KEY,
+      book_id TEXT NOT NULL,
+      shelf_id TEXT NOT NULL,
+      stored_path TEXT NOT NULL,
+      source_type TEXT NOT NULL CHECK (source_type IN ('upload', 'watch')),
+      file_name TEXT NOT NULL,
+      file_size INTEGER NOT NULL,
+      file_mtime INTEGER NOT NULL,
+      content_fingerprint TEXT NOT NULL,
+      is_missing INTEGER NOT NULL DEFAULT 0,
+      last_scanned_at TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      UNIQUE (shelf_id, stored_path),
+      FOREIGN KEY (book_id) REFERENCES books(id) ON DELETE CASCADE,
+      FOREIGN KEY (shelf_id) REFERENCES shelves(id) ON DELETE CASCADE
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_books_shelf_id
+      ON books (shelf_id);
+
+    CREATE INDEX IF NOT EXISTS idx_book_files_book_id
+      ON book_files (book_id);
+
+    CREATE INDEX IF NOT EXISTS idx_book_files_shelf_missing
+      ON book_files (shelf_id, is_missing);
   `);
 
   return database;
