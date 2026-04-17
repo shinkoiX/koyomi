@@ -1,0 +1,90 @@
+import {ArrowLeft, Library} from 'lucide-react';
+import {motion} from 'motion/react';
+
+import {CoverImage} from '@/components/shared/CoverImage';
+import {EmptyActionCard} from '@/components/shared/EmptyActionCard';
+import {messages} from '@/i18n';
+import {themeClasses} from '@/theme/tokens';
+
+import type {ShelfCard} from '../models/types';
+
+interface BookshelfCollectionsViewProps {
+  shelves: ShelfCard[];
+  onBack: () => void;
+  onOpenCreateShelf: () => void;
+  onOpenShelf: (shelfId: string) => void;
+}
+
+export function BookshelfCollectionsView({
+  shelves,
+  onBack,
+  onOpenCreateShelf,
+  onOpenShelf,
+}: BookshelfCollectionsViewProps) {
+  return (
+    <motion.div
+      animate={{opacity: 1, y: 0}}
+      className="space-y-8"
+      exit={{opacity: 0, y: -12}}
+      initial={{opacity: 0, y: 12}}
+      transition={{duration: 0.3, ease: 'easeOut'}}
+    >
+      <div className="mb-10 flex items-center gap-4">
+        <button
+          aria-label={messages.common.back}
+          className={`-ml-2 rounded-full p-2 transition-colors hover:bg-surface-muted hover:text-fg-primary ${themeClasses.textTertiary}`}
+          onClick={onBack}
+          type="button"
+        >
+          <ArrowLeft className="h-5 w-5" />
+        </button>
+
+        <div>
+          <h1 className="text-3xl font-bold tracking-tight text-fg-primary">{messages.home.bookshelfCollections}</h1>
+        </div>
+      </div>
+
+      {shelves.length > 0 ? (
+        <div className="grid grid-cols-2 gap-6 md:grid-cols-3 lg:grid-cols-5">
+          {shelves.map((shelf, index) => (
+            <motion.button
+              key={shelf.id}
+              animate={{opacity: 1, y: 0}}
+              className="group flex cursor-pointer flex-col gap-3 text-left"
+              initial={{opacity: 0, y: 10}}
+              onClick={() => onOpenShelf(shelf.id)}
+              transition={{duration: 0.25, delay: index * 0.03}}
+              type="button"
+              whileHover={{y: -4}}
+            >
+              <div className={`relative aspect-[2/3] overflow-hidden rounded-lg ${themeClasses.panel}`}>
+                <CoverImage
+                  cover={shelf.cover}
+                  imageClassName="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                  title={shelf.name}
+                />
+                <div className="absolute inset-0 bg-black/10 transition-colors duration-300 group-hover:bg-black/0" />
+              </div>
+
+              <div className="flex flex-col px-1">
+                <h2 className="line-clamp-2 text-center text-sm font-semibold leading-snug text-fg-primary transition-colors group-hover:text-accent">
+                  {shelf.name}
+                </h2>
+                <p className={`mt-1 text-center text-[11px] font-medium ${themeClasses.textTertiary}`}>
+                  {shelf.count} {messages.home.booksLabel}
+                </p>
+              </div>
+            </motion.button>
+          ))}
+        </div>
+      ) : (
+        <EmptyActionCard
+          actionLabel={messages.home.createFirstShelf}
+          icon={Library}
+          onAction={onOpenCreateShelf}
+          title={messages.home.emptyShelvesTitle}
+        />
+      )}
+    </motion.div>
+  );
+}

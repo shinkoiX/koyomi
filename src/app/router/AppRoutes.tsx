@@ -8,6 +8,9 @@ import {libraryGateway} from '@/services/library/libraryGateway';
 import {messages} from '@/i18n';
 import {
   findBookById,
+  getAllBooks,
+  getAllCollections,
+  getAllStandaloneBooks,
   findShelfById,
   getShelfBookCount,
   getShelfCollections,
@@ -15,8 +18,10 @@ import {
 } from '@/features/library/models/catalogSelectors';
 import {selectShelfCover} from '@/features/library/models/coverPresentation';
 import {toShelfCard} from '@/features/library/models/shelfPresentation';
+import {BookshelfCollectionsView} from '@/features/library/pages/BookshelfCollectionsView';
 import {BookDetailView} from '@/features/library/pages/BookDetailView';
 import {HomeView} from '@/features/library/pages/HomeView';
+import {LibraryView} from '@/features/library/pages/LibraryView';
 import {ShelfCollectionDetailView} from '@/features/library/pages/ShelfCollectionDetailView';
 import {ShelfDetailView} from '@/features/library/pages/ShelfDetailView';
 import {SettingsView} from '@/features/settings/pages/SettingsView';
@@ -68,6 +73,8 @@ export function AppRoutes({
   return (
     <Routes>
       <Route element={<HomeRoute catalog={catalog} />} path={appRoutes.home} />
+      <Route element={<BookshelfCollectionsRoute catalog={catalog} />} path={appRoutes.bookshelfCollections} />
+      <Route element={<LibraryRoute catalog={catalog} />} path={appRoutes.library} />
       <Route
         element={
           <SettingsView
@@ -99,9 +106,7 @@ export function AppRoutes({
 function HomeRoute({catalog}: CatalogRouteProps) {
   const location = useLocation();
   const navigate = useNavigate();
-  const shelves = catalog.shelves.map((shelf) =>
-    toShelfCard(shelf, getShelfBookCount(catalog, shelf.id), selectShelfCover(catalog.shelfBooksByShelfId[shelf.id] ?? [])),
-  );
+  const shelves = catalog.shelves.map((shelf) => toCatalogShelfCard(catalog, shelf.id));
 
   return (
     <HomeView
@@ -110,8 +115,43 @@ function HomeRoute({catalog}: CatalogRouteProps) {
       onOpenBook={(book) => navigateToBook(navigate, book.id, location)}
       onOpenCreateShelf={() => navigate(`${appRoutes.settings}?tab=shelves&create=1`)}
       onOpenShelf={(shelfId) => navigate(appRoutes.shelf(shelfId))}
+      onViewAllShelves={() =>
+        navigateWithBackTarget(navigate, appRoutes.bookshelfCollections, `${location.pathname}${location.search}`)
+      }
       recentlyAdded={catalog.recentlyAdded}
       shelves={shelves}
+    />
+  );
+}
+
+function BookshelfCollectionsRoute({catalog}: CatalogRouteProps) {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const shelves = catalog.shelves.map((shelf) => toCatalogShelfCard(catalog, shelf.id));
+
+  return (
+    <BookshelfCollectionsView
+      onBack={() => navigate(getBackTarget(location.state, appRoutes.home))}
+      onOpenCreateShelf={() => navigate(`${appRoutes.settings}?tab=shelves&create=1`)}
+      onOpenShelf={(shelfId) => navigateWithBackTarget(navigate, appRoutes.shelf(shelfId), appRoutes.bookshelfCollections)}
+      shelves={shelves}
+    />
+  );
+}
+
+function LibraryRoute({catalog}: CatalogRouteProps) {
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  return (
+    <LibraryView
+      books={getAllStandaloneBooks(catalog)}
+      collections={getAllCollections(catalog)}
+      onOpenBook={(bookId) => navigateToBook(navigate, bookId, location)}
+      onOpenCollection={(shelfId, collectionId) =>
+        navigateWithBackTarget(navigate, appRoutes.shelfCollection(shelfId, collectionId), appRoutes.library)
+      }
+      onOpenCreateShelf={() => navigate(`${appRoutes.settings}?tab=shelves&create=1`)}
     />
   );
 }
@@ -129,9 +169,15 @@ function ShelfRoute({catalog}: CatalogRouteProps) {
   return (
     <ShelfDetailView
       collections={getShelfCollections(catalog, shelfId)}
-      onBack={() => navigate(appRoutes.home)}
+      onBack={() => navigate(getBackTarget(location.state, appRoutes.home))}
       onOpenBook={(book) => navigateToBook(navigate, book.id, location)}
-      onOpenCollection={(collection) => navigate(appRoutes.shelfCollection(shelfId, collection.id))}
+      onOpenCollection={(collection) =>
+        navigateWithBackTarget(
+          navigate,
+          appRoutes.shelfCollection(shelfId, collection.id),
+          `${location.pathname}${location.search}`,
+        )
+      }
       shelf={shelf}
       standaloneBooks={getShelfStandaloneBooks(catalog, shelfId)}
       totalBookCount={getShelfBookCount(catalog, shelfId)}
@@ -229,7 +275,7 @@ function ShelfCollectionRoute({catalog}: CatalogRouteProps) {
         <div className="flex justify-center gap-3">
           <button
             className={`rounded-full px-6 py-3 text-sm font-semibold ${themeClasses.secondaryButton}`}
-            onClick={() => navigate(appRoutes.shelf(shelf.id))}
+            onClick={() => navigate(getBackTarget(location.state, appRoutes.shelf(shelf.id)))}
             type="button"
           >
             {messages.shelf.backToShelf}
@@ -249,7 +295,7 @@ function ShelfCollectionRoute({catalog}: CatalogRouteProps) {
   return (
     <ShelfCollectionDetailView
       collection={collection}
-      onBack={() => navigate(appRoutes.shelf(shelf.id))}
+      onBack={() => navigate(getBackTarget(location.state, appRoutes.shelf(shelf.id)))}
       onOpenBook={(book) => navigateToBook(navigate, book.id, location)}
       shelf={shelf}
     />
@@ -269,7 +315,7 @@ function BookRoute({catalog}: CatalogRouteProps) {
   return (
     <BookDetailView
       book={book}
-      onBack={() => navigate(getBookBackTarget(location.state), {replace: true})}
+      onBack={() => navigate(getBackTarget(location.state, appRoutes.home), {replace: true})}
       onStartReading={() => navigate(appRoutes.reader(book.id))}
       volumes={catalog.bookVolumes}
     />
@@ -355,22 +401,44 @@ function getErrorMessage(error: unknown) {
   return 'Request failed.';
 }
 
+function toCatalogShelfCard(catalog: LibraryCatalog, shelfId: string) {
+  const shelf = findShelfById(catalog, shelfId);
+
+  if (!shelf) {
+    throw new Error(`Shelf not found for card mapping: ${shelfId}`);
+  }
+
+  return toShelfCard(
+    shelf,
+    getShelfBookCount(catalog, shelf.id),
+    selectShelfCover(catalog.shelfBooksByShelfId[shelf.id] ?? []),
+  );
+}
+
 function navigateToBook(
   navigate: ReturnType<typeof useNavigate>,
   bookId: string,
   location: ReturnType<typeof useLocation>,
 ) {
-  navigate(appRoutes.book(bookId), {
+  navigateWithBackTarget(navigate, appRoutes.book(bookId), `${location.pathname}${location.search}`);
+}
+
+function navigateWithBackTarget(
+  navigate: ReturnType<typeof useNavigate>,
+  to: string,
+  backTo: string,
+) {
+  navigate(to, {
     state: {
-      backTo: `${location.pathname}${location.search}`,
+      backTo,
     } satisfies BookRouteState,
   });
 }
 
-function getBookBackTarget(state: unknown) {
+function getBackTarget(state: unknown, fallback: string) {
   if (typeof state === 'object' && state !== null && 'backTo' in state && typeof state.backTo === 'string' && state.backTo) {
     return state.backTo;
   }
 
-  return appRoutes.home;
+  return fallback;
 }

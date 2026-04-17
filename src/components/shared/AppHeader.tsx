@@ -1,5 +1,5 @@
 import {Search, Settings, User} from 'lucide-react';
-import {Link} from 'react-router-dom';
+import {Link, NavLink} from 'react-router-dom';
 
 import {appRoutes} from '@/app/router/paths';
 import {messages} from '@/i18n';
@@ -10,6 +10,9 @@ interface AppHeaderProps {
 }
 
 export function AppHeader({onHomeClick}: AppHeaderProps) {
+  const getNavClassName = ({isActive}: {isActive: boolean}) =>
+    isActive ? 'text-fg-primary' : 'transition-colors hover:text-fg-primary';
+
   return (
     <header className="sticky top-0 z-50 border-b border-border-subtle bg-surface px-6 py-4">
       <div className="flex items-center justify-between">
@@ -23,12 +26,12 @@ export function AppHeader({onHomeClick}: AppHeaderProps) {
           </button>
 
           <nav className={`hidden items-center gap-6 text-sm font-semibold lg:flex ${themeClasses.textSecondary}`}>
-            <Link className="text-fg-primary" to={appRoutes.home}>
+            <NavLink className={getNavClassName} end to={appRoutes.home}>
               {messages.header.nav.home}
-            </Link>
-            <Link className="transition-colors hover:text-fg-primary" to={appRoutes.home}>
+            </NavLink>
+            <NavLink className={getNavClassName} end to={appRoutes.library}>
               {messages.header.nav.library}
-            </Link>
+            </NavLink>
             <Link className="transition-colors hover:text-fg-primary" to={appRoutes.home}>
               {messages.header.nav.discover}
             </Link>
