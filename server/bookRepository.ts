@@ -17,6 +17,7 @@ interface BookRow {
   title: string;
   author: string;
   cover: string;
+  cover_thumbnail: string;
   description: string;
   publisher: string;
   language: string;
@@ -49,6 +50,7 @@ interface CatalogBookRow {
   title: string;
   author: string;
   cover: string;
+  cover_thumbnail: string;
   description: string;
   publisher: string;
   language: string;
@@ -68,6 +70,7 @@ export function getBookByFingerprint(shelfId: string, contentFingerprint: string
         title,
         author,
         cover,
+        cover_thumbnail,
         description,
         publisher,
         language,
@@ -90,6 +93,7 @@ export function createBook(input: {
   title: string;
   author: string;
   cover: string;
+  coverThumbnail: string;
   description: string;
   publisher: string;
   language: string;
@@ -105,6 +109,7 @@ export function createBook(input: {
     title: input.title,
     author: input.author,
     cover: input.cover,
+    coverThumbnail: input.coverThumbnail,
     description: input.description,
     publisher: input.publisher,
     language: input.language,
@@ -124,6 +129,7 @@ export function createBook(input: {
         title,
         author,
         cover,
+        cover_thumbnail,
         description,
         publisher,
         language,
@@ -140,6 +146,7 @@ export function createBook(input: {
         @title,
         @author,
         @cover,
+        @cover_thumbnail,
         @description,
         @publisher,
         @language,
@@ -157,6 +164,7 @@ export function createBook(input: {
       title: book.title,
       author: book.author,
       cover: book.cover,
+      cover_thumbnail: book.coverThumbnail,
       description: book.description,
       publisher: book.publisher,
       language: book.language,
@@ -176,6 +184,7 @@ export function updateBookFromScan(
     title: string;
     author: string;
     cover: string;
+    coverThumbnail: string;
     description: string;
     publisher: string;
     language: string;
@@ -192,6 +201,7 @@ export function updateBookFromScan(
       SET title = @title,
           author = @author,
           cover = @cover,
+          cover_thumbnail = @cover_thumbnail,
           description = @description,
           publisher = @publisher,
           language = @language,
@@ -206,6 +216,7 @@ export function updateBookFromScan(
       title: input.title,
       author: input.author,
       cover: input.cover,
+      cover_thumbnail: input.coverThumbnail,
       description: input.description,
       publisher: input.publisher,
       language: input.language,
@@ -414,6 +425,7 @@ export function listCatalogBooks() {
         b.title,
         b.author,
         b.cover,
+        b.cover_thumbnail,
         b.description,
         b.publisher,
         b.language,
@@ -447,6 +459,7 @@ export function toCatalogLibraryBookRecord(book: CatalogBookRecord): CatalogLibr
     title: book.title,
     author: book.author,
     cover: book.cover,
+    coverThumbnail: book.coverThumbnail,
     description: book.description,
     publisher: book.publisher,
     language: book.language,
@@ -467,6 +480,7 @@ function mapBookRow(row: BookRow): BookRecord {
     title: row.title,
     author: row.author,
     cover: row.cover,
+    coverThumbnail: row.cover_thumbnail,
     description: row.description,
     publisher: row.publisher,
     language: row.language,
@@ -503,6 +517,7 @@ function mapCatalogBookRow(row: CatalogBookRow): CatalogBookRecord {
     title: row.title,
     author: row.author || 'Unknown author',
     cover: row.cover,
+    coverThumbnail: row.cover_thumbnail || undefined,
     description: row.description || undefined,
     publisher: row.publisher || undefined,
     language: row.language || undefined,

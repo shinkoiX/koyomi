@@ -1,4 +1,4 @@
-import type {LibraryBook, Shelf, ShelfCard} from './types';
+import type {Shelf, ShelfCard} from './types';
 
 export function toShelfCard(shelf: Shelf, count: number, cover = ''): ShelfCard {
   return {
@@ -8,8 +8,4 @@ export function toShelfCard(shelf: Shelf, count: number, cover = ''): ShelfCard 
     cover,
     count,
   };
-}
-
-export function selectShelfCover(books: LibraryBook[]) {
-  return books.find((book) => Boolean(book.cover?.trim()))?.cover ?? '';
 }

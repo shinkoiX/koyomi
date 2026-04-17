@@ -31,6 +31,7 @@ function initializeDatabase() {
       title TEXT NOT NULL,
       author TEXT NOT NULL,
       cover TEXT NOT NULL DEFAULT '',
+      cover_thumbnail TEXT NOT NULL DEFAULT '',
       description TEXT NOT NULL,
       publisher TEXT NOT NULL DEFAULT '',
       language TEXT NOT NULL DEFAULT '',
@@ -72,7 +73,36 @@ function initializeDatabase() {
       ON book_files (shelf_id, is_missing);
   `);
 
+  ensureBooksTableColumns(database);
+
   return database;
 }
 
 export const database = initializeDatabase();
+
+function ensureBooksTableColumns(database: Database.Database) {
+  const existingColumns = new Set(
+    (
+      database
+        .prepare('PRAGMA table_info(books)')
+        .all() as Array<{name: string}>
+    ).map((column) => column.name),
+  );
+
+  const requiredColumns = [
+    {name: 'cover_thumbnail', definition: "TEXT NOT NULL DEFAULT ''"},
+    {name: 'publisher', definition: "TEXT NOT NULL DEFAULT ''"},
+    {name: 'language', definition: "TEXT NOT NULL DEFAULT ''"},
+    {name: 'published_at', definition: "TEXT NOT NULL DEFAULT ''"},
+    {name: 'isbn', definition: "TEXT NOT NULL DEFAULT ''"},
+    {name: 'subjects_json', definition: "TEXT NOT NULL DEFAULT '[]'"},
+  ] as const;
+
+  for (const column of requiredColumns) {
+    if (existingColumns.has(column.name)) {
+      continue;
+    }
+
+    database.exec(`ALTER TABLE books ADD COLUMN ${column.name} ${column.definition}`);
+  }
+}

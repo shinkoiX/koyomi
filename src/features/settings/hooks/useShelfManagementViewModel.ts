@@ -7,7 +7,8 @@ import type {
   ShelfBooksByShelfId,
   UpdateShelfRequest,
 } from '@/features/library/models/types';
-import {selectShelfCover, toShelfCard} from '@/features/library/models/shelfPresentation';
+import {selectShelfCover} from '@/features/library/models/coverPresentation';
+import {toShelfCard} from '@/features/library/models/shelfPresentation';
 import {messages} from '@/i18n';
 import type {
   CreateShelfFormValues,

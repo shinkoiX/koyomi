@@ -30,6 +30,7 @@ export interface BookRecord {
   title: string;
   author: string;
   cover: string;
+  coverThumbnail: string;
   description: string;
   publisher: string;
   language: string;
@@ -78,6 +79,7 @@ export interface CatalogLibraryBookRecord {
   title: string;
   author: string;
   cover: string;
+  coverThumbnail?: string;
   description?: string;
   publisher?: string;
   language?: string;
@@ -95,6 +97,7 @@ export interface CatalogBookRecord {
   title: string;
   author: string;
   cover: string;
+  coverThumbnail?: string;
   description?: string;
   publisher?: string;
   language?: string;
@@ -133,6 +136,7 @@ export interface LibraryCatalogPayload {
     title: string;
     author: string;
     cover: string;
+    coverThumbnail?: string;
     description?: string;
     publisher?: string;
     language?: string;

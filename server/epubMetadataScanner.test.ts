@@ -5,6 +5,7 @@ import path from 'node:path';
 import test from 'node:test';
 
 import JSZip from 'jszip';
+import sharp from 'sharp';
 
 import {scanEpubMetadata} from './epubMetadataScanner.js';
 
@@ -55,7 +56,9 @@ test('reads OPF metadata and extracts an EPUB 3 cover image', async () => {
     assert.equal(metadata.isbn, '9781402894626');
     assert.deepEqual(metadata.subjects, ['Fiction', 'Adventure']);
     assert.equal(metadata.cover, `/covers/${fingerprint}.png`);
-    assert.deepEqual(await fs.promises.readFile(path.join(coversPath, `${fingerprint}.png`)), testCoverBuffer);
+    assert.equal(metadata.coverThumbnail, `/covers/${fingerprint}.thumb.webp`);
+    assert.deepEqual(await fs.promises.readFile(path.join(coversPath, `${fingerprint}.png`)), pngCoverBuffer);
+    assert.ok((await fs.promises.stat(path.join(coversPath, `${fingerprint}.thumb.webp`))).size > 0);
   });
 });
 
@@ -90,7 +93,9 @@ test('extracts an EPUB 2 cover image declared through metadata meta cover', asyn
     });
 
     assert.equal(metadata.cover, `/covers/${fingerprint}.jpg`);
-    assert.deepEqual(await fs.promises.readFile(path.join(coversPath, `${fingerprint}.jpg`)), testCoverBuffer);
+    assert.equal(metadata.coverThumbnail, `/covers/${fingerprint}.thumb.webp`);
+    assert.deepEqual(await fs.promises.readFile(path.join(coversPath, `${fingerprint}.jpg`)), jpegCoverBuffer);
+    assert.ok((await fs.promises.stat(path.join(coversPath, `${fingerprint}.thumb.webp`))).size > 0);
   });
 });
 
@@ -119,6 +124,7 @@ test('falls back to caller defaults when optional metadata is absent', async () 
     assert.equal(metadata.title, 'Fallback Title');
     assert.equal(metadata.author, '');
     assert.equal(metadata.cover, '');
+    assert.equal(metadata.coverThumbnail, '');
     assert.deepEqual(metadata.subjects, []);
   });
 });
@@ -156,10 +162,34 @@ async function writeEpub(
   zip.file(input.opfPath, input.opf);
 
   if (input.coverPath) {
-    zip.file(input.coverPath, testCoverBuffer);
+    zip.file(input.coverPath, selectTestCoverBuffer(input.coverPath));
   }
 
   await fs.promises.writeFile(epubPath, await zip.generateAsync({type: 'nodebuffer'}));
 }
 
-const testCoverBuffer = Buffer.from([0x89, 0x50, 0x4e, 0x47]);
+function selectTestCoverBuffer(coverPath: string) {
+  return path.extname(coverPath).toLowerCase() === '.png' ? pngCoverBuffer : jpegCoverBuffer;
+}
+
+const pngCoverBuffer = await sharp({
+  create: {
+    background: {alpha: 1, b: 48, g: 96, r: 192},
+    channels: 3,
+    height: 12,
+    width: 8,
+  },
+})
+  .png()
+  .toBuffer();
+
+const jpegCoverBuffer = await sharp({
+  create: {
+    background: {alpha: 1, b: 64, g: 32, r: 180},
+    channels: 3,
+    height: 12,
+    width: 8,
+  },
+})
+  .jpeg({quality: 90})
+  .toBuffer();

@@ -3,6 +3,7 @@ import {motion} from 'motion/react';
 
 import {CoverImage} from '@/components/shared/CoverImage';
 import {EmptyActionCard} from '@/components/shared/EmptyActionCard';
+import {selectBookListCover} from '@/features/library/models/coverPresentation';
 import {messages} from '@/i18n';
 import {themeClasses} from '@/theme/tokens';
 
@@ -104,7 +105,7 @@ export function HomeView({
         >
           <div className="flex w-full max-w-2xl items-center gap-6">
             <CoverImage
-              cover={currentlyReading.cover}
+              cover={selectBookListCover(currentlyReading)}
               imageClassName="aspect-[2/3] w-24 shrink-0 rounded-lg border border-border-subtle object-cover shadow-sm transition-transform duration-500 group-hover:scale-105 md:w-28"
               title={currentlyReading.title}
             />
@@ -159,7 +160,7 @@ export function HomeView({
               type="button"
             >
               <CoverImage
-                cover={book.cover}
+                cover={selectBookListCover(book)}
                 imageClassName="aspect-[2/3] w-12 rounded border border-border-subtle object-cover shadow-sm"
                 title={book.title}
               />
