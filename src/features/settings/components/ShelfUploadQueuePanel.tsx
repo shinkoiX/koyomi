@@ -57,12 +57,12 @@ export function ShelfUploadQueuePanel({
           >
             <div className="flex items-start justify-between gap-4">
               <div className="min-w-0">
-                <div className="truncate text-sm font-semibold text-fg-primary">{item.sourcePath}</div>
+                <div className="truncate text-sm font-semibold text-fg-primary" title={item.sourcePath}>{item.sourcePath}</div>
                 <div className="mt-1 text-xs text-fg-secondary">
                   {messages.settings.shelfUpload.sizeLabel}: {formatUploadFileSize(item.size)}
                 </div>
                 {item.storedPath ? (
-                  <div className="mt-1 truncate text-xs text-fg-secondary">
+                  <div className="mt-1 truncate text-xs text-fg-secondary" title={item.storedPath}>
                     {messages.settings.shelfUpload.savedToLabel}: {item.storedPath}
                   </div>
                 ) : null}

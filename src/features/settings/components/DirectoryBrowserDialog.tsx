@@ -102,8 +102,8 @@ export function DirectoryBrowserDialog({
                   >
                     <FolderOpen className="h-4 w-4 text-fg-secondary" />
                     <div className="min-w-0">
-                      <div className="truncate text-sm font-medium text-fg-primary">{directory.name}</div>
-                      <div className="truncate text-xs text-fg-secondary">{directory.relativePath}</div>
+                      <div className="truncate text-sm font-medium text-fg-primary" title={directory.name}>{directory.name}</div>
+                      <div className="truncate text-xs text-fg-secondary" title={directory.relativePath}>{directory.relativePath}</div>
                     </div>
                   </button>
                 ))}

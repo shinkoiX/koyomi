@@ -42,6 +42,7 @@ export function LibraryBookCard({book, index = 0, onOpenBook}: LibraryBookCardPr
         <button
           className="line-clamp-1 cursor-pointer text-left text-sm font-semibold leading-snug text-fg-primary transition-colors group-hover:text-accent"
           onClick={() => onOpenBook(book)}
+          title={book.title}
           type="button"
         >
           {book.title}

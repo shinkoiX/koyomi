@@ -1,5 +1,14 @@
 import type {LibraryCatalog, LibraryCollectionItem, SelectableBook} from './types';
 
+const naturalTextCollator = new Intl.Collator(undefined, {
+  numeric: true,
+  sensitivity: 'base',
+});
+
+function compareNaturalText(left: string, right: string) {
+  return naturalTextCollator.compare(left, right);
+}
+
 export function findShelfById(catalog: LibraryCatalog, shelfId: string) {
   return catalog.shelves.find((shelf) => shelf.id === shelfId) ?? null;
 }
@@ -32,13 +41,22 @@ export function getAllCollections(catalog: LibraryCatalog): LibraryCollectionIte
       ...collection,
       shelfId,
     })),
-  );
+  )
+    .sort((left, right) => {
+      if (left.sourceType !== right.sourceType) {
+        return compareNaturalText(left.sourceType, right.sourceType);
+      }
+
+      return compareNaturalText(left.name, right.name);
+    });
 }
 
 export function getAllStandaloneBooks(catalog: LibraryCatalog) {
   const standaloneBooks = Object.values(catalog.shelfStandaloneBooksByShelfId).flat();
 
-  return standaloneBooks.filter((book, index, books) => books.findIndex((candidate) => candidate.id === book.id) === index);
+  return standaloneBooks
+    .filter((book, index, books) => books.findIndex((candidate) => candidate.id === book.id) === index)
+    .sort((left, right) => compareNaturalText(left.title, right.title));
 }
 
 export function findBookById(catalog: LibraryCatalog, bookId: string): SelectableBook | null {

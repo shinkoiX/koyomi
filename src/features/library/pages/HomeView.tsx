@@ -252,6 +252,7 @@ export function HomeView({
                   key={shelf.id}
                   className="group flex w-32 shrink-0 snap-start flex-col gap-3 text-left md:w-40 lg:w-48"
                   onClick={() => onOpenShelf(shelf.id)}
+                  title={shelf.name}
                   transition={{duration: 0.2}}
                   type="button"
                   whileHover={{y: -4}}
@@ -266,7 +267,10 @@ export function HomeView({
                   </div>
 
                   <div className="flex flex-col px-1">
-                    <h3 className="line-clamp-2 text-center text-sm font-semibold leading-snug text-fg-primary transition-colors group-hover:text-accent">
+                    <h3
+                      className="line-clamp-2 text-center text-sm font-semibold leading-snug text-fg-primary transition-colors group-hover:text-accent"
+                      title={shelf.name}
+                    >
                       {shelf.name}
                     </h3>
                     <p className={`mt-1 text-center text-[11px] font-medium ${themeClasses.textTertiary}`}>

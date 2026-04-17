@@ -3,6 +3,7 @@ import path from 'node:path';
 import {listBookFilesByShelfId, listCatalogBooks, listRecentCatalogBooks, toCatalogLibraryBookRecord} from './bookRepository.js';
 import {resolveStoredShelfPath} from './pathUtils.js';
 import {getShelfById, listShelves} from './shelfRepository.js';
+import {compareNaturalText} from './sortUtils.js';
 import type {
   BookFileRecord,
   BookFileSourceType,
@@ -105,6 +106,7 @@ function buildShelfCollectionView(shelf: ShelfRecord, books: CatalogBookRecord[]
       if (!existingCollection.bookIds.has(book.id)) {
         existingCollection.bookIds.add(book.id);
         existingCollection.books.push(toCatalogLibraryBookRecord(book));
+        existingCollection.books.sort((left, right) => compareNaturalText(left.title, right.title));
         existingCollection.bookCount += 1;
       }
 
@@ -126,14 +128,15 @@ function buildShelfCollectionView(shelf: ShelfRecord, books: CatalogBookRecord[]
 
   const standaloneBooks = books
     .filter((book) => standaloneBookIds.has(book.id))
-    .map((book) => toCatalogLibraryBookRecord(book));
+    .map((book) => toCatalogLibraryBookRecord(book))
+    .sort((left, right) => compareNaturalText(left.title, right.title));
   const collectionList = [...collections.values()]
     .sort((left, right) => {
       if (left.sourceType !== right.sourceType) {
-        return left.sourceType.localeCompare(right.sourceType);
+        return compareNaturalText(left.sourceType, right.sourceType);
       }
 
-      return left.name.localeCompare(right.name);
+      return compareNaturalText(left.name, right.name);
     })
     .map((collection) => ({
       id: collection.id,
