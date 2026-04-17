@@ -1,6 +1,7 @@
 import {ChevronRight, Library} from 'lucide-react';
 import {motion} from 'motion/react';
 
+import {CoverImage} from '@/components/shared/CoverImage';
 import {EmptyActionCard} from '@/components/shared/EmptyActionCard';
 import {messages} from '@/i18n';
 import {themeClasses} from '@/theme/tokens';
@@ -58,11 +59,10 @@ export function HomeView({
                 whileHover={{y: -4}}
               >
                 <div className={`relative aspect-[2/3] overflow-hidden rounded-lg ${themeClasses.panel}`}>
-                  <img
-                    alt={shelf.name}
-                    className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                    referrerPolicy="no-referrer"
-                    src={shelf.cover}
+                  <CoverImage
+                    cover={shelf.cover}
+                    imageClassName="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                    title={shelf.name}
                   />
                   <div className="absolute inset-0 bg-black/10 transition-colors duration-300 group-hover:bg-black/0" />
                 </div>
@@ -103,11 +103,10 @@ export function HomeView({
           tabIndex={0}
         >
           <div className="flex w-full max-w-2xl items-center gap-6">
-            <img
-              alt={currentlyReading.title}
-              className="aspect-[2/3] w-24 shrink-0 rounded-lg border border-border-subtle object-cover shadow-sm transition-transform duration-500 group-hover:scale-105 md:w-28"
-              referrerPolicy="no-referrer"
-              src={currentlyReading.cover}
+            <CoverImage
+              cover={currentlyReading.cover}
+              imageClassName="aspect-[2/3] w-24 shrink-0 rounded-lg border border-border-subtle object-cover shadow-sm transition-transform duration-500 group-hover:scale-105 md:w-28"
+              title={currentlyReading.title}
             />
 
             <div className="flex-1 space-y-4">
@@ -159,11 +158,10 @@ export function HomeView({
               onClick={() => onOpenBook(book)}
               type="button"
             >
-              <img
-                alt={book.title}
-                className="aspect-[2/3] w-12 rounded border border-border-subtle object-cover shadow-sm"
-                referrerPolicy="no-referrer"
-                src={book.cover}
+              <CoverImage
+                cover={book.cover}
+                imageClassName="aspect-[2/3] w-12 rounded border border-border-subtle object-cover shadow-sm"
+                title={book.title}
               />
               <div className="flex-1">
                 <h4 className="font-semibold text-fg-primary transition-colors group-hover:text-accent">

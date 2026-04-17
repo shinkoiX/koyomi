@@ -12,6 +12,7 @@ import {
   updateBookFileFromScan,
   updateBookFromScan,
 } from './bookRepository.js';
+import {scanEpubMetadata} from './epubMetadataScanner.js';
 import {isPathWithinDirectory, resolveStoredShelfPath, toClientPath} from './pathUtils.js';
 import type {BookFileSourceType, ShelfRecord, ShelfScanResult} from './types.js';
 
@@ -70,7 +71,14 @@ export async function scanShelf(shelf: ShelfRecord): Promise<ShelfScanResult> {
       try {
         const fileStat = await fs.promises.stat(absolutePath);
         const contentFingerprint = await hashFile(absolutePath);
-        const metadata = buildBookMetadata(path.parse(absolutePath).name, contentFingerprint);
+        const fallbackMetadata = buildFallbackBookMetadata(path.parse(absolutePath).name, contentFingerprint);
+        const metadata = await scanBookMetadata({
+          absolutePath,
+          contentFingerprint,
+          fallbackMetadata,
+          storedPath,
+          result,
+        });
         const scannedAt = new Date().toISOString();
         let book = getBookByFingerprint(shelf.id, contentFingerprint);
         const bookExisted = book !== null;
@@ -82,6 +90,11 @@ export async function scanShelf(shelf: ShelfRecord): Promise<ShelfScanResult> {
             contentFingerprint,
             cover: metadata.cover,
             description: metadata.description,
+            publisher: metadata.publisher,
+            language: metadata.language,
+            publishedAt: metadata.publishedAt,
+            isbn: metadata.isbn,
+            subjects: metadata.subjects,
             shelfId: shelf.id,
             title: metadata.title,
           });
@@ -209,11 +222,35 @@ function isManagedByScanRoots(scanRoots: ScanRoot[], storedPath: string) {
   return scanRoots.some((root) => isPathWithinDirectory(root.absolutePath, absolutePath));
 }
 
-function buildBookMetadata(fileStem: string, contentFingerprint: string) {
+async function scanBookMetadata(input: {
+  absolutePath: string;
+  storedPath: string;
+  contentFingerprint: string;
+  fallbackMetadata: ReturnType<typeof buildFallbackBookMetadata>;
+  result: ShelfScanResult;
+}) {
+  try {
+    return await scanEpubMetadata({
+      contentFingerprint: input.contentFingerprint,
+      fallbackTitle: input.fallbackMetadata.title,
+      filePath: input.absolutePath,
+    });
+  } catch (error) {
+    input.result.errors.push(`Failed to read metadata for ${input.storedPath}: ${getErrorMessage(error)}`);
+    return input.fallbackMetadata;
+  }
+}
+
+function buildFallbackBookMetadata(fileStem: string, contentFingerprint: string) {
   return {
     author: '',
-    cover: `https://picsum.photos/seed/book-${contentFingerprint.slice(0, 16)}/400/600`,
+    cover: '',
     description: '',
+    publisher: '',
+    language: '',
+    publishedAt: '',
+    isbn: '',
+    subjects: [],
     title: fileStem,
   };
 }

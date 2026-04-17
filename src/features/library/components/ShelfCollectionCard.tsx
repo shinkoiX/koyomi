@@ -1,5 +1,6 @@
 import {FolderOpen} from 'lucide-react';
 
+import {CoverImage} from '@/components/shared/CoverImage';
 import {messages} from '@/i18n';
 import {themeClasses} from '@/theme/tokens';
 
@@ -23,11 +24,10 @@ export function ShelfCollectionCard({
         onClick={() => onOpenCollection(collection)}
         type="button"
       >
-        <img
-          alt={collection.name}
-          className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-          referrerPolicy="no-referrer"
-          src={collection.cover}
+        <CoverImage
+          cover={collection.cover}
+          imageClassName="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+          title={collection.name}
         />
         <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent transition-colors duration-300 group-hover:from-black/80" />
         <div className="absolute left-3 top-3 rounded-full bg-black/60 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur-sm">

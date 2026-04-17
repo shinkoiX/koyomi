@@ -1,5 +1,6 @@
 import {Bookmark, Heart} from 'lucide-react';
 
+import {CoverImage} from '@/components/shared/CoverImage';
 import {themeClasses} from '@/theme/tokens';
 
 import type {LibraryBook} from '../models/types';
@@ -18,11 +19,10 @@ export function LibraryBookCard({book, index = 0, onOpenBook}: LibraryBookCardPr
         onClick={() => onOpenBook(book)}
         type="button"
       >
-        <img
-          alt={book.title}
-          className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-          referrerPolicy="no-referrer"
-          src={book.cover}
+        <CoverImage
+          cover={book.cover}
+          imageClassName="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+          title={book.title}
         />
 
         <div className="absolute inset-0 flex flex-col justify-end bg-gradient-to-t from-black/60 via-black/0 to-transparent p-3 opacity-0 transition-opacity duration-300 group-hover:opacity-100">

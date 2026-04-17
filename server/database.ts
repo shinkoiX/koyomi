@@ -3,7 +3,8 @@ import path from 'node:path';
 
 import Database from 'better-sqlite3';
 
-const dataDirectoryPath = path.resolve(process.cwd(), 'data');
+import {dataDirectoryPath} from './dataPaths.js';
+
 const databasePath = path.join(dataDirectoryPath, 'koyomi.sqlite');
 
 function initializeDatabase() {
@@ -29,8 +30,13 @@ function initializeDatabase() {
       content_fingerprint TEXT NOT NULL,
       title TEXT NOT NULL,
       author TEXT NOT NULL,
-      cover TEXT NOT NULL,
+      cover TEXT NOT NULL DEFAULT '',
       description TEXT NOT NULL,
+      publisher TEXT NOT NULL DEFAULT '',
+      language TEXT NOT NULL DEFAULT '',
+      published_at TEXT NOT NULL DEFAULT '',
+      isbn TEXT NOT NULL DEFAULT '',
+      subjects_json TEXT NOT NULL DEFAULT '[]',
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL,
       UNIQUE (shelf_id, content_fingerprint),

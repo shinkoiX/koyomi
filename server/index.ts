@@ -4,6 +4,7 @@ import path from 'node:path';
 import {pipeline} from 'node:stream/promises';
 
 import {getLibraryCatalog, getShelfCollectionDetail} from './catalogService.js';
+import {coverAssetsDirectoryPath, coverAssetsPublicPath} from './dataPaths.js';
 import {
   appRootPath,
   isPathWithinDirectory,
@@ -38,6 +39,8 @@ const clientDistPath = path.resolve(process.cwd(), 'dist');
 const clientIndexPath = path.join(clientDistPath, 'index.html');
 
 app.use(express.json());
+fs.mkdirSync(coverAssetsDirectoryPath, {recursive: true});
+app.use(coverAssetsPublicPath, express.static(coverAssetsDirectoryPath, {fallthrough: false, index: false}));
 
 app.get('/api/health', (_request, response) => {
   response.json({status: 'ok'});

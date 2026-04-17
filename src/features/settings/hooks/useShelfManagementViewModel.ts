@@ -7,7 +7,7 @@ import type {
   ShelfBooksByShelfId,
   UpdateShelfRequest,
 } from '@/features/library/models/types';
-import {toShelfCard} from '@/features/library/models/shelfPresentation';
+import {selectShelfCover, toShelfCard} from '@/features/library/models/shelfPresentation';
 import {messages} from '@/i18n';
 import type {
   CreateShelfFormValues,
@@ -63,7 +63,13 @@ export function useShelfManagementViewModel({
     defaultCreateShelfFormValues,
   );
 
-  const shelfListItems = shelves.map((shelf) => toShelfListItem(shelf, shelfBooksByShelfId[shelf.id]?.length ?? 0));
+  const shelfListItems = shelves.map((shelf) =>
+    toShelfListItem(
+      shelf,
+      shelfBooksByShelfId[shelf.id]?.length ?? 0,
+      selectShelfCover(shelfBooksByShelfId[shelf.id] ?? []),
+    ),
+  );
   const activeUploadShelf = shelves.find((shelf) => shelf.id === activeUploadShelfId) ?? null;
   const activeShelfSettings = shelves.find((shelf) => shelf.id === activeShelfSettingsId) ?? null;
   const supportedScanShelfIds = shelves
@@ -300,8 +306,8 @@ export function useShelfManagementViewModel({
   };
 }
 
-function toShelfListItem(shelf: Shelf, count: number): ShelfListItem {
-  const shelfCard = toShelfCard(shelf, count);
+function toShelfListItem(shelf: Shelf, count: number, cover: string): ShelfListItem {
+  const shelfCard = toShelfCard(shelf, count, cover);
 
   return {
     ...shelfCard,
