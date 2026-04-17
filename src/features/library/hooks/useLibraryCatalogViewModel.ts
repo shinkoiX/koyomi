@@ -1,6 +1,6 @@
 import {useEffect, useState} from 'react';
 
-import type {CreateShelfRequest, LibraryCatalog, UpdateShelfRequest} from '../models/types';
+import type {CreateShelfRequest, LibraryCatalog, ScanShelfResult, UpdateShelfRequest} from '../models/types';
 
 import {libraryGateway} from '@/services/library/libraryGateway';
 
@@ -9,7 +9,9 @@ export function useLibraryCatalogViewModel() {
   const [error, setError] = useState<string | null>(null);
   const [isCreatingShelf, setIsCreatingShelf] = useState(false);
   const [isDeletingShelf, setIsDeletingShelf] = useState(false);
+  const [isScanningShelves, setIsScanningShelves] = useState(false);
   const [isUpdatingShelf, setIsUpdatingShelf] = useState(false);
+  const [activeScanShelfId, setActiveScanShelfId] = useState<string | null>(null);
 
   useEffect(() => {
     void loadCatalog();
@@ -64,7 +66,42 @@ export function useLibraryCatalogViewModel() {
     }
   }
 
+  async function scanShelf(shelfId: string): Promise<ScanShelfResult> {
+    const results = await scanShelves([shelfId]);
+    return results[0];
+  }
+
+  async function scanShelves(shelfIds: string[]) {
+    if (shelfIds.length === 0) {
+      return [] as ScanShelfResult[];
+    }
+
+    setIsScanningShelves(true);
+    const results: ScanShelfResult[] = [];
+
+    try {
+      for (const shelfId of shelfIds) {
+        setActiveScanShelfId(shelfId);
+        results.push(await libraryGateway.scanShelf(shelfId));
+      }
+
+      const nextCatalog = await libraryGateway.getCatalog();
+      setCatalog(nextCatalog);
+      setError(null);
+      return results;
+    } catch (scanError) {
+      const nextCatalog = await libraryGateway.getCatalog();
+      setCatalog(nextCatalog);
+      setError(null);
+      throw scanError;
+    } finally {
+      setActiveScanShelfId(null);
+      setIsScanningShelves(false);
+    }
+  }
+
   return {
+    activeScanShelfId,
     catalog,
     createShelf,
     deleteShelf,
@@ -72,8 +109,11 @@ export function useLibraryCatalogViewModel() {
     isCreatingShelf,
     isDeletingShelf,
     isLoading: catalog === null && error === null,
+    isScanningShelves,
     isUpdatingShelf,
     retryLoad: loadCatalog,
+    scanShelf,
+    scanShelves,
     updateShelf,
   };
 }

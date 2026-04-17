@@ -8,6 +8,14 @@ export function getShelfBooks(catalog: LibraryCatalog, shelfId: string) {
   return catalog.shelfBooksByShelfId[shelfId] ?? [];
 }
 
+export function getShelfCollections(catalog: LibraryCatalog, shelfId: string) {
+  return catalog.shelfCollectionsByShelfId[shelfId] ?? [];
+}
+
+export function getShelfStandaloneBooks(catalog: LibraryCatalog, shelfId: string) {
+  return catalog.shelfStandaloneBooksByShelfId[shelfId] ?? [];
+}
+
 export function getShelfBookCount(catalog: LibraryCatalog, shelfId: string) {
   return getShelfBooks(catalog, shelfId).length;
 }

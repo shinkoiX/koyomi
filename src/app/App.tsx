@@ -13,6 +13,7 @@ import {themeClasses} from '@/theme/tokens';
 export default function App() {
   const navigate = useNavigate();
   const {
+    activeScanShelfId,
     catalog,
     createShelf,
     deleteShelf,
@@ -20,8 +21,11 @@ export default function App() {
     isCreatingShelf,
     isDeletingShelf,
     isLoading,
+    isScanningShelves,
     isUpdatingShelf,
     retryLoad,
+    scanShelf,
+    scanShelves,
     updateShelf,
   } = useLibraryCatalogViewModel();
 
@@ -68,12 +72,16 @@ export default function App() {
 
       <main className={themeClasses.pageContainer}>
         <AppRoutes
+          activeScanShelfId={activeScanShelfId}
           catalog={catalog}
           isCreatingShelf={isCreatingShelf}
           isDeletingShelf={isDeletingShelf}
+          isScanningShelves={isScanningShelves}
           isUpdatingShelf={isUpdatingShelf}
           onCreateShelf={createShelf}
           onDeleteShelf={deleteShelf}
+          onScanShelf={scanShelf}
+          onScanShelves={scanShelves}
           onUpdateShelf={updateShelf}
         />
       </main>

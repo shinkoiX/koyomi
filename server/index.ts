@@ -3,6 +3,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {pipeline} from 'node:stream/promises';
 
+import {getLibraryCatalog, getShelfCollectionDetail} from './catalogService.js';
+import {
+  appRootPath,
+  isPathWithinDirectory,
+  resolveStoredShelfPath,
+  toAbsoluteClientPath,
+  toClientPath,
+  toStoredRelativePath,
+} from './pathUtils.js';
 import {
   createShelf,
   deleteShelf,
@@ -12,6 +21,7 @@ import {
   ShelfNotFoundError,
   updateShelf,
 } from './shelfRepository.js';
+import {scanShelf, UnsupportedShelfScanError} from './shelfScanner.js';
 import {
   shelfBookTypes,
   type CreateShelfInput,
@@ -24,7 +34,6 @@ import {
 const serverPort = Number(process.env.PORT ?? process.env.SERVER_PORT ?? 4000);
 const serverHost = process.env.HOST ?? process.env.SERVER_HOST ?? '127.0.0.1';
 const app = express();
-const appRootPath = path.resolve(process.cwd());
 const clientDistPath = path.resolve(process.cwd(), 'dist');
 const clientIndexPath = path.join(clientDistPath, 'index.html');
 
@@ -36,6 +45,10 @@ app.get('/api/health', (_request, response) => {
 
 app.get('/api/shelves', (_request, response) => {
   response.json(listShelves());
+});
+
+app.get('/api/catalog', (_request, response) => {
+  response.json(getLibraryCatalog());
 });
 
 app.get('/api/directories', (request, response) => {
@@ -110,6 +123,45 @@ app.post(
     }
   },
 );
+
+app.post('/api/shelves/:shelfId/scan', async (request, response) => {
+  const shelf = getShelfById(request.params.shelfId);
+
+  if (!shelf) {
+    response.status(404).json({error: 'Shelf not found.'});
+    return;
+  }
+
+  try {
+    response.json(await scanShelf(shelf));
+  } catch (error) {
+    if (error instanceof UnsupportedShelfScanError) {
+      response.status(409).json({error: error.message});
+      return;
+    }
+
+    console.error('Failed to scan shelf', error);
+    response.status(500).json({error: 'Failed to scan shelf.'});
+  }
+});
+
+app.get('/api/shelves/:shelfId/collections/:collectionId', (request, response) => {
+  const shelf = getShelfById(request.params.shelfId);
+
+  if (!shelf) {
+    response.status(404).json({error: 'Shelf not found.'});
+    return;
+  }
+
+  const collection = getShelfCollectionDetail(request.params.shelfId, request.params.collectionId);
+
+  if (!collection) {
+    response.status(404).json({error: 'Collection not found.'});
+    return;
+  }
+
+  response.json(collection);
+});
 
 app.put('/api/shelves/:shelfId', (request, response) => {
   const parsedInput = parseCreateShelfInput(request.body);
@@ -285,46 +337,6 @@ function findNearestExistingDirectory(startAbsolutePath: string) {
   }
 }
 
-function toClientPath(absolutePath: string) {
-  const relativePath = path.relative(appRootPath, absolutePath);
-
-  if (relativePath === '') {
-    return './';
-  }
-
-  if (!relativePath.startsWith('..') && !path.isAbsolute(relativePath)) {
-    return toStoredRelativePath(relativePath);
-  }
-
-  return toAbsoluteClientPath(absolutePath);
-}
-
-function toStoredRelativePath(relativePath: string) {
-  const normalizedRelativePath = relativePath.split(path.sep).join('/').replace(/\/+/g, '/');
-
-  if (!normalizedRelativePath || normalizedRelativePath === '.') {
-    return './';
-  }
-
-  if (normalizedRelativePath.startsWith('./') || normalizedRelativePath.startsWith('../')) {
-    return normalizedRelativePath;
-  }
-
-  return `./${normalizedRelativePath}`;
-}
-
-function toAbsoluteClientPath(absolutePath: string) {
-  return path.normalize(absolutePath).split(path.sep).join('/');
-}
-
-function resolveStoredShelfPath(storedPath: string) {
-  if (!storedPath || storedPath === './' || storedPath === '.') {
-    return appRootPath;
-  }
-
-  return path.isAbsolute(storedPath) ? path.resolve(storedPath) : path.resolve(appRootPath, storedPath);
-}
-
 function parseUploadRelativePath(
   uploadPathValue: string | undefined,
   uploadFileNameValue: string | undefined,
@@ -423,10 +435,4 @@ function getAvailableUploadPath(directoryPath: string, relativePath: string) {
 
     candidateIndex += 1;
   }
-}
-
-function isPathWithinDirectory(directoryPath: string, candidatePath: string) {
-  const relativePath = path.relative(directoryPath, candidatePath);
-
-  return relativePath === '' || (!relativePath.startsWith('..') && !path.isAbsolute(relativePath));
 }

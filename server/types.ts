@@ -21,6 +21,36 @@ export interface ShelfRecord {
   updatedAt: string;
 }
 
+export type BookFileSourceType = 'upload' | 'watch';
+
+export interface BookRecord {
+  id: string;
+  shelfId: string;
+  contentFingerprint: string;
+  title: string;
+  author: string;
+  cover: string;
+  description: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface BookFileRecord {
+  id: string;
+  bookId: string;
+  shelfId: string;
+  storedPath: string;
+  sourceType: BookFileSourceType;
+  fileName: string;
+  fileSize: number;
+  fileMtime: number;
+  contentFingerprint: string;
+  isMissing: boolean;
+  lastScannedAt: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface DirectoryEntry {
   name: string;
   relativePath: string;
@@ -36,4 +66,69 @@ export interface UploadedShelfFile {
   fileName: string;
   size: number;
   storedPath: string;
+}
+
+export interface CatalogLibraryBookRecord {
+  id: string;
+  title: string;
+  author: string;
+  cover: string;
+  description?: string;
+  avatar: string;
+  likes: string;
+  views: string;
+}
+
+export interface CatalogBookRecord {
+  id: string;
+  shelfId: string;
+  title: string;
+  author: string;
+  cover: string;
+  description?: string;
+  avatar: string;
+  likes: string;
+  views: string;
+  updatedAt: string;
+}
+
+export interface ShelfCollectionSummaryRecord {
+  id: string;
+  name: string;
+  sourceType: BookFileSourceType;
+  bookCount: number;
+  cover: string;
+}
+
+export interface ShelfCollectionDetailRecord extends ShelfCollectionSummaryRecord {
+  books: CatalogLibraryBookRecord[];
+}
+
+export interface RecentCatalogBookRecord extends CatalogBookRecord {
+  added: string;
+}
+
+export interface LibraryCatalogPayload {
+  shelves: ShelfRecord[];
+  shelfBooksByShelfId: Record<string, CatalogLibraryBookRecord[]>;
+  shelfCollectionsByShelfId: Record<string, ShelfCollectionSummaryRecord[]>;
+  shelfStandaloneBooksByShelfId: Record<string, CatalogLibraryBookRecord[]>;
+  recentlyAdded: Array<{
+    id: string;
+    title: string;
+    author: string;
+    cover: string;
+    description?: string;
+    added: string;
+  }>;
+}
+
+export interface ShelfScanResult {
+  scannedFileCount: number;
+  importedBookCount: number;
+  updatedFileCount: number;
+  duplicateFileCount: number;
+  missingFileCount: number;
+  skippedFileCount: number;
+  errors: string[];
 }

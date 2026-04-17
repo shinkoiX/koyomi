@@ -38,22 +38,31 @@ export function FormField({
 }
 
 export function IconActionButton({
+  disabled = false,
   icon: Icon,
+  iconClassName,
   label,
   onClick,
 }: {
+  disabled?: boolean;
   icon: ComponentType<{className?: string}>;
+  iconClassName?: string;
   label: string;
   onClick?: () => void;
 }) {
   return (
     <button
-      className="rounded-full p-2.5 text-fg-secondary transition-colors hover:bg-accent-soft hover:text-accent"
+      className={`rounded-full p-2.5 transition-colors ${
+        disabled
+          ? 'cursor-not-allowed text-fg-tertiary'
+          : 'text-fg-secondary hover:bg-accent-soft hover:text-accent'
+      }`}
+      disabled={disabled}
       onClick={onClick}
       title={label}
       type="button"
     >
-      <Icon className="h-5 w-5" />
+      <Icon className={`h-5 w-5 ${iconClassName ?? ''}`.trim()} />
     </button>
   );
 }

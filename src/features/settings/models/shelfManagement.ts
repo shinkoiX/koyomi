@@ -1,4 +1,4 @@
-import type {ShelfBookType} from '@/features/library/models/types';
+import type {ScanShelfResult, ShelfBookType} from '@/features/library/models/types';
 
 export const shelfBookTypeOptions: ShelfBookType[] = ['Novel', 'Manga', 'Comic'];
 
@@ -26,6 +26,11 @@ export const defaultCreateShelfFormValues: CreateShelfFormValues = {
   uploadsPath: './library/uploads',
 };
 
+export interface ScanFeedback {
+  message: string;
+  tone: 'danger' | 'muted' | 'success';
+}
+
 export function buildShelfUploadsPath(name: string) {
   const trimmedName = name.trim();
 
@@ -45,4 +50,31 @@ export function buildShelfUploadsPath(name: string) {
   }
 
   return `./library/uploads/${pathSegment}`;
+}
+
+export function isShelfScanSupported(bookType: ShelfBookType) {
+  return bookType === 'Novel';
+}
+
+export function summarizeScanResults(results: ScanShelfResult[]) {
+  return results.reduce(
+    (summary, result) => ({
+      duplicateFileCount: summary.duplicateFileCount + result.duplicateFileCount,
+      errorCount: summary.errorCount + result.errors.length,
+      importedBookCount: summary.importedBookCount + result.importedBookCount,
+      missingFileCount: summary.missingFileCount + result.missingFileCount,
+      scannedFileCount: summary.scannedFileCount + result.scannedFileCount,
+      skippedFileCount: summary.skippedFileCount + result.skippedFileCount,
+      updatedFileCount: summary.updatedFileCount + result.updatedFileCount,
+    }),
+    {
+      duplicateFileCount: 0,
+      errorCount: 0,
+      importedBookCount: 0,
+      missingFileCount: 0,
+      scannedFileCount: 0,
+      skippedFileCount: 0,
+      updatedFileCount: 0,
+    },
+  );
 }
