@@ -1,6 +1,6 @@
 import {useEffect, useRef, useState, type UIEvent} from 'react';
 
-import {Route, Routes, useNavigate, useParams} from 'react-router-dom';
+import {Route, Routes, useLocation, useNavigate, useParams} from 'react-router-dom';
 
 import {appRoutes} from '@/app/router/paths';
 import {ApiError} from '@/services/http/apiClient';
@@ -48,6 +48,10 @@ interface CatalogRouteProps {
   catalog: LibraryCatalog;
 }
 
+interface BookRouteState {
+  backTo?: string;
+}
+
 export function AppRoutes({
   activeScanShelfId,
   catalog,
@@ -93,6 +97,7 @@ export function AppRoutes({
 }
 
 function HomeRoute({catalog}: CatalogRouteProps) {
+  const location = useLocation();
   const navigate = useNavigate();
   const shelves = catalog.shelves.map((shelf) =>
     toShelfCard(shelf, getShelfBookCount(catalog, shelf.id), selectShelfCover(catalog.shelfBooksByShelfId[shelf.id] ?? [])),
@@ -102,7 +107,7 @@ function HomeRoute({catalog}: CatalogRouteProps) {
     <HomeView
       currentlyReading={catalog.currentlyReading}
       onContinueReading={(book) => navigate(appRoutes.reader(book.id))}
-      onOpenBook={(book) => navigate(appRoutes.book(book.id))}
+      onOpenBook={(book) => navigateToBook(navigate, book.id, location)}
       onOpenCreateShelf={() => navigate(`${appRoutes.settings}?tab=shelves&create=1`)}
       onOpenShelf={(shelfId) => navigate(appRoutes.shelf(shelfId))}
       recentlyAdded={catalog.recentlyAdded}
@@ -112,6 +117,7 @@ function HomeRoute({catalog}: CatalogRouteProps) {
 }
 
 function ShelfRoute({catalog}: CatalogRouteProps) {
+  const location = useLocation();
   const navigate = useNavigate();
   const {shelfId = ''} = useParams();
   const shelf = findShelfById(catalog, shelfId);
@@ -124,7 +130,7 @@ function ShelfRoute({catalog}: CatalogRouteProps) {
     <ShelfDetailView
       collections={getShelfCollections(catalog, shelfId)}
       onBack={() => navigate(appRoutes.home)}
-      onOpenBook={(book) => navigate(appRoutes.book(book.id))}
+      onOpenBook={(book) => navigateToBook(navigate, book.id, location)}
       onOpenCollection={(collection) => navigate(appRoutes.shelfCollection(shelfId, collection.id))}
       shelf={shelf}
       standaloneBooks={getShelfStandaloneBooks(catalog, shelfId)}
@@ -134,17 +140,32 @@ function ShelfRoute({catalog}: CatalogRouteProps) {
 }
 
 function ShelfCollectionRoute({catalog}: CatalogRouteProps) {
+  const location = useLocation();
   const navigate = useNavigate();
   const {collectionId = '', shelfId = ''} = useParams();
   const shelf = findShelfById(catalog, shelfId);
-  const [collection, setCollection] = useState<ShelfCollectionDetail | null>(null);
+  const [collection, setCollection] = useState<ShelfCollectionDetail | null>(() =>
+    libraryGateway.peekShelfCollectionDetail(shelfId, collectionId),
+  );
   const [error, setError] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(() => libraryGateway.peekShelfCollectionDetail(shelfId, collectionId) === null);
   const [isNotFound, setIsNotFound] = useState(false);
   const [retryKey, setRetryKey] = useState(0);
 
   useEffect(() => {
     if (!shelf) {
+      return;
+    }
+
+    const cachedCollection = retryKey === 0
+      ? libraryGateway.peekShelfCollectionDetail(shelfId, collectionId)
+      : null;
+
+    if (cachedCollection) {
+      setCollection(cachedCollection);
+      setError(null);
+      setIsLoading(false);
+      setIsNotFound(false);
       return;
     }
 
@@ -157,7 +178,9 @@ function ShelfCollectionRoute({catalog}: CatalogRouteProps) {
       setIsNotFound(false);
 
       try {
-        const detail = await libraryGateway.getShelfCollectionDetail(shelfId, collectionId);
+        const detail = await libraryGateway.getShelfCollectionDetail(shelfId, collectionId, {
+          force: retryKey > 0,
+        });
 
         if (!isCancelled) {
           setCollection(detail);
@@ -227,13 +250,14 @@ function ShelfCollectionRoute({catalog}: CatalogRouteProps) {
     <ShelfCollectionDetailView
       collection={collection}
       onBack={() => navigate(appRoutes.shelf(shelf.id))}
-      onOpenBook={(book) => navigate(appRoutes.book(book.id))}
+      onOpenBook={(book) => navigateToBook(navigate, book.id, location)}
       shelf={shelf}
     />
   );
 }
 
 function BookRoute({catalog}: CatalogRouteProps) {
+  const location = useLocation();
   const navigate = useNavigate();
   const {bookId = ''} = useParams();
   const book = findBookById(catalog, bookId);
@@ -245,7 +269,7 @@ function BookRoute({catalog}: CatalogRouteProps) {
   return (
     <BookDetailView
       book={book}
-      onBack={() => navigate(appRoutes.home)}
+      onBack={() => navigate(getBookBackTarget(location.state), {replace: true})}
       onStartReading={() => navigate(appRoutes.reader(book.id))}
       volumes={catalog.bookVolumes}
     />
@@ -329,4 +353,24 @@ function getErrorMessage(error: unknown) {
   }
 
   return 'Request failed.';
+}
+
+function navigateToBook(
+  navigate: ReturnType<typeof useNavigate>,
+  bookId: string,
+  location: ReturnType<typeof useLocation>,
+) {
+  navigate(appRoutes.book(bookId), {
+    state: {
+      backTo: `${location.pathname}${location.search}`,
+    } satisfies BookRouteState,
+  });
+}
+
+function getBookBackTarget(state: unknown) {
+  if (typeof state === 'object' && state !== null && 'backTo' in state && typeof state.backTo === 'string' && state.backTo) {
+    return state.backTo;
+  }
+
+  return appRoutes.home;
 }

@@ -25,7 +25,12 @@ export interface LibraryGateway {
   createShelf(input: CreateShelfRequest): Promise<Shelf>;
   deleteShelf(shelfId: string): Promise<void>;
   getCatalog(): Promise<LibraryCatalog>;
-  getShelfCollectionDetail(shelfId: string, collectionId: string): Promise<ShelfCollectionDetail>;
+  getShelfCollectionDetail(
+    shelfId: string,
+    collectionId: string,
+    options?: {force?: boolean},
+  ): Promise<ShelfCollectionDetail>;
+  peekShelfCollectionDetail(shelfId: string, collectionId: string): ShelfCollectionDetail | null;
   scanShelf(shelfId: string): Promise<ScanShelfResult>;
   uploadShelfFile(
     shelfId: string,
@@ -36,6 +41,8 @@ export interface LibraryGateway {
 }
 
 class ApiLibraryGateway implements LibraryGateway {
+  private readonly shelfCollectionDetailCache = new Map<string, ShelfCollectionDetail>();
+
   async browseDirectories(path: string): Promise<DirectoryBrowseResult> {
     const searchParams = new URLSearchParams();
 
@@ -68,6 +75,7 @@ class ApiLibraryGateway implements LibraryGateway {
       method: 'POST',
     });
 
+    this.clearShelfCollectionDetailCache();
     return mapShelfDto(shelf);
   }
 
@@ -90,15 +98,35 @@ class ApiLibraryGateway implements LibraryGateway {
   }
 
   async scanShelf(shelfId: string): Promise<ScanShelfResult> {
-    return apiRequest<ScanShelfResult>(`/api/shelves/${shelfId}/scan`, {
+    const result = await apiRequest<ScanShelfResult>(`/api/shelves/${shelfId}/scan`, {
       method: 'POST',
     });
+
+    this.clearShelfCollectionDetailCache();
+    return result;
   }
 
-  async getShelfCollectionDetail(shelfId: string, collectionId: string): Promise<ShelfCollectionDetail> {
-    return apiRequest<ShelfCollectionDetail>(
+  async getShelfCollectionDetail(
+    shelfId: string,
+    collectionId: string,
+    options?: {force?: boolean},
+  ): Promise<ShelfCollectionDetail> {
+    const cacheKey = toShelfCollectionCacheKey(shelfId, collectionId);
+
+    if (!options?.force) {
+      const cachedDetail = this.shelfCollectionDetailCache.get(cacheKey);
+
+      if (cachedDetail) {
+        return cachedDetail;
+      }
+    }
+
+    const detail = await apiRequest<ShelfCollectionDetail>(
       `/api/shelves/${shelfId}/collections/${encodeURIComponent(collectionId)}`,
     );
+
+    this.shelfCollectionDetailCache.set(cacheKey, detail);
+    return detail;
   }
 
   async updateShelf(shelfId: string, input: UpdateShelfRequest): Promise<Shelf> {
@@ -107,6 +135,7 @@ class ApiLibraryGateway implements LibraryGateway {
       method: 'PUT',
     });
 
+    this.clearShelfCollectionDetailCache();
     return mapShelfDto(shelf);
   }
 
@@ -114,6 +143,16 @@ class ApiLibraryGateway implements LibraryGateway {
     await apiRequest(`/api/shelves/${shelfId}`, {
       method: 'DELETE',
     });
+
+    this.clearShelfCollectionDetailCache();
+  }
+
+  peekShelfCollectionDetail(shelfId: string, collectionId: string) {
+    return this.shelfCollectionDetailCache.get(toShelfCollectionCacheKey(shelfId, collectionId)) ?? null;
+  }
+
+  private clearShelfCollectionDetailCache() {
+    this.shelfCollectionDetailCache.clear();
   }
 }
 
@@ -121,4 +160,8 @@ export const libraryGateway: LibraryGateway = new ApiLibraryGateway();
 
 function mapShelfDto(shelf: ShelfDto): Shelf {
   return shelf;
+}
+
+function toShelfCollectionCacheKey(shelfId: string, collectionId: string) {
+  return `${shelfId}::${collectionId}`;
 }

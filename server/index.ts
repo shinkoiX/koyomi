@@ -40,7 +40,15 @@ const clientIndexPath = path.join(clientDistPath, 'index.html');
 
 app.use(express.json());
 fs.mkdirSync(coverAssetsDirectoryPath, {recursive: true});
-app.use(coverAssetsPublicPath, express.static(coverAssetsDirectoryPath, {fallthrough: false, index: false}));
+app.use(
+  coverAssetsPublicPath,
+  express.static(coverAssetsDirectoryPath, {
+    fallthrough: false,
+    immutable: true,
+    index: false,
+    maxAge: '1y',
+  }),
+);
 
 app.get('/api/health', (_request, response) => {
   response.json({status: 'ok'});
