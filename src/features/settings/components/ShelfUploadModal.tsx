@@ -3,39 +3,28 @@ import {X} from 'lucide-react';
 
 import type {Shelf} from '@/features/library/models/types';
 import {messages} from '@/i18n';
-import type {ScanFeedback} from '@/features/settings/models/shelfManagement';
 import {themeClasses} from '@/theme/tokens';
 
 import {useShelfUploadViewModel} from '../hooks/useShelfUploadViewModel';
 
 import {CollectionUploadCard, FileUploadCard} from './ShelfUploadActionCard';
-import {InlineNotice} from './SettingsPrimitives';
 import {ShelfUploadQueuePanel} from './ShelfUploadQueuePanel';
 
 interface ShelfUploadModalProps {
-  canScan: boolean;
   isOpen: boolean;
-  isScanningShelf: boolean;
   onClose: () => void;
-  onScanShelf: () => void;
-  scanFeedback: ScanFeedback | null;
   shelf: Shelf | null;
 }
 
 export function ShelfUploadModal({
-  canScan,
   isOpen,
-  isScanningShelf,
   onClose,
-  onScanShelf,
-  scanFeedback,
   shelf,
 }: ShelfUploadModalProps) {
   const {
     collectionInputRef,
     dragTarget,
     dismissUploadResult,
-    error,
     fileInputRef,
     handleCollectionDrop,
     handleCollectionInputChange,
@@ -180,33 +169,6 @@ export function ShelfUploadModal({
               </AnimatePresence>
             </div>
           </LayoutGroup>
-
-          <div className="space-y-3 border-t border-border-subtle px-6 py-4">
-            <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-              <p className="text-sm text-fg-secondary">
-                {canScan
-                  ? messages.settings.shelfScan.uploadDescription
-                  : messages.settings.shelfScan.currentUnsupported}
-              </p>
-              <button
-                className={`rounded-full px-5 py-2 text-sm font-semibold ${
-                  canScan && !isUploading
-                    ? themeClasses.primaryButton
-                    : 'cursor-not-allowed rounded-full bg-surface-muted px-5 py-2 text-sm font-semibold text-fg-tertiary'
-                }`}
-                disabled={!canScan || isUploading || isScanningShelf}
-                onClick={() => void onScanShelf()}
-                type="button"
-              >
-                {isScanningShelf
-                  ? messages.settings.shelfScan.scanningAction
-                  : messages.settings.shelfScan.currentAction}
-              </button>
-            </div>
-
-            {scanFeedback ? <InlineNotice tone={scanFeedback.tone}>{scanFeedback.message}</InlineNotice> : null}
-            {error ? <InlineNotice tone="danger">{error}</InlineNotice> : null}
-          </div>
         </motion.div>
       </motion.div>
     </AnimatePresence>

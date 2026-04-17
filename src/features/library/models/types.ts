@@ -64,6 +64,11 @@ export interface BookBase {
   author: string;
   cover: string;
   description?: string;
+  publisher?: string;
+  language?: string;
+  publishedAt?: string;
+  isbn?: string;
+  subjects?: string[];
 }
 
 export interface LibraryBook extends BookBase {

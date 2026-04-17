@@ -18,6 +18,11 @@ interface BookRow {
   author: string;
   cover: string;
   description: string;
+  publisher: string;
+  language: string;
+  published_at: string;
+  isbn: string;
+  subjects_json: string;
   created_at: string;
   updated_at: string;
 }
@@ -45,13 +50,32 @@ interface CatalogBookRow {
   author: string;
   cover: string;
   description: string;
+  publisher: string;
+  language: string;
+  published_at: string;
+  isbn: string;
+  subjects_json: string;
   updated_at: string;
 }
 
 export function getBookByFingerprint(shelfId: string, contentFingerprint: string) {
   const row = database
     .prepare(`
-      SELECT id, shelf_id, content_fingerprint, title, author, cover, description, created_at, updated_at
+      SELECT
+        id,
+        shelf_id,
+        content_fingerprint,
+        title,
+        author,
+        cover,
+        description,
+        publisher,
+        language,
+        published_at,
+        isbn,
+        subjects_json,
+        created_at,
+        updated_at
       FROM books
       WHERE shelf_id = ? AND content_fingerprint = ?
     `)
@@ -67,6 +91,11 @@ export function createBook(input: {
   author: string;
   cover: string;
   description: string;
+  publisher: string;
+  language: string;
+  publishedAt: string;
+  isbn: string;
+  subjects: string[];
 }) {
   const timestamp = new Date().toISOString();
   const book: BookRecord = {
@@ -77,14 +106,49 @@ export function createBook(input: {
     author: input.author,
     cover: input.cover,
     description: input.description,
+    publisher: input.publisher,
+    language: input.language,
+    publishedAt: input.publishedAt,
+    isbn: input.isbn,
+    subjects: input.subjects,
     createdAt: timestamp,
     updatedAt: timestamp,
   };
 
   database
     .prepare(`
-      INSERT INTO books (id, shelf_id, content_fingerprint, title, author, cover, description, created_at, updated_at)
-      VALUES (@id, @shelf_id, @content_fingerprint, @title, @author, @cover, @description, @created_at, @updated_at)
+      INSERT INTO books (
+        id,
+        shelf_id,
+        content_fingerprint,
+        title,
+        author,
+        cover,
+        description,
+        publisher,
+        language,
+        published_at,
+        isbn,
+        subjects_json,
+        created_at,
+        updated_at
+      )
+      VALUES (
+        @id,
+        @shelf_id,
+        @content_fingerprint,
+        @title,
+        @author,
+        @cover,
+        @description,
+        @publisher,
+        @language,
+        @published_at,
+        @isbn,
+        @subjects_json,
+        @created_at,
+        @updated_at
+      )
     `)
     .run({
       id: book.id,
@@ -94,6 +158,11 @@ export function createBook(input: {
       author: book.author,
       cover: book.cover,
       description: book.description,
+      publisher: book.publisher,
+      language: book.language,
+      published_at: book.publishedAt,
+      isbn: book.isbn,
+      subjects_json: JSON.stringify(book.subjects),
       created_at: book.createdAt,
       updated_at: book.updatedAt,
     });
@@ -108,6 +177,11 @@ export function updateBookFromScan(
     author: string;
     cover: string;
     description: string;
+    publisher: string;
+    language: string;
+    publishedAt: string;
+    isbn: string;
+    subjects: string[];
   },
 ) {
   const updatedAt = new Date().toISOString();
@@ -119,6 +193,11 @@ export function updateBookFromScan(
           author = @author,
           cover = @cover,
           description = @description,
+          publisher = @publisher,
+          language = @language,
+          published_at = @published_at,
+          isbn = @isbn,
+          subjects_json = @subjects_json,
           updated_at = @updated_at
       WHERE id = @id
     `)
@@ -128,6 +207,11 @@ export function updateBookFromScan(
       author: input.author,
       cover: input.cover,
       description: input.description,
+      publisher: input.publisher,
+      language: input.language,
+      published_at: input.publishedAt,
+      isbn: input.isbn,
+      subjects_json: JSON.stringify(input.subjects),
       updated_at: updatedAt,
     });
 }
@@ -324,7 +408,19 @@ export function markBookFileMissing(id: string, lastScannedAt: string) {
 export function listCatalogBooks() {
   const rows = database
     .prepare(`
-      SELECT b.id, b.shelf_id, b.title, b.author, b.cover, b.description, b.updated_at
+      SELECT
+        b.id,
+        b.shelf_id,
+        b.title,
+        b.author,
+        b.cover,
+        b.description,
+        b.publisher,
+        b.language,
+        b.published_at,
+        b.isbn,
+        b.subjects_json,
+        b.updated_at
       FROM books b
       WHERE EXISTS (
         SELECT 1
@@ -352,6 +448,11 @@ export function toCatalogLibraryBookRecord(book: CatalogBookRecord): CatalogLibr
     author: book.author,
     cover: book.cover,
     description: book.description,
+    publisher: book.publisher,
+    language: book.language,
+    publishedAt: book.publishedAt,
+    isbn: book.isbn,
+    subjects: book.subjects,
     avatar: book.avatar,
     likes: book.likes,
     views: book.views,
@@ -367,6 +468,11 @@ function mapBookRow(row: BookRow): BookRecord {
     author: row.author,
     cover: row.cover,
     description: row.description,
+    publisher: row.publisher,
+    language: row.language,
+    publishedAt: row.published_at,
+    isbn: row.isbn,
+    subjects: parseSubjectsJson(row.subjects_json),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -398,11 +504,30 @@ function mapCatalogBookRow(row: CatalogBookRow): CatalogBookRecord {
     author: row.author || 'Unknown author',
     cover: row.cover,
     description: row.description || undefined,
+    publisher: row.publisher || undefined,
+    language: row.language || undefined,
+    publishedAt: row.published_at || undefined,
+    isbn: row.isbn || undefined,
+    subjects: parseSubjectsJson(row.subjects_json),
     avatar: `https://picsum.photos/seed/author-${row.id}/48/48`,
     likes: '0',
     views: '0',
     updatedAt: row.updated_at,
   };
+}
+
+function parseSubjectsJson(value: string) {
+  try {
+    const subjects = JSON.parse(value) as unknown;
+
+    if (Array.isArray(subjects)) {
+      return subjects.filter((subject): subject is string => typeof subject === 'string');
+    }
+  } catch {
+    return [];
+  }
+
+  return [];
 }
 
 function formatRelativeTime(updatedAt: string) {

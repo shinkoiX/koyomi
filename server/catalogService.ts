@@ -46,6 +46,11 @@ export function getLibraryCatalog(): LibraryCatalogPayload {
       author: book.author,
       cover: book.cover,
       description: book.description,
+      publisher: book.publisher,
+      language: book.language,
+      publishedAt: book.publishedAt,
+      isbn: book.isbn,
+      subjects: book.subjects,
       added: book.added,
     })),
     shelfCollectionsByShelfId,
@@ -100,6 +105,10 @@ function buildShelfCollectionView(shelf: ShelfRecord, books: CatalogBookRecord[]
         existingCollection.bookIds.add(book.id);
         existingCollection.books.push(toCatalogLibraryBookRecord(book));
         existingCollection.bookCount += 1;
+      }
+
+      if (!existingCollection.cover && book.cover) {
+        existingCollection.cover = book.cover;
       }
 
       continue;

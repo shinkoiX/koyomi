@@ -13,7 +13,7 @@ import {
   getShelfCollections,
   getShelfStandaloneBooks,
 } from '@/features/library/models/catalogSelectors';
-import {toShelfCard} from '@/features/library/models/shelfPresentation';
+import {selectShelfCover, toShelfCard} from '@/features/library/models/shelfPresentation';
 import {BookDetailView} from '@/features/library/pages/BookDetailView';
 import {HomeView} from '@/features/library/pages/HomeView';
 import {ShelfCollectionDetailView} from '@/features/library/pages/ShelfCollectionDetailView';
@@ -93,7 +93,9 @@ export function AppRoutes({
 
 function HomeRoute({catalog}: CatalogRouteProps) {
   const navigate = useNavigate();
-  const shelves = catalog.shelves.map((shelf) => toShelfCard(shelf, getShelfBookCount(catalog, shelf.id)));
+  const shelves = catalog.shelves.map((shelf) =>
+    toShelfCard(shelf, getShelfBookCount(catalog, shelf.id), selectShelfCover(catalog.shelfBooksByShelfId[shelf.id] ?? [])),
+  );
 
   return (
     <HomeView

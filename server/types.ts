@@ -31,6 +31,11 @@ export interface BookRecord {
   author: string;
   cover: string;
   description: string;
+  publisher: string;
+  language: string;
+  publishedAt: string;
+  isbn: string;
+  subjects: string[];
   createdAt: string;
   updatedAt: string;
 }
@@ -74,6 +79,11 @@ export interface CatalogLibraryBookRecord {
   author: string;
   cover: string;
   description?: string;
+  publisher?: string;
+  language?: string;
+  publishedAt?: string;
+  isbn?: string;
+  subjects?: string[];
   avatar: string;
   likes: string;
   views: string;
@@ -86,6 +96,11 @@ export interface CatalogBookRecord {
   author: string;
   cover: string;
   description?: string;
+  publisher?: string;
+  language?: string;
+  publishedAt?: string;
+  isbn?: string;
+  subjects?: string[];
   avatar: string;
   likes: string;
   views: string;
@@ -119,6 +134,11 @@ export interface LibraryCatalogPayload {
     author: string;
     cover: string;
     description?: string;
+    publisher?: string;
+    language?: string;
+    publishedAt?: string;
+    isbn?: string;
+    subjects?: string[];
     added: string;
   }>;
 }

@@ -1,6 +1,7 @@
 import {ArrowLeft, BookOpen, Eye, Heart} from 'lucide-react';
 import {motion} from 'motion/react';
 
+import {CoverImage} from '@/components/shared/CoverImage';
 import {bookDetailFallbacks} from '@/features/library/config/display';
 import {messages} from '@/i18n';
 import {themeClasses} from '@/theme/tokens';
@@ -39,11 +40,10 @@ export function BookDetailView({
         </button>
 
         <div className="flex flex-col items-start gap-8 md:flex-row md:gap-12">
-          <img
-            alt={book.title}
-            className="aspect-[2/3] w-40 shrink-0 rounded-xl border border-border-subtle object-cover shadow-lg md:w-56"
-            referrerPolicy="no-referrer"
-            src={book.cover}
+          <CoverImage
+            cover={book.cover}
+            imageClassName="aspect-[2/3] w-40 shrink-0 rounded-xl border border-border-subtle object-cover shadow-lg md:w-56"
+            title={book.title}
           />
 
           <div className="flex-1 space-y-6">

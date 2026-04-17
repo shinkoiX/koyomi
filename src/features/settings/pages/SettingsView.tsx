@@ -160,12 +160,8 @@ export function SettingsView({
 
       <ShelfUploadModal
         isOpen={shelfManagement.activeUploadShelf !== null}
-        isScanningShelf={shelfManagement.isActiveUploadShelfScanning}
         onClose={shelfManagement.closeUploadModal}
-        onScanShelf={shelfManagement.scanActiveUploadShelf}
-        scanFeedback={shelfManagement.uploadScanFeedback}
         shelf={shelfManagement.activeUploadShelf}
-        canScan={shelfManagement.activeUploadShelfCanScan}
       />
 
       <ShelfSettingsModal

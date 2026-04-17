@@ -1,0 +1,165 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+
+import JSZip from 'jszip';
+
+import {scanEpubMetadata} from './epubMetadataScanner.js';
+
+test('reads OPF metadata and extracts an EPUB 3 cover image', async () => {
+  await withTempDirectory(async (tempDirectoryPath) => {
+    const epubPath = path.join(tempDirectoryPath, 'book.epub');
+    const coversPath = path.join(tempDirectoryPath, 'covers');
+    const fingerprint = 'abc123';
+
+    await writeEpub(epubPath, {
+      coverPath: 'OPS/images/cover.png',
+      opf: `
+        <package xmlns:dc="http://purl.org/dc/elements/1.1/">
+          <metadata>
+            <dc:title>Collected Stories</dc:title>
+            <dc:creator>First Author</dc:creator>
+            <dc:creator>Second Author</dc:creator>
+            <dc:description>A compact description.</dc:description>
+            <dc:publisher>Koyomi Press</dc:publisher>
+            <dc:language>en</dc:language>
+            <dc:date>2024-01-31</dc:date>
+            <dc:identifier opf:scheme="ISBN">978-1-4028-9462-6</dc:identifier>
+            <dc:subject>Fiction</dc:subject>
+            <dc:subject>Adventure</dc:subject>
+          </metadata>
+          <manifest>
+            <item id="cover" href="images/cover.png" media-type="image/png" properties="cover-image"/>
+          </manifest>
+        </package>
+      `,
+      opfPath: 'OPS/content.opf',
+    });
+
+    const metadata = await scanEpubMetadata({
+      contentFingerprint: fingerprint,
+      coverDirectoryPath: coversPath,
+      coverPublicBasePath: '/covers',
+      fallbackTitle: 'Fallback Title',
+      filePath: epubPath,
+    });
+
+    assert.equal(metadata.title, 'Collected Stories');
+    assert.equal(metadata.author, 'First Author, Second Author');
+    assert.equal(metadata.description, 'A compact description.');
+    assert.equal(metadata.publisher, 'Koyomi Press');
+    assert.equal(metadata.language, 'en');
+    assert.equal(metadata.publishedAt, '2024-01-31');
+    assert.equal(metadata.isbn, '9781402894626');
+    assert.deepEqual(metadata.subjects, ['Fiction', 'Adventure']);
+    assert.equal(metadata.cover, `/covers/${fingerprint}.png`);
+    assert.deepEqual(await fs.promises.readFile(path.join(coversPath, `${fingerprint}.png`)), testCoverBuffer);
+  });
+});
+
+test('extracts an EPUB 2 cover image declared through metadata meta cover', async () => {
+  await withTempDirectory(async (tempDirectoryPath) => {
+    const epubPath = path.join(tempDirectoryPath, 'book.epub');
+    const coversPath = path.join(tempDirectoryPath, 'covers');
+    const fingerprint = 'def456';
+
+    await writeEpub(epubPath, {
+      coverPath: 'OEBPS/cover.jpg',
+      opf: `
+        <package xmlns:dc="http://purl.org/dc/elements/1.1/">
+          <metadata>
+            <dc:title>Legacy EPUB</dc:title>
+            <meta name="cover" content="cover-image"/>
+          </metadata>
+          <manifest>
+            <item id="cover-image" href="cover.jpg" media-type="image/jpeg"/>
+          </manifest>
+        </package>
+      `,
+      opfPath: 'OEBPS/content.opf',
+    });
+
+    const metadata = await scanEpubMetadata({
+      contentFingerprint: fingerprint,
+      coverDirectoryPath: coversPath,
+      coverPublicBasePath: '/covers',
+      fallbackTitle: 'Fallback Title',
+      filePath: epubPath,
+    });
+
+    assert.equal(metadata.cover, `/covers/${fingerprint}.jpg`);
+    assert.deepEqual(await fs.promises.readFile(path.join(coversPath, `${fingerprint}.jpg`)), testCoverBuffer);
+  });
+});
+
+test('falls back to caller defaults when optional metadata is absent', async () => {
+  await withTempDirectory(async (tempDirectoryPath) => {
+    const epubPath = path.join(tempDirectoryPath, 'book.epub');
+
+    await writeEpub(epubPath, {
+      opf: `
+        <package xmlns:dc="http://purl.org/dc/elements/1.1/">
+          <metadata></metadata>
+          <manifest></manifest>
+        </package>
+      `,
+      opfPath: 'content.opf',
+    });
+
+    const metadata = await scanEpubMetadata({
+      contentFingerprint: 'ghi789',
+      coverDirectoryPath: path.join(tempDirectoryPath, 'covers'),
+      coverPublicBasePath: '/covers',
+      fallbackTitle: 'Fallback Title',
+      filePath: epubPath,
+    });
+
+    assert.equal(metadata.title, 'Fallback Title');
+    assert.equal(metadata.author, '');
+    assert.equal(metadata.cover, '');
+    assert.deepEqual(metadata.subjects, []);
+  });
+});
+
+async function withTempDirectory(callback: (tempDirectoryPath: string) => Promise<void>) {
+  const tempDirectoryPath = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'koyomi-epub-test-'));
+
+  try {
+    await callback(tempDirectoryPath);
+  } finally {
+    await fs.promises.rm(tempDirectoryPath, {force: true, recursive: true});
+  }
+}
+
+async function writeEpub(
+  epubPath: string,
+  input: {
+    opfPath: string;
+    opf: string;
+    coverPath?: string;
+  },
+) {
+  const zip = new JSZip();
+
+  zip.file(
+    'META-INF/container.xml',
+    `
+      <container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
+        <rootfiles>
+          <rootfile full-path="${input.opfPath}" media-type="application/oebps-package+xml"/>
+        </rootfiles>
+      </container>
+    `,
+  );
+  zip.file(input.opfPath, input.opf);
+
+  if (input.coverPath) {
+    zip.file(input.coverPath, testCoverBuffer);
+  }
+
+  await fs.promises.writeFile(epubPath, await zip.generateAsync({type: 'nodebuffer'}));
+}
+
+const testCoverBuffer = Buffer.from([0x89, 0x50, 0x4e, 0x47]);
