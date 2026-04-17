@@ -53,6 +53,7 @@ export function BookshelfCollectionsView({
               className="group flex cursor-pointer flex-col gap-3 text-left"
               initial={{opacity: 0, y: 10}}
               onClick={() => onOpenShelf(shelf.id)}
+              title={shelf.name}
               transition={{duration: 0.25, delay: index * 0.03}}
               type="button"
               whileHover={{y: -4}}
@@ -67,7 +68,10 @@ export function BookshelfCollectionsView({
               </div>
 
               <div className="flex flex-col px-1">
-                <h2 className="line-clamp-2 text-center text-sm font-semibold leading-snug text-fg-primary transition-colors group-hover:text-accent">
+                <h2
+                  className="line-clamp-2 text-center text-sm font-semibold leading-snug text-fg-primary transition-colors group-hover:text-accent"
+                  title={shelf.name}
+                >
                   {shelf.name}
                 </h2>
                 <p className={`mt-1 text-center text-[11px] font-medium ${themeClasses.textTertiary}`}>

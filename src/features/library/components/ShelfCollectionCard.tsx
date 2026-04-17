@@ -21,6 +21,7 @@ export function ShelfCollectionCard({
       <button
         className={`relative aspect-[2/3] cursor-pointer overflow-hidden rounded-lg ${themeClasses.panel}`}
         onClick={() => onOpenCollection(collection)}
+        title={collection.name}
         type="button"
       >
         <CoverImage
@@ -36,7 +37,7 @@ export function ShelfCollectionCard({
           <FolderOpen className="h-4 w-4" />
         </div>
         <div className="absolute inset-x-0 bottom-0 p-4 text-left text-white">
-          <div className="line-clamp-2 text-sm font-semibold leading-snug">{collection.name}</div>
+          <div className="line-clamp-2 text-sm font-semibold leading-snug" title={collection.name}>{collection.name}</div>
         </div>
       </button>
     </div>
