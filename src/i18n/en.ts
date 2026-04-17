@@ -23,6 +23,8 @@ export const en = {
   },
   home: {
     bookshelfCollections: 'Bookshelf Collections',
+    scrollShelvesLeft: 'Scroll shelves left',
+    scrollShelvesRight: 'Scroll shelves right',
     viewAll: 'View All',
     booksLabel: 'Books',
     emptyShelvesTitle: "You don't have any shelves yet.",
