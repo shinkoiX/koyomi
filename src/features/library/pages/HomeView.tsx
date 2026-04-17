@@ -1,4 +1,6 @@
-import {ChevronRight, Library} from 'lucide-react';
+import {useEffect, useRef, useState} from 'react';
+
+import {ChevronLeft, ChevronRight, Library} from 'lucide-react';
 import {motion} from 'motion/react';
 
 import {CoverImage} from '@/components/shared/CoverImage';
@@ -32,6 +34,160 @@ export function HomeView({
   onOpenBook,
   onContinueReading,
 }: HomeViewProps) {
+  const shelfScrollerRef = useRef<HTMLDivElement>(null);
+  const shelfControlsHideTimeoutRef = useRef<number | null>(null);
+  const [canScrollShelvesLeft, setCanScrollShelvesLeft] = useState(false);
+  const [canScrollShelvesRight, setCanScrollShelvesRight] = useState(false);
+  const [activeShelfControl, setActiveShelfControl] = useState<'left' | 'right' | null>(null);
+
+  useEffect(() => {
+    const scroller = shelfScrollerRef.current;
+
+    if (!scroller) {
+      return;
+    }
+
+    const updateScrollControls = () => {
+      const maxScrollLeft = scroller.scrollWidth - scroller.clientWidth;
+      setCanScrollShelvesLeft(scroller.scrollLeft > 8);
+      setCanScrollShelvesRight(scroller.scrollLeft < maxScrollLeft - 8);
+    };
+
+    updateScrollControls();
+
+    const resizeObserver = new ResizeObserver(() => {
+      updateScrollControls();
+    });
+
+    resizeObserver.observe(scroller);
+    scroller.addEventListener('scroll', updateScrollControls, {passive: true});
+    window.addEventListener('resize', updateScrollControls);
+
+    return () => {
+      resizeObserver.disconnect();
+      scroller.removeEventListener('scroll', updateScrollControls);
+      window.removeEventListener('resize', updateScrollControls);
+    };
+  }, [shelves.length]);
+
+  useEffect(() => {
+    return () => {
+      if (shelfControlsHideTimeoutRef.current !== null) {
+        window.clearTimeout(shelfControlsHideTimeoutRef.current);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (activeShelfControl === 'left' && !canScrollShelvesLeft) {
+      setActiveShelfControl(null);
+      return;
+    }
+
+    if (activeShelfControl === 'right' && !canScrollShelvesRight) {
+      setActiveShelfControl(null);
+    }
+  }, [activeShelfControl, canScrollShelvesLeft, canScrollShelvesRight]);
+
+  useEffect(() => {
+    const handleMouseMove = (event: MouseEvent) => {
+      const scroller = shelfScrollerRef.current;
+
+      if (!scroller || window.innerWidth < 768) {
+        return;
+      }
+
+      const bounds = scroller.getBoundingClientRect();
+      const insideEdgeReach = Math.min(120, bounds.width * 0.16);
+      const outsideHorizontalReach = 96;
+      const outsideVerticalReach = 80;
+      const isWithinVerticalReach =
+        event.clientY >= bounds.top - outsideVerticalReach && event.clientY <= bounds.bottom + outsideVerticalReach;
+
+      if (!isWithinVerticalReach) {
+        scheduleShelfControlsHide(180);
+        return;
+      }
+
+      const isNearLeftEdge =
+        event.clientX >= bounds.left - outsideHorizontalReach && event.clientX <= bounds.left + insideEdgeReach;
+      const isNearRightEdge =
+        event.clientX <= bounds.right + outsideHorizontalReach && event.clientX >= bounds.right - insideEdgeReach;
+
+      if (isNearLeftEdge && canScrollShelvesLeft) {
+        showShelfControl('left');
+        return;
+      }
+
+      if (isNearRightEdge && canScrollShelvesRight) {
+        showShelfControl('right');
+        return;
+      }
+
+      scheduleShelfControlsHide();
+    };
+
+    const handleMouseLeaveWindow = (event: MouseEvent) => {
+      if (event.relatedTarget !== null) {
+        return;
+      }
+
+      scheduleShelfControlsHide(180);
+    };
+
+    window.addEventListener('mousemove', handleMouseMove);
+    window.addEventListener('mouseout', handleMouseLeaveWindow);
+
+    return () => {
+      window.removeEventListener('mousemove', handleMouseMove);
+      window.removeEventListener('mouseout', handleMouseLeaveWindow);
+    };
+  }, [canScrollShelvesLeft, canScrollShelvesRight]);
+
+  const clearShelfControlsHideTimeout = () => {
+    if (shelfControlsHideTimeoutRef.current !== null) {
+      window.clearTimeout(shelfControlsHideTimeoutRef.current);
+      shelfControlsHideTimeoutRef.current = null;
+    }
+  };
+
+  const scheduleShelfControlsHide = (delay = 900) => {
+    clearShelfControlsHideTimeout();
+    shelfControlsHideTimeoutRef.current = window.setTimeout(() => {
+      setActiveShelfControl(null);
+      shelfControlsHideTimeoutRef.current = null;
+    }, delay);
+  };
+
+  const showShelfControl = (direction: 'left' | 'right') => {
+    if ((direction === 'left' && !canScrollShelvesLeft) || (direction === 'right' && !canScrollShelvesRight)) {
+      setActiveShelfControl(null);
+      return;
+    }
+
+    clearShelfControlsHideTimeout();
+    setActiveShelfControl(direction);
+  };
+
+  const scrollShelves = (direction: 'left' | 'right') => {
+    const scroller = shelfScrollerRef.current;
+
+    if (!scroller) {
+      return;
+    }
+
+    const firstShelfCard = scroller.querySelector<HTMLElement>('[data-shelf-card="true"]');
+    const scrollAmount = Math.max(
+      scroller.clientWidth * 0.82,
+      firstShelfCard ? firstShelfCard.offsetWidth * 2.5 : 0,
+    );
+
+    scroller.scrollBy({
+      left: direction === 'left' ? -scrollAmount : scrollAmount,
+      behavior: 'smooth',
+    });
+  };
+
   return (
     <motion.div
       animate={{opacity: 1, y: 0}}
@@ -41,7 +197,7 @@ export function HomeView({
       transition={{duration: 0.3, ease: 'easeOut'}}
     >
       <section>
-        <div className="mb-6 flex items-end justify-between">
+        <div className="mb-6 flex items-end justify-between gap-4">
           <h2 className="text-sm font-bold text-fg-primary">{messages.home.bookshelfCollections}</h2>
           <a className={`flex items-center gap-1 text-sm font-semibold ${themeClasses.accentLink}`} href="#">
             {messages.home.viewAll} <ChevronRight className="h-4 w-4" />
@@ -49,35 +205,71 @@ export function HomeView({
         </div>
 
         {shelves.length > 0 ? (
-          <div className="flex snap-x snap-mandatory gap-6 overflow-x-auto pb-4 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
-            {shelves.map((shelf) => (
-              <motion.button
-                key={shelf.id}
-                className="group flex w-32 shrink-0 snap-start flex-col gap-3 text-left md:w-40 lg:w-48"
-                onClick={() => onOpenShelf(shelf.id)}
-                transition={{duration: 0.2}}
+          <div className="relative">
+            {canScrollShelvesLeft ? (
+              <button
+                aria-label={messages.home.scrollShelvesLeft}
+                className={`absolute left-0 top-[38%] z-20 hidden h-10 w-10 -translate-x-[150%] -translate-y-1/2 items-center justify-center rounded-full shadow-sm transition-opacity duration-200 md:inline-flex ${themeClasses.panel} ${activeShelfControl === 'left' ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
+                onBlur={() => scheduleShelfControlsHide(180)}
+                onClick={() => scrollShelves('left')}
+                onFocus={() => showShelfControl('left')}
+                onMouseEnter={() => showShelfControl('left')}
+                onMouseLeave={() => scheduleShelfControlsHide(180)}
                 type="button"
-                whileHover={{y: -4}}
               >
-                <div className={`relative aspect-[2/3] overflow-hidden rounded-lg ${themeClasses.panel}`}>
-                  <CoverImage
-                    cover={shelf.cover}
-                    imageClassName="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                    title={shelf.name}
-                  />
-                  <div className="absolute inset-0 bg-black/10 transition-colors duration-300 group-hover:bg-black/0" />
-                </div>
+                <ChevronLeft className="h-4 w-4 text-fg-primary" />
+              </button>
+            ) : null}
 
-                <div className="flex flex-col px-1">
-                  <h3 className="line-clamp-2 text-center text-sm font-semibold leading-snug text-fg-primary transition-colors group-hover:text-accent">
-                    {shelf.name}
-                  </h3>
-                  <p className={`mt-1 text-center text-[11px] font-medium ${themeClasses.textTertiary}`}>
-                    {shelf.count} {messages.home.booksLabel}
-                  </p>
-                </div>
-              </motion.button>
-            ))}
+            {canScrollShelvesRight ? (
+              <button
+                aria-label={messages.home.scrollShelvesRight}
+                className={`absolute right-0 top-[38%] z-20 hidden h-10 w-10 translate-x-[150%] -translate-y-1/2 items-center justify-center rounded-full shadow-sm transition-opacity duration-200 md:inline-flex ${themeClasses.panel} ${activeShelfControl === 'right' ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
+                onBlur={() => scheduleShelfControlsHide(180)}
+                onClick={() => scrollShelves('right')}
+                onFocus={() => showShelfControl('right')}
+                onMouseEnter={() => showShelfControl('right')}
+                onMouseLeave={() => scheduleShelfControlsHide(180)}
+                type="button"
+              >
+                <ChevronRight className="h-4 w-4 text-fg-primary" />
+              </button>
+            ) : null}
+
+            <div
+              ref={shelfScrollerRef}
+              className="flex snap-x snap-mandatory gap-6 overflow-x-auto pb-4 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
+            >
+              {shelves.map((shelf) => (
+                <motion.button
+                  data-shelf-card="true"
+                  key={shelf.id}
+                  className="group flex w-32 shrink-0 snap-start flex-col gap-3 text-left md:w-40 lg:w-48"
+                  onClick={() => onOpenShelf(shelf.id)}
+                  transition={{duration: 0.2}}
+                  type="button"
+                  whileHover={{y: -4}}
+                >
+                  <div className={`relative aspect-[2/3] overflow-hidden rounded-lg ${themeClasses.panel}`}>
+                    <CoverImage
+                      cover={shelf.cover}
+                      imageClassName="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                      title={shelf.name}
+                    />
+                    <div className="absolute inset-0 bg-black/10 transition-colors duration-300 group-hover:bg-black/0" />
+                  </div>
+
+                  <div className="flex flex-col px-1">
+                    <h3 className="line-clamp-2 text-center text-sm font-semibold leading-snug text-fg-primary transition-colors group-hover:text-accent">
+                      {shelf.name}
+                    </h3>
+                    <p className={`mt-1 text-center text-[11px] font-medium ${themeClasses.textTertiary}`}>
+                      {shelf.count} {messages.home.booksLabel}
+                    </p>
+                  </div>
+                </motion.button>
+              ))}
+            </div>
           </div>
         ) : (
           <EmptyActionCard
