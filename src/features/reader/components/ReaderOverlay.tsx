@@ -1,4 +1,4 @@
-import {type RefObject, type UIEvent} from 'react';
+import {type MouseEvent, type RefObject, type UIEvent} from 'react';
 
 import {ArrowLeft, ChevronLeft, ChevronRight, List, Settings} from 'lucide-react';
 import {AnimatePresence, motion} from 'motion/react';
@@ -31,6 +31,7 @@ interface ReaderOverlayProps {
   onOpenToc: () => void;
   onPreviousChapter: () => void;
   onReaderScroll: (event: UIEvent<HTMLDivElement>) => void;
+  onReaderLinkClick: (input: {chapterId: string; fragmentId: string | null}) => void;
   onRetry: () => void;
   onSelectChapter: (chapterId: string) => void;
   onToggleReaderUI: () => void;
@@ -58,11 +59,36 @@ export function ReaderOverlay({
   onOpenToc,
   onPreviousChapter,
   onReaderScroll,
+  onReaderLinkClick,
   onRetry,
   onSelectChapter,
   onToggleReaderUI,
 }: ReaderOverlayProps) {
   const readerTitle = activeBook?.title ?? messages.header.brand;
+
+  const handleReaderContentClick = (event: MouseEvent<HTMLDivElement>) => {
+    const linkElement = (event.target instanceof Element
+      ? event.target.closest('a[data-reader-target-chapter]')
+      : null) as HTMLAnchorElement | null;
+
+    if (!linkElement) {
+      return;
+    }
+
+    event.preventDefault();
+    event.stopPropagation();
+
+    const chapterId = linkElement.dataset.readerTargetChapter;
+
+    if (!chapterId) {
+      return;
+    }
+
+    onReaderLinkClick({
+      chapterId,
+      fragmentId: linkElement.dataset.readerTargetFragment ?? null,
+    });
+  };
 
   return (
     <AnimatePresence>
@@ -195,7 +221,10 @@ export function ReaderOverlay({
                 </button>
               </div>
             ) : (
-              <div className="reader-content space-y-8 font-serif text-lg leading-relaxed text-slate-800 md:text-xl">
+              <div
+                className="reader-content space-y-8 font-serif text-lg leading-relaxed text-slate-800 md:text-xl"
+                onClick={handleReaderContentClick}
+              >
                 {chapterParagraphs.length > 0
                   ? chapterParagraphs.map((paragraph, index) => (
                     <p

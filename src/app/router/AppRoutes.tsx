@@ -330,6 +330,7 @@ function ReaderRoute({catalog}: CatalogRouteProps) {
   const [isTocOpen, setIsTocOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [activeChapterId, setActiveChapterId] = useState<string | null>(null);
+  const [pendingFragmentId, setPendingFragmentId] = useState<string | null>(null);
   const [readerError, setReaderError] = useState<string | null>(null);
   const [readerData, setReaderData] = useState<Awaited<ReturnType<typeof libraryGateway.getReaderBook>> | null>(null);
   const [isReaderLoading, setIsReaderLoading] = useState(true);
@@ -377,6 +378,35 @@ function ReaderRoute({catalog}: CatalogRouteProps) {
       isCancelled = true;
     };
   }, [activeChapterId, book, readerRequestKey]);
+
+  useEffect(() => {
+    if (!pendingFragmentId || isReaderLoading) {
+      return;
+    }
+
+    const readerElement = readerRef.current;
+
+    if (!readerElement) {
+      return;
+    }
+
+    const targetElement = readerElement.querySelector<HTMLElement>(`#${escapeCssIdentifier(pendingFragmentId)}`);
+
+    if (!targetElement) {
+      setPendingFragmentId(null);
+      return;
+    }
+
+    const readerRect = readerElement.getBoundingClientRect();
+    const targetRect = targetElement.getBoundingClientRect();
+    const nextTop = readerElement.scrollTop + (targetRect.top - readerRect.top) - 24;
+
+    readerElement.scrollTo({
+      top: Math.max(nextTop, 0),
+      behavior: 'smooth',
+    });
+    setPendingFragmentId(null);
+  }, [isReaderLoading, pendingFragmentId, readerData]);
 
   if (!book) {
     return <NotFoundRoute />;
@@ -439,6 +469,7 @@ function ReaderRoute({catalog}: CatalogRouteProps) {
           return;
         }
 
+        setPendingFragmentId(null);
         setActiveChapterId(nextChapterId);
         scrollReaderToTop();
       }}
@@ -449,13 +480,25 @@ function ReaderRoute({catalog}: CatalogRouteProps) {
           return;
         }
 
+        setPendingFragmentId(null);
         setActiveChapterId(previousChapterId);
+        scrollReaderToTop();
+      }}
+      onReaderLinkClick={({chapterId, fragmentId}) => {
+        if (chapterId === readerData?.selectedChapterId) {
+          setPendingFragmentId(fragmentId);
+          return;
+        }
+
+        setPendingFragmentId(fragmentId);
+        setActiveChapterId(chapterId);
         scrollReaderToTop();
       }}
       onReaderScroll={handleReaderScroll}
       onRetry={() => setReaderRequestKey((current) => current + 1)}
       onSelectChapter={(chapterId) => {
         setIsTocOpen(false);
+        setPendingFragmentId(null);
         setActiveChapterId(chapterId);
         scrollReaderToTop();
       }}
@@ -523,4 +566,8 @@ function getBackTarget(state: unknown, fallback: string) {
   }
 
   return fallback;
+}
+
+function escapeCssIdentifier(value: string) {
+  return value.replace(/[^a-zA-Z0-9_-]/g, (character) => `\\${character}`);
 }
