@@ -337,6 +337,7 @@ function ReaderRoute({catalog}: CatalogRouteProps) {
   const [readerRequestKey, setReaderRequestKey] = useState(0);
   const readerRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef(0);
+  const readerInactivityTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     if (!book) {
@@ -380,6 +381,17 @@ function ReaderRoute({catalog}: CatalogRouteProps) {
   }, [activeChapterId, book, readerRequestKey]);
 
   useEffect(() => {
+    scheduleReaderUiHide();
+
+    return () => {
+      if (readerInactivityTimeoutRef.current) {
+        clearTimeout(readerInactivityTimeoutRef.current);
+        readerInactivityTimeoutRef.current = null;
+      }
+    };
+  }, []);
+
+  useEffect(() => {
     if (!pendingFragmentId || isReaderLoading) {
       return;
     }
@@ -413,6 +425,7 @@ function ReaderRoute({catalog}: CatalogRouteProps) {
   }
 
   const handleReaderScroll = (event: UIEvent<HTMLDivElement>) => {
+    resetReaderUiHideTimer();
     const currentScrollY = event.currentTarget.scrollTop;
 
     if (currentScrollY > scrollRef.current + 20) {
@@ -434,6 +447,20 @@ function ReaderRoute({catalog}: CatalogRouteProps) {
   const scrollReaderToTop = () => {
     readerRef.current?.scrollTo({top: 0, behavior: 'smooth'});
   };
+
+  const resetReaderUiHideTimer = () => {
+    if (readerInactivityTimeoutRef.current) {
+      clearTimeout(readerInactivityTimeoutRef.current);
+    }
+
+    scheduleReaderUiHide();
+  };
+
+  function scheduleReaderUiHide() {
+    readerInactivityTimeoutRef.current = setTimeout(() => {
+      setShowReaderUI(false);
+    }, 2000);
+  }
 
   const chapters = readerData?.chapters.map((chapter) => ({
     id: chapter.id,
@@ -471,6 +498,7 @@ function ReaderRoute({catalog}: CatalogRouteProps) {
 
         setPendingFragmentId(null);
         setActiveChapterId(nextChapterId);
+        resetReaderUiHideTimer();
         scrollReaderToTop();
       }}
       onOpenSettings={() => setIsSettingsOpen(true)}
@@ -482,16 +510,20 @@ function ReaderRoute({catalog}: CatalogRouteProps) {
 
         setPendingFragmentId(null);
         setActiveChapterId(previousChapterId);
+        resetReaderUiHideTimer();
         scrollReaderToTop();
       }}
+      onReaderActivity={resetReaderUiHideTimer}
       onReaderLinkClick={({chapterId, fragmentId}) => {
         if (chapterId === readerData?.selectedChapterId) {
           setPendingFragmentId(fragmentId);
+          resetReaderUiHideTimer();
           return;
         }
 
         setPendingFragmentId(fragmentId);
         setActiveChapterId(chapterId);
+        resetReaderUiHideTimer();
         scrollReaderToTop();
       }}
       onReaderScroll={handleReaderScroll}
@@ -500,9 +532,13 @@ function ReaderRoute({catalog}: CatalogRouteProps) {
         setIsTocOpen(false);
         setPendingFragmentId(null);
         setActiveChapterId(chapterId);
+        resetReaderUiHideTimer();
         scrollReaderToTop();
       }}
-      onToggleReaderUI={() => setShowReaderUI((current) => !current)}
+      onShowReaderUI={() => {
+        setShowReaderUI(true);
+        resetReaderUiHideTimer();
+      }}
       readerRef={readerRef}
       showReaderUI={showReaderUI}
     />

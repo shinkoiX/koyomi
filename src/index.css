@@ -52,7 +52,9 @@ body {
 
 .reader-content .reader-paragraph img.reader-image-block {
   display: block;
-  width: 100%;
+  width: auto;
+  max-width: 100%;
+  height: auto;
   max-height: 80vh;
   margin: 0 auto;
   object-fit: contain;
@@ -69,9 +71,11 @@ body {
 }
 
 .reader-content .reader-paragraph .reader-anchor-target {
-  display: block;
+  display: inline-block;
   position: relative;
   top: -1.5rem;
   height: 0;
   width: 0;
+  overflow: hidden;
+  vertical-align: baseline;
 }
