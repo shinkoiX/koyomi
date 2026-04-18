@@ -52,6 +52,7 @@ export interface ScanShelfResult {
   scannedFileCount: number;
   importedBookCount: number;
   updatedFileCount: number;
+  unchangedFileCount: number;
   duplicateFileCount: number;
   missingFileCount: number;
   skippedFileCount: number;

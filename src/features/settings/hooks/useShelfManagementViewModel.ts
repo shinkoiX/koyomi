@@ -341,6 +341,10 @@ function formatScanFeedback(results: ScanShelfResult[], shelfCount: number): Sca
     parts.push(`${summary.updatedFileCount} updated file${summary.updatedFileCount === 1 ? '' : 's'}`);
   }
 
+  if (summary.unchangedFileCount > 0) {
+    parts.push(`${summary.unchangedFileCount} unchanged file${summary.unchangedFileCount === 1 ? '' : 's'} skipped`);
+  }
+
   if (summary.duplicateFileCount > 0) {
     parts.push(`${summary.duplicateFileCount} duplicate file${summary.duplicateFileCount === 1 ? '' : 's'}`);
   }

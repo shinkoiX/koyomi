@@ -57,7 +57,7 @@ test('reads OPF metadata and extracts an EPUB 3 cover image', async () => {
     assert.deepEqual(metadata.subjects, ['Fiction', 'Adventure']);
     assert.equal(metadata.cover, `/covers/${fingerprint}.png`);
     assert.equal(metadata.coverThumbnail, `/covers/${fingerprint}.thumb.webp`);
-    assert.deepEqual(await fs.promises.readFile(path.join(coversPath, `${fingerprint}.png`)), pngCoverBuffer);
+    assert.deepEqual(await fs.promises.readFile(path.join(coversPath, `${fingerprint}.png`)), await pngCoverBufferPromise);
     assert.ok((await fs.promises.stat(path.join(coversPath, `${fingerprint}.thumb.webp`))).size > 0);
   });
 });
@@ -94,7 +94,7 @@ test('extracts an EPUB 2 cover image declared through metadata meta cover', asyn
 
     assert.equal(metadata.cover, `/covers/${fingerprint}.jpg`);
     assert.equal(metadata.coverThumbnail, `/covers/${fingerprint}.thumb.webp`);
-    assert.deepEqual(await fs.promises.readFile(path.join(coversPath, `${fingerprint}.jpg`)), jpegCoverBuffer);
+    assert.deepEqual(await fs.promises.readFile(path.join(coversPath, `${fingerprint}.jpg`)), await jpegCoverBufferPromise);
     assert.ok((await fs.promises.stat(path.join(coversPath, `${fingerprint}.thumb.webp`))).size > 0);
   });
 });
@@ -162,17 +162,19 @@ async function writeEpub(
   zip.file(input.opfPath, input.opf);
 
   if (input.coverPath) {
-    zip.file(input.coverPath, selectTestCoverBuffer(input.coverPath));
+    zip.file(input.coverPath, await selectTestCoverBuffer(input.coverPath));
   }
 
   await fs.promises.writeFile(epubPath, await zip.generateAsync({type: 'nodebuffer'}));
 }
 
-function selectTestCoverBuffer(coverPath: string) {
-  return path.extname(coverPath).toLowerCase() === '.png' ? pngCoverBuffer : jpegCoverBuffer;
+async function selectTestCoverBuffer(coverPath: string) {
+  return path.extname(coverPath).toLowerCase() === '.png'
+    ? pngCoverBufferPromise
+    : jpegCoverBufferPromise;
 }
 
-const pngCoverBuffer = await sharp({
+const pngCoverBufferPromise = sharp({
   create: {
     background: {alpha: 1, b: 48, g: 96, r: 192},
     channels: 3,
@@ -183,7 +185,7 @@ const pngCoverBuffer = await sharp({
   .png()
   .toBuffer();
 
-const jpegCoverBuffer = await sharp({
+const jpegCoverBufferPromise = sharp({
   create: {
     background: {alpha: 1, b: 64, g: 32, r: 180},
     channels: 3,

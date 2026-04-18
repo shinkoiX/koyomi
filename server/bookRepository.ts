@@ -87,6 +87,33 @@ export function getBookByFingerprint(shelfId: string, contentFingerprint: string
   return row ? mapBookRow(row) : null;
 }
 
+export function listBooksByShelfId(shelfId: string) {
+  const rows = database
+    .prepare(`
+      SELECT
+        id,
+        shelf_id,
+        content_fingerprint,
+        title,
+        author,
+        cover,
+        cover_thumbnail,
+        description,
+        publisher,
+        language,
+        published_at,
+        isbn,
+        subjects_json,
+        created_at,
+        updated_at
+      FROM books
+      WHERE shelf_id = ?
+    `)
+    .all(shelfId) as BookRow[];
+
+  return rows.map(mapBookRow);
+}
+
 export function createBook(input: {
   shelfId: string;
   contentFingerprint: string;

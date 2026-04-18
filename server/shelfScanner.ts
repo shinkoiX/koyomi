@@ -1,22 +1,21 @@
-import {createHash} from 'node:crypto';
 import fs from 'node:fs';
-import path from 'node:path';
 
 import type {Logger} from 'pino';
 
 import {
-  createBook,
-  createBookFile,
-  getBookByFingerprint,
-  getBookFileByPath,
+  listBooksByShelfId,
   listBookFilesByShelfId,
   markBookFileMissing,
-  updateBookFileFromScan,
-  updateBookFromScan,
 } from './bookRepository.js';
-import {scanEpubMetadata} from './epubMetadataScanner.js';
 import {createLogger} from './logger.js';
 import {isPathWithinDirectory, resolveStoredShelfPath, toClientPath} from './pathUtils.js';
+import {applyPreparedScanResult} from './shelfScanMerge.js';
+import {
+  collectSupportedFiles,
+  prepareFileScans,
+  resolveScanConcurrency,
+  type FileScanCandidate,
+} from './shelfScanPreparation.js';
 import type {BookFileSourceType, ShelfRecord, ShelfScanResult} from './types.js';
 
 export class UnsupportedShelfScanError extends Error {
@@ -32,6 +31,7 @@ interface ScanRoot {
 }
 
 const shelfScannerLogger = createLogger({component: 'shelfScanner'});
+const scanConcurrency = resolveScanConcurrency(process.env.SCAN_CONCURRENCY);
 
 export async function scanShelf(shelf: ShelfRecord): Promise<ShelfScanResult> {
   if (shelf.bookType !== 'Novel') {
@@ -46,6 +46,12 @@ export async function scanShelf(shelf: ShelfRecord): Promise<ShelfScanResult> {
   const encounteredPaths = new Set<string>();
   const seenFilePaths = new Set<string>();
   const existingBookFiles = listBookFilesByShelfId(shelf.id);
+  const existingBookFilesByStoredPath = new Map(
+    existingBookFiles.map((bookFile) => [bookFile.storedPath, bookFile]),
+  );
+  const booksByFingerprint = new Map(
+    listBooksByShelfId(shelf.id).map((book) => [book.contentFingerprint, book]),
+  );
   const startedAt = process.hrtime.bigint();
   const result: ShelfScanResult = {
     duplicateFileCount: 0,
@@ -54,11 +60,13 @@ export async function scanShelf(shelf: ShelfRecord): Promise<ShelfScanResult> {
     missingFileCount: 0,
     scannedFileCount: 0,
     skippedFileCount: 0,
+    unchangedFileCount: 0,
     updatedFileCount: 0,
   };
 
   logger.info(
     {
+      concurrency: scanConcurrency,
       scanRoots: scanRoots.map((scanRoot) => ({
         absolutePath: scanRoot.absolutePath,
         sourceType: scanRoot.sourceType,
@@ -68,6 +76,8 @@ export async function scanShelf(shelf: ShelfRecord): Promise<ShelfScanResult> {
   );
 
   try {
+    const candidates: FileScanCandidate[] = [];
+
     for (const scanRoot of scanRoots) {
       if (!fs.existsSync(scanRoot.absolutePath)) {
         logger.warn(
@@ -94,93 +104,59 @@ export async function scanShelf(shelf: ShelfRecord): Promise<ShelfScanResult> {
         continue;
       }
 
-      const files = collectSupportedFiles(scanRoot.absolutePath, seenFilePaths, result);
+      const files = collectSupportedFiles(scanRoot.absolutePath, seenFilePaths);
+      result.skippedFileCount += files.skippedFileCount;
 
-      for (const absolutePath of files) {
+      for (const absolutePath of files.files) {
         const storedPath = toClientPath(absolutePath);
         const sourceType = resolveSourceType(scanRoots, absolutePath);
+        const existingBookFile = existingBookFilesByStoredPath.get(storedPath) ?? null;
 
         encounteredPaths.add(storedPath);
         result.scannedFileCount += 1;
-
-        try {
-          const fileStat = await fs.promises.stat(absolutePath);
-          const contentFingerprint = await hashFile(absolutePath);
-          const fallbackMetadata = buildFallbackBookMetadata(path.parse(absolutePath).name, contentFingerprint);
-          const metadata = await scanBookMetadata({
-            absolutePath,
-            contentFingerprint,
-            fallbackMetadata,
-            logger,
-            result,
-            storedPath,
-          });
-          const scannedAt = new Date().toISOString();
-          let book = getBookByFingerprint(shelf.id, contentFingerprint);
-          const bookExisted = book !== null;
-          const existingBookFile = getBookFileByPath(shelf.id, storedPath);
-
-          if (!book) {
-            book = createBook({
-              author: metadata.author,
-              contentFingerprint,
-              cover: metadata.cover,
-              coverThumbnail: metadata.coverThumbnail,
-              description: metadata.description,
-              publisher: metadata.publisher,
-              language: metadata.language,
-              publishedAt: metadata.publishedAt,
-              isbn: metadata.isbn,
-              subjects: metadata.subjects,
-              shelfId: shelf.id,
-              title: metadata.title,
-            });
-            result.importedBookCount += 1;
-          } else {
-            updateBookFromScan(book.id, metadata);
-          }
-
-          if (existingBookFile) {
-            updateBookFileFromScan(existingBookFile.id, {
-              bookId: book.id,
-              contentFingerprint,
-              fileMtime: Math.trunc(fileStat.mtimeMs),
-              fileName: path.basename(absolutePath),
-              fileSize: fileStat.size,
-              lastScannedAt: scannedAt,
-              sourceType,
-            });
-            result.updatedFileCount += 1;
-          } else {
-            createBookFile({
-              bookId: book.id,
-              contentFingerprint,
-              fileMtime: Math.trunc(fileStat.mtimeMs),
-              fileName: path.basename(absolutePath),
-              fileSize: fileStat.size,
-              lastScannedAt: scannedAt,
-              shelfId: shelf.id,
-              sourceType,
-              storedPath,
-            });
-
-            if (bookExisted) {
-              result.duplicateFileCount += 1;
-            }
-          }
-        } catch (error) {
-          result.errors.push(`Failed to scan ${storedPath}: ${getErrorMessage(error)}`);
-          logger.warn(
-            {
-              absolutePath,
-              err: error,
-              sourceType,
-              storedPath,
-            },
-            'Failed to scan shelf file',
-          );
-        }
+        candidates.push({
+          absolutePath,
+          existingBookFile,
+          sourceType,
+          storedPath,
+        });
       }
+    }
+
+    const preparedScanResults = await prepareFileScans({
+      candidates,
+      concurrency: scanConcurrency,
+      logger,
+    });
+
+    for (const preparedScanResult of preparedScanResults) {
+      result.errors.push(...preparedScanResult.errorMessages);
+
+      if (preparedScanResult.kind === 'unchanged') {
+        result.unchangedFileCount += 1;
+        continue;
+      }
+
+      if (preparedScanResult.kind === 'error') {
+        logger.warn(
+          {
+            absolutePath: preparedScanResult.absolutePath,
+            err: preparedScanResult.error,
+            sourceType: preparedScanResult.sourceType,
+            storedPath: preparedScanResult.storedPath,
+          },
+          'Failed to scan shelf file',
+        );
+        continue;
+      }
+
+      applyPreparedScanResult({
+        booksByFingerprint,
+        existingBookFilesByStoredPath,
+        preparedScanResult,
+        result,
+        shelf,
+      });
     }
 
     const scanTimestamp = new Date().toISOString();
@@ -207,6 +183,7 @@ export async function scanShelf(shelf: ShelfRecord): Promise<ShelfScanResult> {
         missingFileCount: result.missingFileCount,
         scannedFileCount: result.scannedFileCount,
         skippedFileCount: result.skippedFileCount,
+        unchangedFileCount: result.unchangedFileCount,
         updatedFileCount: result.updatedFileCount,
       },
       'Finished shelf scan',
@@ -223,45 +200,6 @@ export async function scanShelf(shelf: ShelfRecord): Promise<ShelfScanResult> {
     );
     throw error;
   }
-}
-
-function collectSupportedFiles(
-  directoryPath: string,
-  seenFilePaths: Set<string>,
-  result: ShelfScanResult,
-): string[] {
-  const files: string[] = [];
-  const entries = fs.readdirSync(directoryPath, {withFileTypes: true});
-
-  for (const entry of entries) {
-    const absolutePath = path.join(directoryPath, entry.name);
-
-    if (entry.isDirectory()) {
-      files.push(...collectSupportedFiles(absolutePath, seenFilePaths, result));
-      continue;
-    }
-
-    if (!entry.isFile()) {
-      continue;
-    }
-
-    const resolvedPath = path.resolve(absolutePath);
-
-    if (seenFilePaths.has(resolvedPath)) {
-      continue;
-    }
-
-    seenFilePaths.add(resolvedPath);
-
-    if (path.extname(entry.name).toLowerCase() !== '.epub') {
-      result.skippedFileCount += 1;
-      continue;
-    }
-
-    files.push(resolvedPath);
-  }
-
-  return files;
 }
 
 function getScanRoots(shelf: ShelfRecord) {
@@ -291,72 +229,4 @@ function resolveSourceType(scanRoots: ScanRoot[], absolutePath: string): BookFil
 function isManagedByScanRoots(scanRoots: ScanRoot[], storedPath: string) {
   const absolutePath = resolveStoredShelfPath(storedPath);
   return scanRoots.some((root) => isPathWithinDirectory(root.absolutePath, absolutePath));
-}
-
-async function scanBookMetadata(input: {
-  absolutePath: string;
-  storedPath: string;
-  contentFingerprint: string;
-  fallbackMetadata: ReturnType<typeof buildFallbackBookMetadata>;
-  logger: Logger;
-  result: ShelfScanResult;
-}) {
-  try {
-    return await scanEpubMetadata({
-      contentFingerprint: input.contentFingerprint,
-      fallbackTitle: input.fallbackMetadata.title,
-      filePath: input.absolutePath,
-      logger: input.logger.child({
-        absolutePath: input.absolutePath,
-        contentFingerprint: input.contentFingerprint,
-        storedPath: input.storedPath,
-      }),
-    });
-  } catch (error) {
-    input.result.errors.push(`Failed to read metadata for ${input.storedPath}: ${getErrorMessage(error)}`);
-    input.logger.warn(
-      {
-        absolutePath: input.absolutePath,
-        err: error,
-        fallbackTitle: input.fallbackMetadata.title,
-        storedPath: input.storedPath,
-      },
-      'Failed to read EPUB metadata; using fallback metadata',
-    );
-    return input.fallbackMetadata;
-  }
-}
-
-function buildFallbackBookMetadata(fileStem: string, contentFingerprint: string) {
-  return {
-    author: '',
-    cover: '',
-    coverThumbnail: '',
-    description: '',
-    publisher: '',
-    language: '',
-    publishedAt: '',
-    isbn: '',
-    subjects: [],
-    title: fileStem,
-  };
-}
-
-function hashFile(filePath: string) {
-  return new Promise<string>((resolve, reject) => {
-    const hash = createHash('sha256');
-    const stream = fs.createReadStream(filePath);
-
-    stream.on('data', (chunk) => hash.update(chunk));
-    stream.on('end', () => resolve(hash.digest('hex')));
-    stream.on('error', reject);
-  });
-}
-
-function getErrorMessage(error: unknown) {
-  if (error instanceof Error && error.message) {
-    return error.message;
-  }
-
-  return 'Unknown scan failure.';
 }
