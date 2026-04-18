@@ -1,4 +1,4 @@
-import {useState, type MouseEvent, type RefObject, type UIEvent} from 'react';
+import {useEffect, useRef, useState, type MouseEvent, type RefObject, type TouchEvent, type UIEvent} from 'react';
 
 import {ArrowLeft, ChevronLeft, ChevronRight, List, Settings} from 'lucide-react';
 import {AnimatePresence, motion} from 'motion/react';
@@ -8,6 +8,10 @@ import type {SelectableBook, TocChapter} from '@/features/library/models/types';
 
 import {ReaderSettingsSheet} from './ReaderSettingsSheet';
 import {ReaderTocDrawer} from './ReaderTocDrawer';
+
+const CHAPTER_PULL_TRIGGER_PX = 48;
+const EDGE_TOLERANCE_PX = 2;
+const PULL_RESISTANCE_FACTOR = 0.78;
 
 interface ReaderOverlayProps {
   activeBook: SelectableBook | null;
@@ -68,8 +72,48 @@ export function ReaderOverlay({
 }: ReaderOverlayProps) {
   const readerTitle = activeBook?.title ?? messages.header.brand;
   const [desktopSidebarHoverState, setDesktopSidebarHoverState] = useState<'hidden' | 'peek' | 'full'>('hidden');
+  const contentContainerRef = useRef<HTMLDivElement | null>(null);
+  const edgePullRef = useRef<{
+    canNavigate: boolean;
+    direction: 'next' | 'previous' | null;
+    edgeTouchY: number | null;
+    isReady: boolean;
+    latestTouchY: number | null;
+    startTouchY: number | null;
+  }>({
+    canNavigate: false,
+    direction: null,
+    edgeTouchY: null,
+    isReady: false,
+    latestTouchY: null,
+    startTouchY: null,
+  });
+  const topPullIndicatorRef = useRef<HTMLDivElement | null>(null);
+  const topPullLabelRef = useRef<HTMLDivElement | null>(null);
+  const bottomPullIndicatorRef = useRef<HTMLDivElement | null>(null);
+  const bottomPullLabelRef = useRef<HTMLDivElement | null>(null);
+  const pendingPullUiRef = useRef<{
+    animate: boolean;
+    canNavigate: boolean;
+    direction: 'next' | 'previous' | null;
+    distance: number;
+    isReady: boolean;
+  }>({
+    animate: false,
+    canNavigate: false,
+    direction: null,
+    distance: 0,
+    isReady: false,
+  });
+  const pullAnimationFrameRef = useRef<number | null>(null);
 
   const desktopSidebarState = resolveDesktopSidebarState(showReaderUI ? 'peek' : 'hidden', desktopSidebarHoverState);
+
+  useEffect(() => () => {
+    if (pullAnimationFrameRef.current !== null) {
+      cancelAnimationFrame(pullAnimationFrameRef.current);
+    }
+  }, []);
 
   const handleReaderContentClick = (event: MouseEvent<HTMLDivElement>) => {
     const linkElement = (event.target instanceof Element
@@ -120,6 +164,241 @@ export function ReaderOverlay({
     handleDesktopSidebarMouseMove(event);
   };
 
+  const applyPullResistance = (distance: number) => Math.min(distance * PULL_RESISTANCE_FACTOR, CHAPTER_PULL_TRIGGER_PX);
+
+  const applyPullUi = () => {
+    pullAnimationFrameRef.current = null;
+
+    const contentElement = contentContainerRef.current;
+    const topIndicatorElement = topPullIndicatorRef.current;
+    const bottomIndicatorElement = bottomPullIndicatorRef.current;
+    const topLabelElement = topPullLabelRef.current;
+    const bottomLabelElement = bottomPullLabelRef.current;
+
+    if (!contentElement || !topIndicatorElement || !bottomIndicatorElement || !topLabelElement || !bottomLabelElement) {
+      return;
+    }
+
+    const {animate, canNavigate, direction, distance, isReady} = pendingPullUiRef.current;
+    const offset = Math.min(distance, CHAPTER_PULL_TRIGGER_PX);
+    const transitionDuration = animate ? '160ms' : '0ms';
+    const topIndicatorOffset = direction === 'previous' ? offset - CHAPTER_PULL_TRIGGER_PX : -CHAPTER_PULL_TRIGGER_PX;
+    const bottomIndicatorOffset = direction === 'next' ? CHAPTER_PULL_TRIGGER_PX - offset : CHAPTER_PULL_TRIGGER_PX;
+
+    contentElement.style.transitionDuration = transitionDuration;
+    contentElement.style.transform = 'translateY(0)';
+
+    topIndicatorElement.style.transitionDuration = transitionDuration;
+    topIndicatorElement.style.transform = `translateY(${topIndicatorOffset}px)`;
+    topLabelElement.textContent = getPullIndicatorLabel('previous', direction === 'previous' && isReady, canNavigate);
+
+    bottomIndicatorElement.style.transitionDuration = transitionDuration;
+    bottomIndicatorElement.style.transform = `translateY(${bottomIndicatorOffset}px)`;
+    bottomLabelElement.textContent = getPullIndicatorLabel('next', direction === 'next' && isReady, canNavigate);
+  };
+
+  const schedulePullUi = (input: {
+    animate: boolean;
+    canNavigate: boolean;
+    direction: 'next' | 'previous' | null;
+    distance: number;
+    isReady: boolean;
+  }) => {
+    pendingPullUiRef.current = input;
+
+    if (pullAnimationFrameRef.current !== null) {
+      return;
+    }
+
+    pullAnimationFrameRef.current = requestAnimationFrame(applyPullUi);
+  };
+
+  const releaseEdgePull = (currentTouchY: number) => {
+    edgePullRef.current.canNavigate = false;
+    edgePullRef.current.direction = null;
+    edgePullRef.current.edgeTouchY = null;
+    edgePullRef.current.isReady = false;
+    edgePullRef.current.latestTouchY = currentTouchY;
+    edgePullRef.current.startTouchY = currentTouchY;
+    schedulePullUi({
+      animate: false,
+      canNavigate: false,
+      direction: null,
+      distance: 0,
+      isReady: false,
+    });
+  };
+
+  const resetEdgePull = (animate: boolean) => {
+    edgePullRef.current.canNavigate = false;
+    edgePullRef.current.direction = null;
+    edgePullRef.current.edgeTouchY = null;
+    edgePullRef.current.isReady = false;
+    edgePullRef.current.latestTouchY = null;
+    edgePullRef.current.startTouchY = null;
+    schedulePullUi({
+      animate,
+      canNavigate: false,
+      direction: null,
+      distance: 0,
+      isReady: false,
+    });
+  };
+
+  const handleReaderTouchStart = (event: TouchEvent<HTMLDivElement>) => {
+    const touch = event.touches[0];
+
+    if (!touch) {
+      return;
+    }
+
+    edgePullRef.current.startTouchY = touch.clientY;
+    edgePullRef.current.canNavigate = false;
+    edgePullRef.current.direction = null;
+    edgePullRef.current.edgeTouchY = null;
+    edgePullRef.current.isReady = false;
+    edgePullRef.current.latestTouchY = touch.clientY;
+    onReaderActivity();
+    schedulePullUi({
+      animate: false,
+      canNavigate: false,
+      direction: null,
+      distance: 0,
+      isReady: false,
+    });
+  };
+
+  const handleReaderTouchMove = (event: TouchEvent<HTMLDivElement>) => {
+    const touch = event.touches[0];
+    const startTouchY = edgePullRef.current.startTouchY;
+
+    if (!touch || startTouchY === null) {
+      return;
+    }
+
+    const currentTouchY = touch.clientY;
+    edgePullRef.current.latestTouchY = currentTouchY;
+    const distanceFromStart = currentTouchY - startTouchY;
+    const readerElement = event.currentTarget;
+    const isAtTopEdge = readerElement.scrollTop <= EDGE_TOLERANCE_PX;
+    const isAtBottomEdge = readerElement.scrollTop + readerElement.clientHeight >= readerElement.scrollHeight - EDGE_TOLERANCE_PX;
+
+    if (edgePullRef.current.direction === 'previous') {
+      const rawPullDistance = Math.max(currentTouchY - (edgePullRef.current.edgeTouchY ?? currentTouchY), 0);
+      const pullDistance = applyPullResistance(rawPullDistance);
+
+      if (pullDistance <= 0) {
+        releaseEdgePull(currentTouchY);
+        return;
+      }
+
+      if (event.cancelable) {
+        event.preventDefault();
+      }
+
+      const isReady = edgePullRef.current.canNavigate && pullDistance >= CHAPTER_PULL_TRIGGER_PX;
+      edgePullRef.current.isReady = isReady;
+      schedulePullUi({
+        animate: false,
+        canNavigate: edgePullRef.current.canNavigate,
+        direction: 'previous',
+        distance: pullDistance,
+        isReady,
+      });
+      return;
+    }
+
+    if (edgePullRef.current.direction === 'next') {
+      const rawPullDistance = Math.max((edgePullRef.current.edgeTouchY ?? currentTouchY) - currentTouchY, 0);
+      const pullDistance = applyPullResistance(rawPullDistance);
+
+      if (pullDistance <= 0) {
+        releaseEdgePull(currentTouchY);
+        return;
+      }
+
+      if (event.cancelable) {
+        event.preventDefault();
+      }
+
+      const isReady = edgePullRef.current.canNavigate && pullDistance >= CHAPTER_PULL_TRIGGER_PX;
+      edgePullRef.current.isReady = isReady;
+      schedulePullUi({
+        animate: false,
+        canNavigate: edgePullRef.current.canNavigate,
+        direction: 'next',
+        distance: pullDistance,
+        isReady,
+      });
+      return;
+    }
+
+    if (isAtTopEdge && distanceFromStart > 0) {
+      if (event.cancelable) {
+        event.preventDefault();
+      }
+
+      edgePullRef.current.canNavigate = isPreviousChapterAvailable;
+      edgePullRef.current.direction = 'previous';
+      edgePullRef.current.edgeTouchY = currentTouchY;
+      edgePullRef.current.isReady = false;
+      schedulePullUi({
+        animate: false,
+        canNavigate: isPreviousChapterAvailable,
+        direction: 'previous',
+        distance: 0,
+        isReady: false,
+      });
+      return;
+    }
+
+    if (isAtBottomEdge && distanceFromStart < 0) {
+      if (event.cancelable) {
+        event.preventDefault();
+      }
+
+      edgePullRef.current.canNavigate = isNextChapterAvailable;
+      edgePullRef.current.direction = 'next';
+      edgePullRef.current.edgeTouchY = currentTouchY;
+      edgePullRef.current.isReady = false;
+      schedulePullUi({
+        animate: false,
+        canNavigate: isNextChapterAvailable,
+        direction: 'next',
+        distance: 0,
+        isReady: false,
+      });
+      return;
+    }
+  };
+
+  const handleReaderTouchEnd = () => {
+    const {direction, edgeTouchY, latestTouchY} = edgePullRef.current;
+
+    if (direction === null || edgeTouchY === null || latestTouchY === null || isLoading) {
+      resetEdgePull(true);
+      return;
+    }
+
+    const rawPullDistance = direction === 'previous'
+      ? latestTouchY - edgeTouchY
+      : edgeTouchY - latestTouchY;
+    const pullDistance = applyPullResistance(rawPullDistance);
+
+    if (edgePullRef.current.canNavigate && pullDistance >= CHAPTER_PULL_TRIGGER_PX) {
+      resetEdgePull(false);
+
+      if (direction === 'previous') {
+        onPreviousChapter();
+      } else {
+        onNextChapter();
+      }
+      return;
+    }
+
+    resetEdgePull(true);
+  };
+
   return (
     <AnimatePresence>
       {isOpen && (
@@ -127,12 +406,16 @@ export function ReaderOverlay({
           key="reader-view"
           ref={readerRef}
           animate={{opacity: 1, y: 0}}
-          className="fixed inset-0 z-[100] overflow-y-auto bg-surface-reader"
+          className="fixed inset-0 z-[100] overflow-y-auto overscroll-y-none bg-surface-reader"
           exit={{opacity: 0, y: '100%'}}
           initial={{opacity: 0, y: '100%'}}
           onMouseLeave={handleDesktopSidebarMouseLeave}
           onMouseMove={handleReaderMouseMove}
           onScroll={onReaderScroll}
+          onTouchCancel={() => resetEdgePull(true)}
+          onTouchEnd={handleReaderTouchEnd}
+          onTouchMove={handleReaderTouchMove}
+          onTouchStart={handleReaderTouchStart}
           transition={{type: 'spring', damping: 25, stiffness: 200}}
         >
           <AnimatePresence>
@@ -179,6 +462,26 @@ export function ReaderOverlay({
             )}
           </AnimatePresence>
 
+          <div className="pointer-events-none fixed inset-x-0 top-0 z-40 overflow-hidden md:hidden">
+            <div
+              ref={topPullIndicatorRef}
+              className="bg-slate-300 text-slate-700 will-change-transform"
+              style={{
+                height: `${CHAPTER_PULL_TRIGGER_PX}px`,
+                transform: `translateY(-${CHAPTER_PULL_TRIGGER_PX}px)`,
+                transitionDuration: '0ms',
+                transitionProperty: 'transform',
+              }}
+            >
+              <div
+                ref={topPullLabelRef}
+                className="flex h-full items-end justify-center px-6 pb-3 text-center text-sm font-semibold"
+              >
+                {getPullIndicatorLabel('previous', false, false)}
+              </div>
+            </div>
+          </div>
+
           <motion.div
             animate={{opacity: 1}}
             className="fixed inset-y-0 right-0 z-50 hidden md:flex items-end pb-24"
@@ -216,8 +519,10 @@ export function ReaderOverlay({
           </motion.div>
 
           <div
-            className="mx-auto min-h-screen max-w-2xl cursor-pointer px-6 py-16 md:py-24"
+            ref={contentContainerRef}
+            className="relative mx-auto min-h-screen max-w-2xl cursor-pointer px-6 py-16 will-change-transform md:py-24"
             onClick={onShowReaderUI}
+            style={{transform: 'translateY(0)', transitionDuration: '0ms', transitionProperty: 'transform'}}
           >
             <div className="mb-16 hidden justify-start md:flex">
               <button
@@ -273,7 +578,7 @@ export function ReaderOverlay({
               </div>
             )}
 
-            <div className="mt-16 flex items-center justify-center gap-4 border-t border-border-subtle pb-12 pt-12 sm:gap-8">
+            <div className="mt-16 hidden items-center justify-center gap-4 border-t border-border-subtle pb-12 pt-12 sm:gap-8 md:flex">
               <button
                 className="group flex items-center gap-2 rounded-full px-2 py-3.5 text-sm font-medium text-fg-secondary transition-colors hover:text-fg-primary disabled:cursor-not-allowed disabled:opacity-40 sm:px-6"
                 disabled={!isPreviousChapterAvailable || isLoading}
@@ -298,6 +603,29 @@ export function ReaderOverlay({
                 {messages.reader.nextChapter}
                 <ChevronRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
               </button>
+            </div>
+
+            <div
+              className="pointer-events-none absolute inset-x-0 top-full overflow-hidden md:hidden"
+              style={{height: `${CHAPTER_PULL_TRIGGER_PX}px`}}
+            >
+              <div
+                ref={bottomPullIndicatorRef}
+                className="bg-slate-300 text-slate-700 will-change-transform"
+                style={{
+                  height: `${CHAPTER_PULL_TRIGGER_PX}px`,
+                  transform: `translateY(${CHAPTER_PULL_TRIGGER_PX}px)`,
+                  transitionDuration: '0ms',
+                  transitionProperty: 'transform',
+                }}
+              >
+                <div
+                  ref={bottomPullLabelRef}
+                  className="flex h-full items-start justify-center px-6 pt-3 text-center text-sm font-semibold"
+                >
+                  {getPullIndicatorLabel('next', false, false)}
+                </div>
+              </div>
             </div>
           </div>
 
@@ -331,4 +659,16 @@ function resolveDesktopSidebarState(
   }
 
   return 'hidden';
+}
+
+function getPullIndicatorLabel(direction: 'next' | 'previous', isReady: boolean, canNavigate: boolean) {
+  if (!canNavigate) {
+    return direction === 'previous' ? 'This is the first chapter' : 'This is the last chapter';
+  }
+
+  if (direction === 'previous') {
+    return isReady ? 'Release to go to previous chapter' : 'Pull to go to previous chapter';
+  }
+
+  return isReady ? 'Release to go to next chapter' : 'Pull to go to next chapter';
 }

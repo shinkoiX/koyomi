@@ -335,7 +335,7 @@ function ReaderRoute({catalog}: CatalogRouteProps) {
   const {bookId = ''} = useParams();
   const book = findBookById(catalog, bookId);
   const backTo = getBackTarget(location.state, appRoutes.home);
-  const [showReaderUI, setShowReaderUI] = useState(true);
+  const [showReaderUI, setShowReaderUI] = useState(false);
   const [isTocOpen, setIsTocOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [pendingFragmentId, setPendingFragmentId] = useState<string | null>(null);
@@ -396,13 +396,12 @@ function ReaderRoute({catalog}: CatalogRouteProps) {
     const currentScrollY = event.currentTarget.scrollTop;
 
     if (currentScrollY > scrollRef.current + 20) {
-      setShowReaderUI(false);
+      hideReaderUI();
       scrollRef.current = currentScrollY;
       return;
     }
 
     if (currentScrollY < scrollRef.current - 20) {
-      setShowReaderUI(true);
       scrollRef.current = currentScrollY;
     }
   };
@@ -419,10 +418,20 @@ function ReaderRoute({catalog}: CatalogRouteProps) {
     readerRef.current?.scrollTo({top: 0});
   };
 
-  const resetReaderUiHideTimer = () => {
+  const clearReaderUiHideTimer = () => {
     if (readerInactivityTimeoutRef.current) {
       clearTimeout(readerInactivityTimeoutRef.current);
+      readerInactivityTimeoutRef.current = null;
     }
+  };
+
+  const hideReaderUI = () => {
+    clearReaderUiHideTimer();
+    setShowReaderUI(false);
+  };
+
+  const resetReaderUiHideTimer = () => {
+    clearReaderUiHideTimer();
 
     scheduleReaderUiHide();
   };
@@ -468,8 +477,8 @@ function ReaderRoute({catalog}: CatalogRouteProps) {
         }
 
         setPendingFragmentId(null);
+        hideReaderUI();
         reader.goToChapter(nextChapterId);
-        resetReaderUiHideTimer();
         scrollReaderToTop();
       }}
       onOpenSettings={() => setIsSettingsOpen(true)}
@@ -480,8 +489,8 @@ function ReaderRoute({catalog}: CatalogRouteProps) {
         }
 
         setPendingFragmentId(null);
+        hideReaderUI();
         reader.goToChapter(previousChapterId);
-        resetReaderUiHideTimer();
         scrollReaderToTop();
       }}
       onReaderActivity={resetReaderUiHideTimer}
@@ -493,8 +502,8 @@ function ReaderRoute({catalog}: CatalogRouteProps) {
         }
 
         setPendingFragmentId(fragmentId);
+        hideReaderUI();
         reader.goToChapter(chapterId);
-        resetReaderUiHideTimer();
         scrollReaderToTop();
       }}
       onReaderScroll={handleReaderScroll}
@@ -502,13 +511,22 @@ function ReaderRoute({catalog}: CatalogRouteProps) {
       onSelectChapter={(chapterId) => {
         setIsTocOpen(false);
         setPendingFragmentId(null);
+        hideReaderUI();
         reader.goToChapter(chapterId);
-        resetReaderUiHideTimer();
         scrollReaderToTop();
       }}
       onShowReaderUI={() => {
-        setShowReaderUI(true);
-        resetReaderUiHideTimer();
+        setShowReaderUI((current) => {
+          const next = !current;
+
+          if (next) {
+            resetReaderUiHideTimer();
+          } else {
+            clearReaderUiHideTimer();
+          }
+
+          return next;
+        });
       }}
       readerRef={readerRef}
       showReaderUI={showReaderUI}
