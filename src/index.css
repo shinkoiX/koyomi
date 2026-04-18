@@ -57,3 +57,21 @@ body {
   margin: 0 auto;
   object-fit: contain;
 }
+
+.reader-content .reader-paragraph .reader-link {
+  color: var(--color-accent-strong);
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+.reader-content .reader-paragraph .reader-link:hover {
+  color: var(--color-accent);
+}
+
+.reader-content .reader-paragraph .reader-anchor-target {
+  display: block;
+  position: relative;
+  top: -1.5rem;
+  height: 0;
+  width: 0;
+}

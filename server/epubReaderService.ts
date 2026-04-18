@@ -95,7 +95,7 @@ const inlineTags = new Set([
   'br',
   'wbr',
 ]);
-const ignoredTags = new Set(['script', 'style', 'svg', 'math', 'iframe', 'object']);
+const ignoredTags = new Set(['script', 'style', 'math', 'iframe', 'object']);
 
 export class ReaderBookUnavailableError extends Error {
   constructor(message: string) {
@@ -215,7 +215,15 @@ async function readEpubChapters(bookId: string, filePath: string, fallbackTitle:
   const tocEntries = await buildTocEntries(zip, opfDirectoryPath, manifestItems, spine);
 
   if (tocEntries.length === 0) {
-    return readSpineAsStandaloneChapters(bookId, zip, opfDirectoryPath, manifestById, spineItems, fallbackTitle);
+    return readSpineAsStandaloneChapters(
+      bookId,
+      zip,
+      opfDirectoryPath,
+      manifestById,
+      spineItems,
+      fallbackTitle,
+      buildStandaloneChapterIdByPath(opfDirectoryPath, manifestById, spineItems),
+    );
   }
 
   const tocEntryByPath = new Map<string, TocEntry>();
@@ -226,6 +234,7 @@ async function readEpubChapters(bookId: string, filePath: string, fallbackTitle:
     }
   }
 
+  const chapterIdByPath = buildTocChapterIdByPath(opfDirectoryPath, manifestById, spineItems, tocEntryByPath);
   const chapters: ParsedChapter[] = [];
   let currentChapter: ParsedChapter | null = null;
   let frontMatterParagraphs: string[] = [];
@@ -239,7 +248,7 @@ async function readEpubChapters(bookId: string, filePath: string, fallbackTitle:
 
     const chapterZipPath = resolveZipHref(opfDirectoryPath, manifestItem.href);
     const chapterMarkup = await readZipText(zip, chapterZipPath);
-    const paragraphs = extractParagraphsFromMarkup(bookId, chapterZipPath, chapterMarkup);
+    const paragraphs = extractParagraphsFromMarkup(bookId, chapterZipPath, chapterMarkup, chapterIdByPath);
     const chapterPath = stripFragment(chapterZipPath);
     const tocEntry = tocEntryByPath.get(chapterPath) ?? null;
 
@@ -313,6 +322,7 @@ async function readSpineAsStandaloneChapters(
   manifestById: Map<string, ManifestItem>,
   spineItems: SpineItemRef[],
   fallbackTitle: string,
+  chapterIdByPath: Map<string, string>,
 ) {
   const chapters: ParsedChapter[] = [];
 
@@ -325,7 +335,7 @@ async function readSpineAsStandaloneChapters(
 
     const chapterZipPath = resolveZipHref(opfDirectoryPath, manifestItem.href);
     const chapterMarkup = await readZipText(zip, chapterZipPath);
-    const paragraphs = extractParagraphsFromMarkup(bookId, chapterZipPath, chapterMarkup);
+    const paragraphs = extractParagraphsFromMarkup(bookId, chapterZipPath, chapterMarkup, chapterIdByPath);
 
     if (paragraphs.length === 0) {
       continue;
@@ -351,6 +361,65 @@ async function readSpineAsStandaloneChapters(
       title: fallbackTitle,
     },
   ] satisfies ParsedChapter[];
+}
+
+function buildTocChapterIdByPath(
+  opfDirectoryPath: string,
+  manifestById: Map<string, ManifestItem>,
+  spineItems: SpineItemRef[],
+  tocEntryByPath: Map<string, TocEntry>,
+) {
+  const chapterIdByPath = new Map<string, string>();
+  let currentChapterId: string | null = null;
+
+  for (const [index, spineItem] of spineItems.entries()) {
+    const manifestItem = manifestById.get(spineItem.itemIdRef);
+
+    if (!manifestItem || manifestItem.properties.includes('nav') || !isReadableDocument(manifestItem.mediaType)) {
+      continue;
+    }
+
+    const chapterPath = stripFragment(resolveZipHref(opfDirectoryPath, manifestItem.href));
+    const tocEntry = tocEntryByPath.get(chapterPath);
+
+    if (tocEntry) {
+      currentChapterId = manifestItem.id || `chapter-${index + 1}`;
+      chapterIdByPath.set(chapterPath, currentChapterId);
+      continue;
+    }
+
+    if (!currentChapterId) {
+      chapterIdByPath.set(chapterPath, 'front-matter');
+      continue;
+    }
+
+    chapterIdByPath.set(chapterPath, currentChapterId);
+  }
+
+  return chapterIdByPath;
+}
+
+function buildStandaloneChapterIdByPath(
+  opfDirectoryPath: string,
+  manifestById: Map<string, ManifestItem>,
+  spineItems: SpineItemRef[],
+) {
+  const chapterIdByPath = new Map<string, string>();
+
+  for (const [index, spineItem] of spineItems.entries()) {
+    const manifestItem = manifestById.get(spineItem.itemIdRef);
+
+    if (!manifestItem || manifestItem.properties.includes('nav') || !isReadableDocument(manifestItem.mediaType)) {
+      continue;
+    }
+
+    chapterIdByPath.set(
+      stripFragment(resolveZipHref(opfDirectoryPath, manifestItem.href)),
+      manifestItem.id || `chapter-${index + 1}`,
+    );
+  }
+
+  return chapterIdByPath;
 }
 
 async function buildTocEntries(
@@ -398,20 +467,25 @@ async function buildTocEntries(
 
 function parseNavEntries(markup: string, navPath: string) {
   const entries: TocEntry[] = [];
+  const tocSections = [...markup.matchAll(/<nav\b[^>]*(?:epub:type|type)\s*=\s*(['"])toc\1[^>]*>([\s\S]*?)<\/nav>/gi)];
   const anchorPattern = /<a\b[^>]*href\s*=\s*(['"])(.*?)\1[^>]*>([\s\S]*?)<\/a>/gi;
 
-  for (const match of markup.matchAll(anchorPattern)) {
-    const href = match[2]?.trim();
-    const title = stripMarkupToText(match[3] ?? '');
+  for (const section of tocSections) {
+    const tocMarkup = section[2] ?? '';
 
-    if (!href || !title) {
-      continue;
+    for (const match of tocMarkup.matchAll(anchorPattern)) {
+      const href = match[2]?.trim();
+      const title = stripMarkupToText(match[3] ?? '');
+
+      if (!href || !title) {
+        continue;
+      }
+
+      entries.push({
+        path: stripFragment(resolveZipHref(path.posix.dirname(navPath), href)),
+        title,
+      });
     }
-
-    entries.push({
-      path: stripFragment(resolveZipHref(path.posix.dirname(navPath), href)),
-      title,
-    });
   }
 
   return dedupeTocEntries(entries);
@@ -538,13 +612,23 @@ function extractDocumentTitle(markup: string) {
   return stripMarkupToText(titleMatch?.[1] ?? headingMatch?.[1] ?? '');
 }
 
-function extractParagraphsFromMarkup(bookId: string, documentPath: string, markup: string) {
+function extractParagraphsFromMarkup(
+  bookId: string,
+  documentPath: string,
+  markup: string,
+  chapterIdByPath: Map<string, string>,
+) {
   const document = preserveOrderXmlParser.parse(markup) as OrderedXmlNode[];
   const bodyNodes = findTagChildren(document, 'body') ?? document;
-  return collectParagraphHtml(bookId, documentPath, bodyNodes);
+  return collectParagraphHtml(bookId, documentPath, bodyNodes, chapterIdByPath);
 }
 
-function collectParagraphHtml(bookId: string, documentPath: string, nodes: OrderedXmlNode[]) {
+function collectParagraphHtml(
+  bookId: string,
+  documentPath: string,
+  nodes: OrderedXmlNode[],
+  chapterIdByPath: Map<string, string>,
+) {
   const paragraphs: string[] = [];
   let inlineBuffer = '';
 
@@ -580,8 +664,15 @@ function collectParagraphHtml(bookId: string, documentPath: string, nodes: Order
     }
 
     if (paragraphTags.has(tagName) || paragraphHeadingTags.has(tagName)) {
+      const inlinePrefix = takeAnchorOnlyInlineBuffer();
+
       flushInlineBuffer();
-      const html = renderInlineNodes(bookId, documentPath, getOrderedNodeChildren(node, tagName));
+      const html = `${inlinePrefix}${renderNodeAnchorTargets(node)}${renderInlineNodes(
+        bookId,
+        documentPath,
+        getOrderedNodeChildren(node, tagName),
+        chapterIdByPath,
+      )}`;
 
       if (hasReadableHtml(html)) {
         paragraphs.push(html.trim());
@@ -591,23 +682,60 @@ function collectParagraphHtml(bookId: string, documentPath: string, nodes: Order
     }
 
     if (containerTags.has(tagName)) {
+      const inlinePrefix = `${takeAnchorOnlyInlineBuffer()}${renderNodeAnchorTargets(node)}`;
+
       flushInlineBuffer();
-      paragraphs.push(...collectParagraphHtml(bookId, documentPath, getOrderedNodeChildren(node, tagName)));
+      const nestedParagraphs = collectParagraphHtml(
+        bookId,
+        documentPath,
+        getOrderedNodeChildren(node, tagName),
+        chapterIdByPath,
+      );
+
+      if (inlinePrefix) {
+        if (nestedParagraphs.length > 0) {
+          nestedParagraphs[0] = `${inlinePrefix}${nestedParagraphs[0]}`;
+        } else {
+          paragraphs.push(inlinePrefix);
+        }
+      }
+
+      paragraphs.push(...nestedParagraphs);
       continue;
     }
 
-    inlineBuffer += renderInlineNode(bookId, documentPath, node);
+    inlineBuffer += renderInlineNode(bookId, documentPath, node, chapterIdByPath);
   }
 
   flushInlineBuffer();
   return paragraphs;
+
+  function takeAnchorOnlyInlineBuffer() {
+    if (!isAnchorOnlyHtml(inlineBuffer)) {
+      return '';
+    }
+
+    const anchorPrefix = inlineBuffer;
+    inlineBuffer = '';
+    return anchorPrefix;
+  }
 }
 
-function renderInlineNodes(bookId: string, documentPath: string, nodes: OrderedXmlNode[]) {
-  return nodes.map((node) => renderInlineNode(bookId, documentPath, node)).join('');
+function renderInlineNodes(
+  bookId: string,
+  documentPath: string,
+  nodes: OrderedXmlNode[],
+  chapterIdByPath: Map<string, string>,
+) {
+  return nodes.map((node) => renderInlineNode(bookId, documentPath, node, chapterIdByPath)).join('');
 }
 
-function renderInlineNode(bookId: string, documentPath: string, node: OrderedXmlNode): string {
+function renderInlineNode(
+  bookId: string,
+  documentPath: string,
+  node: OrderedXmlNode,
+  chapterIdByPath: Map<string, string>,
+): string {
   const tagName = getOrderedNodeTagName(node);
 
   if (!tagName) {
@@ -627,10 +755,14 @@ function renderInlineNode(bookId: string, documentPath: string, node: OrderedXml
   }
 
   const children = getOrderedNodeChildren(node, tagName);
-  const renderedChildren = renderInlineNodes(bookId, documentPath, children);
+  const renderedChildren = renderInlineNodes(bookId, documentPath, children, chapterIdByPath);
 
   if (tagName === 'img' || tagName === 'image') {
     return renderImageNode(bookId, documentPath, node);
+  }
+
+  if (tagName === 'a') {
+    return renderAnchorNode(documentPath, node, renderedChildren, chapterIdByPath);
   }
 
   if (inlineTags.has(tagName)) {
@@ -638,15 +770,11 @@ function renderInlineNode(bookId: string, documentPath: string, node: OrderedXml
       return '<wbr />';
     }
 
-    return `<${tagName}>${renderedChildren}</${tagName}>`;
-  }
-
-  if (tagName === 'a') {
-    return renderedChildren;
+    return `${renderNodeAnchorTargets(node)}<${tagName}>${renderedChildren}</${tagName}>`;
   }
 
   if (paragraphTags.has(tagName) || paragraphHeadingTags.has(tagName) || containerTags.has(tagName)) {
-    return renderedChildren;
+    return `${renderNodeAnchorTargets(node)}${renderedChildren}`;
   }
 
   return renderedChildren;
@@ -676,6 +804,100 @@ function renderImageNode(bookId: string, documentPath: string, node: OrderedXmlN
   const imageClassName = getReaderImageClassName(originalClassName);
 
   return `<img src="${escapeHtml(source)}" alt="${alt}" loading="lazy"${imageClassName ? ` class="${imageClassName}"` : ''} />`;
+}
+
+function renderAnchorNode(
+  documentPath: string,
+  node: OrderedXmlNode,
+  renderedChildren: string,
+  chapterIdByPath: Map<string, string>,
+) {
+  const attributes = getOrderedNodeAttributes(node);
+  const rawHref = firstString(attributes['@_href'], attributes['@_xlink:href']);
+  const anchorTargets = renderNodeAnchorTargets(node);
+
+  if (!rawHref) {
+    return `${anchorTargets}${renderedChildren}`;
+  }
+
+  const linkAttributes = buildReaderLinkAttributes(documentPath, rawHref, chapterIdByPath);
+
+  if (!linkAttributes) {
+    return `${anchorTargets}${renderedChildren}`;
+  }
+
+  return `${anchorTargets}<a${linkAttributes}>${renderedChildren}</a>`;
+}
+
+function buildReaderLinkAttributes(
+  documentPath: string,
+  rawHref: string,
+  chapterIdByPath: Map<string, string>,
+) {
+  if (isExternalHref(rawHref)) {
+    return ` href="${escapeHtmlAttribute(rawHref)}" target="_blank" rel="noreferrer noopener"`;
+  }
+
+  const target = resolveReaderHrefTarget(documentPath, rawHref, chapterIdByPath);
+
+  if (!target) {
+    return null;
+  }
+
+  return [
+    ` href="${escapeHtmlAttribute(target.fragment ? `#${target.fragment}` : '#')}"`,
+    ' class="reader-link"',
+    target.chapterId ? ` data-reader-target-chapter="${escapeHtmlAttribute(target.chapterId)}"` : '',
+    target.fragment ? ` data-reader-target-fragment="${escapeHtmlAttribute(target.fragment)}"` : '',
+  ].join('');
+}
+
+function resolveReaderHrefTarget(
+  documentPath: string,
+  rawHref: string,
+  chapterIdByPath: Map<string, string>,
+) {
+  const [hrefPath, hrefFragment] = splitHrefFragment(rawHref);
+
+  if (!hrefPath) {
+    return {
+      chapterId: chapterIdByPath.get(stripFragment(documentPath)) ?? '',
+      fragment: hrefFragment,
+    };
+  }
+
+  const targetPath = stripFragment(resolveZipHref(path.posix.dirname(documentPath), hrefPath));
+  const targetChapterId = chapterIdByPath.get(targetPath);
+
+  if (!targetChapterId) {
+    return null;
+  }
+
+  return {
+    chapterId: targetChapterId,
+    fragment: hrefFragment,
+  };
+}
+
+function splitHrefFragment(rawHref: string): [string, string] {
+  const [hrefPath = '', ...fragmentParts] = safeDecodeUri(rawHref).split('#');
+  return [hrefPath, safeDecodeUriComponent(fragmentParts.join('#'))];
+}
+
+function renderNodeAnchorTargets(node: OrderedXmlNode) {
+  return renderAnchorTargets(getOrderedNodeAttributes(node));
+}
+
+function renderAnchorTargets(attributes: Record<string, unknown>) {
+  const anchorNames = Array.from(new Set([
+    firstString(attributes['@_id']) ?? '',
+    firstString(attributes['@_name']) ?? '',
+  ].filter(Boolean)));
+
+  return anchorNames
+    .map((anchorName) =>
+      `<span id="${escapeHtmlAttribute(anchorName)}" class="reader-anchor-target"></span>`)
+    .join('');
 }
 
 function getOrderedNodeTagName(node: OrderedXmlNode) {
@@ -733,11 +955,19 @@ function hasReadableHtml(value: string) {
   return stripMarkupToText(value).length > 0 || /<img\b/i.test(value);
 }
 
+function isAnchorOnlyHtml(value: string) {
+  return value.length > 0 && stripReaderAnchorTargets(value).trim().length === 0;
+}
+
 function escapeHtml(value: string) {
   return value
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;');
+}
+
+function escapeHtmlAttribute(value: string) {
+  return escapeHtml(value).replace(/"/g, '&quot;');
 }
 
 function stripMarkupToText(value: string) {
@@ -834,8 +1064,20 @@ function safeDecodeUri(value: string) {
   }
 }
 
+function safeDecodeUriComponent(value: string) {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
+
 function stripFragment(value: string) {
   return value.replace(/#.*$/, '');
+}
+
+function stripReaderAnchorTargets(value: string) {
+  return value.replace(/<span\b[^>]*class="reader-anchor-target"[^>]*><\/span>/g, '');
 }
 
 function buildReaderResourceUrl(bookId: string, resourcePath: string) {
@@ -887,6 +1129,10 @@ function firstString(...values: unknown[]) {
   }
 
   return null;
+}
+
+function isExternalHref(value: string) {
+  return /^(https?:|mailto:|tel:)/i.test(value);
 }
 
 type XmlRecord = Record<string, unknown>;

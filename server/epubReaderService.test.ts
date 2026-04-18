@@ -32,6 +32,12 @@ test('preserves ruby markup in reader paragraphs', async () => {
                     <li><a href="chapter-1.xhtml">第一章</a></li>
                   </ol>
                 </nav>
+                <nav epub:type="landmarks">
+                  <ol>
+                    <li><a epub:type="cover" href="front.xhtml">Cover</a></li>
+                    <li><a epub:type="text" href="chapter-1.xhtml">Start</a></li>
+                  </ol>
+                </nav>
               </body>
             </html>
           `,
@@ -238,6 +244,102 @@ test('preserves ruby markup in reader paragraphs', async () => {
       assert.match(frontMatterReaderBook.chapterParagraphs[0], /Cover page/);
       assert.match(frontMatterReaderBook.chapterParagraphs[1], /Usage notes/);
 
+      const linkedNotesEpubPath = path.join(mergedUploadsDirectoryPath, 'linked-notes.epub');
+
+      await writeEpub(linkedNotesEpubPath, {
+        files: {
+          'nav.xhtml': `
+            <html xmlns="http://www.w3.org/1999/xhtml">
+              <body>
+                <nav epub:type="toc">
+                  <ol>
+                    <li><a href="chapter-1.xhtml">Chapter One</a></li>
+                    <li><a href="chapter-2.xhtml">Chapter Two</a></li>
+                  </ol>
+                </nav>
+                <nav epub:type="landmarks">
+                  <ol>
+                    <li><a href="chapter-1.xhtml#note-1">Note</a></li>
+                  </ol>
+                </nav>
+              </body>
+            </html>
+          `,
+          'chapter-1.xhtml': `
+            <html xmlns="http://www.w3.org/1999/xhtml">
+              <body>
+                <p><a href="#note-1">Jump to note</a></p>
+                <p><a href="chapter-2.xhtml#part-2">Jump to next chapter</a></p>
+                <p id="note-1">Footnote text.</p>
+              </body>
+            </html>
+          `,
+          'chapter-2.xhtml': `
+            <html xmlns="http://www.w3.org/1999/xhtml">
+              <body>
+                <h2 id="part-2">Part Two</h2>
+                <p>Second chapter text.</p>
+              </body>
+            </html>
+          `,
+        },
+        opf: `
+          <package xmlns:dc="http://purl.org/dc/elements/1.1/" version="3.0">
+            <metadata>
+              <dc:title>Linked Notes Book</dc:title>
+            </metadata>
+            <manifest>
+              <item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>
+              <item id="chapter-1" href="chapter-1.xhtml" media-type="application/xhtml+xml"/>
+              <item id="chapter-2" href="chapter-2.xhtml" media-type="application/xhtml+xml"/>
+            </manifest>
+            <spine>
+              <itemref idref="chapter-1"/>
+              <itemref idref="chapter-2"/>
+            </spine>
+          </package>
+        `,
+        opfPath: 'content.opf',
+      });
+
+      const linkedNotesShelf = createShelf({
+        bookType: 'Novel',
+        name: `Reader Links ${Date.now()}`,
+        uploadsPath: './uploads',
+        watchedPath: '',
+      });
+
+      await scanShelf(linkedNotesShelf);
+
+      const linkedNotesBook = listCatalogBooks().find((entry) => entry.title === 'Linked Notes Book');
+      assert.ok(linkedNotesBook);
+
+      const linkedNotesReaderBook = await getReaderBook(linkedNotesBook.id);
+      assert.ok(linkedNotesReaderBook);
+      assert.deepEqual(
+        linkedNotesReaderBook.chapters.map((chapter) => chapter.title),
+        ['Chapter One', 'Chapter Two'],
+      );
+      assert.match(
+        linkedNotesReaderBook.chapterParagraphs[0],
+        /<a href="#note-1" class="reader-link" data-reader-target-chapter="chapter-1" data-reader-target-fragment="note-1">Jump to note<\/a>/,
+      );
+      assert.match(
+        linkedNotesReaderBook.chapterParagraphs[1],
+        /<a href="#part-2" class="reader-link" data-reader-target-chapter="chapter-2" data-reader-target-fragment="part-2">Jump to next chapter<\/a>/,
+      );
+      assert.match(
+        linkedNotesReaderBook.chapterParagraphs[2],
+        /<span id="note-1" class="reader-anchor-target"><\/span>Footnote text\./,
+      );
+
+      const linkedNotesSecondChapter = await getReaderBook(linkedNotesBook.id, 'chapter-2');
+      assert.ok(linkedNotesSecondChapter);
+      assert.match(
+        linkedNotesSecondChapter.chapterParagraphs[0],
+        /<span id="part-2" class="reader-anchor-target"><\/span>Part Two/,
+      );
+
       const fullPageImageEpubPath = path.join(mergedUploadsDirectoryPath, 'full-page-images.epub');
 
       await writeEpub(fullPageImageEpubPath, {
@@ -297,6 +399,85 @@ test('preserves ruby markup in reader paragraphs', async () => {
       assert.match(
         fullPageImageReaderBook.chapterParagraphs[0],
         /<img src="\/api\/books\/.+\/resource\?path=images%2Fcover\.jpeg" alt="Cover" loading="lazy" class="reader-image-block" \/>/,
+      );
+
+      const svgWrappedImageEpubPath = path.join(mergedUploadsDirectoryPath, 'svg-images.epub');
+
+      await writeEpub(svgWrappedImageEpubPath, {
+        files: {
+          'nav.xhtml': `
+            <html xmlns="http://www.w3.org/1999/xhtml">
+              <body>
+                <nav epub:type="toc">
+                  <ol>
+                    <li><a href="chapter-1.xhtml">第一章</a></li>
+                  </ol>
+                </nav>
+              </body>
+            </html>
+          `,
+          'front.xhtml': `
+            <html xmlns="http://www.w3.org/1999/xhtml">
+              <body>
+                <div class="main">
+                  <svg xmlns="http://www.w3.org/2000/svg" version="1.1" xmlns:xlink="http://www.w3.org/1999/xlink" width="100%" height="100%" viewBox="0 0 1200 1800">
+                    <image width="1200" height="1800" xlink:href="images/front.jpg" />
+                  </svg>
+                </div>
+              </body>
+            </html>
+          `,
+          'chapter-1.xhtml': `
+            <html xmlns="http://www.w3.org/1999/xhtml">
+              <head><title>第一章</title></head>
+              <body><p>Chapter starts here.</p></body>
+            </html>
+          `,
+          'images/front.jpg': Buffer.from([0xff, 0xd8, 0xff, 0xd9]),
+        },
+        opf: `
+          <package xmlns:dc="http://purl.org/dc/elements/1.1/" version="3.0">
+            <metadata>
+              <dc:title>SVG Front Matter Book</dc:title>
+            </metadata>
+            <manifest>
+              <item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>
+              <item id="front" href="front.xhtml" media-type="application/xhtml+xml" properties="svg"/>
+              <item id="chapter-1" href="chapter-1.xhtml" media-type="application/xhtml+xml"/>
+              <item id="front-image" href="images/front.jpg" media-type="image/jpeg"/>
+            </manifest>
+            <spine>
+              <itemref idref="front"/>
+              <itemref idref="chapter-1"/>
+            </spine>
+          </package>
+        `,
+        opfPath: 'content.opf',
+      });
+
+      const svgWrappedImageShelf = createShelf({
+        bookType: 'Novel',
+        name: `Reader SVG ${Date.now()}`,
+        uploadsPath: './uploads',
+        watchedPath: '',
+      });
+
+      await scanShelf(svgWrappedImageShelf);
+
+      const svgWrappedImageBook = listCatalogBooks().find((entry) => entry.title === 'SVG Front Matter Book');
+      assert.ok(svgWrappedImageBook);
+
+      const svgWrappedImageReaderBook = await getReaderBook(svgWrappedImageBook.id);
+      assert.ok(svgWrappedImageReaderBook);
+      assert.equal(svgWrappedImageReaderBook.chapters.length, 2);
+      assert.deepEqual(
+        svgWrappedImageReaderBook.chapters.map((chapter) => chapter.title),
+        ['SVG Front Matter Book', '第一章'],
+      );
+      assert.equal(svgWrappedImageReaderBook.chapterParagraphs.length, 1);
+      assert.match(
+        svgWrappedImageReaderBook.chapterParagraphs[0],
+        /<img src="\/api\/books\/.+\/resource\?path=images%2Ffront\.jpg" alt="" loading="lazy" class="reader-image-block" \/>/,
       );
     } finally {
       process.chdir(originalCwd);
