@@ -3,9 +3,11 @@ import path from 'node:path';
 
 import {XMLParser} from 'fast-xml-parser';
 import JSZip from 'jszip';
+import type {Logger} from 'pino';
 
 import {writeCoverAssets} from './coverAssetProcessor.js';
 import {coverAssetsDirectoryPath, coverAssetsPublicPath} from './dataPaths.js';
+import {createLogger} from './logger.js';
 
 export interface EpubBookMetadata {
   title: string;
@@ -26,6 +28,7 @@ export interface ScanEpubMetadataInput {
   contentFingerprint: string;
   coverDirectoryPath?: string;
   coverPublicBasePath?: string;
+  logger?: Logger;
 }
 
 const xmlParser = new XMLParser({
@@ -34,8 +37,10 @@ const xmlParser = new XMLParser({
   textNodeName: '#text',
   trimValues: true,
 });
+const metadataLogger = createLogger({component: 'epubMetadataScanner'});
 
 export async function scanEpubMetadata(input: ScanEpubMetadataInput): Promise<EpubBookMetadata> {
+  const logger = input.logger ?? metadataLogger;
   const epubBuffer = await fs.promises.readFile(input.filePath);
   const zip = await JSZip.loadAsync(epubBuffer);
   const opfPath = await findPackageDocumentPath(zip);
@@ -57,6 +62,7 @@ export async function scanEpubMetadata(input: ScanEpubMetadataInput): Promise<Ep
     packageDocument,
     metadata,
     zip,
+    logger,
   });
 
   return {
@@ -96,6 +102,7 @@ async function extractCover(input: {
   contentFingerprint: string;
   coverDirectoryPath: string;
   coverPublicBasePath: string;
+  logger: Logger;
 }): Promise<{cover: string; coverThumbnail: string}> {
   const manifestItems = asArray(getRecord(input.packageDocument.manifest)?.item)
     .map(getRecord)
@@ -110,6 +117,7 @@ async function extractCover(input: {
   const coverFile = input.zip.file(coverZipPath);
 
   if (!coverFile) {
+    input.logger.warn({contentFingerprint: input.contentFingerprint, coverZipPath}, 'EPUB cover asset not found in archive');
     return {cover: '', coverThumbnail: ''};
   }
 
@@ -124,7 +132,15 @@ async function extractCover(input: {
       coverPublicBasePath: input.coverPublicBasePath,
       extension,
     });
-  } catch {
+  } catch (error) {
+    input.logger.warn(
+      {
+        contentFingerprint: input.contentFingerprint,
+        coverZipPath,
+        err: error,
+      },
+      'Failed to extract EPUB cover assets',
+    );
     return {cover: '', coverThumbnail: ''};
   }
 }

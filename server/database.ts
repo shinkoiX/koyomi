@@ -4,78 +4,95 @@ import path from 'node:path';
 import Database from 'better-sqlite3';
 
 import {dataDirectoryPath} from './dataPaths.js';
+import {createLogger} from './logger.js';
 
 const databasePath = path.join(dataDirectoryPath, 'koyomi.sqlite');
+const databaseLogger = createLogger({component: 'database'});
 
 function initializeDatabase() {
-  fs.mkdirSync(dataDirectoryPath, {recursive: true});
+  databaseLogger.info({dataDirectoryPath, databasePath}, 'Initializing database');
 
-  const database = new Database(databasePath);
-  database.pragma('foreign_keys = ON');
+  try {
+    fs.mkdirSync(dataDirectoryPath, {recursive: true});
 
-  database.exec(`
-    CREATE TABLE IF NOT EXISTS shelves (
-      id TEXT PRIMARY KEY,
-      name TEXT NOT NULL UNIQUE COLLATE NOCASE,
-      book_type TEXT NOT NULL,
-      watched_path TEXT NOT NULL,
-      uploads_path TEXT NOT NULL,
-      created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL
+    const database = new Database(databasePath);
+    database.pragma('foreign_keys = ON');
+
+    database.exec(`
+      CREATE TABLE IF NOT EXISTS shelves (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+        book_type TEXT NOT NULL,
+        watched_path TEXT NOT NULL,
+        uploads_path TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS books (
+        id TEXT PRIMARY KEY,
+        shelf_id TEXT NOT NULL,
+        content_fingerprint TEXT NOT NULL,
+        title TEXT NOT NULL,
+        author TEXT NOT NULL,
+        cover TEXT NOT NULL DEFAULT '',
+        cover_thumbnail TEXT NOT NULL DEFAULT '',
+        description TEXT NOT NULL,
+        publisher TEXT NOT NULL DEFAULT '',
+        language TEXT NOT NULL DEFAULT '',
+        published_at TEXT NOT NULL DEFAULT '',
+        isbn TEXT NOT NULL DEFAULT '',
+        subjects_json TEXT NOT NULL DEFAULT '[]',
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        UNIQUE (shelf_id, content_fingerprint),
+        FOREIGN KEY (shelf_id) REFERENCES shelves(id) ON DELETE CASCADE
+      );
+
+      CREATE TABLE IF NOT EXISTS book_files (
+        id TEXT PRIMARY KEY,
+        book_id TEXT NOT NULL,
+        shelf_id TEXT NOT NULL,
+        stored_path TEXT NOT NULL,
+        source_type TEXT NOT NULL CHECK (source_type IN ('upload', 'watch')),
+        file_name TEXT NOT NULL,
+        file_size INTEGER NOT NULL,
+        file_mtime INTEGER NOT NULL,
+        content_fingerprint TEXT NOT NULL,
+        is_missing INTEGER NOT NULL DEFAULT 0,
+        last_scanned_at TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        UNIQUE (shelf_id, stored_path),
+        FOREIGN KEY (book_id) REFERENCES books(id) ON DELETE CASCADE,
+        FOREIGN KEY (shelf_id) REFERENCES shelves(id) ON DELETE CASCADE
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_books_shelf_id
+        ON books (shelf_id);
+
+      CREATE INDEX IF NOT EXISTS idx_book_files_book_id
+        ON book_files (book_id);
+
+      CREATE INDEX IF NOT EXISTS idx_book_files_shelf_missing
+        ON book_files (shelf_id, is_missing);
+    `);
+
+    const addedColumns = ensureBooksTableColumns(database);
+
+    databaseLogger.info(
+      {
+        addedColumns,
+        databasePath,
+      },
+      'Database initialized',
     );
 
-    CREATE TABLE IF NOT EXISTS books (
-      id TEXT PRIMARY KEY,
-      shelf_id TEXT NOT NULL,
-      content_fingerprint TEXT NOT NULL,
-      title TEXT NOT NULL,
-      author TEXT NOT NULL,
-      cover TEXT NOT NULL DEFAULT '',
-      cover_thumbnail TEXT NOT NULL DEFAULT '',
-      description TEXT NOT NULL,
-      publisher TEXT NOT NULL DEFAULT '',
-      language TEXT NOT NULL DEFAULT '',
-      published_at TEXT NOT NULL DEFAULT '',
-      isbn TEXT NOT NULL DEFAULT '',
-      subjects_json TEXT NOT NULL DEFAULT '[]',
-      created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL,
-      UNIQUE (shelf_id, content_fingerprint),
-      FOREIGN KEY (shelf_id) REFERENCES shelves(id) ON DELETE CASCADE
-    );
-
-    CREATE TABLE IF NOT EXISTS book_files (
-      id TEXT PRIMARY KEY,
-      book_id TEXT NOT NULL,
-      shelf_id TEXT NOT NULL,
-      stored_path TEXT NOT NULL,
-      source_type TEXT NOT NULL CHECK (source_type IN ('upload', 'watch')),
-      file_name TEXT NOT NULL,
-      file_size INTEGER NOT NULL,
-      file_mtime INTEGER NOT NULL,
-      content_fingerprint TEXT NOT NULL,
-      is_missing INTEGER NOT NULL DEFAULT 0,
-      last_scanned_at TEXT NOT NULL,
-      created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL,
-      UNIQUE (shelf_id, stored_path),
-      FOREIGN KEY (book_id) REFERENCES books(id) ON DELETE CASCADE,
-      FOREIGN KEY (shelf_id) REFERENCES shelves(id) ON DELETE CASCADE
-    );
-
-    CREATE INDEX IF NOT EXISTS idx_books_shelf_id
-      ON books (shelf_id);
-
-    CREATE INDEX IF NOT EXISTS idx_book_files_book_id
-      ON book_files (book_id);
-
-    CREATE INDEX IF NOT EXISTS idx_book_files_shelf_missing
-      ON book_files (shelf_id, is_missing);
-  `);
-
-  ensureBooksTableColumns(database);
-
-  return database;
+    return database;
+  } catch (error) {
+    databaseLogger.error({databasePath, err: error}, 'Failed to initialize database');
+    throw error;
+  }
 }
 
 export const database = initializeDatabase();
@@ -97,6 +114,7 @@ function ensureBooksTableColumns(database: Database.Database) {
     {name: 'isbn', definition: "TEXT NOT NULL DEFAULT ''"},
     {name: 'subjects_json', definition: "TEXT NOT NULL DEFAULT '[]'"},
   ] as const;
+  const addedColumns: string[] = [];
 
   for (const column of requiredColumns) {
     if (existingColumns.has(column.name)) {
@@ -104,5 +122,8 @@ function ensureBooksTableColumns(database: Database.Database) {
     }
 
     database.exec(`ALTER TABLE books ADD COLUMN ${column.name} ${column.definition}`);
+    addedColumns.push(column.name);
   }
+
+  return addedColumns;
 }

@@ -5,6 +5,7 @@ import {pipeline} from 'node:stream/promises';
 
 import {getLibraryCatalog, getShelfCollectionDetail} from './catalogService.js';
 import {coverAssetsDirectoryPath, coverAssetsPublicPath} from './dataPaths.js';
+import {getRequestLogger, logger, requestLoggingMiddleware} from './logger.js';
 import {
   appRootPath,
   isPathWithinDirectory,
@@ -38,6 +39,7 @@ const app = express();
 const clientDistPath = path.resolve(process.cwd(), 'dist');
 const clientIndexPath = path.join(clientDistPath, 'index.html');
 
+app.use('/api', requestLoggingMiddleware);
 app.use(express.json());
 fs.mkdirSync(coverAssetsDirectoryPath, {recursive: true});
 app.use(
@@ -63,6 +65,7 @@ app.get('/api/catalog', (_request, response) => {
 });
 
 app.get('/api/directories', (request, response) => {
+  const requestLogger = getRequestLogger(response);
   const parsedPath = parseShelfPathInput(getPathQueryValue(request.query.path), {allowEmpty: true});
 
   if (parsedPath.success === false) {
@@ -73,12 +76,13 @@ app.get('/api/directories', (request, response) => {
   try {
     response.json(browseDirectories(parsedPath.absolutePath));
   } catch (error) {
-    console.error('Failed to browse directories', error);
+    requestLogger.error({absolutePath: parsedPath.absolutePath, err: error}, 'Failed to browse directories');
     response.status(500).json({error: 'Failed to browse directories.'});
   }
 });
 
 app.post('/api/shelves', (request, response) => {
+  const requestLogger = getRequestLogger(response);
   const parsedInput = parseCreateShelfInput(request.body);
 
   if (parsedInput.success === false) {
@@ -89,14 +93,42 @@ app.post('/api/shelves', (request, response) => {
 
   try {
     const shelf = createShelf(parsedInput.data);
+    requestLogger.info(
+      {
+        bookType: shelf.bookType,
+        name: shelf.name,
+        shelfId: shelf.id,
+        uploadsPath: shelf.uploadsPath,
+        watchedPath: shelf.watchedPath,
+      },
+      'Created shelf',
+    );
     response.status(201).json(shelf);
   } catch (error) {
     if (error instanceof DuplicateShelfNameError) {
+      requestLogger.warn(
+        {
+          bookType: parsedInput.data.bookType,
+          name: parsedInput.data.name,
+          uploadsPath: parsedInput.data.uploadsPath,
+          watchedPath: parsedInput.data.watchedPath,
+        },
+        'Rejected shelf creation because the name already exists',
+      );
       response.status(409).json({error: error.message});
       return;
     }
 
-    console.error('Failed to create shelf', error);
+    requestLogger.error(
+      {
+        bookType: parsedInput.data.bookType,
+        err: error,
+        name: parsedInput.data.name,
+        uploadsPath: parsedInput.data.uploadsPath,
+        watchedPath: parsedInput.data.watchedPath,
+      },
+      'Failed to create shelf',
+    );
     response.status(500).json({error: 'Failed to create shelf.'});
   }
 });
@@ -104,9 +136,11 @@ app.post('/api/shelves', (request, response) => {
 app.post(
   '/api/shelves/:shelfId/upload',
   async (request, response) => {
+    const requestLogger = getRequestLogger(response).child({shelfId: request.params.shelfId});
     const shelf = getShelfById(request.params.shelfId);
 
     if (!shelf) {
+      requestLogger.warn('Upload target shelf not found');
       response.status(404).json({error: 'Shelf not found.'});
       return;
     }
@@ -117,41 +151,93 @@ app.post(
     );
 
     if (uploadPath.success === false) {
+      requestLogger.warn(
+        {
+          uploadFileNameHeader: request.header('x-upload-filename'),
+          uploadPathHeader: request.header('x-upload-path'),
+        },
+        'Rejected shelf upload because the upload path is invalid',
+      );
       response.status(400).json({error: uploadPath.error});
       return;
     }
 
     try {
+      requestLogger.info(
+        {
+          requestedRelativePath: uploadPath.relativePath,
+          uploadsPath: shelf.uploadsPath,
+        },
+        'Started shelf upload',
+      );
       const uploadedFile = await saveUploadedShelfFile(
         shelf.uploadsPath,
         uploadPath.relativePath,
         request,
+        requestLogger,
       );
-      response.status(201).json(uploadedFile);
+      requestLogger.info(
+        {
+          absolutePath: uploadedFile.absolutePath,
+          fileName: uploadedFile.fileName,
+          requestedRelativePath: uploadPath.relativePath,
+          size: uploadedFile.size,
+          storedPath: uploadedFile.storedPath,
+          wasRenamed: uploadedFile.wasRenamed,
+        },
+        'Completed shelf upload',
+      );
+      response.status(201).json({
+        fileName: uploadedFile.fileName,
+        size: uploadedFile.size,
+        storedPath: uploadedFile.storedPath,
+      });
     } catch (error) {
-      console.error('Failed to upload shelf file', error);
+      if (error instanceof UploadPathError || error instanceof EmptyUploadBodyError) {
+        requestLogger.warn(
+          {
+            err: error,
+            requestedRelativePath: uploadPath.relativePath,
+            uploadsPath: shelf.uploadsPath,
+          },
+          'Rejected uploaded shelf file',
+        );
+      } else {
+        requestLogger.error(
+          {
+            err: error,
+            requestedRelativePath: uploadPath.relativePath,
+            uploadsPath: shelf.uploadsPath,
+          },
+          'Failed to upload shelf file',
+        );
+      }
       response.status(500).json({error: 'Failed to upload file.'});
     }
   },
 );
 
 app.post('/api/shelves/:shelfId/scan', async (request, response) => {
+  const requestLogger = getRequestLogger(response).child({shelfId: request.params.shelfId});
   const shelf = getShelfById(request.params.shelfId);
 
   if (!shelf) {
+    requestLogger.warn('Scan target shelf not found');
     response.status(404).json({error: 'Shelf not found.'});
     return;
   }
 
   try {
+    requestLogger.info({bookType: shelf.bookType}, 'Started scan request');
     response.json(await scanShelf(shelf));
   } catch (error) {
     if (error instanceof UnsupportedShelfScanError) {
+      requestLogger.warn({bookType: shelf.bookType}, 'Rejected scan request for unsupported shelf type');
       response.status(409).json({error: error.message});
       return;
     }
 
-    console.error('Failed to scan shelf', error);
+    requestLogger.error({bookType: shelf.bookType, err: error}, 'Failed to scan shelf');
     response.status(500).json({error: 'Failed to scan shelf.'});
   }
 });
@@ -175,6 +261,7 @@ app.get('/api/shelves/:shelfId/collections/:collectionId', (request, response) =
 });
 
 app.put('/api/shelves/:shelfId', (request, response) => {
+  const requestLogger = getRequestLogger(response).child({shelfId: request.params.shelfId});
   const parsedInput = parseCreateShelfInput(request.body);
 
   if (parsedInput.success === false) {
@@ -184,34 +271,65 @@ app.put('/api/shelves/:shelfId', (request, response) => {
 
   try {
     const shelf = updateShelf(request.params.shelfId, parsedInput.data);
+    requestLogger.info(
+      {
+        bookType: shelf.bookType,
+        name: shelf.name,
+        uploadsPath: shelf.uploadsPath,
+        watchedPath: shelf.watchedPath,
+      },
+      'Updated shelf',
+    );
     response.json(shelf);
   } catch (error) {
     if (error instanceof DuplicateShelfNameError) {
+      requestLogger.warn(
+        {
+          bookType: parsedInput.data.bookType,
+          name: parsedInput.data.name,
+          uploadsPath: parsedInput.data.uploadsPath,
+          watchedPath: parsedInput.data.watchedPath,
+        },
+        'Rejected shelf update because the name already exists',
+      );
       response.status(409).json({error: error.message});
       return;
     }
 
     if (error instanceof ShelfNotFoundError) {
+      requestLogger.warn('Shelf update target not found');
       response.status(404).json({error: error.message});
       return;
     }
 
-    console.error('Failed to update shelf', error);
+    requestLogger.error(
+      {
+        bookType: parsedInput.data.bookType,
+        err: error,
+        name: parsedInput.data.name,
+        uploadsPath: parsedInput.data.uploadsPath,
+        watchedPath: parsedInput.data.watchedPath,
+      },
+      'Failed to update shelf',
+    );
     response.status(500).json({error: 'Failed to update shelf.'});
   }
 });
 
 app.delete('/api/shelves/:shelfId', (request, response) => {
+  const requestLogger = getRequestLogger(response).child({shelfId: request.params.shelfId});
   try {
     deleteShelf(request.params.shelfId);
+    requestLogger.info('Deleted shelf');
     response.status(204).end();
   } catch (error) {
     if (error instanceof ShelfNotFoundError) {
+      requestLogger.warn('Shelf delete target not found');
       response.status(404).json({error: error.message});
       return;
     }
 
-    console.error('Failed to delete shelf', error);
+    requestLogger.error({err: error}, 'Failed to delete shelf');
     response.status(500).json({error: 'Failed to delete shelf.'});
   }
 });
@@ -225,7 +343,13 @@ if (fs.existsSync(clientIndexPath)) {
 }
 
 app.listen(serverPort, serverHost, () => {
-  console.log(`Shelf API listening on http://${serverHost}:${serverPort}`);
+  logger.info(
+    {
+      serverHost,
+      serverPort,
+    },
+    'Shelf API listening',
+  );
 });
 
 function parseCreateShelfInput(body: unknown):
@@ -394,9 +518,11 @@ async function saveUploadedShelfFile(
   uploadsPath: string,
   requestedRelativePath: string,
   inputStream: NodeJS.ReadableStream,
-): Promise<UploadedShelfFile> {
+  requestLogger: ReturnType<typeof getRequestLogger>,
+): Promise<SavedUploadedShelfFile> {
   const targetDirectoryPath = resolveStoredShelfPath(uploadsPath);
-  const targetFilePath = getAvailableUploadPath(targetDirectoryPath, requestedRelativePath);
+  const uploadTarget = getAvailableUploadPath(targetDirectoryPath, requestedRelativePath);
+  const targetFilePath = uploadTarget.absolutePath;
 
   fs.mkdirSync(path.dirname(targetFilePath), {recursive: true});
 
@@ -406,13 +532,16 @@ async function saveUploadedShelfFile(
 
     if (fileStat.size === 0) {
       await fs.promises.rm(targetFilePath, {force: true});
-      throw new Error('Upload body is empty.');
+      requestLogger.warn({absolutePath: targetFilePath}, 'Removed empty uploaded file');
+      throw new EmptyUploadBodyError();
     }
 
     return {
+      absolutePath: targetFilePath,
       fileName: path.basename(targetFilePath),
       size: fileStat.size,
       storedPath: toClientPath(targetFilePath),
+      wasRenamed: uploadTarget.candidateIndex > 0,
     };
   } catch (error) {
     await fs.promises.rm(targetFilePath, {force: true});
@@ -425,7 +554,7 @@ function getAvailableUploadPath(directoryPath: string, relativePath: string) {
   const targetSubdirectoryPath = path.resolve(directoryPath, parsedRelativePath.dir || '.');
 
   if (!isPathWithinDirectory(directoryPath, targetSubdirectoryPath)) {
-    throw new Error('Upload path is invalid.');
+    throw new UploadPathError();
   }
 
   const parsedFile = path.parse(parsedRelativePath.base);
@@ -441,9 +570,28 @@ function getAvailableUploadPath(directoryPath: string, relativePath: string) {
     const candidatePath = path.join(targetSubdirectoryPath, candidateFileName);
 
     if (!fs.existsSync(candidatePath)) {
-      return candidatePath;
+      return {absolutePath: candidatePath, candidateIndex};
     }
 
     candidateIndex += 1;
   }
+}
+
+class UploadPathError extends Error {
+  constructor() {
+    super('Upload path is invalid.');
+    this.name = 'UploadPathError';
+  }
+}
+
+class EmptyUploadBodyError extends Error {
+  constructor() {
+    super('Upload body is empty.');
+    this.name = 'EmptyUploadBodyError';
+  }
+}
+
+interface SavedUploadedShelfFile extends UploadedShelfFile {
+  absolutePath: string;
+  wasRenamed: boolean;
 }
