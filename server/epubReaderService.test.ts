@@ -1,0 +1,344 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+
+import JSZip from 'jszip';
+
+test('preserves ruby markup in reader paragraphs', async () => {
+  await withTempDirectory(async (tempDirectoryPath) => {
+    const originalCwd = process.cwd();
+
+    try {
+      process.chdir(tempDirectoryPath);
+
+      const {listCatalogBooks} = await import('./bookRepository.js');
+      const {getReaderBook, getReaderResource} = await import('./epubReaderService.js');
+      const {createShelf} = await import('./shelfRepository.js');
+      const {scanShelf} = await import('./shelfScanner.js');
+
+      const uploadsDirectoryPath = path.join(tempDirectoryPath, 'uploads');
+      const epubPath = path.join(uploadsDirectoryPath, 'bungaku-shojo.epub');
+
+      await fs.promises.mkdir(uploadsDirectoryPath, {recursive: true});
+      await writeEpub(epubPath, {
+        files: {
+          'nav.xhtml': `
+            <html xmlns="http://www.w3.org/1999/xhtml">
+              <body>
+                <nav epub:type="toc">
+                  <ol>
+                    <li><a href="chapter-1.xhtml">第一章</a></li>
+                  </ol>
+                </nav>
+              </body>
+            </html>
+          `,
+          'chapter-1.xhtml': `
+            <html xmlns="http://www.w3.org/1999/xhtml">
+              <head>
+                <title>第一章</title>
+              </head>
+              <body>
+                <p><ruby>恥<rt>はじ</rt></ruby> の多い <ruby>生<rt>しょう</rt></ruby><ruby>涯<rt>がい</rt></ruby>を送ってきました。<script>alert('x')</script></p>
+              </body>
+            </html>
+          `,
+        },
+        opf: `
+          <package xmlns:dc="http://purl.org/dc/elements/1.1/" version="3.0">
+            <metadata>
+              <dc:title>文学少女</dc:title>
+            </metadata>
+            <manifest>
+              <item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>
+              <item id="chapter-1" href="chapter-1.xhtml" media-type="application/xhtml+xml"/>
+            </manifest>
+            <spine>
+              <itemref idref="chapter-1"/>
+            </spine>
+          </package>
+        `,
+        opfPath: 'content.opf',
+      });
+
+      const shelf = createShelf({
+        bookType: 'Novel',
+        name: `Reader Ruby ${Date.now()}`,
+        uploadsPath: './uploads',
+        watchedPath: '',
+      });
+
+      await scanShelf(shelf);
+
+      const book = listCatalogBooks()[0];
+      assert.ok(book);
+
+      const readerBook = await getReaderBook(book.id);
+      assert.ok(readerBook);
+      assert.equal(readerBook.chapterParagraphs.length, 1);
+      assert.match(readerBook.chapterParagraphs[0], /<ruby>恥<rt>はじ<\/rt><\/ruby>/);
+      assert.match(readerBook.chapterParagraphs[0], /<ruby>生<rt>しょう<\/rt><\/ruby><ruby>涯<rt>がい<\/rt><\/ruby>/);
+      assert.doesNotMatch(readerBook.chapterParagraphs[0], /script/i);
+
+      const mergedUploadsDirectoryPath = path.join(tempDirectoryPath, 'uploads');
+      const mergedEpubPath = path.join(mergedUploadsDirectoryPath, 'merged-spine.epub');
+
+      await writeEpub(mergedEpubPath, {
+        files: {
+          'chapter-1a.xhtml': `
+            <html xmlns="http://www.w3.org/1999/xhtml">
+              <head><title>Book Title</title></head>
+              <body><p>First chapter opening.</p></body>
+            </html>
+          `,
+          'chapter-1b.xhtml': `
+            <html xmlns="http://www.w3.org/1999/xhtml">
+              <head><title>Book Title</title></head>
+              <body><p><img class="gaiji" src="images/scene-1.jpeg" alt="Scene 1"/></p><p>First chapter continuation.</p></body>
+            </html>
+          `,
+          'chapter-2.xhtml': `
+            <html xmlns="http://www.w3.org/1999/xhtml">
+              <head><title>Book Title</title></head>
+              <body><p>Second chapter opening.</p></body>
+            </html>
+          `,
+          'images/scene-1.jpeg': Buffer.from([0xff, 0xd8, 0xff, 0xd9]),
+          'toc.ncx': `
+            <ncx xmlns="http://www.daisy.org/z3986/2005/ncx/">
+              <navMap>
+                <navPoint id="nav-1">
+                  <navLabel><text>Chapter One</text></navLabel>
+                  <content src="chapter-1a.xhtml"/>
+                </navPoint>
+                <navPoint id="nav-2">
+                  <navLabel><text>Chapter Two</text></navLabel>
+                  <content src="chapter-2.xhtml"/>
+                </navPoint>
+              </navMap>
+            </ncx>
+          `,
+        },
+        opf: `
+          <package xmlns:dc="http://purl.org/dc/elements/1.1/" version="2.0">
+            <metadata>
+              <dc:title>Merge Test</dc:title>
+            </metadata>
+            <manifest>
+              <item id="chapter-1a" href="chapter-1a.xhtml" media-type="application/xhtml+xml"/>
+              <item id="chapter-1b" href="chapter-1b.xhtml" media-type="application/xhtml+xml"/>
+              <item id="chapter-2" href="chapter-2.xhtml" media-type="application/xhtml+xml"/>
+              <item id="toc" href="toc.ncx" media-type="application/x-dtbncx+xml"/>
+            </manifest>
+            <spine toc="toc">
+              <itemref idref="chapter-1a"/>
+              <itemref idref="chapter-1b"/>
+              <itemref idref="chapter-2"/>
+            </spine>
+          </package>
+        `,
+        opfPath: 'content.opf',
+      });
+
+      const mergedShelf = createShelf({
+        bookType: 'Novel',
+        name: `Reader Merge ${Date.now()}`,
+        uploadsPath: './uploads',
+        watchedPath: '',
+      });
+
+      await scanShelf(mergedShelf);
+
+      const mergedBook = listCatalogBooks().find((entry) => entry.title === 'Merge Test');
+      assert.ok(mergedBook);
+
+      const mergedReaderBook = await getReaderBook(mergedBook.id);
+      assert.ok(mergedReaderBook);
+      assert.equal(mergedReaderBook.chapters.length, 2);
+      assert.deepEqual(
+        mergedReaderBook.chapters.map((chapter) => chapter.title),
+        ['Chapter One', 'Chapter Two'],
+      );
+      assert.equal(mergedReaderBook.chapterParagraphs.length, 3);
+      assert.match(mergedReaderBook.chapterParagraphs[1], /<img src="\/api\/books\/.+\/resource\?path=images%2Fscene-1\.jpeg" alt="Scene 1" loading="lazy" class="reader-image-inline" \/>/);
+      assert.match(mergedReaderBook.chapterParagraphs[0], /First chapter opening/);
+      assert.match(mergedReaderBook.chapterParagraphs[2], /First chapter continuation/);
+
+      const imageResource = await getReaderResource(mergedBook.id, 'images/scene-1.jpeg');
+      assert.equal(imageResource.contentType, 'image/jpeg');
+      assert.deepEqual(imageResource.buffer, Buffer.from([0xff, 0xd8, 0xff, 0xd9]));
+
+      const frontMatterEpubPath = path.join(mergedUploadsDirectoryPath, 'front-matter.epub');
+
+      await writeEpub(frontMatterEpubPath, {
+        files: {
+          'front.xhtml': `
+            <html xmlns="http://www.w3.org/1999/xhtml">
+              <head><title>Book Title</title></head>
+              <body><p>Cover page.</p><p>Usage notes.</p></body>
+            </html>
+          `,
+          'chapter-1.xhtml': `
+            <html xmlns="http://www.w3.org/1999/xhtml">
+              <head><title>Book Title</title></head>
+              <body><p>Chapter starts here.</p></body>
+            </html>
+          `,
+          'toc.ncx': `
+            <ncx xmlns="http://www.daisy.org/z3986/2005/ncx/">
+              <navMap>
+                <navPoint id="nav-1">
+                  <navLabel><text>Chapter One</text></navLabel>
+                  <content src="chapter-1.xhtml"/>
+                </navPoint>
+              </navMap>
+            </ncx>
+          `,
+        },
+        opf: `
+          <package xmlns:dc="http://purl.org/dc/elements/1.1/" version="2.0">
+            <metadata>
+              <dc:title>Front Matter Book</dc:title>
+            </metadata>
+            <manifest>
+              <item id="front" href="front.xhtml" media-type="application/xhtml+xml"/>
+              <item id="chapter-1" href="chapter-1.xhtml" media-type="application/xhtml+xml"/>
+              <item id="toc" href="toc.ncx" media-type="application/x-dtbncx+xml"/>
+            </manifest>
+            <spine toc="toc">
+              <itemref idref="front"/>
+              <itemref idref="chapter-1"/>
+            </spine>
+          </package>
+        `,
+        opfPath: 'content.opf',
+      });
+
+      const frontMatterShelf = createShelf({
+        bookType: 'Novel',
+        name: `Reader Front Matter ${Date.now()}`,
+        uploadsPath: './uploads',
+        watchedPath: '',
+      });
+
+      await scanShelf(frontMatterShelf);
+
+      const frontMatterBook = listCatalogBooks().find((entry) => entry.title === 'Front Matter Book');
+      assert.ok(frontMatterBook);
+
+      const frontMatterReaderBook = await getReaderBook(frontMatterBook.id);
+      assert.ok(frontMatterReaderBook);
+      assert.equal(frontMatterReaderBook.chapters.length, 2);
+      assert.deepEqual(
+        frontMatterReaderBook.chapters.map((chapter) => chapter.title),
+        ['Front Matter Book', 'Chapter One'],
+      );
+      assert.match(frontMatterReaderBook.chapterParagraphs[0], /Cover page/);
+      assert.match(frontMatterReaderBook.chapterParagraphs[1], /Usage notes/);
+
+      const fullPageImageEpubPath = path.join(mergedUploadsDirectoryPath, 'full-page-images.epub');
+
+      await writeEpub(fullPageImageEpubPath, {
+        files: {
+          'nav.xhtml': `
+            <html xmlns="http://www.w3.org/1999/xhtml">
+              <body>
+                <nav epub:type="toc">
+                  <ol>
+                    <li><a href="chapter-1.xhtml">插图页</a></li>
+                  </ol>
+                </nav>
+              </body>
+            </html>
+          `,
+          'chapter-1.xhtml': `
+            <html xmlns="http://www.w3.org/1999/xhtml">
+              <head><title>插图页</title></head>
+              <body><p><img class="calibre3" src="images/cover.jpeg" alt="Cover"/></p></body>
+            </html>
+          `,
+          'images/cover.jpeg': Buffer.from([0xff, 0xd8, 0xff, 0xd9]),
+        },
+        opf: `
+          <package xmlns:dc="http://purl.org/dc/elements/1.1/" version="3.0">
+            <metadata>
+              <dc:title>Image Book</dc:title>
+            </metadata>
+            <manifest>
+              <item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>
+              <item id="chapter-1" href="chapter-1.xhtml" media-type="application/xhtml+xml"/>
+              <item id="cover" href="images/cover.jpeg" media-type="image/jpeg"/>
+            </manifest>
+            <spine>
+              <itemref idref="chapter-1"/>
+            </spine>
+          </package>
+        `,
+        opfPath: 'content.opf',
+      });
+
+      const fullPageImageShelf = createShelf({
+        bookType: 'Novel',
+        name: `Reader Image ${Date.now()}`,
+        uploadsPath: './uploads',
+        watchedPath: '',
+      });
+
+      await scanShelf(fullPageImageShelf);
+
+      const fullPageImageBook = listCatalogBooks().find((entry) => entry.title === 'Image Book');
+      assert.ok(fullPageImageBook);
+
+      const fullPageImageReaderBook = await getReaderBook(fullPageImageBook.id);
+      assert.ok(fullPageImageReaderBook);
+      assert.equal(fullPageImageReaderBook.chapterParagraphs.length, 1);
+      assert.match(
+        fullPageImageReaderBook.chapterParagraphs[0],
+        /<img src="\/api\/books\/.+\/resource\?path=images%2Fcover\.jpeg" alt="Cover" loading="lazy" class="reader-image-block" \/>/,
+      );
+    } finally {
+      process.chdir(originalCwd);
+    }
+  });
+});
+
+async function withTempDirectory(callback: (tempDirectoryPath: string) => Promise<void>) {
+  const tempDirectoryPath = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'koyomi-reader-test-'));
+
+  try {
+    await callback(tempDirectoryPath);
+  } finally {
+    await fs.promises.rm(tempDirectoryPath, {force: true, recursive: true});
+  }
+}
+
+async function writeEpub(
+  epubPath: string,
+  input: {
+    opfPath: string;
+    opf: string;
+    files: Record<string, string | Buffer>;
+  },
+) {
+  const zip = new JSZip();
+
+  zip.file(
+    'META-INF/container.xml',
+    `
+      <container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
+        <rootfiles>
+          <rootfile full-path="${input.opfPath}" media-type="application/oebps-package+xml"/>
+        </rootfiles>
+      </container>
+    `,
+  );
+  zip.file(input.opfPath, input.opf);
+
+  for (const [filePath, fileContents] of Object.entries(input.files)) {
+    zip.file(filePath, fileContents);
+  }
+
+  await fs.promises.writeFile(epubPath, await zip.generateAsync({type: 'nodebuffer'}));
+}

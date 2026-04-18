@@ -4,7 +4,12 @@ import path from 'node:path';
 
 import {getLibraryCatalog, getShelfCollectionDetail} from './catalogService.js';
 import {coverAssetsDirectoryPath, coverAssetsPublicPath} from './dataPaths.js';
-import {getReaderBook, ReaderBookUnavailableError} from './epubReaderService.js';
+import {
+  getReaderBook,
+  getReaderResource,
+  ReaderBookUnavailableError,
+  ReaderResourceUnavailableError,
+} from './epubReaderService.js';
 import {getRequestLogger, logger, requestLoggingMiddleware} from './logger.js';
 import {
   appRootPath,
@@ -286,6 +291,31 @@ app.get('/api/books/:bookId/reader', async (request, response) => {
 
     requestLogger.error({chapterId: request.query.chapter, err: error}, 'Failed to read book');
     response.status(500).json({error: 'Failed to read book.'});
+  }
+});
+
+app.get('/api/books/:bookId/resource', async (request, response) => {
+  const requestLogger = getRequestLogger(response).child({bookId: request.params.bookId});
+  const resourcePath = typeof request.query.path === 'string' ? request.query.path : '';
+
+  if (!resourcePath) {
+    response.status(400).json({error: 'Book resource path is required.'});
+    return;
+  }
+
+  try {
+    const resource = await getReaderResource(request.params.bookId, resourcePath);
+    response.setHeader('Cache-Control', 'public, max-age=3600');
+    response.type(resource.contentType).send(resource.buffer);
+  } catch (error) {
+    if (error instanceof ReaderResourceUnavailableError) {
+      requestLogger.warn({err: error, resourcePath}, 'Reader resource is unavailable');
+      response.status(404).json({error: error.message});
+      return;
+    }
+
+    requestLogger.error({err: error, resourcePath}, 'Failed to load reader resource');
+    response.status(500).json({error: 'Failed to load reader resource.'});
   }
 });
 
