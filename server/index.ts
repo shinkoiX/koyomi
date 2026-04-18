@@ -4,6 +4,7 @@ import path from 'node:path';
 
 import {getLibraryCatalog, getShelfCollectionDetail} from './catalogService.js';
 import {coverAssetsDirectoryPath, coverAssetsPublicPath} from './dataPaths.js';
+import {getReaderBook, ReaderBookUnavailableError} from './epubReaderService.js';
 import {getRequestLogger, logger, requestLoggingMiddleware} from './logger.js';
 import {
   appRootPath,
@@ -260,6 +261,32 @@ app.get('/api/shelves/:shelfId/collections/:collectionId', (request, response) =
   }
 
   response.json(collection);
+});
+
+app.get('/api/books/:bookId/reader', async (request, response) => {
+  const requestLogger = getRequestLogger(response).child({bookId: request.params.bookId});
+
+  try {
+    const chapterId = typeof request.query.chapter === 'string' ? request.query.chapter : undefined;
+    const readerBook = await getReaderBook(request.params.bookId, chapterId);
+
+    if (!readerBook) {
+      requestLogger.warn({chapterId}, 'Reader book not found');
+      response.status(404).json({error: 'Book not found.'});
+      return;
+    }
+
+    response.json(readerBook);
+  } catch (error) {
+    if (error instanceof ReaderBookUnavailableError) {
+      requestLogger.warn({chapterId: request.query.chapter, err: error}, 'Reader book is unavailable');
+      response.status(422).json({error: error.message});
+      return;
+    }
+
+    requestLogger.error({chapterId: request.query.chapter, err: error}, 'Failed to read book');
+    response.status(500).json({error: 'Failed to read book.'});
+  }
 });
 
 app.put('/api/shelves/:shelfId', (request, response) => {

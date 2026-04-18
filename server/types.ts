@@ -126,6 +126,22 @@ export interface RecentCatalogBookRecord extends CatalogBookRecord {
   added: string;
 }
 
+export interface ReaderChapterRecord {
+  id: string;
+  title: string;
+  order: number;
+}
+
+export interface ReaderBookPayload {
+  bookId: string;
+  title: string;
+  author: string;
+  chapters: ReaderChapterRecord[];
+  selectedChapterId: string;
+  selectedChapterTitle: string;
+  chapterParagraphs: string[];
+}
+
 export interface LibraryCatalogPayload {
   shelves: ShelfRecord[];
   shelfBooksByShelfId: Record<string, CatalogLibraryBookRecord[]>;

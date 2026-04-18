@@ -60,6 +60,22 @@ interface CatalogBookRow {
   updated_at: string;
 }
 
+interface BookSummaryRow {
+  id: string;
+  shelf_id: string;
+  title: string;
+  author: string;
+  cover: string;
+  cover_thumbnail: string;
+  description: string;
+  publisher: string;
+  language: string;
+  published_at: string;
+  isbn: string;
+  subjects_json: string;
+  updated_at: string;
+}
+
 export function getBookByFingerprint(shelfId: string, contentFingerprint: string) {
   const row = database
     .prepare(`
@@ -304,6 +320,34 @@ export function getBookFileByPath(shelfId: string, storedPath: string) {
   return row ? mapBookFileRow(row) : null;
 }
 
+export function getActiveBookFileByBookId(bookId: string) {
+  const row = database
+    .prepare(`
+      SELECT
+        id,
+        book_id,
+        shelf_id,
+        stored_path,
+        source_type,
+        file_name,
+        file_size,
+        file_mtime,
+        content_fingerprint,
+        is_missing,
+        last_scanned_at,
+        created_at,
+        updated_at
+      FROM book_files
+      WHERE book_id = ?
+        AND is_missing = 0
+      ORDER BY datetime(updated_at) DESC, id DESC
+      LIMIT 1
+    `)
+    .get(bookId) as BookFileRow | undefined;
+
+  return row ? mapBookFileRow(row) : null;
+}
+
 export function createBookFile(input: {
   bookId: string;
   shelfId: string;
@@ -472,6 +516,38 @@ export function listCatalogBooks() {
     .all() as CatalogBookRow[];
 
   return rows.map((row) => mapCatalogBookRow(row));
+}
+
+export function getCatalogBookById(bookId: string) {
+  const row = database
+    .prepare(`
+      SELECT
+        b.id,
+        b.shelf_id,
+        b.title,
+        b.author,
+        b.cover,
+        b.cover_thumbnail,
+        b.description,
+        b.publisher,
+        b.language,
+        b.published_at,
+        b.isbn,
+        b.subjects_json,
+        b.updated_at
+      FROM books b
+      WHERE b.id = ?
+        AND EXISTS (
+          SELECT 1
+          FROM book_files f
+          WHERE f.book_id = b.id
+            AND f.is_missing = 0
+        )
+      LIMIT 1
+    `)
+    .get(bookId) as BookSummaryRow | undefined;
+
+  return row ? mapCatalogBookRow(row) : null;
 }
 
 export function listRecentCatalogBooks(limit: number) {

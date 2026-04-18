@@ -3,6 +3,7 @@ import type {
   DirectoryBrowseResult,
   LibraryCatalog,
   LibraryCatalogPayload,
+  ReaderBookPayload,
   ScanShelfResult,
   ShelfCollectionDetail,
   Shelf,
@@ -25,6 +26,7 @@ export interface LibraryGateway {
   createShelf(input: CreateShelfRequest): Promise<Shelf>;
   deleteShelf(shelfId: string): Promise<void>;
   getCatalog(): Promise<LibraryCatalog>;
+  getReaderBook(bookId: string, options?: {chapterId?: string}): Promise<ReaderBookPayload>;
   getShelfCollectionDetail(
     shelfId: string,
     collectionId: string,
@@ -67,6 +69,17 @@ class ApiLibraryGateway implements LibraryGateway {
       shelfStandaloneBooksByShelfId: catalog.shelfStandaloneBooksByShelfId,
       shelves: catalog.shelves.map(mapShelfDto),
     };
+  }
+
+  async getReaderBook(bookId: string, options?: {chapterId?: string}): Promise<ReaderBookPayload> {
+    const searchParams = new URLSearchParams();
+
+    if (options?.chapterId) {
+      searchParams.set('chapter', options.chapterId);
+    }
+
+    const query = searchParams.size > 0 ? `?${searchParams.toString()}` : '';
+    return apiRequest<ReaderBookPayload>(`/api/books/${bookId}/reader${query}`);
   }
 
   async createShelf(input: CreateShelfRequest): Promise<Shelf> {

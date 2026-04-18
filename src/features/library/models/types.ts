@@ -115,7 +115,7 @@ export interface RecentBook extends BookBase {
 export type SelectableBook = ReadingBook | LibraryBook | RecentBook;
 
 export interface TocChapter {
-  id: number;
+  id: string;
   title: string;
   isActive: boolean;
 }
@@ -126,6 +126,20 @@ export interface BookVolume {
   cover: string;
   chapters: number;
   progress: number;
+}
+
+export interface ReaderBookPayload {
+  bookId: string;
+  title: string;
+  author: string;
+  chapters: Array<{
+    id: string;
+    title: string;
+    order: number;
+  }>;
+  selectedChapterId: string;
+  selectedChapterTitle: string;
+  chapterParagraphs: string[];
 }
 
 export interface LibraryCatalog {

@@ -8,7 +8,7 @@ interface ReaderTocDrawerProps {
   chapters: TocChapter[];
   isOpen: boolean;
   onClose: () => void;
-  onSelectChapter: () => void;
+  onSelectChapter: (chapterId: string) => void;
 }
 
 export function ReaderTocDrawer({
@@ -56,7 +56,7 @@ export function ReaderTocDrawer({
                       ? 'bg-accent-soft font-semibold text-accent'
                       : 'text-fg-secondary hover:bg-surface-muted hover:text-fg-primary'
                   }`}
-                  onClick={onSelectChapter}
+                  onClick={() => onSelectChapter(chapter.id)}
                   type="button"
                 >
                   {chapter.title}

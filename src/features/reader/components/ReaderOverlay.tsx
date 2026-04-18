@@ -12,37 +12,53 @@ import {ReaderTocDrawer} from './ReaderTocDrawer';
 interface ReaderOverlayProps {
   activeBook: SelectableBook | null;
   chapterParagraphs: string[];
+  chapterTitle: string;
   chapters: TocChapter[];
+  error: string | null;
   isOpen: boolean;
+  isLoading: boolean;
   isSettingsOpen: boolean;
   isTocOpen: boolean;
+  isNextChapterAvailable: boolean;
+  isPreviousChapterAvailable: boolean;
   readerRef: RefObject<HTMLDivElement | null>;
   showReaderUI: boolean;
   onCloseReader: () => void;
   onCloseSettings: () => void;
   onCloseToc: () => void;
+  onNextChapter: () => void;
   onOpenSettings: () => void;
   onOpenToc: () => void;
+  onPreviousChapter: () => void;
   onReaderScroll: (event: UIEvent<HTMLDivElement>) => void;
-  onSelectChapter: () => void;
+  onRetry: () => void;
+  onSelectChapter: (chapterId: string) => void;
   onToggleReaderUI: () => void;
 }
 
 export function ReaderOverlay({
   activeBook,
   chapterParagraphs,
+  chapterTitle,
   chapters,
+  error,
   isOpen,
+  isLoading,
   isSettingsOpen,
   isTocOpen,
+  isNextChapterAvailable,
+  isPreviousChapterAvailable,
   readerRef,
   showReaderUI,
   onCloseReader,
   onCloseSettings,
   onCloseToc,
+  onNextChapter,
   onOpenSettings,
   onOpenToc,
+  onPreviousChapter,
   onReaderScroll,
+  onRetry,
   onSelectChapter,
   onToggleReaderUI,
 }: ReaderOverlayProps) {
@@ -83,7 +99,7 @@ export function ReaderOverlay({
                     <div className="text-xs font-semibold uppercase tracking-wider text-fg-tertiary">
                       {readerTitle}
                     </div>
-                    <div className="text-sm font-bold text-fg-primary">{messages.reader.chapterTitle}</div>
+                    <div className="text-sm font-bold text-fg-primary">{chapterTitle}</div>
                   </div>
 
                   <div className="flex items-center gap-2">
@@ -156,34 +172,58 @@ export function ReaderOverlay({
             </div>
 
             <h1 className="mb-12 text-center text-3xl font-bold text-fg-primary">
-              {messages.reader.chapterHeading}
-              <span className="mt-2 block text-xl font-medium text-fg-secondary">
-                {messages.reader.chapterSubheading}
-              </span>
+              {readerTitle}
+              <span className="mt-2 block text-xl font-medium text-fg-secondary">{chapterTitle}</span>
             </h1>
 
-            <div className="space-y-8 font-serif text-lg leading-relaxed text-slate-800 md:text-xl">
-              {chapterParagraphs.map((paragraph, index) => (
-                <p key={index}>{paragraph}</p>
-              ))}
-              {chapterParagraphs.map((paragraph, index) => (
-                <p key={`copy-${index}`}>{paragraph}</p>
-              ))}
-              {chapterParagraphs.map((paragraph, index) => (
-                <p key={`copy-2-${index}`}>{paragraph}</p>
-              ))}
-            </div>
+            {isLoading ? (
+              <div className="rounded-3xl border border-border-subtle bg-surface px-6 py-12 text-center text-fg-secondary shadow-sm">
+                {messages.reader.loading}
+              </div>
+            ) : error ? (
+              <div className="space-y-4 rounded-3xl border border-red-100 bg-red-50 px-6 py-8 text-center">
+                <p className="text-sm text-red-700">{error}</p>
+                <button
+                  className="rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-fg-primary shadow-sm"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    onRetry();
+                  }}
+                  type="button"
+                >
+                  {messages.common.retry}
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-8 font-serif text-lg leading-relaxed text-slate-800 md:text-xl">
+                {chapterParagraphs.length > 0
+                  ? chapterParagraphs.map((paragraph, index) => (
+                    <p key={`${chapterTitle}-${index}`}>{paragraph}</p>
+                  ))
+                  : <p>{messages.reader.emptyChapter}</p>}
+              </div>
+            )}
 
             <div className="mt-16 flex items-center justify-center gap-4 border-t border-border-subtle pb-12 pt-12 sm:gap-8">
               <button
-                className="group flex items-center gap-2 rounded-full px-2 py-3.5 text-sm font-medium text-fg-secondary transition-colors hover:text-fg-primary sm:px-6"
+                className="group flex items-center gap-2 rounded-full px-2 py-3.5 text-sm font-medium text-fg-secondary transition-colors hover:text-fg-primary disabled:cursor-not-allowed disabled:opacity-40 sm:px-6"
+                disabled={!isPreviousChapterAvailable || isLoading}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onPreviousChapter();
+                }}
                 type="button"
               >
                 <ChevronLeft className="h-4 w-4 transition-transform group-hover:-translate-x-1" />
                 {messages.reader.previous}
               </button>
               <button
-                className="group flex items-center gap-2 rounded-full border border-border-subtle bg-surface px-6 py-3.5 text-sm font-bold text-fg-primary shadow-sm transition-all hover:border-accent hover:text-accent sm:px-8"
+                className="group flex items-center gap-2 rounded-full border border-border-subtle bg-surface px-6 py-3.5 text-sm font-bold text-fg-primary shadow-sm transition-all hover:border-accent hover:text-accent disabled:cursor-not-allowed disabled:opacity-40 sm:px-8"
+                disabled={!isNextChapterAvailable || isLoading}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onNextChapter();
+                }}
                 type="button"
               >
                 {messages.reader.nextChapter}
