@@ -168,7 +168,7 @@ test('preserves ruby markup in reader paragraphs', async () => {
         ['Chapter One', 'Chapter Two'],
       );
       assert.equal(mergedReaderBook.chapterParagraphs.length, 3);
-      assert.match(mergedReaderBook.chapterParagraphs[1], /<img src="\/api\/books\/.+\/resource\?path=images%2Fscene-1\.jpeg" alt="Scene 1" loading="lazy" class="reader-image-inline" \/>/);
+      assert.match(mergedReaderBook.chapterParagraphs[1], /<img src="\/api\/books\/.+\/resource\?path=images%2Fscene-1\.jpeg" alt="Scene 1" class="reader-image-inline" \/>/);
       assert.match(mergedReaderBook.chapterParagraphs[0], /First chapter opening/);
       assert.match(mergedReaderBook.chapterParagraphs[2], /First chapter continuation/);
 
@@ -398,7 +398,7 @@ test('preserves ruby markup in reader paragraphs', async () => {
       assert.equal(fullPageImageReaderBook.chapterParagraphs.length, 1);
       assert.match(
         fullPageImageReaderBook.chapterParagraphs[0],
-        /<img src="\/api\/books\/.+\/resource\?path=images%2Fcover\.jpeg" alt="Cover" loading="lazy" class="reader-image-block" \/>/,
+        /<img src="\/api\/books\/.+\/resource\?path=images%2Fcover\.jpeg" alt="Cover" class="reader-image-block" \/>/,
       );
 
       const svgWrappedImageEpubPath = path.join(mergedUploadsDirectoryPath, 'svg-images.epub');
@@ -477,7 +477,7 @@ test('preserves ruby markup in reader paragraphs', async () => {
       assert.equal(svgWrappedImageReaderBook.chapterParagraphs.length, 1);
       assert.match(
         svgWrappedImageReaderBook.chapterParagraphs[0],
-        /<img src="\/api\/books\/.+\/resource\?path=images%2Ffront\.jpg" alt="" loading="lazy" class="reader-image-block" \/>/,
+        /<img src="\/api\/books\/.+\/resource\?path=images%2Ffront\.jpg" alt="" class="reader-image-block" \/>/,
       );
     } finally {
       process.chdir(originalCwd);

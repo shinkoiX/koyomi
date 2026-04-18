@@ -4,6 +4,7 @@ import type {
   LibraryCatalog,
   LibraryCatalogPayload,
   ReaderBookPayload,
+  ReaderCacheSettings,
   ScanShelfResult,
   ShelfCollectionDetail,
   Shelf,
@@ -27,6 +28,7 @@ export interface LibraryGateway {
   deleteShelf(shelfId: string): Promise<void>;
   getCatalog(): Promise<LibraryCatalog>;
   getReaderBook(bookId: string, options?: {chapterId?: string}): Promise<ReaderBookPayload>;
+  getReaderCacheSettings(): Promise<ReaderCacheSettings>;
   getShelfCollectionDetail(
     shelfId: string,
     collectionId: string,
@@ -40,6 +42,7 @@ export interface LibraryGateway {
     options?: {relativePath?: string},
   ): Promise<UploadedShelfFile>;
   updateShelf(shelfId: string, input: UpdateShelfRequest): Promise<Shelf>;
+  updateReaderCacheSettings(input: ReaderCacheSettings): Promise<ReaderCacheSettings>;
 }
 
 class ApiLibraryGateway implements LibraryGateway {
@@ -80,6 +83,10 @@ class ApiLibraryGateway implements LibraryGateway {
 
     const query = searchParams.size > 0 ? `?${searchParams.toString()}` : '';
     return apiRequest<ReaderBookPayload>(`/api/books/${bookId}/reader${query}`);
+  }
+
+  async getReaderCacheSettings(): Promise<ReaderCacheSettings> {
+    return apiRequest<ReaderCacheSettings>('/api/settings/reader-cache');
   }
 
   async createShelf(input: CreateShelfRequest): Promise<Shelf> {
@@ -150,6 +157,13 @@ class ApiLibraryGateway implements LibraryGateway {
 
     this.clearShelfCollectionDetailCache();
     return mapShelfDto(shelf);
+  }
+
+  async updateReaderCacheSettings(input: ReaderCacheSettings): Promise<ReaderCacheSettings> {
+    return apiRequest<ReaderCacheSettings>('/api/settings/reader-cache', {
+      body: JSON.stringify(input),
+      method: 'PUT',
+    });
   }
 
   async deleteShelf(shelfId: string): Promise<void> {

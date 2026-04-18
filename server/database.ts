@@ -76,6 +76,12 @@ function initializeDatabase() {
 
       CREATE INDEX IF NOT EXISTS idx_book_files_shelf_missing
         ON book_files (shelf_id, is_missing);
+
+      CREATE TABLE IF NOT EXISTS app_settings (
+        key TEXT PRIMARY KEY,
+        value_json TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
     `);
 
     const addedColumns = ensureBooksTableColumns(database);

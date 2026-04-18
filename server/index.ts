@@ -2,6 +2,7 @@ import express from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
 
+import {getReaderCacheSettings, updateReaderCacheSettings} from './appSettingsRepository.js';
 import {getLibraryCatalog, getShelfCollectionDetail} from './catalogService.js';
 import {coverAssetsDirectoryPath, coverAssetsPublicPath} from './dataPaths.js';
 import {
@@ -28,6 +29,7 @@ import {
 } from './shelfRepository.js';
 import {scanShelf, UnsupportedShelfScanError} from './shelfScanner.js';
 import {
+  type ReaderCacheSettingsRecord,
   shelfBookTypes,
   type CreateShelfInput,
   type DirectoryBrowseResult,
@@ -70,6 +72,21 @@ app.get('/api/shelves', (_request, response) => {
 
 app.get('/api/catalog', (_request, response) => {
   response.json(getLibraryCatalog());
+});
+
+app.get('/api/settings/reader-cache', (_request, response) => {
+  response.json(getReaderCacheSettings());
+});
+
+app.put('/api/settings/reader-cache', (request, response) => {
+  const parsedInput = parseReaderCacheSettingsInput(request.body);
+
+  if (parsedInput.success === false) {
+    response.status(400).json({error: parsedInput.error});
+    return;
+  }
+
+  response.json(updateReaderCacheSettings(parsedInput.data));
 });
 
 app.get('/api/directories', (request, response) => {
@@ -450,8 +467,54 @@ function parseCreateShelfInput(body: unknown):
   };
 }
 
+function parseReaderCacheSettingsInput(body: unknown):
+  | {success: true; data: ReaderCacheSettingsRecord}
+  | {success: false; error: string} {
+  if (!isRecord(body)) {
+    return {success: false, error: 'Invalid request body.'};
+  }
+
+  const imageCacheLimitMb = parseReaderCacheSettingValue(body.imageCacheLimitMb);
+  const textCacheLimitMb = parseReaderCacheSettingValue(body.textCacheLimitMb);
+  const preloadAheadChapterCount = parseReaderCacheSettingValue(body.preloadAheadChapterCount);
+  const preloadBehindChapterCount = parseReaderCacheSettingValue(body.preloadBehindChapterCount);
+  const imageWarmAheadChapterCount = parseReaderCacheSettingValue(body.imageWarmAheadChapterCount);
+  const imageKeepBehindChapterCount = parseReaderCacheSettingValue(body.imageKeepBehindChapterCount);
+
+  if (
+    imageCacheLimitMb === null ||
+    textCacheLimitMb === null ||
+    preloadAheadChapterCount === null ||
+    preloadBehindChapterCount === null ||
+    imageWarmAheadChapterCount === null ||
+    imageKeepBehindChapterCount === null
+  ) {
+    return {success: false, error: 'Reader cache settings must be -1 or a non-negative integer.'};
+  }
+
+  return {
+    success: true,
+    data: {
+      imageCacheLimitMb,
+      textCacheLimitMb,
+      preloadAheadChapterCount,
+      preloadBehindChapterCount,
+      imageWarmAheadChapterCount,
+      imageKeepBehindChapterCount,
+    },
+  };
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
+}
+
+function parseReaderCacheSettingValue(value: unknown) {
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < -1) {
+    return null;
+  }
+
+  return value;
 }
 
 function isShelfBookType(value: unknown): value is ShelfBookType {

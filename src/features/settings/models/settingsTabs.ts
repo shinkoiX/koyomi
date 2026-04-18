@@ -1,9 +1,9 @@
-import {BookOpen, Library, Palette, User} from 'lucide-react';
+import {BookOpen, Database, Library, Palette, User} from 'lucide-react';
 import type {ComponentType} from 'react';
 
 import {messages} from '@/i18n';
 
-export type SettingsTabId = 'theme' | 'user' | 'reading' | 'shelves';
+export type SettingsTabId = 'theme' | 'user' | 'reading' | 'reader-cache' | 'shelves';
 
 export interface SettingsTab {
   id: SettingsTabId;
@@ -15,9 +15,10 @@ export const settingsTabs: SettingsTab[] = [
   {id: 'theme', label: messages.settings.theme, icon: Palette},
   {id: 'user', label: messages.settings.user, icon: User},
   {id: 'reading', label: messages.settings.reading, icon: BookOpen},
+  {id: 'reader-cache', label: messages.settings.readerCacheTab, icon: Database},
   {id: 'shelves', label: messages.settings.shelves, icon: Library},
 ];
 
 export function isSettingsTabId(value: string | null): value is SettingsTabId {
-  return value === 'theme' || value === 'user' || value === 'reading' || value === 'shelves';
+  return value === 'theme' || value === 'user' || value === 'reading' || value === 'reader-cache' || value === 'shelves';
 }
