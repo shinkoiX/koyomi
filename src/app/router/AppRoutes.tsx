@@ -33,6 +33,7 @@ import type {
   UpdateShelfRequest,
 } from '@/features/library/models/types';
 import {ReaderOverlay} from '@/features/reader/components/ReaderOverlay';
+import {useReaderViewModel} from '@/features/reader/hooks/useReaderViewModel';
 import {themeClasses} from '@/theme/tokens';
 
 interface AppRoutesProps {
@@ -329,56 +330,14 @@ function ReaderRoute({catalog}: CatalogRouteProps) {
   const [showReaderUI, setShowReaderUI] = useState(true);
   const [isTocOpen, setIsTocOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
-  const [activeChapterId, setActiveChapterId] = useState<string | null>(null);
   const [pendingFragmentId, setPendingFragmentId] = useState<string | null>(null);
-  const [readerError, setReaderError] = useState<string | null>(null);
-  const [readerData, setReaderData] = useState<Awaited<ReturnType<typeof libraryGateway.getReaderBook>> | null>(null);
-  const [isReaderLoading, setIsReaderLoading] = useState(true);
-  const [readerRequestKey, setReaderRequestKey] = useState(0);
   const readerRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef(0);
   const readerInactivityTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  useEffect(() => {
-    if (!book) {
-      return;
-    }
-
-    let isCancelled = false;
-
-    async function loadReaderData() {
-      setIsReaderLoading(true);
-      setReaderError(null);
-
-      try {
-        const nextReaderData = await libraryGateway.getReaderBook(book.id, {
-          chapterId: activeChapterId ?? undefined,
-        });
-
-        if (isCancelled) {
-          return;
-        }
-
-        setReaderData(nextReaderData);
-      } catch (loadError) {
-        if (isCancelled) {
-          return;
-        }
-
-        setReaderError(getErrorMessage(loadError));
-      } finally {
-        if (!isCancelled) {
-          setIsReaderLoading(false);
-        }
-      }
-    }
-
-    void loadReaderData();
-
-    return () => {
-      isCancelled = true;
-    };
-  }, [activeChapterId, book, readerRequestKey]);
+  const reader = useReaderViewModel({
+    bookId,
+    enabled: book !== undefined,
+  });
 
   useEffect(() => {
     scheduleReaderUiHide();
@@ -392,7 +351,7 @@ function ReaderRoute({catalog}: CatalogRouteProps) {
   }, []);
 
   useEffect(() => {
-    if (!pendingFragmentId || isReaderLoading) {
+    if (!pendingFragmentId || reader.isReaderLoading) {
       return;
     }
 
@@ -418,7 +377,7 @@ function ReaderRoute({catalog}: CatalogRouteProps) {
       behavior: 'smooth',
     });
     setPendingFragmentId(null);
-  }, [isReaderLoading, pendingFragmentId, readerData]);
+  }, [pendingFragmentId, reader.isReaderLoading, reader.readerData]);
 
   if (!book) {
     return <NotFoundRoute />;
@@ -462,28 +421,28 @@ function ReaderRoute({catalog}: CatalogRouteProps) {
     }, 2000);
   }
 
-  const chapters = readerData?.chapters.map((chapter) => ({
+  const chapters = reader.readerData?.chapters.map((chapter) => ({
     id: chapter.id,
-    isActive: chapter.id === readerData.selectedChapterId,
+    isActive: chapter.id === reader.readerData.selectedChapterId,
     title: chapter.title,
   })) ?? [];
-  const activeChapterIndex = readerData
-    ? readerData.chapters.findIndex((chapter) => chapter.id === readerData.selectedChapterId)
+  const activeChapterIndex = reader.readerData
+    ? reader.readerData.chapters.findIndex((chapter) => chapter.id === reader.readerData.selectedChapterId)
     : -1;
-  const previousChapterId = activeChapterIndex > 0 ? readerData?.chapters[activeChapterIndex - 1]?.id ?? null : null;
-  const nextChapterId = activeChapterIndex >= 0 && readerData && activeChapterIndex < readerData.chapters.length - 1
-    ? readerData.chapters[activeChapterIndex + 1]?.id ?? null
+  const previousChapterId = activeChapterIndex > 0 ? reader.readerData?.chapters[activeChapterIndex - 1]?.id ?? null : null;
+  const nextChapterId = activeChapterIndex >= 0 && reader.readerData && activeChapterIndex < reader.readerData.chapters.length - 1
+    ? reader.readerData.chapters[activeChapterIndex + 1]?.id ?? null
     : null;
 
   return (
     <ReaderOverlay
       activeBook={book}
-      chapterParagraphs={readerData?.chapterParagraphs ?? []}
-      chapterTitle={readerData?.selectedChapterTitle ?? messages.reader.chapterTitleFallback}
+      chapterParagraphs={reader.readerData?.chapterParagraphs ?? []}
+      chapterTitle={reader.readerData?.selectedChapterTitle ?? messages.reader.chapterTitleFallback}
       chapters={chapters}
-      error={readerError}
+      error={reader.readerError}
       isOpen
-      isLoading={isReaderLoading}
+      isLoading={reader.isReaderLoading}
       isNextChapterAvailable={nextChapterId !== null}
       isPreviousChapterAvailable={previousChapterId !== null}
       isSettingsOpen={isSettingsOpen}
@@ -497,7 +456,7 @@ function ReaderRoute({catalog}: CatalogRouteProps) {
         }
 
         setPendingFragmentId(null);
-        setActiveChapterId(nextChapterId);
+        reader.goToChapter(nextChapterId);
         resetReaderUiHideTimer();
         scrollReaderToTop();
       }}
@@ -509,29 +468,29 @@ function ReaderRoute({catalog}: CatalogRouteProps) {
         }
 
         setPendingFragmentId(null);
-        setActiveChapterId(previousChapterId);
+        reader.goToChapter(previousChapterId);
         resetReaderUiHideTimer();
         scrollReaderToTop();
       }}
       onReaderActivity={resetReaderUiHideTimer}
       onReaderLinkClick={({chapterId, fragmentId}) => {
-        if (chapterId === readerData?.selectedChapterId) {
+        if (chapterId === reader.readerData?.selectedChapterId) {
           setPendingFragmentId(fragmentId);
           resetReaderUiHideTimer();
           return;
         }
 
         setPendingFragmentId(fragmentId);
-        setActiveChapterId(chapterId);
+        reader.goToChapter(chapterId);
         resetReaderUiHideTimer();
         scrollReaderToTop();
       }}
       onReaderScroll={handleReaderScroll}
-      onRetry={() => setReaderRequestKey((current) => current + 1)}
+      onRetry={reader.retryReader}
       onSelectChapter={(chapterId) => {
         setIsTocOpen(false);
         setPendingFragmentId(null);
-        setActiveChapterId(chapterId);
+        reader.goToChapter(chapterId);
         resetReaderUiHideTimer();
         scrollReaderToTop();
       }}

@@ -803,7 +803,7 @@ function renderImageNode(bookId: string, documentPath: string, node: OrderedXmlN
   const originalClassName = firstString(attributes['@_class']) ?? '';
   const imageClassName = getReaderImageClassName(originalClassName);
 
-  return `<img src="${escapeHtml(source)}" alt="${alt}" loading="lazy"${imageClassName ? ` class="${imageClassName}"` : ''} />`;
+  return `<img src="${escapeHtml(source)}" alt="${alt}"${imageClassName ? ` class="${imageClassName}"` : ''} />`;
 }
 
 function renderAnchorNode(

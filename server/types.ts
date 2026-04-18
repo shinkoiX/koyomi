@@ -142,6 +142,15 @@ export interface ReaderBookPayload {
   chapterParagraphs: string[];
 }
 
+export interface ReaderCacheSettingsRecord {
+  imageCacheLimitMb: number;
+  textCacheLimitMb: number;
+  preloadAheadChapterCount: number;
+  preloadBehindChapterCount: number;
+  imageWarmAheadChapterCount: number;
+  imageKeepBehindChapterCount: number;
+}
+
 export interface LibraryCatalogPayload {
   shelves: ShelfRecord[];
   shelfBooksByShelfId: Record<string, CatalogLibraryBookRecord[]>;
