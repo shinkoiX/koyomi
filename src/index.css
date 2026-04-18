@@ -23,3 +23,37 @@ body {
   background: var(--color-surface);
   color: var(--color-fg-primary);
 }
+
+.reader-content .reader-paragraph ruby {
+  ruby-align: center;
+  ruby-position: over;
+}
+
+.reader-content .reader-paragraph rt {
+  color: var(--color-fg-secondary);
+  font-size: 0.62em;
+  line-height: 1;
+}
+
+.reader-content .reader-paragraph rp {
+  color: var(--color-fg-tertiary);
+  font-size: 0.7em;
+}
+
+.reader-content .reader-paragraph img.reader-image-inline {
+  display: inline-block;
+  width: auto;
+  height: 0.95em;
+  max-width: none;
+  max-height: 1em;
+  margin: 0 0.08em;
+  vertical-align: -0.08em;
+}
+
+.reader-content .reader-paragraph img.reader-image-block {
+  display: block;
+  width: 100%;
+  max-height: 80vh;
+  margin: 0 auto;
+  object-fit: contain;
+}

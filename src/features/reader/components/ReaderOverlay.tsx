@@ -195,10 +195,14 @@ export function ReaderOverlay({
                 </button>
               </div>
             ) : (
-              <div className="space-y-8 font-serif text-lg leading-relaxed text-slate-800 md:text-xl">
+              <div className="reader-content space-y-8 font-serif text-lg leading-relaxed text-slate-800 md:text-xl">
                 {chapterParagraphs.length > 0
                   ? chapterParagraphs.map((paragraph, index) => (
-                    <p key={`${chapterTitle}-${index}`}>{paragraph}</p>
+                    <p
+                      key={`${chapterTitle}-${index}`}
+                      dangerouslySetInnerHTML={{__html: paragraph}}
+                      className="reader-paragraph"
+                    />
                   ))
                   : <p>{messages.reader.emptyChapter}</p>}
               </div>

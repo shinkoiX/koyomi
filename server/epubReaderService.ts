@@ -30,6 +30,11 @@ interface SpineItemRef {
   itemIdRef: string;
 }
 
+interface TocEntry {
+  path: string;
+  title: string;
+}
+
 const xmlParser = new XMLParser({
   attributeNamePrefix: '',
   ignoreAttributes: false,
@@ -37,12 +42,72 @@ const xmlParser = new XMLParser({
   trimValues: true,
 });
 
+const preserveOrderXmlParser = new XMLParser({
+  ignoreAttributes: false,
+  preserveOrder: true,
+  trimValues: false,
+});
+
 const readerDocumentCache = new Map<string, CachedReaderDocument>();
+const paragraphTags = new Set(['p', 'blockquote', 'pre', 'li', 'figcaption', 'dt', 'dd', 'caption', 'td', 'th']);
+const paragraphHeadingTags = new Set(['h1', 'h2', 'h3', 'h4', 'h5', 'h6']);
+const containerTags = new Set([
+  'html',
+  'body',
+  'section',
+  'article',
+  'div',
+  'main',
+  'aside',
+  'nav',
+  'ol',
+  'ul',
+  'table',
+  'tbody',
+  'thead',
+  'tfoot',
+  'tr',
+  'figure',
+]);
+const inlineTags = new Set([
+  'ruby',
+  'rb',
+  'rt',
+  'rp',
+  'span',
+  'em',
+  'strong',
+  'b',
+  'i',
+  'u',
+  'small',
+  'sup',
+  'sub',
+  'cite',
+  'code',
+  'mark',
+  's',
+  'del',
+  'ins',
+  'kbd',
+  'samp',
+  'var',
+  'br',
+  'wbr',
+]);
+const ignoredTags = new Set(['script', 'style', 'svg', 'math', 'iframe', 'object']);
 
 export class ReaderBookUnavailableError extends Error {
   constructor(message: string) {
     super(message);
     this.name = 'ReaderBookUnavailableError';
+  }
+}
+
+export class ReaderResourceUnavailableError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'ReaderResourceUnavailableError';
   }
 }
 
@@ -82,7 +147,7 @@ async function loadReaderDocument(
   absolutePath: string,
   book: {author: string; title: string},
 ) {
-  const chapters = await readEpubChapters(absolutePath, book.title);
+  const chapters = await readEpubChapters(bookId, absolutePath, book.title);
 
   if (chapters.length === 0) {
     throw new ReaderBookUnavailableError('This EPUB does not contain readable chapters yet.');
@@ -99,7 +164,29 @@ async function loadReaderDocument(
   return readerDocument;
 }
 
-async function readEpubChapters(filePath: string, fallbackTitle: string): Promise<ParsedChapter[]> {
+export async function getReaderResource(bookId: string, resourcePath: string) {
+  const activeBookFile = getActiveBookFileByBookId(bookId);
+
+  if (!activeBookFile) {
+    throw new ReaderResourceUnavailableError('Book resource not found.');
+  }
+
+  const zip = await JSZip.loadAsync(await fs.promises.readFile(resolveStoredShelfPath(activeBookFile.storedPath)));
+  const normalizedResourcePath = normalizeZipPath(resourcePath);
+  const file = zip.file(normalizedResourcePath);
+
+  if (!file) {
+    throw new ReaderResourceUnavailableError(`Book resource not found: ${normalizedResourcePath}`);
+  }
+
+  return {
+    buffer: await file.async('nodebuffer'),
+    contentType: guessContentType(normalizedResourcePath),
+    path: normalizedResourcePath,
+  };
+}
+
+async function readEpubChapters(bookId: string, filePath: string, fallbackTitle: string): Promise<ParsedChapter[]> {
   const epubBuffer = await fs.promises.readFile(filePath);
   const zip = await JSZip.loadAsync(epubBuffer);
   const opfPath = await findPackageDocumentPath(zip);
@@ -125,8 +212,23 @@ async function readEpubChapters(filePath: string, fallbackTitle: string): Promis
     }))
     .filter((item): item is SpineItemRef => item.itemIdRef.length > 0);
   const opfDirectoryPath = path.posix.dirname(opfPath);
-  const titleByPath = await buildTitleByPathMap(zip, opfDirectoryPath, manifestItems, spine);
+  const tocEntries = await buildTocEntries(zip, opfDirectoryPath, manifestItems, spine);
+
+  if (tocEntries.length === 0) {
+    return readSpineAsStandaloneChapters(bookId, zip, opfDirectoryPath, manifestById, spineItems, fallbackTitle);
+  }
+
+  const tocEntryByPath = new Map<string, TocEntry>();
+
+  for (const tocEntry of tocEntries) {
+    if (!tocEntryByPath.has(tocEntry.path)) {
+      tocEntryByPath.set(tocEntry.path, tocEntry);
+    }
+  }
+
   const chapters: ParsedChapter[] = [];
+  let currentChapter: ParsedChapter | null = null;
+  let frontMatterParagraphs: string[] = [];
 
   for (const [index, spineItem] of spineItems.entries()) {
     const manifestItem = manifestById.get(spineItem.itemIdRef);
@@ -137,21 +239,57 @@ async function readEpubChapters(filePath: string, fallbackTitle: string): Promis
 
     const chapterZipPath = resolveZipHref(opfDirectoryPath, manifestItem.href);
     const chapterMarkup = await readZipText(zip, chapterZipPath);
-    const paragraphs = extractParagraphsFromMarkup(chapterMarkup);
+    const paragraphs = extractParagraphsFromMarkup(bookId, chapterZipPath, chapterMarkup);
+    const chapterPath = stripFragment(chapterZipPath);
+    const tocEntry = tocEntryByPath.get(chapterPath) ?? null;
 
     if (paragraphs.length === 0) {
       continue;
     }
 
+    if (tocEntry) {
+      if (frontMatterParagraphs.length > 0) {
+        chapters.push({
+          id: 'front-matter',
+          order: chapters.length + 1,
+          paragraphs: frontMatterParagraphs,
+          title: fallbackTitle,
+        });
+        frontMatterParagraphs = [];
+      }
+
+      if (currentChapter) {
+        chapters.push(currentChapter);
+      }
+
+      currentChapter = {
+        id: manifestItem.id || `chapter-${index + 1}`,
+        order: chapters.length + 1,
+        paragraphs: [...paragraphs],
+        title: tocEntry.title,
+      };
+      continue;
+    }
+
+    if (!currentChapter) {
+      frontMatterParagraphs = frontMatterParagraphs.concat(paragraphs);
+      continue;
+    }
+
+    currentChapter.paragraphs.push(...paragraphs);
+  }
+
+  if (frontMatterParagraphs.length > 0) {
     chapters.push({
-      id: manifestItem.id || `chapter-${index + 1}`,
+      id: 'front-matter',
       order: chapters.length + 1,
-      paragraphs,
-      title:
-        titleByPath.get(stripFragment(chapterZipPath))
-        ?? extractDocumentTitle(chapterMarkup)
-        ?? `Chapter ${chapters.length + 1}`,
+      paragraphs: frontMatterParagraphs,
+      title: fallbackTitle,
     });
+  }
+
+  if (currentChapter) {
+    chapters.push(currentChapter);
   }
 
   if (chapters.length > 0) {
@@ -168,13 +306,60 @@ async function readEpubChapters(filePath: string, fallbackTitle: string): Promis
   ];
 }
 
-async function buildTitleByPathMap(
+async function readSpineAsStandaloneChapters(
+  bookId: string,
+  zip: JSZip,
+  opfDirectoryPath: string,
+  manifestById: Map<string, ManifestItem>,
+  spineItems: SpineItemRef[],
+  fallbackTitle: string,
+) {
+  const chapters: ParsedChapter[] = [];
+
+  for (const [index, spineItem] of spineItems.entries()) {
+    const manifestItem = manifestById.get(spineItem.itemIdRef);
+
+    if (!manifestItem || manifestItem.properties.includes('nav') || !isReadableDocument(manifestItem.mediaType)) {
+      continue;
+    }
+
+    const chapterZipPath = resolveZipHref(opfDirectoryPath, manifestItem.href);
+    const chapterMarkup = await readZipText(zip, chapterZipPath);
+    const paragraphs = extractParagraphsFromMarkup(bookId, chapterZipPath, chapterMarkup);
+
+    if (paragraphs.length === 0) {
+      continue;
+    }
+
+    chapters.push({
+      id: manifestItem.id || `chapter-${index + 1}`,
+      order: chapters.length + 1,
+      paragraphs,
+      title: extractDocumentTitle(chapterMarkup) || `Chapter ${chapters.length + 1}`,
+    });
+  }
+
+  if (chapters.length > 0) {
+    return chapters;
+  }
+
+  return [
+    {
+      id: 'chapter-1',
+      order: 1,
+      paragraphs: [`${fallbackTitle} does not include readable paragraph content yet.`],
+      title: fallbackTitle,
+    },
+  ] satisfies ParsedChapter[];
+}
+
+async function buildTocEntries(
   zip: JSZip,
   opfDirectoryPath: string,
   manifestItems: ManifestItem[],
   spine: XmlRecord | null,
 ) {
-  const titleByPath = new Map<string, string>();
+  const navEntries: TocEntry[] = [];
   const navItem = manifestItems.find((item) => item.properties.includes('nav'));
 
   if (navItem) {
@@ -182,38 +367,37 @@ async function buildTitleByPathMap(
       const navPath = resolveZipHref(opfDirectoryPath, navItem.href);
       const navDocument = await readZipText(zip, navPath);
 
-      for (const [chapterPath, title] of parseNavTitles(navDocument, navPath)) {
-        titleByPath.set(chapterPath, title);
-      }
+      navEntries.push(...parseNavEntries(navDocument, navPath));
     } catch {
       // Ignore malformed navigation documents and fall back to chapter titles.
     }
   }
 
+  if (navEntries.length > 0) {
+    return navEntries;
+  }
+
   const ncxId = typeof spine?.toc === 'string' ? spine.toc : '';
   const ncxItem = (ncxId ? manifestItems.find((item) => item.id === ncxId) : null)
     ?? manifestItems.find((item) => item.mediaType === 'application/x-dtbncx+xml');
+  const ncxEntries: TocEntry[] = [];
 
   if (ncxItem) {
     try {
       const ncxPath = resolveZipHref(opfDirectoryPath, ncxItem.href);
       const ncxDocument = await readZipText(zip, ncxPath);
 
-      for (const [chapterPath, title] of parseNcxTitles(ncxDocument, ncxPath)) {
-        if (!titleByPath.has(chapterPath)) {
-          titleByPath.set(chapterPath, title);
-        }
-      }
+      ncxEntries.push(...parseNcxEntries(ncxDocument, ncxPath));
     } catch {
       // Ignore malformed NCX documents and fall back to chapter titles.
     }
   }
 
-  return titleByPath;
+  return ncxEntries;
 }
 
-function parseNavTitles(markup: string, navPath: string) {
-  const titleByPath = new Map<string, string>();
+function parseNavEntries(markup: string, navPath: string) {
+  const entries: TocEntry[] = [];
   const anchorPattern = /<a\b[^>]*href\s*=\s*(['"])(.*?)\1[^>]*>([\s\S]*?)<\/a>/gi;
 
   for (const match of markup.matchAll(anchorPattern)) {
@@ -224,25 +408,28 @@ function parseNavTitles(markup: string, navPath: string) {
       continue;
     }
 
-    titleByPath.set(stripFragment(resolveZipHref(path.posix.dirname(navPath), href)), title);
+    entries.push({
+      path: stripFragment(resolveZipHref(path.posix.dirname(navPath), href)),
+      title,
+    });
   }
 
-  return titleByPath;
+  return dedupeTocEntries(entries);
 }
 
-function parseNcxTitles(markup: string, ncxPath: string) {
+function parseNcxEntries(markup: string, ncxPath: string) {
   const document = parseXmlRecord(markup);
   const ncx = getRecord(document.ncx) ?? getRecord(document);
-  const titleByPath = new Map<string, string>();
+  const entries: TocEntry[] = [];
   const navMap = getRecord(ncx?.navMap);
 
-  collectNcxTitles(asArray(navMap?.navPoint), path.posix.dirname(ncxPath), titleByPath);
-  return titleByPath;
+  collectNcxEntries(asArray(navMap?.navPoint), path.posix.dirname(ncxPath), entries);
+  return dedupeTocEntries(entries);
 }
 
-function collectNcxTitles(entries: unknown[], basePath: string, titleByPath: Map<string, string>) {
-  for (const entry of entries) {
-    const navPoint = getRecord(entry);
+function collectNcxEntries(points: unknown[], basePath: string, entries: TocEntry[]) {
+  for (const point of points) {
+    const navPoint = getRecord(point);
 
     if (!navPoint) {
       continue;
@@ -252,11 +439,27 @@ function collectNcxTitles(entries: unknown[], basePath: string, titleByPath: Map
     const title = readNavLabelText(navPoint.navLabel);
 
     if (typeof content?.src === 'string' && title) {
-      titleByPath.set(stripFragment(resolveZipHref(basePath, content.src)), title);
+      entries.push({
+        path: stripFragment(resolveZipHref(basePath, content.src)),
+        title,
+      });
     }
 
-    collectNcxTitles(asArray(navPoint.navPoint), basePath, titleByPath);
+    collectNcxEntries(asArray(navPoint.navPoint), basePath, entries);
   }
+}
+
+function dedupeTocEntries(entries: TocEntry[]) {
+  const seenPaths = new Set<string>();
+
+  return entries.filter((entry) => {
+    if (seenPaths.has(entry.path)) {
+      return false;
+    }
+
+    seenPaths.add(entry.path);
+    return true;
+  });
 }
 
 function readNavLabelText(value: unknown): string {
@@ -335,34 +538,206 @@ function extractDocumentTitle(markup: string) {
   return stripMarkupToText(titleMatch?.[1] ?? headingMatch?.[1] ?? '');
 }
 
-function extractParagraphsFromMarkup(markup: string) {
-  const bodyMarkup = extractBodyMarkup(markup)
-    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, ' ')
-    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, ' ')
-    .replace(/<\s*br\s*\/?\s*>/gi, '\n')
-    .replace(/<\s*(p|div|section|article|blockquote|pre|li|h[1-6]|tr|td)[^>]*>/gi, '\n')
-    .replace(/<\/\s*(p|div|section|article|blockquote|pre|li|h[1-6]|tr|td)\s*>/gi, '\n\n');
-  const plainText = decodeHtmlEntities(bodyMarkup.replace(/<[^>]+>/g, ' '))
-    .replace(/\r/g, '')
-    .replace(/[^\S\n]+/g, ' ')
-    .replace(/\n[ \t]+/g, '\n')
-    .replace(/[ \t]+\n/g, '\n')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim();
-
-  if (!plainText) {
-    return [];
-  }
-
-  return plainText
-    .split(/\n{2,}/)
-    .map((paragraph) => paragraph.replace(/\s*\n\s*/g, ' ').trim())
-    .filter(Boolean);
+function extractParagraphsFromMarkup(bookId: string, documentPath: string, markup: string) {
+  const document = preserveOrderXmlParser.parse(markup) as OrderedXmlNode[];
+  const bodyNodes = findTagChildren(document, 'body') ?? document;
+  return collectParagraphHtml(bookId, documentPath, bodyNodes);
 }
 
-function extractBodyMarkup(markup: string) {
-  const bodyMatch = markup.match(/<body\b[^>]*>([\s\S]*?)<\/body>/i);
-  return bodyMatch?.[1] ?? markup;
+function collectParagraphHtml(bookId: string, documentPath: string, nodes: OrderedXmlNode[]) {
+  const paragraphs: string[] = [];
+  let inlineBuffer = '';
+
+  const flushInlineBuffer = () => {
+    if (!hasReadableHtml(inlineBuffer)) {
+      inlineBuffer = '';
+      return;
+    }
+
+    paragraphs.push(inlineBuffer.trim());
+    inlineBuffer = '';
+  };
+
+  for (const node of nodes) {
+    const tagName = getOrderedNodeTagName(node);
+
+    if (!tagName) {
+      continue;
+    }
+
+    if (tagName === '#text') {
+      inlineBuffer += renderTextNode(String(node['#text'] ?? ''));
+      continue;
+    }
+
+    if (ignoredTags.has(tagName)) {
+      continue;
+    }
+
+    if (tagName === 'br') {
+      inlineBuffer += '<br />';
+      continue;
+    }
+
+    if (paragraphTags.has(tagName) || paragraphHeadingTags.has(tagName)) {
+      flushInlineBuffer();
+      const html = renderInlineNodes(bookId, documentPath, getOrderedNodeChildren(node, tagName));
+
+      if (hasReadableHtml(html)) {
+        paragraphs.push(html.trim());
+      }
+
+      continue;
+    }
+
+    if (containerTags.has(tagName)) {
+      flushInlineBuffer();
+      paragraphs.push(...collectParagraphHtml(bookId, documentPath, getOrderedNodeChildren(node, tagName)));
+      continue;
+    }
+
+    inlineBuffer += renderInlineNode(bookId, documentPath, node);
+  }
+
+  flushInlineBuffer();
+  return paragraphs;
+}
+
+function renderInlineNodes(bookId: string, documentPath: string, nodes: OrderedXmlNode[]) {
+  return nodes.map((node) => renderInlineNode(bookId, documentPath, node)).join('');
+}
+
+function renderInlineNode(bookId: string, documentPath: string, node: OrderedXmlNode): string {
+  const tagName = getOrderedNodeTagName(node);
+
+  if (!tagName) {
+    return '';
+  }
+
+  if (tagName === '#text') {
+    return renderTextNode(String(node['#text'] ?? ''));
+  }
+
+  if (ignoredTags.has(tagName)) {
+    return '';
+  }
+
+  if (tagName === 'br') {
+    return '<br />';
+  }
+
+  const children = getOrderedNodeChildren(node, tagName);
+  const renderedChildren = renderInlineNodes(bookId, documentPath, children);
+
+  if (tagName === 'img' || tagName === 'image') {
+    return renderImageNode(bookId, documentPath, node);
+  }
+
+  if (inlineTags.has(tagName)) {
+    if (tagName === 'wbr') {
+      return '<wbr />';
+    }
+
+    return `<${tagName}>${renderedChildren}</${tagName}>`;
+  }
+
+  if (tagName === 'a') {
+    return renderedChildren;
+  }
+
+  if (paragraphTags.has(tagName) || paragraphHeadingTags.has(tagName) || containerTags.has(tagName)) {
+    return renderedChildren;
+  }
+
+  return renderedChildren;
+}
+
+function renderTextNode(value: string) {
+  const normalizedValue = value
+    .replace(/\r/g, '')
+    .replace(/\s+/g, ' ')
+    .replace(/\u00a0/g, ' ');
+
+  return escapeHtml(normalizedValue);
+}
+
+function renderImageNode(bookId: string, documentPath: string, node: OrderedXmlNode) {
+  const attributes = getOrderedNodeAttributes(node);
+  const rawSource = firstString(attributes['@_src'], attributes['@_href'], attributes['@_xlink:href']);
+
+  if (!rawSource) {
+    return '';
+  }
+
+  const resourcePath = stripFragment(resolveZipHref(path.posix.dirname(documentPath), rawSource));
+  const source = buildReaderResourceUrl(bookId, resourcePath);
+  const alt = escapeHtml(firstString(attributes['@_alt'], attributes['@_title']) ?? '');
+  const originalClassName = firstString(attributes['@_class']) ?? '';
+  const imageClassName = getReaderImageClassName(originalClassName);
+
+  return `<img src="${escapeHtml(source)}" alt="${alt}" loading="lazy"${imageClassName ? ` class="${imageClassName}"` : ''} />`;
+}
+
+function getOrderedNodeTagName(node: OrderedXmlNode) {
+  return Object.keys(node).find((key) => key !== ':@') ?? null;
+}
+
+function getOrderedNodeChildren(node: OrderedXmlNode, tagName: string) {
+  const value = node[tagName];
+  return Array.isArray(value) ? (value as OrderedXmlNode[]) : [];
+}
+
+function getOrderedNodeAttributes(node: OrderedXmlNode) {
+  const value = node[':@'];
+
+  if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
+    return value as Record<string, unknown>;
+  }
+
+  return {};
+}
+
+function findTagChildren(nodes: OrderedXmlNode[], tagName: string): OrderedXmlNode[] | null {
+  for (const node of nodes) {
+    const nodeTagName = getOrderedNodeTagName(node);
+
+    if (!nodeTagName) {
+      continue;
+    }
+
+    if (nodeTagName === tagName) {
+      return getOrderedNodeChildren(node, nodeTagName);
+    }
+
+    if (nodeTagName === '#text' || ignoredTags.has(nodeTagName)) {
+      continue;
+    }
+
+    const children = getOrderedNodeChildren(node, nodeTagName);
+
+    if (children.length === 0) {
+      continue;
+    }
+
+    const nestedChildren = findTagChildren(children, tagName);
+
+    if (nestedChildren) {
+      return nestedChildren;
+    }
+  }
+
+  return null;
+}
+
+function hasReadableHtml(value: string) {
+  return stripMarkupToText(value).length > 0 || /<img\b/i.test(value);
+}
+
+function escapeHtml(value: string) {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
 }
 
 function stripMarkupToText(value: string) {
@@ -463,4 +838,56 @@ function stripFragment(value: string) {
   return value.replace(/#.*$/, '');
 }
 
+function buildReaderResourceUrl(bookId: string, resourcePath: string) {
+  const searchParams = new URLSearchParams({path: resourcePath});
+  return `/api/books/${encodeURIComponent(bookId)}/resource?${searchParams.toString()}`;
+}
+
+function getReaderImageClassName(originalClassName: string) {
+  const classNames = originalClassName.split(/\s+/).filter(Boolean);
+
+  if (classNames.includes('gaiji')) {
+    return 'reader-image-inline';
+  }
+
+  if (classNames.includes('fit')) {
+    return 'reader-image-block';
+  }
+
+  return 'reader-image-block';
+}
+
+function guessContentType(resourcePath: string) {
+  const extension = path.posix.extname(resourcePath).toLowerCase();
+
+  switch (extension) {
+    case '.avif':
+      return 'image/avif';
+    case '.gif':
+      return 'image/gif';
+    case '.jpeg':
+    case '.jpg':
+      return 'image/jpeg';
+    case '.png':
+      return 'image/png';
+    case '.svg':
+      return 'image/svg+xml';
+    case '.webp':
+      return 'image/webp';
+    default:
+      return 'application/octet-stream';
+  }
+}
+
+function firstString(...values: unknown[]) {
+  for (const value of values) {
+    if (typeof value === 'string' && value.length > 0) {
+      return value;
+    }
+  }
+
+  return null;
+}
+
 type XmlRecord = Record<string, unknown>;
+type OrderedXmlNode = Record<string, unknown>;
