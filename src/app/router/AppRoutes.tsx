@@ -308,6 +308,7 @@ function BookRoute({catalog}: CatalogRouteProps) {
   const navigate = useNavigate();
   const {bookId = ''} = useParams();
   const book = findBookById(catalog, bookId);
+  const backTo = getBackTarget(location.state, appRoutes.home);
 
   if (!book) {
     return <NotFoundRoute />;
@@ -316,17 +317,24 @@ function BookRoute({catalog}: CatalogRouteProps) {
   return (
     <BookDetailView
       book={book}
-      onBack={() => navigate(getBackTarget(location.state, appRoutes.home), {replace: true})}
-      onStartReading={() => navigate(appRoutes.reader(book.id))}
+      onBack={() => navigate(backTo, {replace: true})}
+      onStartReading={() =>
+        navigate(appRoutes.reader(book.id), {
+          state: {
+            backTo,
+          } satisfies BookRouteState,
+        })}
       volumes={catalog.bookVolumes}
     />
   );
 }
 
 function ReaderRoute({catalog}: CatalogRouteProps) {
+  const location = useLocation();
   const navigate = useNavigate();
   const {bookId = ''} = useParams();
   const book = findBookById(catalog, bookId);
+  const backTo = getBackTarget(location.state, appRoutes.home);
   const [showReaderUI, setShowReaderUI] = useState(true);
   const [isTocOpen, setIsTocOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
@@ -400,11 +408,15 @@ function ReaderRoute({catalog}: CatalogRouteProps) {
   };
 
   const closeReader = () => {
-    navigate(appRoutes.book(book.id));
+    navigate(appRoutes.book(book.id), {
+      state: {
+        backTo,
+      } satisfies BookRouteState,
+    });
   };
 
   const scrollReaderToTop = () => {
-    readerRef.current?.scrollTo({top: 0, behavior: 'smooth'});
+    readerRef.current?.scrollTo({top: 0});
   };
 
   const resetReaderUiHideTimer = () => {
