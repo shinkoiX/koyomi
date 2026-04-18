@@ -2,6 +2,8 @@ import {createHash} from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
+import type {Logger} from 'pino';
+
 import {
   createBook,
   createBookFile,
@@ -13,6 +15,7 @@ import {
   updateBookFromScan,
 } from './bookRepository.js';
 import {scanEpubMetadata} from './epubMetadataScanner.js';
+import {createLogger} from './logger.js';
 import {isPathWithinDirectory, resolveStoredShelfPath, toClientPath} from './pathUtils.js';
 import type {BookFileSourceType, ShelfRecord, ShelfScanResult} from './types.js';
 
@@ -28,15 +31,22 @@ interface ScanRoot {
   sourceType: BookFileSourceType;
 }
 
+const shelfScannerLogger = createLogger({component: 'shelfScanner'});
+
 export async function scanShelf(shelf: ShelfRecord): Promise<ShelfScanResult> {
   if (shelf.bookType !== 'Novel') {
     throw new UnsupportedShelfScanError();
   }
 
   const scanRoots = getScanRoots(shelf);
+  const logger = shelfScannerLogger.child({
+    bookType: shelf.bookType,
+    shelfId: shelf.id,
+  });
   const encounteredPaths = new Set<string>();
   const seenFilePaths = new Set<string>();
   const existingBookFiles = listBookFilesByShelfId(shelf.id);
+  const startedAt = process.hrtime.bigint();
   const result: ShelfScanResult = {
     duplicateFileCount: 0,
     errors: [],
@@ -47,112 +57,172 @@ export async function scanShelf(shelf: ShelfRecord): Promise<ShelfScanResult> {
     updatedFileCount: 0,
   };
 
-  for (const scanRoot of scanRoots) {
-    if (!fs.existsSync(scanRoot.absolutePath)) {
-      continue;
-    }
+  logger.info(
+    {
+      scanRoots: scanRoots.map((scanRoot) => ({
+        absolutePath: scanRoot.absolutePath,
+        sourceType: scanRoot.sourceType,
+      })),
+    },
+    'Started shelf scan',
+  );
 
-    const rootStat = fs.statSync(scanRoot.absolutePath);
+  try {
+    for (const scanRoot of scanRoots) {
+      if (!fs.existsSync(scanRoot.absolutePath)) {
+        logger.warn(
+          {
+            scanRoot: scanRoot.absolutePath,
+            sourceType: scanRoot.sourceType,
+          },
+          'Scan root does not exist; skipping',
+        );
+        continue;
+      }
 
-    if (!rootStat.isDirectory()) {
-      result.errors.push(`${toClientPath(scanRoot.absolutePath)} is not a directory.`);
-      continue;
-    }
+      const rootStat = fs.statSync(scanRoot.absolutePath);
 
-    const files = collectSupportedFiles(scanRoot.absolutePath, seenFilePaths, result);
+      if (!rootStat.isDirectory()) {
+        result.errors.push(`${toClientPath(scanRoot.absolutePath)} is not a directory.`);
+        logger.warn(
+          {
+            scanRoot: scanRoot.absolutePath,
+            sourceType: scanRoot.sourceType,
+          },
+          'Scan root is not a directory; skipping',
+        );
+        continue;
+      }
 
-    for (const absolutePath of files) {
-      const storedPath = toClientPath(absolutePath);
-      const sourceType = resolveSourceType(scanRoots, absolutePath);
+      const files = collectSupportedFiles(scanRoot.absolutePath, seenFilePaths, result);
 
-      encounteredPaths.add(storedPath);
-      result.scannedFileCount += 1;
+      for (const absolutePath of files) {
+        const storedPath = toClientPath(absolutePath);
+        const sourceType = resolveSourceType(scanRoots, absolutePath);
 
-      try {
-        const fileStat = await fs.promises.stat(absolutePath);
-        const contentFingerprint = await hashFile(absolutePath);
-        const fallbackMetadata = buildFallbackBookMetadata(path.parse(absolutePath).name, contentFingerprint);
-        const metadata = await scanBookMetadata({
-          absolutePath,
-          contentFingerprint,
-          fallbackMetadata,
-          storedPath,
-          result,
-        });
-        const scannedAt = new Date().toISOString();
-        let book = getBookByFingerprint(shelf.id, contentFingerprint);
-        const bookExisted = book !== null;
-        const existingBookFile = getBookFileByPath(shelf.id, storedPath);
+        encounteredPaths.add(storedPath);
+        result.scannedFileCount += 1;
 
-        if (!book) {
-          book = createBook({
-            author: metadata.author,
+        try {
+          const fileStat = await fs.promises.stat(absolutePath);
+          const contentFingerprint = await hashFile(absolutePath);
+          const fallbackMetadata = buildFallbackBookMetadata(path.parse(absolutePath).name, contentFingerprint);
+          const metadata = await scanBookMetadata({
+            absolutePath,
             contentFingerprint,
-            cover: metadata.cover,
-            coverThumbnail: metadata.coverThumbnail,
-            description: metadata.description,
-            publisher: metadata.publisher,
-            language: metadata.language,
-            publishedAt: metadata.publishedAt,
-            isbn: metadata.isbn,
-            subjects: metadata.subjects,
-            shelfId: shelf.id,
-            title: metadata.title,
-          });
-          result.importedBookCount += 1;
-        } else {
-          updateBookFromScan(book.id, metadata);
-        }
-
-        if (existingBookFile) {
-          updateBookFileFromScan(existingBookFile.id, {
-            bookId: book.id,
-            contentFingerprint,
-            fileMtime: Math.trunc(fileStat.mtimeMs),
-            fileName: path.basename(absolutePath),
-            fileSize: fileStat.size,
-            lastScannedAt: scannedAt,
-            sourceType,
-          });
-          result.updatedFileCount += 1;
-        } else {
-          createBookFile({
-            bookId: book.id,
-            contentFingerprint,
-            fileMtime: Math.trunc(fileStat.mtimeMs),
-            fileName: path.basename(absolutePath),
-            fileSize: fileStat.size,
-            lastScannedAt: scannedAt,
-            shelfId: shelf.id,
-            sourceType,
+            fallbackMetadata,
+            logger,
+            result,
             storedPath,
           });
+          const scannedAt = new Date().toISOString();
+          let book = getBookByFingerprint(shelf.id, contentFingerprint);
+          const bookExisted = book !== null;
+          const existingBookFile = getBookFileByPath(shelf.id, storedPath);
 
-          if (bookExisted) {
-            result.duplicateFileCount += 1;
+          if (!book) {
+            book = createBook({
+              author: metadata.author,
+              contentFingerprint,
+              cover: metadata.cover,
+              coverThumbnail: metadata.coverThumbnail,
+              description: metadata.description,
+              publisher: metadata.publisher,
+              language: metadata.language,
+              publishedAt: metadata.publishedAt,
+              isbn: metadata.isbn,
+              subjects: metadata.subjects,
+              shelfId: shelf.id,
+              title: metadata.title,
+            });
+            result.importedBookCount += 1;
+          } else {
+            updateBookFromScan(book.id, metadata);
           }
+
+          if (existingBookFile) {
+            updateBookFileFromScan(existingBookFile.id, {
+              bookId: book.id,
+              contentFingerprint,
+              fileMtime: Math.trunc(fileStat.mtimeMs),
+              fileName: path.basename(absolutePath),
+              fileSize: fileStat.size,
+              lastScannedAt: scannedAt,
+              sourceType,
+            });
+            result.updatedFileCount += 1;
+          } else {
+            createBookFile({
+              bookId: book.id,
+              contentFingerprint,
+              fileMtime: Math.trunc(fileStat.mtimeMs),
+              fileName: path.basename(absolutePath),
+              fileSize: fileStat.size,
+              lastScannedAt: scannedAt,
+              shelfId: shelf.id,
+              sourceType,
+              storedPath,
+            });
+
+            if (bookExisted) {
+              result.duplicateFileCount += 1;
+            }
+          }
+        } catch (error) {
+          result.errors.push(`Failed to scan ${storedPath}: ${getErrorMessage(error)}`);
+          logger.warn(
+            {
+              absolutePath,
+              err: error,
+              sourceType,
+              storedPath,
+            },
+            'Failed to scan shelf file',
+          );
         }
-      } catch (error) {
-        result.errors.push(`Failed to scan ${storedPath}: ${getErrorMessage(error)}`);
       }
     }
-  }
 
-  const scanTimestamp = new Date().toISOString();
+    const scanTimestamp = new Date().toISOString();
 
-  for (const bookFile of existingBookFiles) {
-    if (!isManagedByScanRoots(scanRoots, bookFile.storedPath) || encounteredPaths.has(bookFile.storedPath)) {
-      continue;
+    for (const bookFile of existingBookFiles) {
+      if (!isManagedByScanRoots(scanRoots, bookFile.storedPath) || encounteredPaths.has(bookFile.storedPath)) {
+        continue;
+      }
+
+      if (!bookFile.isMissing) {
+        result.missingFileCount += 1;
+        logger.warn({storedPath: bookFile.storedPath}, 'Marked scanned file as missing');
+      }
+
+      markBookFileMissing(bookFile.id, scanTimestamp);
     }
 
-    if (!bookFile.isMissing) {
-      result.missingFileCount += 1;
-    }
+    logger.info(
+      {
+        durationMs: Number(process.hrtime.bigint() - startedAt) / 1_000_000,
+        duplicateFileCount: result.duplicateFileCount,
+        errorCount: result.errors.length,
+        importedBookCount: result.importedBookCount,
+        missingFileCount: result.missingFileCount,
+        scannedFileCount: result.scannedFileCount,
+        skippedFileCount: result.skippedFileCount,
+        updatedFileCount: result.updatedFileCount,
+      },
+      'Finished shelf scan',
+    );
 
-    markBookFileMissing(bookFile.id, scanTimestamp);
+    return result;
+  } catch (error) {
+    logger.error(
+      {
+        durationMs: Number(process.hrtime.bigint() - startedAt) / 1_000_000,
+        err: error,
+      },
+      'Shelf scan failed',
+    );
+    throw error;
   }
-
-  return result;
 }
 
 function collectSupportedFiles(
@@ -228,6 +298,7 @@ async function scanBookMetadata(input: {
   storedPath: string;
   contentFingerprint: string;
   fallbackMetadata: ReturnType<typeof buildFallbackBookMetadata>;
+  logger: Logger;
   result: ShelfScanResult;
 }) {
   try {
@@ -235,9 +306,23 @@ async function scanBookMetadata(input: {
       contentFingerprint: input.contentFingerprint,
       fallbackTitle: input.fallbackMetadata.title,
       filePath: input.absolutePath,
+      logger: input.logger.child({
+        absolutePath: input.absolutePath,
+        contentFingerprint: input.contentFingerprint,
+        storedPath: input.storedPath,
+      }),
     });
   } catch (error) {
     input.result.errors.push(`Failed to read metadata for ${input.storedPath}: ${getErrorMessage(error)}`);
+    input.logger.warn(
+      {
+        absolutePath: input.absolutePath,
+        err: error,
+        fallbackTitle: input.fallbackMetadata.title,
+        storedPath: input.storedPath,
+      },
+      'Failed to read EPUB metadata; using fallback metadata',
+    );
     return input.fallbackMetadata;
   }
 }
