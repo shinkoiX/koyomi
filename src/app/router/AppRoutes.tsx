@@ -329,8 +329,54 @@ function ReaderRoute({catalog}: CatalogRouteProps) {
   const [showReaderUI, setShowReaderUI] = useState(true);
   const [isTocOpen, setIsTocOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [activeChapterId, setActiveChapterId] = useState<string | null>(null);
+  const [readerError, setReaderError] = useState<string | null>(null);
+  const [readerData, setReaderData] = useState<Awaited<ReturnType<typeof libraryGateway.getReaderBook>> | null>(null);
+  const [isReaderLoading, setIsReaderLoading] = useState(true);
+  const [readerRequestKey, setReaderRequestKey] = useState(0);
   const readerRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef(0);
+
+  useEffect(() => {
+    if (!book) {
+      return;
+    }
+
+    let isCancelled = false;
+
+    async function loadReaderData() {
+      setIsReaderLoading(true);
+      setReaderError(null);
+
+      try {
+        const nextReaderData = await libraryGateway.getReaderBook(book.id, {
+          chapterId: activeChapterId ?? undefined,
+        });
+
+        if (isCancelled) {
+          return;
+        }
+
+        setReaderData(nextReaderData);
+      } catch (loadError) {
+        if (isCancelled) {
+          return;
+        }
+
+        setReaderError(getErrorMessage(loadError));
+      } finally {
+        if (!isCancelled) {
+          setIsReaderLoading(false);
+        }
+      }
+    }
+
+    void loadReaderData();
+
+    return () => {
+      isCancelled = true;
+    };
+  }, [activeChapterId, book, readerRequestKey]);
 
   if (!book) {
     return <NotFoundRoute />;
@@ -359,22 +405,58 @@ function ReaderRoute({catalog}: CatalogRouteProps) {
     readerRef.current?.scrollTo({top: 0, behavior: 'smooth'});
   };
 
+  const chapters = readerData?.chapters.map((chapter) => ({
+    id: chapter.id,
+    isActive: chapter.id === readerData.selectedChapterId,
+    title: chapter.title,
+  })) ?? [];
+  const activeChapterIndex = readerData
+    ? readerData.chapters.findIndex((chapter) => chapter.id === readerData.selectedChapterId)
+    : -1;
+  const previousChapterId = activeChapterIndex > 0 ? readerData?.chapters[activeChapterIndex - 1]?.id ?? null : null;
+  const nextChapterId = activeChapterIndex >= 0 && readerData && activeChapterIndex < readerData.chapters.length - 1
+    ? readerData.chapters[activeChapterIndex + 1]?.id ?? null
+    : null;
+
   return (
     <ReaderOverlay
       activeBook={book}
-      chapterParagraphs={catalog.mockChapter}
-      chapters={catalog.mockToc}
+      chapterParagraphs={readerData?.chapterParagraphs ?? []}
+      chapterTitle={readerData?.selectedChapterTitle ?? messages.reader.chapterTitleFallback}
+      chapters={chapters}
+      error={readerError}
       isOpen
+      isLoading={isReaderLoading}
+      isNextChapterAvailable={nextChapterId !== null}
+      isPreviousChapterAvailable={previousChapterId !== null}
       isSettingsOpen={isSettingsOpen}
       isTocOpen={isTocOpen}
       onCloseReader={closeReader}
       onCloseSettings={() => setIsSettingsOpen(false)}
       onCloseToc={() => setIsTocOpen(false)}
+      onNextChapter={() => {
+        if (!nextChapterId) {
+          return;
+        }
+
+        setActiveChapterId(nextChapterId);
+        scrollReaderToTop();
+      }}
       onOpenSettings={() => setIsSettingsOpen(true)}
       onOpenToc={() => setIsTocOpen(true)}
+      onPreviousChapter={() => {
+        if (!previousChapterId) {
+          return;
+        }
+
+        setActiveChapterId(previousChapterId);
+        scrollReaderToTop();
+      }}
       onReaderScroll={handleReaderScroll}
-      onSelectChapter={() => {
+      onRetry={() => setReaderRequestKey((current) => current + 1)}
+      onSelectChapter={(chapterId) => {
         setIsTocOpen(false);
+        setActiveChapterId(chapterId);
         scrollReaderToTop();
       }}
       onToggleReaderUI={() => setShowReaderUI((current) => !current)}

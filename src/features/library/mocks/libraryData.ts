@@ -20,7 +20,7 @@ const chapterNames = [
 ];
 
 export const mockToc: TocChapter[] = Array.from({length: 24}, (_, index) => ({
-  id: index + 1,
+  id: String(index + 1),
   title: `Chapter ${index + 1}: ${chapterNames[index % chapterNames.length]}`,
   isActive: index === 0,
 }));
