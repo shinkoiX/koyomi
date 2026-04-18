@@ -65,6 +65,7 @@ export function summarizeScanResults(results: ScanShelfResult[]) {
       missingFileCount: summary.missingFileCount + result.missingFileCount,
       scannedFileCount: summary.scannedFileCount + result.scannedFileCount,
       skippedFileCount: summary.skippedFileCount + result.skippedFileCount,
+      unchangedFileCount: summary.unchangedFileCount + result.unchangedFileCount,
       updatedFileCount: summary.updatedFileCount + result.updatedFileCount,
     }),
     {
@@ -74,6 +75,7 @@ export function summarizeScanResults(results: ScanShelfResult[]) {
       missingFileCount: 0,
       scannedFileCount: 0,
       skippedFileCount: 0,
+      unchangedFileCount: 0,
       updatedFileCount: 0,
     },
   );
