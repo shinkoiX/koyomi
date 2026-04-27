@@ -58,6 +58,11 @@ interface BookRouteState {
   backTo?: string;
 }
 
+type PendingReaderScrollTarget =
+  | {type: 'bottom'}
+  | {type: 'fragment'; fragmentId: string}
+  | {type: 'top'};
+
 export function AppRoutes({
   activeScanShelfId,
   catalog,
@@ -338,7 +343,7 @@ function ReaderRoute({catalog}: CatalogRouteProps) {
   const [showReaderUI, setShowReaderUI] = useState(false);
   const [isTocOpen, setIsTocOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
-  const [pendingFragmentId, setPendingFragmentId] = useState<string | null>(null);
+  const [pendingReaderScrollTarget, setPendingReaderScrollTarget] = useState<PendingReaderScrollTarget | null>(null);
   const readerRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef(0);
   const readerInactivityTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -359,7 +364,7 @@ function ReaderRoute({catalog}: CatalogRouteProps) {
   }, []);
 
   useEffect(() => {
-    if (!pendingFragmentId || reader.isReaderLoading) {
+    if (!pendingReaderScrollTarget || reader.isReaderLoading) {
       return;
     }
 
@@ -369,23 +374,89 @@ function ReaderRoute({catalog}: CatalogRouteProps) {
       return;
     }
 
-    const targetElement = readerElement.querySelector<HTMLElement>(`#${escapeCssIdentifier(pendingFragmentId)}`);
-
-    if (!targetElement) {
-      setPendingFragmentId(null);
+    if (pendingReaderScrollTarget.type === 'top') {
+      readerElement.scrollTo({top: 0});
+      setPendingReaderScrollTarget(null);
       return;
     }
 
-    const readerRect = readerElement.getBoundingClientRect();
-    const targetRect = targetElement.getBoundingClientRect();
-    const nextTop = readerElement.scrollTop + (targetRect.top - readerRect.top) - 24;
+    if (pendingReaderScrollTarget.type === 'fragment') {
+      const targetElement = readerElement.querySelector<HTMLElement>(
+        `#${escapeCssIdentifier(pendingReaderScrollTarget.fragmentId)}`,
+      );
 
-    readerElement.scrollTo({
-      top: Math.max(nextTop, 0),
-      behavior: 'smooth',
-    });
-    setPendingFragmentId(null);
-  }, [pendingFragmentId, reader.isReaderLoading, reader.readerData]);
+      if (!targetElement) {
+        setPendingReaderScrollTarget(null);
+        return;
+      }
+
+      const readerRect = readerElement.getBoundingClientRect();
+      const targetRect = targetElement.getBoundingClientRect();
+      const nextTop = readerElement.scrollTop + (targetRect.top - readerRect.top) - 24;
+
+      readerElement.scrollTo({
+        top: Math.max(nextTop, 0),
+        behavior: 'smooth',
+      });
+      setPendingReaderScrollTarget(null);
+      return;
+    }
+
+    let isCancelled = false;
+
+    const scrollToBottom = () => {
+      readerElement.scrollTo({top: readerElement.scrollHeight});
+    };
+
+    const animationFrameId = requestAnimationFrame(scrollToBottom);
+    const incompleteImages = (Array.from(readerElement.querySelectorAll('img')) as HTMLImageElement[])
+      .filter((imageElement) => !imageElement.complete);
+
+    if (incompleteImages.length === 0) {
+      scrollToBottom();
+      setPendingReaderScrollTarget(null);
+      return () => cancelAnimationFrame(animationFrameId);
+    }
+
+    let settledImageCount = 0;
+    const onImageSettled = () => {
+      if (isCancelled) {
+        return;
+      }
+
+      settledImageCount += 1;
+      scrollToBottom();
+
+      if (settledImageCount >= incompleteImages.length) {
+        setPendingReaderScrollTarget(null);
+      }
+    };
+
+    for (const imageElement of incompleteImages) {
+      imageElement.addEventListener('load', onImageSettled);
+      imageElement.addEventListener('error', onImageSettled);
+    }
+
+    const fallbackTimeoutId = window.setTimeout(() => {
+      if (isCancelled) {
+        return;
+      }
+
+      scrollToBottom();
+      setPendingReaderScrollTarget(null);
+    }, 1500);
+
+    return () => {
+      isCancelled = true;
+      cancelAnimationFrame(animationFrameId);
+      window.clearTimeout(fallbackTimeoutId);
+
+      for (const imageElement of incompleteImages) {
+        imageElement.removeEventListener('load', onImageSettled);
+        imageElement.removeEventListener('error', onImageSettled);
+      }
+    };
+  }, [pendingReaderScrollTarget, reader.isReaderLoading, reader.readerData]);
 
   if (!book) {
     return <NotFoundRoute />;
@@ -412,10 +483,6 @@ function ReaderRoute({catalog}: CatalogRouteProps) {
         backTo,
       } satisfies BookRouteState,
     });
-  };
-
-  const scrollReaderToTop = () => {
-    readerRef.current?.scrollTo({top: 0});
   };
 
   const clearReaderUiHideTimer = () => {
@@ -476,10 +543,9 @@ function ReaderRoute({catalog}: CatalogRouteProps) {
           return;
         }
 
-        setPendingFragmentId(null);
+        setPendingReaderScrollTarget({type: 'top'});
         hideReaderUI();
         reader.goToChapter(nextChapterId);
-        scrollReaderToTop();
       }}
       onOpenSettings={() => setIsSettingsOpen(true)}
       onOpenToc={() => setIsTocOpen(true)}
@@ -488,32 +554,33 @@ function ReaderRoute({catalog}: CatalogRouteProps) {
           return;
         }
 
-        setPendingFragmentId(null);
+        setPendingReaderScrollTarget({type: 'bottom'});
         hideReaderUI();
         reader.goToChapter(previousChapterId);
-        scrollReaderToTop();
       }}
       onReaderActivity={resetReaderUiHideTimer}
       onReaderLinkClick={({chapterId, fragmentId}) => {
         if (chapterId === reader.readerData?.selectedChapterId) {
-          setPendingFragmentId(fragmentId);
+          if (fragmentId) {
+            setPendingReaderScrollTarget({type: 'fragment', fragmentId});
+          } else {
+            setPendingReaderScrollTarget(null);
+          }
           resetReaderUiHideTimer();
           return;
         }
 
-        setPendingFragmentId(fragmentId);
+        setPendingReaderScrollTarget(fragmentId ? {type: 'fragment', fragmentId} : {type: 'top'});
         hideReaderUI();
         reader.goToChapter(chapterId);
-        scrollReaderToTop();
       }}
       onReaderScroll={handleReaderScroll}
       onRetry={reader.retryReader}
       onSelectChapter={(chapterId) => {
         setIsTocOpen(false);
-        setPendingFragmentId(null);
+        setPendingReaderScrollTarget({type: 'top'});
         hideReaderUI();
         reader.goToChapter(chapterId);
-        scrollReaderToTop();
       }}
       onShowReaderUI={() => {
         setShowReaderUI((current) => {
