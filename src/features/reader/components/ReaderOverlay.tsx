@@ -10,6 +10,7 @@ import {ReaderSettingsSheet} from './ReaderSettingsSheet';
 import {ReaderTocDrawer} from './ReaderTocDrawer';
 
 const CHAPTER_PULL_TRIGGER_PX = 48;
+const CHAPTER_PULL_CANCEL_THRESHOLD_PX = 8;
 const EDGE_TOLERANCE_PX = 2;
 const PULL_RESISTANCE_FACTOR = 0.78;
 
@@ -77,6 +78,7 @@ export function ReaderOverlay({
     canNavigate: boolean;
     direction: 'next' | 'previous' | null;
     edgeTouchY: number | null;
+    furthestTouchY: number | null;
     isReady: boolean;
     latestTouchY: number | null;
     startTouchY: number | null;
@@ -84,6 +86,7 @@ export function ReaderOverlay({
     canNavigate: false,
     direction: null,
     edgeTouchY: null,
+    furthestTouchY: null,
     isReady: false,
     latestTouchY: null,
     startTouchY: null,
@@ -217,6 +220,7 @@ export function ReaderOverlay({
     edgePullRef.current.canNavigate = false;
     edgePullRef.current.direction = null;
     edgePullRef.current.edgeTouchY = null;
+    edgePullRef.current.furthestTouchY = null;
     edgePullRef.current.isReady = false;
     edgePullRef.current.latestTouchY = currentTouchY;
     edgePullRef.current.startTouchY = currentTouchY;
@@ -233,6 +237,7 @@ export function ReaderOverlay({
     edgePullRef.current.canNavigate = false;
     edgePullRef.current.direction = null;
     edgePullRef.current.edgeTouchY = null;
+    edgePullRef.current.furthestTouchY = null;
     edgePullRef.current.isReady = false;
     edgePullRef.current.latestTouchY = null;
     edgePullRef.current.startTouchY = null;
@@ -256,6 +261,7 @@ export function ReaderOverlay({
     edgePullRef.current.canNavigate = false;
     edgePullRef.current.direction = null;
     edgePullRef.current.edgeTouchY = null;
+    edgePullRef.current.furthestTouchY = null;
     edgePullRef.current.isReady = false;
     edgePullRef.current.latestTouchY = touch.clientY;
     onReaderActivity();
@@ -284,10 +290,13 @@ export function ReaderOverlay({
     const isAtBottomEdge = readerElement.scrollTop + readerElement.clientHeight >= readerElement.scrollHeight - EDGE_TOLERANCE_PX;
 
     if (edgePullRef.current.direction === 'previous') {
+      const furthestTouchY = Math.max(edgePullRef.current.furthestTouchY ?? currentTouchY, currentTouchY);
+      edgePullRef.current.furthestTouchY = furthestTouchY;
+      const rollbackDistance = Math.max(furthestTouchY - currentTouchY, 0);
       const rawPullDistance = Math.max(currentTouchY - (edgePullRef.current.edgeTouchY ?? currentTouchY), 0);
       const pullDistance = applyPullResistance(rawPullDistance);
 
-      if (pullDistance <= 0) {
+      if (rollbackDistance >= CHAPTER_PULL_CANCEL_THRESHOLD_PX) {
         releaseEdgePull(currentTouchY);
         return;
       }
@@ -309,10 +318,13 @@ export function ReaderOverlay({
     }
 
     if (edgePullRef.current.direction === 'next') {
+      const furthestTouchY = Math.min(edgePullRef.current.furthestTouchY ?? currentTouchY, currentTouchY);
+      edgePullRef.current.furthestTouchY = furthestTouchY;
+      const rollbackDistance = Math.max(currentTouchY - furthestTouchY, 0);
       const rawPullDistance = Math.max((edgePullRef.current.edgeTouchY ?? currentTouchY) - currentTouchY, 0);
       const pullDistance = applyPullResistance(rawPullDistance);
 
-      if (pullDistance <= 0) {
+      if (rollbackDistance >= CHAPTER_PULL_CANCEL_THRESHOLD_PX) {
         releaseEdgePull(currentTouchY);
         return;
       }
@@ -341,6 +353,7 @@ export function ReaderOverlay({
       edgePullRef.current.canNavigate = isPreviousChapterAvailable;
       edgePullRef.current.direction = 'previous';
       edgePullRef.current.edgeTouchY = currentTouchY;
+      edgePullRef.current.furthestTouchY = currentTouchY;
       edgePullRef.current.isReady = false;
       schedulePullUi({
         animate: false,
@@ -360,6 +373,7 @@ export function ReaderOverlay({
       edgePullRef.current.canNavigate = isNextChapterAvailable;
       edgePullRef.current.direction = 'next';
       edgePullRef.current.edgeTouchY = currentTouchY;
+      edgePullRef.current.furthestTouchY = currentTouchY;
       edgePullRef.current.isReady = false;
       schedulePullUi({
         animate: false,
