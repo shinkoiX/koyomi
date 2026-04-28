@@ -169,4 +169,6 @@ export interface LibraryCatalogPayload {
   recentlyAdded: RecentBook[];
 }
 
+export type BookSearchResult = LibraryBook;
+
 export type LibraryView = 'home' | 'shelf' | 'book';

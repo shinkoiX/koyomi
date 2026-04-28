@@ -1,16 +1,18 @@
 import {useEffect} from 'react';
 
-import {useNavigate} from 'react-router-dom';
+import {useLocation, useNavigate} from 'react-router-dom';
 
 import {appConfig} from '@/app/config';
 import {AppRoutes} from '@/app/router/AppRoutes';
 import {appRoutes} from '@/app/router/paths';
+import {navigateWithBackTarget} from '@/app/router/routeNavigation';
 import {AppHeader} from '@/components/shared/AppHeader';
 import {useLibraryCatalogViewModel} from '@/features/library/hooks/useLibraryCatalogViewModel';
 import {messages} from '@/i18n';
 import {themeClasses} from '@/theme/tokens';
 
 export default function App() {
+  const location = useLocation();
   const navigate = useNavigate();
   const {
     activeScanShelfId,
@@ -68,7 +70,10 @@ export default function App() {
 
   return (
     <div className={themeClasses.appShell}>
-      <AppHeader onHomeClick={() => navigate(appRoutes.home)} />
+      <AppHeader
+        onHomeClick={() => navigate(appRoutes.home)}
+        onOpenBook={(bookId) => navigateWithBackTarget(navigate, appRoutes.book(bookId), `${location.pathname}${location.search}`)}
+      />
 
       <main className={themeClasses.pageContainer}>
         <AppRoutes

@@ -550,6 +550,69 @@ export function getCatalogBookById(bookId: string) {
   return row ? mapCatalogBookRow(row) : null;
 }
 
+export function searchCatalogBooks(query: string, limit: number) {
+  const normalizedQuery = query.trim().toLowerCase();
+
+  if (normalizedQuery.length < 2) {
+    return [];
+  }
+
+  const boundedLimit = Math.min(Math.max(Math.trunc(limit), 1), 20);
+  const escapedQuery = escapeSqlLikePattern(normalizedQuery);
+  const containsPattern = `%${escapedQuery}%`;
+  const prefixPattern = `${escapedQuery}%`;
+  const rows = database
+    .prepare(`
+      SELECT
+        b.id,
+        b.shelf_id,
+        b.title,
+        b.author,
+        b.cover,
+        b.cover_thumbnail,
+        b.description,
+        b.publisher,
+        b.language,
+        b.published_at,
+        b.isbn,
+        b.subjects_json,
+        b.updated_at
+      FROM books b
+      WHERE EXISTS (
+        SELECT 1
+        FROM book_files f
+        WHERE f.book_id = b.id
+          AND f.is_missing = 0
+      )
+        AND (
+          LOWER(b.title) LIKE @containsPattern ESCAPE '\\'
+          OR LOWER(b.author) LIKE @containsPattern ESCAPE '\\'
+          OR LOWER(b.description) LIKE @containsPattern ESCAPE '\\'
+          OR LOWER(b.isbn) LIKE @containsPattern ESCAPE '\\'
+          OR LOWER(b.subjects_json) LIKE @containsPattern ESCAPE '\\'
+        )
+      ORDER BY
+        CASE
+          WHEN LOWER(b.title) LIKE @prefixPattern ESCAPE '\\' THEN 0
+          WHEN LOWER(b.title) LIKE @containsPattern ESCAPE '\\' THEN 1
+          WHEN LOWER(b.author) LIKE @containsPattern ESCAPE '\\' THEN 2
+          WHEN LOWER(b.subjects_json) LIKE @containsPattern ESCAPE '\\' THEN 3
+          WHEN LOWER(b.isbn) LIKE @containsPattern ESCAPE '\\' THEN 3
+          ELSE 4
+        END,
+        LOWER(b.title) ASC,
+        b.id ASC
+      LIMIT @limit
+    `)
+    .all({
+      containsPattern,
+      limit: boundedLimit,
+      prefixPattern,
+    }) as CatalogBookRow[];
+
+  return rows.map((row) => toCatalogLibraryBookRecord(mapCatalogBookRow(row)));
+}
+
 export function listRecentCatalogBooks(limit: number) {
   return listCatalogBooks()
     .slice(0, limit)
@@ -640,6 +703,10 @@ function parseSubjectsJson(value: string) {
   }
 
   return [];
+}
+
+function escapeSqlLikePattern(value: string) {
+  return value.replace(/[\\%_]/g, (character) => `\\${character}`);
 }
 
 function formatRelativeTime(updatedAt: string) {

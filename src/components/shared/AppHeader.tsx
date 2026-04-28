@@ -1,15 +1,23 @@
+import {useState} from 'react';
+
 import {Search, Settings, User} from 'lucide-react';
 import {Link, NavLink} from 'react-router-dom';
 
 import {appRoutes} from '@/app/router/paths';
+import {DesktopBookSearch} from '@/components/shared/DesktopBookSearch';
+import {MobileBookSearchOverlay} from '@/components/shared/MobileBookSearchOverlay';
+import {MobileFloatingNav} from '@/components/shared/MobileFloatingNav';
 import {messages} from '@/i18n';
 import {themeClasses} from '@/theme/tokens';
 
 interface AppHeaderProps {
   onHomeClick: () => void;
+  onOpenBook?: (bookId: string) => void;
 }
 
-export function AppHeader({onHomeClick}: AppHeaderProps) {
+export function AppHeader({onHomeClick, onOpenBook}: AppHeaderProps) {
+  const [isMobileSearchOpen, setIsMobileSearchOpen] = useState(false);
+  const isSearchAvailable = onOpenBook !== undefined;
   const getNavClassName = ({isActive}: {isActive: boolean}) =>
     isActive ? 'text-fg-primary' : 'transition-colors hover:text-fg-primary';
 
@@ -39,14 +47,20 @@ export function AppHeader({onHomeClick}: AppHeaderProps) {
         </div>
 
         <div className="flex items-center gap-4">
-          <div className="relative hidden w-64 md:block">
-            <Search className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-fg-tertiary" />
-            <input
-              className="w-full rounded-full border border-transparent bg-surface-muted py-2.5 pl-11 pr-4 text-sm font-medium transition-all hover:border-accent-soft hover:bg-surface focus:border-accent focus:bg-surface focus:outline-none focus:ring-4 focus:ring-accent-soft"
-              placeholder={messages.header.searchPlaceholder}
-              type="text"
-            />
-          </div>
+          <button
+            aria-label={messages.header.searchAriaLabel}
+            className="rounded-full p-2.5 text-fg-secondary transition-colors hover:bg-accent-soft hover:text-accent disabled:cursor-not-allowed disabled:opacity-50 md:hidden"
+            disabled={!isSearchAvailable}
+            onClick={() => setIsMobileSearchOpen(true)}
+            type="button"
+          >
+            <Search className="h-5 w-5" />
+          </button>
+
+          <DesktopBookSearch
+            isAvailable={isSearchAvailable}
+            onOpenBook={(bookId) => onOpenBook?.(bookId)}
+          />
 
           <Link
             aria-label={messages.header.settings}
@@ -64,6 +78,16 @@ export function AppHeader({onHomeClick}: AppHeaderProps) {
           </Link>
         </div>
       </div>
+
+      <MobileFloatingNav />
+
+      {onOpenBook ? (
+        <MobileBookSearchOverlay
+          isOpen={isMobileSearchOpen}
+          onClose={() => setIsMobileSearchOpen(false)}
+          onOpenBook={onOpenBook}
+        />
+      ) : null}
     </header>
   );
 }

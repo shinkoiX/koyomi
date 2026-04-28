@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import {getReaderCacheSettings, updateReaderCacheSettings} from './appSettingsRepository.js';
+import {searchCatalogBooks} from './bookRepository.js';
 import {getLibraryCatalog, getShelfCollectionDetail} from './catalogService.js';
 import {coverAssetsDirectoryPath, coverAssetsPublicPath} from './dataPaths.js';
 import {
@@ -283,6 +284,14 @@ app.get('/api/shelves/:shelfId/collections/:collectionId', (request, response) =
   }
 
   response.json(collection);
+});
+
+app.get('/api/books/search', (request, response) => {
+  const query = typeof request.query.q === 'string' ? request.query.q : '';
+  const requestedLimit = typeof request.query.limit === 'string' ? Number(request.query.limit) : 8;
+  const limit = Number.isFinite(requestedLimit) ? requestedLimit : 8;
+
+  response.json(searchCatalogBooks(query, limit));
 });
 
 app.get('/api/books/:bookId/reader', async (request, response) => {
