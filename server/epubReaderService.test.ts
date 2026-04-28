@@ -255,6 +255,8 @@ test('preserves ruby markup in reader paragraphs', async () => {
                   <ol>
                     <li><a href="chapter-1.xhtml">Chapter One</a></li>
                     <li><a href="chapter-2.xhtml">Chapter Two</a></li>
+                    <li><a href="chapter-3.xhtml">Chapter Three</a></li>
+                    <li><a href="chapter-4.xhtml">A ruby title――</a></li>
                   </ol>
                 </nav>
                 <nav epub:type="landmarks">
@@ -282,6 +284,22 @@ test('preserves ruby markup in reader paragraphs', async () => {
               </body>
             </html>
           `,
+          'chapter-3.xhtml': `
+            <html xmlns="http://www.w3.org/1999/xhtml">
+              <body>
+                <p id="part-3"><a href="nav.xhtml">Chapter Three</a></p>
+                <p>Third chapter text.</p>
+              </body>
+            </html>
+          `,
+          'chapter-4.xhtml': `
+            <html xmlns="http://www.w3.org/1999/xhtml">
+              <body>
+                <p id="part-4"><a href="nav.xhtml">A <ruby>ruby<rt>annotation</rt></ruby> title.</a></p>
+                <p>Fourth chapter text.</p>
+              </body>
+            </html>
+          `,
         },
         opf: `
           <package xmlns:dc="http://purl.org/dc/elements/1.1/" version="3.0">
@@ -292,10 +310,14 @@ test('preserves ruby markup in reader paragraphs', async () => {
               <item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>
               <item id="chapter-1" href="chapter-1.xhtml" media-type="application/xhtml+xml"/>
               <item id="chapter-2" href="chapter-2.xhtml" media-type="application/xhtml+xml"/>
+              <item id="chapter-3" href="chapter-3.xhtml" media-type="application/xhtml+xml"/>
+              <item id="chapter-4" href="chapter-4.xhtml" media-type="application/xhtml+xml"/>
             </manifest>
             <spine>
               <itemref idref="chapter-1"/>
               <itemref idref="chapter-2"/>
+              <itemref idref="chapter-3"/>
+              <itemref idref="chapter-4"/>
             </spine>
           </package>
         `,
@@ -318,7 +340,7 @@ test('preserves ruby markup in reader paragraphs', async () => {
       assert.ok(linkedNotesReaderBook);
       assert.deepEqual(
         linkedNotesReaderBook.chapters.map((chapter) => chapter.title),
-        ['Chapter One', 'Chapter Two'],
+        ['Chapter One', 'Chapter Two', 'Chapter Three', 'A ruby title――'],
       );
       assert.match(
         linkedNotesReaderBook.chapterParagraphs[0],
@@ -337,7 +359,33 @@ test('preserves ruby markup in reader paragraphs', async () => {
       assert.ok(linkedNotesSecondChapter);
       assert.match(
         linkedNotesSecondChapter.chapterParagraphs[0],
+        /^<span class="reader-heading-source" data-reader-heading-level="2">/,
+      );
+      assert.match(
+        linkedNotesSecondChapter.chapterParagraphs[0],
         /<span id="part-2" class="reader-anchor-target"><\/span>Part Two/,
+      );
+
+      const linkedNotesThirdChapter = await getReaderBook(linkedNotesBook.id, 'chapter-3');
+      assert.ok(linkedNotesThirdChapter);
+      assert.match(
+        linkedNotesThirdChapter.chapterParagraphs[0],
+        /^<span class="reader-heading-source" data-reader-heading-level="2">/,
+      );
+      assert.match(
+        linkedNotesThirdChapter.chapterParagraphs[0],
+        /<span id="part-3" class="reader-anchor-target"><\/span>Chapter Three/,
+      );
+
+      const linkedNotesFourthChapter = await getReaderBook(linkedNotesBook.id, 'chapter-4');
+      assert.ok(linkedNotesFourthChapter);
+      assert.match(
+        linkedNotesFourthChapter.chapterParagraphs[0],
+        /^<span class="reader-heading-source" data-reader-heading-level="2">/,
+      );
+      assert.match(
+        linkedNotesFourthChapter.chapterParagraphs[0],
+        /<ruby>ruby<rt>annotation<\/rt><\/ruby> title\./,
       );
 
       const fullPageImageEpubPath = path.join(mergedUploadsDirectoryPath, 'full-page-images.epub');
