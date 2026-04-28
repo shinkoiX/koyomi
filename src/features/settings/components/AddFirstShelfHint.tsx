@@ -40,7 +40,7 @@ export function AddFirstShelfHint({containerWidth, targetX, targetY}: AddFirstSh
         }}
       >
         <svg
-          className="text-gray-900"
+          className="text-fg-primary"
           fill="none"
           height={hintSvgHeight}
           viewBox="0 0 450 430"

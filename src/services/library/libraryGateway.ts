@@ -12,14 +12,7 @@ import type {
   UploadedShelfFile,
   UpdateShelfRequest,
 } from '@/features/library/models/types';
-
-import {
-  bookVolumes,
-  currentlyReading,
-  mockChapter,
-  mockToc,
-  recentlyAdded,
-} from '@/features/library/mocks/libraryData';
+import {mapLibraryCatalogPayload} from '@/features/library/models/catalogMapper';
 import {apiRequest} from '@/services/http/apiClient';
 
 export interface LibraryGateway {
@@ -61,17 +54,7 @@ class ApiLibraryGateway implements LibraryGateway {
   async getCatalog(): Promise<LibraryCatalog> {
     const catalog = await apiRequest<LibraryCatalogPayload>('/api/catalog');
 
-    return {
-      bookVolumes,
-      currentlyReading,
-      mockChapter,
-      mockToc,
-      recentlyAdded: catalog.recentlyAdded.length > 0 ? catalog.recentlyAdded : recentlyAdded,
-      shelfCollectionsByShelfId: catalog.shelfCollectionsByShelfId,
-      shelfBooksByShelfId: catalog.shelfBooksByShelfId,
-      shelfStandaloneBooksByShelfId: catalog.shelfStandaloneBooksByShelfId,
-      shelves: catalog.shelves.map(mapShelfDto),
-    };
+    return mapLibraryCatalogPayload(catalog);
   }
 
   async getReaderBook(bookId: string, options?: {chapterId?: string}): Promise<ReaderBookPayload> {
@@ -96,7 +79,7 @@ class ApiLibraryGateway implements LibraryGateway {
     });
 
     this.clearShelfCollectionDetailCache();
-    return mapShelfDto(shelf);
+    return shelf;
   }
 
   async uploadShelfFile(
@@ -156,7 +139,7 @@ class ApiLibraryGateway implements LibraryGateway {
     });
 
     this.clearShelfCollectionDetailCache();
-    return mapShelfDto(shelf);
+    return shelf;
   }
 
   async updateReaderCacheSettings(input: ReaderCacheSettings): Promise<ReaderCacheSettings> {
@@ -184,10 +167,6 @@ class ApiLibraryGateway implements LibraryGateway {
 }
 
 export const libraryGateway: LibraryGateway = new ApiLibraryGateway();
-
-function mapShelfDto(shelf: ShelfDto): Shelf {
-  return shelf;
-}
 
 function toShelfCollectionCacheKey(shelfId: string, collectionId: string) {
   return `${shelfId}::${collectionId}`;

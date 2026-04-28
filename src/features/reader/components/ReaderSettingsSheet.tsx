@@ -19,7 +19,7 @@ export function ReaderSettingsSheet({
         <>
           <motion.div
             animate={{opacity: 1}}
-            className="fixed inset-0 z-[110] bg-black/20 backdrop-blur-sm"
+            className="fixed inset-0 z-[110] bg-overlay/20 backdrop-blur-sm"
             exit={{opacity: 0}}
             initial={{opacity: 0}}
             onClick={onClose}
@@ -41,7 +41,7 @@ export function ReaderSettingsSheet({
             transition={{type: 'spring', damping: 25, stiffness: 200}}
           >
             <div className="flex w-full cursor-grab justify-center pb-2 pt-4 active:cursor-grabbing">
-              <div className="h-1.5 w-12 rounded-full bg-slate-200" />
+              <div className="h-1.5 w-12 rounded-full bg-border-subtle" />
             </div>
 
             <div className="flex-1 space-y-8 overflow-y-auto px-6 pb-8">
@@ -87,8 +87,8 @@ export function ReaderSettingsSheet({
                     <span className="text-sm font-medium text-fg-secondary">{messages.reader.textColor}</span>
                     <div className="flex gap-2">
                       <div className="h-6 w-6 cursor-pointer rounded-full bg-fg-primary ring-2 ring-accent ring-offset-1" />
-                      <div className="h-6 w-6 cursor-pointer rounded-full bg-slate-500" />
-                      <div className="h-6 w-6 cursor-pointer rounded-full bg-slate-400" />
+                      <div className="h-6 w-6 cursor-pointer rounded-full bg-fg-secondary" />
+                      <div className="h-6 w-6 cursor-pointer rounded-full bg-fg-tertiary" />
                     </div>
                   </div>
 
@@ -97,7 +97,7 @@ export function ReaderSettingsSheet({
                     <div className="flex gap-2">
                       <div className="h-6 w-6 cursor-pointer rounded-full border border-border-subtle bg-surface-reader ring-2 ring-accent ring-offset-1" />
                       <div className="h-6 w-6 cursor-pointer rounded-full border border-border-subtle bg-surface-reader-warm" />
-                      <div className="h-6 w-6 cursor-pointer rounded-full border border-slate-700 bg-surface-reader-dark" />
+                      <div className="h-6 w-6 cursor-pointer rounded-full border border-fg-primary bg-surface-reader-dark" />
                     </div>
                   </div>
                 </div>

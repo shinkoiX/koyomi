@@ -122,7 +122,7 @@ export function useShelfManagementViewModel({
     const uploadsPath = createShelfFormValues.uploadsPath.trim();
 
     if (!name || !uploadsPath) {
-      setCreateShelfError('Shelf name and uploads path are required.');
+      setCreateShelfError(messages.settings.shelfForm.requiredFields);
       return;
     }
 
@@ -152,7 +152,7 @@ export function useShelfManagementViewModel({
     const uploadsPath = editShelfFormValues.uploadsPath.trim();
 
     if (!name || !uploadsPath) {
-      setEditShelfError('Shelf name and uploads path are required.');
+      setEditShelfError(messages.settings.shelfForm.requiredFields);
       return;
     }
 
@@ -175,7 +175,7 @@ export function useShelfManagementViewModel({
       return;
     }
 
-    if (!globalThis.confirm('Delete this shelf?')) {
+    if (!globalThis.confirm(messages.settings.shelfForm.deleteConfirm)) {
       return;
     }
 
@@ -322,7 +322,7 @@ function getErrorMessage(error: unknown) {
     return error.message;
   }
 
-  return 'Request failed.';
+  return messages.common.requestFailed;
 }
 
 function normalizePath(value: string) {
@@ -332,33 +332,37 @@ function normalizePath(value: string) {
 function formatScanFeedback(results: ScanShelfResult[], shelfCount: number): ScanFeedback {
   const summary = summarizeScanResults(results);
   const parts = [
-    `${shelfCount} shelf${shelfCount === 1 ? '' : 'es'} scanned`,
-    `${summary.scannedFileCount} EPUB file${summary.scannedFileCount === 1 ? '' : 's'} checked`,
-    `${summary.importedBookCount} new book${summary.importedBookCount === 1 ? '' : 's'}`,
+    `${shelfCount} ${formatCountLabel(shelfCount, messages.settings.shelfScan.shelf, messages.settings.shelfScan.shelves)} ${messages.settings.shelfScan.scanned}`,
+    `${summary.scannedFileCount} ${formatCountLabel(summary.scannedFileCount, messages.settings.shelfScan.epubFile, messages.settings.shelfScan.epubFiles)} ${messages.settings.shelfScan.checked}`,
+    `${summary.importedBookCount} ${formatCountLabel(summary.importedBookCount, messages.settings.shelfScan.newBook, messages.settings.shelfScan.newBooks)}`,
   ];
 
   if (summary.updatedFileCount > 0) {
-    parts.push(`${summary.updatedFileCount} updated file${summary.updatedFileCount === 1 ? '' : 's'}`);
+    parts.push(`${summary.updatedFileCount} ${formatCountLabel(summary.updatedFileCount, messages.settings.shelfScan.updatedFile, messages.settings.shelfScan.updatedFiles)}`);
   }
 
   if (summary.unchangedFileCount > 0) {
-    parts.push(`${summary.unchangedFileCount} unchanged file${summary.unchangedFileCount === 1 ? '' : 's'} skipped`);
+    parts.push(`${summary.unchangedFileCount} ${formatCountLabel(summary.unchangedFileCount, messages.settings.shelfScan.unchangedFile, messages.settings.shelfScan.unchangedFiles)} ${messages.settings.shelfScan.skipped}`);
   }
 
   if (summary.duplicateFileCount > 0) {
-    parts.push(`${summary.duplicateFileCount} duplicate file${summary.duplicateFileCount === 1 ? '' : 's'}`);
+    parts.push(`${summary.duplicateFileCount} ${formatCountLabel(summary.duplicateFileCount, messages.settings.shelfScan.duplicateFile, messages.settings.shelfScan.duplicateFiles)}`);
   }
 
   if (summary.missingFileCount > 0) {
-    parts.push(`${summary.missingFileCount} missing file${summary.missingFileCount === 1 ? '' : 's'}`);
+    parts.push(`${summary.missingFileCount} ${formatCountLabel(summary.missingFileCount, messages.settings.shelfScan.missingFile, messages.settings.shelfScan.missingFiles)}`);
   }
 
   if (summary.errorCount > 0) {
-    parts.push(`${summary.errorCount} error${summary.errorCount === 1 ? '' : 's'}`);
+    parts.push(`${summary.errorCount} ${formatCountLabel(summary.errorCount, messages.settings.shelfScan.error, messages.settings.shelfScan.errors)}`);
   }
 
   return {
     message: parts.join(' · '),
     tone: summary.errorCount > 0 ? 'muted' : 'success',
   };
+}
+
+function formatCountLabel(count: number, singular: string, plural: string) {
+  return count === 1 ? singular : plural;
 }

@@ -24,13 +24,21 @@ export function ShelfGrid({shelves, onOpenSettings, onOpenUpload}: ShelfGridProp
               imageClassName="h-full w-full object-cover"
               title={shelf.name}
             />
-            <div className="absolute inset-0 bg-black/35 transition-colors group-hover:bg-black/45" />
-            <h4 className="absolute inset-0 flex items-center justify-center px-4 text-center text-2xl font-bold tracking-wide text-white drop-shadow-md">
+            <div className="absolute inset-0 bg-overlay/35 transition-colors group-hover:bg-overlay/45" />
+            <h4 className="absolute inset-0 flex items-center justify-center px-4 text-center text-2xl font-bold tracking-wide text-surface drop-shadow-md">
               {shelf.name}
             </h4>
             <div className="absolute right-3 top-3 z-20 flex gap-2 opacity-100 transition-all md:invisible md:opacity-0 md:group-hover:visible md:group-hover:opacity-100">
-              <IconOverlayButton icon={Upload} label="Upload" onClick={() => onOpenUpload(shelf.id)} />
-              <IconOverlayButton icon={Settings} label="Settings" onClick={() => onOpenSettings(shelf.id)} />
+              <IconOverlayButton
+                icon={Upload}
+                label={messages.settings.shelfActions.upload}
+                onClick={() => onOpenUpload(shelf.id)}
+              />
+              <IconOverlayButton
+                icon={Settings}
+                label={messages.settings.shelfActions.settings}
+                onClick={() => onOpenSettings(shelf.id)}
+              />
             </div>
           </div>
 

@@ -111,7 +111,7 @@ export function BookDetailView({
                   src={volume.cover}
                 />
 
-                <div className="absolute inset-0 flex items-center justify-center bg-black/20 opacity-0 transition-opacity duration-300 group-hover:opacity-100">
+                <div className="absolute inset-0 flex items-center justify-center bg-overlay/20 opacity-0 transition-opacity duration-300 group-hover:opacity-100">
                   <button
                     className="transform rounded-full bg-surface px-4 py-2 text-xs font-bold text-fg-primary shadow-sm transition-all duration-300 hover:text-accent group-hover:translate-y-0"
                     onClick={onStartReading}
@@ -122,9 +122,9 @@ export function BookDetailView({
                 </div>
 
                 {volume.progress > 0 && (
-                  <div className="absolute bottom-0 left-0 right-0 h-1 bg-black/40">
+                  <div className="absolute bottom-0 left-0 right-0 h-1 bg-overlay/40">
                     <div
-                      className={volume.progress === 100 ? 'h-full bg-green-400' : 'h-full bg-accent'}
+                      className={volume.progress === 100 ? 'h-full bg-success-accent' : 'h-full bg-accent'}
                       style={{width: `${volume.progress}%`}}
                     />
                   </div>

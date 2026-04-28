@@ -64,7 +64,7 @@ export function BookshelfCollectionsView({
                   imageClassName="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                   title={shelf.name}
                 />
-                <div className="absolute inset-0 bg-black/10 transition-colors duration-300 group-hover:bg-black/0" />
+                <div className="absolute inset-0 bg-overlay/10 transition-colors duration-300 group-hover:bg-overlay/0" />
               </div>
 
               <div className="flex flex-col px-1">

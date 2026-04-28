@@ -86,9 +86,6 @@ export interface CatalogLibraryBookRecord {
   publishedAt?: string;
   isbn?: string;
   subjects?: string[];
-  avatar: string;
-  likes: string;
-  views: string;
 }
 
 export interface CatalogBookRecord {
@@ -104,9 +101,6 @@ export interface CatalogBookRecord {
   publishedAt?: string;
   isbn?: string;
   subjects?: string[];
-  avatar: string;
-  likes: string;
-  views: string;
   updatedAt: string;
 }
 

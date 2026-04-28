@@ -17,7 +17,7 @@ import type {
 
 interface HomeViewProps {
   shelves: ShelfCard[];
-  currentlyReading: ReadingBook;
+  currentlyReading: ReadingBook | null;
   recentlyAdded: RecentBook[];
   onOpenShelf: (shelfId: string) => void;
   onOpenCreateShelf: () => void;
@@ -263,7 +263,7 @@ export function HomeView({
                       imageClassName="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                       title={shelf.name}
                     />
-                    <div className="absolute inset-0 bg-black/10 transition-colors duration-300 group-hover:bg-black/0" />
+                    <div className="absolute inset-0 bg-overlay/10 transition-colors duration-300 group-hover:bg-overlay/0" />
                   </div>
 
                   <div className="flex flex-col px-1">
@@ -291,65 +291,67 @@ export function HomeView({
         )}
       </section>
 
-      <section>
-        <h2 className="mb-6 text-sm font-bold text-fg-primary">{messages.home.currentlyReading}</h2>
+      {currentlyReading ? (
+        <section>
+          <h2 className="mb-6 text-sm font-bold text-fg-primary">{messages.home.currentlyReading}</h2>
 
-        <div
-          className={`group flex w-full cursor-pointer flex-col items-start justify-between gap-6 rounded-2xl p-6 text-left transition-shadow hover:shadow-md md:flex-row md:items-center md:gap-8 md:p-8 ${themeClasses.panel}`}
-          onClick={() => onOpenBook(currentlyReading)}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter' || event.key === ' ') {
-              onOpenBook(currentlyReading);
-            }
-          }}
-          role="button"
-          tabIndex={0}
-        >
-          <div className="flex w-full max-w-2xl items-center gap-6">
-            <CoverImage
-              cover={selectBookListCover(currentlyReading)}
-              imageClassName="aspect-[2/3] w-24 shrink-0 rounded-lg border border-border-subtle object-cover shadow-sm transition-transform duration-500 group-hover:scale-105 md:w-28"
-              title={currentlyReading.title}
-            />
+          <div
+            className={`group flex w-full cursor-pointer flex-col items-start justify-between gap-6 rounded-2xl p-6 text-left transition-shadow hover:shadow-md md:flex-row md:items-center md:gap-8 md:p-8 ${themeClasses.panel}`}
+            onClick={() => onOpenBook(currentlyReading)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' || event.key === ' ') {
+                onOpenBook(currentlyReading);
+              }
+            }}
+            role="button"
+            tabIndex={0}
+          >
+            <div className="flex w-full max-w-2xl items-center gap-6">
+              <CoverImage
+                cover={selectBookListCover(currentlyReading)}
+                imageClassName="aspect-[2/3] w-24 shrink-0 rounded-lg border border-border-subtle object-cover shadow-sm transition-transform duration-500 group-hover:scale-105 md:w-28"
+                title={currentlyReading.title}
+              />
 
-            <div className="flex-1 space-y-4">
-              <div>
-                <h3 className="mb-1 text-2xl font-bold tracking-tight text-fg-primary transition-colors group-hover:text-accent md:text-3xl">
-                  {currentlyReading.title}
-                </h3>
-                <p className={`text-sm font-medium ${themeClasses.textSecondary}`}>{currentlyReading.author}</p>
-              </div>
-
-              <div className="space-y-2.5 pt-2">
-                <div className={`flex justify-between text-xs font-semibold ${themeClasses.textSecondary}`}>
-                  <span>{currentlyReading.chapter}</span>
-                  <span className="text-accent">{currentlyReading.progress}%</span>
+              <div className="flex-1 space-y-4">
+                <div>
+                  <h3 className="mb-1 text-2xl font-bold tracking-tight text-fg-primary transition-colors group-hover:text-accent md:text-3xl">
+                    {currentlyReading.title}
+                  </h3>
+                  <p className={`text-sm font-medium ${themeClasses.textSecondary}`}>{currentlyReading.author}</p>
                 </div>
-                <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-muted">
-                  <div
-                    className="h-full rounded-full bg-accent"
-                    style={{width: `${currentlyReading.progress}%`}}
-                  />
+
+                <div className="space-y-2.5 pt-2">
+                  <div className={`flex justify-between text-xs font-semibold ${themeClasses.textSecondary}`}>
+                    <span>{currentlyReading.chapter}</span>
+                    <span className="text-accent">{currentlyReading.progress}%</span>
+                  </div>
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-muted">
+                    <div
+                      className="h-full rounded-full bg-accent"
+                      style={{width: `${currentlyReading.progress}%`}}
+                    />
+                  </div>
+                  <p className={`pt-1 text-[11px] font-medium ${themeClasses.textTertiary}`}>
+                    {messages.home.lastRead} {currentlyReading.lastRead}
+                  </p>
                 </div>
-                <p className={`pt-1 text-[11px] font-medium ${themeClasses.textTertiary}`}>
-                  {messages.home.lastRead} {currentlyReading.lastRead}
-                </p>
               </div>
             </div>
-          </div>
 
-          <button
-            className={`w-full rounded-full px-8 py-3.5 text-center text-sm font-semibold md:w-auto ${themeClasses.primaryButton}`}
-            onClick={(event) => {
-              event.stopPropagation();
-              onContinueReading(currentlyReading);
-            }}
-            type="button"
-          >
-            {messages.home.continueReading}
-          </button>
-        </div>
-      </section>
+            <button
+              className={`w-full rounded-full px-8 py-3.5 text-center text-sm font-semibold md:w-auto ${themeClasses.primaryButton}`}
+              onClick={(event) => {
+                event.stopPropagation();
+                onContinueReading(currentlyReading);
+              }}
+              type="button"
+            >
+              {messages.home.continueReading}
+            </button>
+          </div>
+        </section>
+      ) : null}
 
       <section>
         <h2 className="mb-6 text-sm font-bold text-fg-primary">{messages.home.recentlyAdded}</h2>

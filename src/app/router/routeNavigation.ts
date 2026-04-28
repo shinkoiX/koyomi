@@ -1,0 +1,35 @@
+import type {Location, NavigateFunction} from 'react-router-dom';
+
+import {appRoutes} from '@/app/router/paths';
+
+export interface BookRouteState {
+  backTo?: string;
+}
+
+export function navigateToBook(
+  navigate: NavigateFunction,
+  bookId: string,
+  location: Location,
+) {
+  navigateWithBackTarget(navigate, appRoutes.book(bookId), `${location.pathname}${location.search}`);
+}
+
+export function navigateWithBackTarget(
+  navigate: NavigateFunction,
+  to: string,
+  backTo: string,
+) {
+  navigate(to, {
+    state: {
+      backTo,
+    } satisfies BookRouteState,
+  });
+}
+
+export function getBackTarget(state: unknown, fallback: string) {
+  if (typeof state === 'object' && state !== null && 'backTo' in state && typeof state.backTo === 'string' && state.backTo) {
+    return state.backTo;
+  }
+
+  return fallback;
+}

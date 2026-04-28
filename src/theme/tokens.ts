@@ -4,9 +4,9 @@ export const themeClasses = {
   pageContainer: 'mx-auto max-w-5xl px-6 py-12',
   panel: 'border border-border-subtle bg-surface shadow-sm',
   panelMuted: 'border border-border-subtle bg-surface-muted',
-  dialogBackdrop: 'fixed inset-0 z-[100] flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm',
+  dialogBackdrop: 'fixed inset-0 z-[100] flex items-center justify-center bg-overlay/40 p-4 backdrop-blur-sm',
   dialogBackdropStrong:
-    'fixed inset-0 z-[110] flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm',
+    'fixed inset-0 z-[110] flex items-center justify-center bg-overlay/50 p-4 backdrop-blur-sm',
   dialogPanel:
     'max-h-[calc(100vh-2rem)] w-full max-w-md overflow-y-auto rounded-3xl bg-surface p-8 shadow-2xl',
   dialogWidePanel:
@@ -28,13 +28,14 @@ export const themeClasses = {
   dialogActionSecondary:
     'rounded-full px-6 py-2.5 text-sm font-medium text-fg-secondary transition-colors hover:bg-surface-muted',
   dialogActionDanger:
-    'inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-medium text-red-600 transition-colors hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-60',
-  noticeDanger: 'rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700',
-  noticeSuccess: 'rounded-2xl border border-green-200 bg-green-50 px-4 py-4 text-sm text-green-800',
+    'inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-medium text-danger transition-colors hover:bg-danger-soft disabled:cursor-not-allowed disabled:opacity-60',
+  noticeDanger: 'rounded-2xl border border-danger-border bg-danger-soft px-4 py-3 text-sm text-danger',
+  noticeSuccess: 'rounded-2xl border border-success-border bg-success-soft px-4 py-4 text-sm text-success',
   noticeMuted:
     'rounded-2xl border border-border-subtle bg-surface-muted px-4 py-6 text-sm text-fg-secondary',
   statusBadge: 'rounded-full bg-surface-muted px-3 py-1 text-xs font-semibold text-fg-secondary',
   accentLink: 'text-accent transition-colors hover:text-accent-strong',
+  errorText: 'text-danger',
   textSecondary: 'text-fg-secondary',
   textTertiary: 'text-fg-tertiary',
 } as const;
