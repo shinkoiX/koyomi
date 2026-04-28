@@ -1,6 +1,7 @@
 import {X} from 'lucide-react';
 
 import {messages} from '@/i18n';
+import {themeClasses} from '@/theme/tokens';
 
 import {formatUploadFileSize, type UploadBatchItem, type UploadBatchSummary} from '../models/shelfUpload';
 
@@ -66,7 +67,7 @@ export function ShelfUploadQueuePanel({
                     {messages.settings.shelfUpload.savedToLabel}: {item.storedPath}
                   </div>
                 ) : null}
-                {item.error ? <div className="mt-1 text-xs text-red-700">{item.error}</div> : null}
+                {item.error ? <div className={`mt-1 text-xs ${themeClasses.errorText}`}>{item.error}</div> : null}
               </div>
 
               <div className="shrink-0 text-xs font-medium text-fg-secondary">

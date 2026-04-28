@@ -13,6 +13,17 @@
   --color-accent: #ec4899;
   --color-accent-soft: #fce7f3;
   --color-accent-strong: #9d174d;
+  --color-danger: #b91c1c;
+  --color-danger-soft: #fef2f2;
+  --color-danger-border: #fee2e2;
+  --color-success: #166534;
+  --color-success-soft: #f0fdf4;
+  --color-success-border: #bbf7d0;
+  --color-success-accent: #4ade80;
+  --color-overlay: #000000;
+  --color-reader-pull: #cbd5e1;
+  --color-reader-pull-text: #334155;
+  --color-reader-text: #1f2937;
 }
 
 :root {

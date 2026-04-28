@@ -26,7 +26,7 @@ export function ReadingSettingsPanel() {
           <div className="mt-4 flex gap-4">
             <div className="h-12 w-12 cursor-pointer rounded-full border border-border-subtle bg-surface-reader ring-2 ring-accent ring-offset-2" />
             <div className="h-12 w-12 cursor-pointer rounded-full border border-border-subtle bg-surface-reader-warm" />
-            <div className="h-12 w-12 cursor-pointer rounded-full border border-slate-700 bg-surface-reader-dark" />
+            <div className="h-12 w-12 cursor-pointer rounded-full border border-fg-primary bg-surface-reader-dark" />
           </div>
         </div>
       </div>

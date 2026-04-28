@@ -8,6 +8,7 @@ import {
   buildRetainedReaderChapterIndexSet,
   sortReaderIndexesForEviction,
 } from '@/features/reader/models/preloadScheduler';
+import {messages} from '@/i18n';
 import {libraryGateway} from '@/services/library/libraryGateway';
 
 interface UseReaderViewModelOptions {
@@ -707,5 +708,5 @@ function getErrorMessage(error: unknown) {
     return error.message;
   }
 
-  return 'Request failed.';
+  return messages.common.requestFailed;
 }

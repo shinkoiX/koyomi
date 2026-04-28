@@ -1,3 +1,5 @@
+import {messages} from '@/i18n';
+
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -43,5 +45,5 @@ function extractErrorMessage(payload: unknown) {
     return payload.error;
   }
 
-  return 'Request failed.';
+  return messages.common.requestFailed;
 }

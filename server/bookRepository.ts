@@ -569,9 +569,6 @@ export function toCatalogLibraryBookRecord(book: CatalogBookRecord): CatalogLibr
     publishedAt: book.publishedAt,
     isbn: book.isbn,
     subjects: book.subjects,
-    avatar: book.avatar,
-    likes: book.likes,
-    views: book.views,
   };
 }
 
@@ -627,9 +624,6 @@ function mapCatalogBookRow(row: CatalogBookRow): CatalogBookRecord {
     publishedAt: row.published_at || undefined,
     isbn: row.isbn || undefined,
     subjects: parseSubjectsJson(row.subjects_json),
-    avatar: `https://picsum.photos/seed/author-${row.id}/48/48`,
-    likes: '0',
-    views: '0',
     updatedAt: row.updated_at,
   };
 }

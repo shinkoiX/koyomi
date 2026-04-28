@@ -78,7 +78,7 @@ export function IconOverlayButton({
 }) {
   return (
     <button
-      className="rounded-full bg-black/40 p-2 text-white backdrop-blur-md transition-colors hover:bg-black/60"
+      className="rounded-full bg-overlay/40 p-2 text-surface backdrop-blur-md transition-colors hover:bg-overlay/60"
       onClick={(event) => {
         event.stopPropagation();
         onClick();

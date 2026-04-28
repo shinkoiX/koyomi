@@ -60,7 +60,7 @@ export function getAllStandaloneBooks(catalog: LibraryCatalog) {
 }
 
 export function findBookById(catalog: LibraryCatalog, bookId: string): SelectableBook | null {
-  if (catalog.currentlyReading.id === bookId) {
+  if (catalog.currentlyReading?.id === bookId) {
     return catalog.currentlyReading;
   }
 

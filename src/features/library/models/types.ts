@@ -157,9 +157,7 @@ export interface LibraryCatalog {
   shelfCollectionsByShelfId: ShelfCollectionsByShelfId;
   shelfStandaloneBooksByShelfId: ShelfBooksByShelfId;
   recentlyAdded: RecentBook[];
-  currentlyReading: ReadingBook;
-  mockToc: TocChapter[];
-  mockChapter: string[];
+  currentlyReading: ReadingBook | null;
   bookVolumes: BookVolume[];
 }
 
