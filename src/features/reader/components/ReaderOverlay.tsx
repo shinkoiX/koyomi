@@ -8,6 +8,7 @@ import type {SelectableBook, TocChapter} from '@/features/library/models/types';
 import {hasActiveReaderTextSelection} from '@/features/reader/models/textSelection';
 
 import {ReaderParagraphs} from './ReaderParagraphs';
+import {ReaderSelectionContextMenu} from './ReaderSelectionContextMenu';
 import {ReaderSettingsSheet} from './ReaderSettingsSheet';
 import {ReaderTocDrawer} from './ReaderTocDrawer';
 import {CHAPTER_PULL_TRIGGER_PX, getPullIndicatorLabel, useReaderPullNavigation} from './readerPullNavigation';
@@ -318,6 +319,12 @@ export function ReaderOverlay({
               </div>
             </div>
           </div>
+
+          <ReaderSelectionContextMenu
+            contentContainerRef={contentContainerRef}
+            isEnabled={!isLoading && !error}
+            readerRef={readerRef}
+          />
 
           <ReaderTocDrawer
             chapters={chapters}
