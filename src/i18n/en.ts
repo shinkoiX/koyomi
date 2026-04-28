@@ -95,6 +95,10 @@ export const en = {
       releaseNext: 'Release to go to next chapter',
       releasePrevious: 'Release to go to previous chapter',
     },
+    selection: {
+      copy: 'Copy',
+      search: 'Search',
+    },
     marginOptions: ['Top', 'Bottom', 'Left', 'Right'],
     readingStyleOptions: ['Horizontal', 'Vertical', 'Scroll', 'Page Turn'],
     fontOptions: ['Serif', 'Sans-serif', 'Monospace'],
