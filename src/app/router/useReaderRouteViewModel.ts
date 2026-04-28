@@ -7,6 +7,7 @@ import type {BookRouteState} from '@/app/router/routeNavigation';
 import type {LibraryCatalog} from '@/features/library/models/types';
 import {findBookById} from '@/features/library/models/catalogSelectors';
 import {useReaderViewModel} from '@/features/reader/hooks/useReaderViewModel';
+import {hasActiveReaderTextSelection} from '@/features/reader/models/textSelection';
 import {messages} from '@/i18n';
 
 type PendingReaderScrollTarget =
@@ -210,6 +211,10 @@ export function useReaderRouteViewModel({
 
   function scheduleReaderUiHide() {
     readerInactivityTimeoutRef.current = setTimeout(() => {
+      if (hasActiveReaderTextSelection(readerRef.current)) {
+        return;
+      }
+
       setShowReaderUI(false);
     }, 2000);
   }
