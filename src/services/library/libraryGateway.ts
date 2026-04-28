@@ -3,6 +3,7 @@ import type {
   DirectoryBrowseResult,
   LibraryCatalog,
   LibraryCatalogPayload,
+  BookSearchResult,
   ReaderBookPayload,
   ReaderCacheSettings,
   ScanShelfResult,
@@ -29,6 +30,7 @@ export interface LibraryGateway {
   ): Promise<ShelfCollectionDetail>;
   peekShelfCollectionDetail(shelfId: string, collectionId: string): ShelfCollectionDetail | null;
   scanShelf(shelfId: string): Promise<ScanShelfResult>;
+  searchBooks(query: string, options?: {limit?: number}): Promise<BookSearchResult[]>;
   uploadShelfFile(
     shelfId: string,
     file: File,
@@ -70,6 +72,16 @@ class ApiLibraryGateway implements LibraryGateway {
 
   async getReaderCacheSettings(): Promise<ReaderCacheSettings> {
     return apiRequest<ReaderCacheSettings>('/api/settings/reader-cache');
+  }
+
+  async searchBooks(query: string, options?: {limit?: number}): Promise<BookSearchResult[]> {
+    const searchParams = new URLSearchParams({q: query});
+
+    if (options?.limit !== undefined) {
+      searchParams.set('limit', String(options.limit));
+    }
+
+    return apiRequest<BookSearchResult[]>(`/api/books/search?${searchParams.toString()}`);
   }
 
   async createShelf(input: CreateShelfRequest): Promise<Shelf> {
