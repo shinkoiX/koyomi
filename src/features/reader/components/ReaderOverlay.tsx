@@ -5,6 +5,7 @@ import {AnimatePresence, motion} from 'motion/react';
 
 import {messages} from '@/i18n';
 import type {SelectableBook, TocChapter} from '@/features/library/models/types';
+import {hasActiveReaderTextSelection} from '@/features/reader/models/textSelection';
 
 import {ReaderParagraphs} from './ReaderParagraphs';
 import {ReaderSettingsSheet} from './ReaderSettingsSheet';
@@ -217,7 +218,13 @@ export function ReaderOverlay({
           <div
             ref={contentContainerRef}
             className="relative mx-auto min-h-screen max-w-2xl cursor-pointer px-6 py-16 will-change-transform md:py-24"
-            onClick={onShowReaderUI}
+            onClick={(event) => {
+              if (hasActiveReaderTextSelection(event.currentTarget)) {
+                return;
+              }
+
+              onShowReaderUI();
+            }}
             style={{transform: 'translateY(0)', transitionDuration: '0ms', transitionProperty: 'transform'}}
           >
             <div className="mb-16 hidden items-center justify-between gap-6 md:flex">
