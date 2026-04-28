@@ -24,6 +24,79 @@ body {
   color: var(--color-fg-primary);
 }
 
+.reader-mobile-book-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.reader-mobile-chapter-title {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.reader-content .reader-chapter-heading {
+  margin-bottom: 3rem;
+  text-align: center;
+  font-family: ui-sans-serif, system-ui, sans-serif;
+  font-size: 1.875rem;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--color-fg-primary);
+}
+
+.reader-content .reader-chapter-heading .reader-link,
+.reader-content .reader-chapter-heading .reader-link:hover,
+.reader-content .reader-section-heading .reader-link,
+.reader-content .reader-section-heading .reader-link:hover {
+  color: inherit;
+  text-decoration: none;
+}
+
+.reader-content .reader-chapter-heading ruby {
+  ruby-align: center;
+  ruby-position: over;
+}
+
+.reader-content .reader-chapter-heading rt {
+  color: var(--color-fg-secondary);
+  font-size: 0.42em;
+  font-weight: 500;
+  line-height: 1;
+}
+
+.reader-content .reader-chapter-heading img.reader-image-inline {
+  display: inline-block;
+  width: auto;
+  height: 0.8em;
+  max-width: none;
+  max-height: 0.9em;
+  margin: 0 0.08em;
+  vertical-align: -0.04em;
+}
+
+.reader-content .reader-chapter-heading .reader-anchor-target,
+.reader-content .reader-section-heading .reader-anchor-target {
+  display: inline-block;
+  position: relative;
+  top: -1.5rem;
+  height: 0;
+  width: 0;
+  overflow: hidden;
+  vertical-align: baseline;
+}
+
+.reader-content .reader-section-heading {
+  margin-bottom: 1.5rem;
+  font-family: inherit;
+  font-size: 1.35rem;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--color-fg-primary);
+}
+
 .reader-content .reader-paragraph ruby {
   ruby-align: center;
   ruby-position: over;

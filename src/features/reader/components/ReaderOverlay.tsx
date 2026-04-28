@@ -1,4 +1,4 @@
-import {useEffect, useRef, useState, type MouseEvent, type RefObject, type TouchEvent, type UIEvent} from 'react';
+import {useEffect, useRef, useState, type CSSProperties, type MouseEvent, type RefObject, type TouchEvent, type UIEvent} from 'react';
 
 import {ArrowLeft, ChevronLeft, ChevronRight, List, Settings} from 'lucide-react';
 import {AnimatePresence, motion} from 'motion/react';
@@ -13,6 +13,15 @@ const CHAPTER_PULL_TRIGGER_PX = 48;
 const CHAPTER_PULL_CANCEL_THRESHOLD_PX = 8;
 const EDGE_TOLERANCE_PX = 2;
 const PULL_RESISTANCE_FACTOR = 0.78;
+const readerChapterHeadingStyle: CSSProperties = {
+  color: 'var(--color-fg-primary)',
+  fontFamily: 'ui-sans-serif, system-ui, sans-serif',
+  fontSize: '1.875rem',
+  fontWeight: 700,
+  lineHeight: 1.2,
+  marginBottom: '3rem',
+  textAlign: 'center',
+};
 
 interface ReaderOverlayProps {
   activeBook: SelectableBook | null;
@@ -111,6 +120,7 @@ export function ReaderOverlay({
   const pullAnimationFrameRef = useRef<number | null>(null);
 
   const desktopSidebarState = resolveDesktopSidebarState(showReaderUI ? 'peek' : 'hidden', desktopSidebarHoverState);
+  const hasBodyChapterTitle = chapterParagraphs[0] ? isReaderHeadingParagraph(chapterParagraphs[0], chapterTitle) : false;
 
   useEffect(() => () => {
     if (pullAnimationFrameRef.current !== null) {
@@ -442,21 +452,21 @@ export function ReaderOverlay({
                 transition={{duration: 0.2}}
               >
                 <button
-                  className="rounded-full p-2 text-fg-secondary transition-colors hover:bg-surface-muted hover:text-fg-primary"
+                  className="shrink-0 rounded-full p-2 text-fg-secondary transition-colors hover:bg-surface-muted hover:text-fg-primary"
                   onClick={onCloseReader}
                   type="button"
                 >
                   <ArrowLeft className="h-5 w-5" />
                 </button>
 
-                <div className="text-center">
-                  <div className="text-xs font-semibold uppercase tracking-wider text-fg-tertiary">
+                <div className="min-w-0 flex-1 px-4 text-center">
+                  <div className="reader-mobile-book-title text-xs font-semibold uppercase tracking-wider text-fg-tertiary">
                     {readerTitle}
                   </div>
-                  <div className="text-sm font-bold text-fg-primary">{chapterTitle}</div>
+                  <div className="reader-mobile-chapter-title mt-0.5 text-sm font-bold text-fg-primary">{chapterTitle}</div>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex shrink-0 items-center gap-2">
                   <button
                     className="rounded-full p-2 text-fg-secondary transition-colors hover:bg-surface-muted hover:text-fg-primary"
                     onClick={onOpenToc}
@@ -552,11 +562,6 @@ export function ReaderOverlay({
               </button>
             </div>
 
-            <h1 className="mb-12 text-center text-3xl font-bold text-fg-primary">
-              {readerTitle}
-              <span className="mt-2 block text-xl font-medium text-fg-secondary">{chapterTitle}</span>
-            </h1>
-
             {isLoading ? (
               <div className="rounded-3xl border border-border-subtle bg-surface px-6 py-12 text-center text-fg-secondary shadow-sm">
                 {messages.reader.loading}
@@ -580,14 +585,16 @@ export function ReaderOverlay({
                 className="reader-content space-y-8 font-serif text-lg leading-relaxed text-slate-800 md:text-xl"
                 onClick={handleReaderContentClick}
               >
+                {!hasBodyChapterTitle && (
+                  <h2
+                    className="reader-chapter-heading mb-12 text-center font-sans text-3xl font-bold leading-tight text-fg-primary"
+                    style={readerChapterHeadingStyle}
+                  >
+                    {chapterTitle}
+                  </h2>
+                )}
                 {chapterParagraphs.length > 0
-                  ? chapterParagraphs.map((paragraph, index) => (
-                    <p
-                      key={`${chapterTitle}-${index}`}
-                      dangerouslySetInnerHTML={{__html: paragraph}}
-                      className="reader-paragraph"
-                    />
-                  ))
+                  ? chapterParagraphs.map((paragraph, index) => renderReaderParagraph(paragraph, `${chapterTitle}-${index}`, index, chapterTitle))
                   : <p>{messages.reader.emptyChapter}</p>}
               </div>
             )}
@@ -673,6 +680,72 @@ function resolveDesktopSidebarState(
   }
 
   return 'hidden';
+}
+
+function renderReaderParagraph(paragraph: string, key: string, index: number, chapterTitle: string) {
+  const readerHeading = parseReaderHeadingParagraph(paragraph)
+    ?? (index === 0 && hasMatchingReaderHeadingText(paragraph, chapterTitle) ? {html: paragraph} : null);
+
+  if (readerHeading) {
+    return (
+      <h2
+        key={key}
+        dangerouslySetInnerHTML={{__html: readerHeading.html}}
+        className={index === 0
+          ? 'reader-chapter-heading mb-12 text-center font-sans text-3xl font-bold leading-tight text-fg-primary'
+          : 'reader-section-heading text-xl font-bold text-fg-primary'}
+        style={index === 0 ? readerChapterHeadingStyle : undefined}
+      />
+    );
+  }
+
+  return (
+    <p
+      key={key}
+      dangerouslySetInnerHTML={{__html: paragraph}}
+      className="reader-paragraph"
+    />
+  );
+}
+
+function parseReaderHeadingParagraph(paragraph: string) {
+  const match = paragraph.trim().match(/^<span class="reader-heading-source" data-reader-heading-level="[1-6]">([\s\S]*)<\/span>$/);
+
+  if (!match) {
+    return null;
+  }
+
+  return {html: match[1] ?? ''};
+}
+
+function isReaderHeadingParagraph(paragraph: string, chapterTitle: string) {
+  return parseReaderHeadingParagraph(paragraph) !== null || hasMatchingReaderHeadingText(paragraph, chapterTitle);
+}
+
+function hasMatchingReaderHeadingText(html: string, chapterTitle: string) {
+  const paragraphText = normalizeReaderHeadingText(stripMarkupToText(stripRubyAnnotationHtml(html)));
+  const titleText = normalizeReaderHeadingText(chapterTitle);
+
+  return paragraphText.length > 0 && paragraphText === titleText;
+}
+
+function normalizeReaderHeadingText(value: string) {
+  return value
+    .normalize('NFKC')
+    .replace(/[\s\p{P}\p{S}]+/gu, '');
+}
+
+function stripRubyAnnotationHtml(value: string) {
+  return value
+    .replace(/<rt\b[^>]*>[\s\S]*?<\/rt>/gi, '')
+    .replace(/<rp\b[^>]*>[\s\S]*?<\/rp>/gi, '');
+}
+
+function stripMarkupToText(value: string) {
+  const textWithEntities = value.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+  const parser = document.createElement('textarea');
+  parser.innerHTML = textWithEntities;
+  return parser.value;
 }
 
 function getPullIndicatorLabel(direction: 'next' | 'previous', isReady: boolean, canNavigate: boolean) {

@@ -274,7 +274,7 @@ async function readEpubChapters(bookId: string, filePath: string, fallbackTitle:
       currentChapter = {
         id: manifestItem.id || `chapter-${index + 1}`,
         order: chapters.length + 1,
-        paragraphs: [...paragraphs],
+        paragraphs: markLeadingChapterTitleParagraph(paragraphs, tocEntry.title),
         title: tocEntry.title,
       };
       continue;
@@ -336,6 +336,7 @@ async function readSpineAsStandaloneChapters(
     const chapterZipPath = resolveZipHref(opfDirectoryPath, manifestItem.href);
     const chapterMarkup = await readZipText(zip, chapterZipPath);
     const paragraphs = extractParagraphsFromMarkup(bookId, chapterZipPath, chapterMarkup, chapterIdByPath);
+    const title = extractDocumentTitle(chapterMarkup) || `Chapter ${chapters.length + 1}`;
 
     if (paragraphs.length === 0) {
       continue;
@@ -344,8 +345,8 @@ async function readSpineAsStandaloneChapters(
     chapters.push({
       id: manifestItem.id || `chapter-${index + 1}`,
       order: chapters.length + 1,
-      paragraphs,
-      title: extractDocumentTitle(chapterMarkup) || `Chapter ${chapters.length + 1}`,
+      paragraphs: markLeadingChapterTitleParagraph(paragraphs, title),
+      title,
     });
   }
 
@@ -675,7 +676,7 @@ function collectParagraphHtml(
       )}`;
 
       if (hasReadableHtml(html)) {
-        paragraphs.push(html.trim());
+        paragraphs.push(paragraphHeadingTags.has(tagName) ? renderReaderHeadingBlock(tagName, html) : html.trim());
       }
 
       continue;
@@ -719,6 +720,47 @@ function collectParagraphHtml(
     inlineBuffer = '';
     return anchorPrefix;
   }
+}
+
+function renderReaderHeadingBlock(tagName: string, html: string) {
+  return `<span class="reader-heading-source" data-reader-heading-level="${escapeHtmlAttribute(tagName.slice(1))}">${html.trim()}</span>`;
+}
+
+function markLeadingChapterTitleParagraph(paragraphs: string[], chapterTitle: string) {
+  const [firstParagraph, ...remainingParagraphs] = paragraphs;
+
+  if (!firstParagraph || isReaderHeadingBlock(firstParagraph)) {
+    return paragraphs;
+  }
+
+  if (!hasMatchingReaderHeadingText(firstParagraph, chapterTitle)) {
+    return paragraphs;
+  }
+
+  return [renderReaderHeadingBlock('h2', firstParagraph), ...remainingParagraphs];
+}
+
+function hasMatchingReaderHeadingText(html: string, chapterTitle: string) {
+  const paragraphText = normalizeReaderHeadingText(stripMarkupToText(stripRubyAnnotationHtml(html)));
+  const titleText = normalizeReaderHeadingText(chapterTitle);
+
+  return paragraphText.length > 0 && paragraphText === titleText;
+}
+
+function normalizeReaderHeadingText(value: string) {
+  return value
+    .normalize('NFKC')
+    .replace(/[\s\p{P}\p{S}]+/gu, '');
+}
+
+function stripRubyAnnotationHtml(value: string) {
+  return value
+    .replace(/<rt\b[^>]*>[\s\S]*?<\/rt>/gi, '')
+    .replace(/<rp\b[^>]*>[\s\S]*?<\/rp>/gi, '');
+}
+
+function isReaderHeadingBlock(value: string) {
+  return /^<span class="reader-heading-source" data-reader-heading-level="[1-6]">[\s\S]*<\/span>$/.test(value.trim());
 }
 
 function renderInlineNodes(
