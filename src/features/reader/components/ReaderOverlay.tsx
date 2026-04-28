@@ -1,6 +1,6 @@
 import {useRef, type RefObject, type UIEvent} from 'react';
 
-import {ArrowLeft, ChevronLeft, ChevronRight, List, Settings} from 'lucide-react';
+import {ArrowLeft, ChevronRight, ChevronUp, List, Settings} from 'lucide-react';
 import {AnimatePresence, motion} from 'motion/react';
 
 import {messages} from '@/i18n';
@@ -220,7 +220,7 @@ export function ReaderOverlay({
             onClick={onShowReaderUI}
             style={{transform: 'translateY(0)', transitionDuration: '0ms', transitionProperty: 'transform'}}
           >
-            <div className="mb-16 hidden justify-start md:flex">
+            <div className="mb-16 hidden items-center justify-between gap-6 md:flex">
               <button
                 className="group flex items-center gap-2 text-sm font-semibold text-fg-secondary transition-colors hover:text-fg-primary"
                 onClick={(event) => {
@@ -231,6 +231,19 @@ export function ReaderOverlay({
               >
                 <ArrowLeft className="h-4 w-4 transition-transform group-hover:-translate-x-1" />
                 {messages.common.back}
+              </button>
+
+              <button
+                className="group flex items-center gap-2 rounded-full px-2 py-3.5 text-sm font-medium text-fg-secondary transition-colors hover:text-fg-primary disabled:cursor-not-allowed disabled:opacity-40 sm:px-6"
+                disabled={!isPreviousChapterAvailable || isLoading}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onPreviousChapter();
+                }}
+                type="button"
+              >
+                <ChevronUp className="h-4 w-4 transition-transform group-hover:-translate-y-1" />
+                {messages.reader.previous}
               </button>
             </div>
 
@@ -260,19 +273,7 @@ export function ReaderOverlay({
               />
             )}
 
-            <div className="mt-16 hidden items-center justify-center gap-4 border-t border-border-subtle pb-12 pt-12 sm:gap-8 md:flex">
-              <button
-                className="group flex items-center gap-2 rounded-full px-2 py-3.5 text-sm font-medium text-fg-secondary transition-colors hover:text-fg-primary disabled:cursor-not-allowed disabled:opacity-40 sm:px-6"
-                disabled={!isPreviousChapterAvailable || isLoading}
-                onClick={(event) => {
-                  event.stopPropagation();
-                  onPreviousChapter();
-                }}
-                type="button"
-              >
-                <ChevronLeft className="h-4 w-4 transition-transform group-hover:-translate-x-1" />
-                {messages.reader.previous}
-              </button>
+            <div className="mt-16 hidden items-center justify-center border-t border-border-subtle pb-12 pt-12 md:flex">
               <button
                 className="group flex items-center gap-2 rounded-full border border-border-subtle bg-surface px-6 py-3.5 text-sm font-bold text-fg-primary shadow-sm transition-all hover:border-accent hover:text-accent disabled:cursor-not-allowed disabled:opacity-40 sm:px-8"
                 disabled={!isNextChapterAvailable || isLoading}
