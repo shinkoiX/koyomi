@@ -14,6 +14,7 @@ import {messages} from '@/i18n';
 import {settingsTabs, isSettingsTabId} from '@/features/settings/models/settingsTabs';
 
 import {CreateShelfModal} from '../components/CreateShelfModal';
+import {MenuSettingsPanel} from '../components/MenuSettingsPanel';
 import {ReaderCacheSettingsPanel} from '../components/ReaderCacheSettingsPanel';
 import {ReadingSettingsPanel} from '../components/ReadingSettingsPanel';
 import {ShelfManagementPanel} from '../components/ShelfManagementPanel';
@@ -92,6 +93,10 @@ export function SettingsView({
 
   if (activeTab === 'reader-cache') {
     content = <ReaderCacheSettingsPanel />;
+  }
+
+  if (activeTab === 'menu') {
+    content = <MenuSettingsPanel />;
   }
 
   if (activeTab === 'shelves') {

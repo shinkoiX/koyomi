@@ -4,14 +4,20 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 
-test('reads default reader cache settings and persists updates in the database', async () => {
+test('reads default app settings and persists updates in the database', async () => {
   await withTempDirectory(async (tempDirectoryPath) => {
     const originalCwd = process.cwd();
 
     try {
       process.chdir(tempDirectoryPath);
 
-      const {getReaderCacheSettings, updateReaderCacheSettings} = await import('./appSettingsRepository.js');
+      const {database} = await import('./database.js');
+      const {
+        getReaderCacheSettings,
+        getReaderSelectionMenuSettings,
+        updateReaderCacheSettings,
+        updateReaderSelectionMenuSettings,
+      } = await import('./appSettingsRepository.js');
 
       assert.deepEqual(getReaderCacheSettings(), {
         imageCacheLimitMb: 50,
@@ -22,7 +28,7 @@ test('reads default reader cache settings and persists updates in the database',
         imageKeepBehindChapterCount: 2,
       });
 
-      const updatedSettings = updateReaderCacheSettings({
+      const updatedCacheSettings = updateReaderCacheSettings({
         imageCacheLimitMb: -1,
         textCacheLimitMb: 32,
         preloadAheadChapterCount: 12,
@@ -31,7 +37,7 @@ test('reads default reader cache settings and persists updates in the database',
         imageKeepBehindChapterCount: 3,
       });
 
-      assert.deepEqual(updatedSettings, {
+      assert.deepEqual(updatedCacheSettings, {
         imageCacheLimitMb: -1,
         textCacheLimitMb: 32,
         preloadAheadChapterCount: 12,
@@ -39,7 +45,30 @@ test('reads default reader cache settings and persists updates in the database',
         imageWarmAheadChapterCount: 5,
         imageKeepBehindChapterCount: 3,
       });
-      assert.deepEqual(getReaderCacheSettings(), updatedSettings);
+      assert.deepEqual(getReaderCacheSettings(), updatedCacheSettings);
+
+      assert.deepEqual(getReaderSelectionMenuSettings(), {
+        chatGptPrompt: 'Translate to ZH',
+      });
+
+      const updatedSelectionMenuSettings = updateReaderSelectionMenuSettings({
+        chatGptPrompt: 'Explain in Japanese',
+      });
+
+      assert.deepEqual(updatedSelectionMenuSettings, {
+        chatGptPrompt: 'Explain in Japanese',
+      });
+      assert.deepEqual(getReaderSelectionMenuSettings(), updatedSelectionMenuSettings);
+
+      database.prepare(`
+        UPDATE app_settings
+        SET value_json = ?, updated_at = ?
+        WHERE key = ?
+      `).run('{"chatGptPrompt":', new Date().toISOString(), 'reader_selection_menu_settings');
+
+      assert.deepEqual(getReaderSelectionMenuSettings(), {
+        chatGptPrompt: 'Translate to ZH',
+      });
     } finally {
       process.chdir(originalCwd);
     }
