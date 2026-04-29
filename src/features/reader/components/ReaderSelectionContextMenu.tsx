@@ -1,7 +1,7 @@
 import {useCallback, useEffect, useRef, useState, type RefObject} from 'react';
 import {createPortal} from 'react-dom';
 
-import {Copy, Search} from 'lucide-react';
+import {Bot, Copy, Search} from 'lucide-react';
 
 import {messages} from '@/i18n';
 import {getActiveReaderTextSelection} from '@/features/reader/models/textSelection';
@@ -18,7 +18,12 @@ interface ContextMenuState {
   top: number;
 }
 
-const contextMenuWidth = 196;
+interface ReaderSelectionToastState {
+  message: string;
+  timeoutId: number;
+}
+
+const contextMenuWidth = 296;
 const contextMenuHeight = 48;
 const contextMenuMargin = 12;
 const contextMenuVerticalGap = 10;
@@ -30,8 +35,24 @@ export function ReaderSelectionContextMenu({
   readerRef,
 }: ReaderSelectionContextMenuProps) {
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
+  const [toast, setToast] = useState<ReaderSelectionToastState | null>(null);
   const menuElementRef = useRef<HTMLDivElement | null>(null);
   const updateTimeoutRef = useRef<number | null>(null);
+
+  const showToast = useCallback((message: string) => {
+    setToast((currentToast) => {
+      if (currentToast) {
+        window.clearTimeout(currentToast.timeoutId);
+      }
+
+      return {
+        message,
+        timeoutId: window.setTimeout(() => {
+          setToast(null);
+        }, 2400),
+      };
+    });
+  }, []);
 
   const closeContextMenu = useCallback(() => {
     setContextMenu(null);
@@ -154,6 +175,13 @@ export function ReaderSelectionContextMenu({
 
     return () => {
       clearPendingUpdate();
+      setToast((currentToast) => {
+        if (currentToast) {
+          window.clearTimeout(currentToast.timeoutId);
+        }
+
+        return null;
+      });
       document.removeEventListener('contextmenu', handleContextMenu, true);
       document.removeEventListener('pointerdown', handlePointerDown);
       document.removeEventListener('pointerup', handleSelectionEnd);
@@ -176,48 +204,73 @@ export function ReaderSelectionContextMenu({
   ]);
 
   if (!contextMenu) {
-    return null;
+    return toast
+      ? createPortal(<ReaderSelectionToast message={toast.message} />, document.body)
+      : null;
   }
 
   return createPortal(
-    <div
-      ref={menuElementRef}
-      className="fixed z-[200] flex items-center gap-1 rounded-lg border border-border-subtle bg-surface px-1.5 py-1.5 text-sm font-semibold text-fg-primary shadow-lg"
-      onClick={(event) => event.stopPropagation()}
-      onContextMenu={(event) => event.preventDefault()}
-      onPointerDown={(event) => event.stopPropagation()}
-      style={{
-        left: contextMenu.left,
-        top: contextMenu.top,
-        width: contextMenuWidth,
-      }}
-    >
-      <button
-        className="flex items-center gap-1.5 rounded-md px-3 py-2 text-fg-secondary transition-colors hover:bg-surface-muted hover:text-fg-primary"
-        onClick={() => {
-          copySelectedText(contextMenu.text);
-          clearTextSelection();
-          closeContextMenu();
+    <>
+      <div
+        ref={menuElementRef}
+        className="fixed z-[200] flex items-center gap-1 rounded-lg border border-border-subtle bg-surface px-1.5 py-1.5 text-sm font-semibold text-fg-primary shadow-lg"
+        onClick={(event) => event.stopPropagation()}
+        onContextMenu={(event) => event.preventDefault()}
+        onPointerDown={(event) => event.stopPropagation()}
+        style={{
+          left: contextMenu.left,
+          top: contextMenu.top,
+          width: contextMenuWidth,
         }}
-        type="button"
       >
-        <Copy className="h-4 w-4" />
-        {messages.reader.selection.copy}
-      </button>
-      <button
-        className="flex items-center gap-1.5 rounded-md px-3 py-2 text-fg-secondary transition-colors hover:bg-surface-muted hover:text-fg-primary"
-        onClick={() => {
-          searchSelectedText(contextMenu.text);
-          clearTextSelection();
-          closeContextMenu();
-        }}
-        type="button"
-      >
-        <Search className="h-4 w-4" />
-        {messages.reader.selection.search}
-      </button>
-    </div>,
+        <button
+          className="flex items-center gap-1.5 rounded-md px-2.5 py-2 text-fg-secondary transition-colors hover:bg-surface-muted hover:text-fg-primary"
+          onClick={() => {
+            copySelectedText(contextMenu.text);
+            clearTextSelection();
+            closeContextMenu();
+          }}
+          type="button"
+        >
+          <Copy className="h-4 w-4" />
+          {messages.reader.selection.copy}
+        </button>
+        <button
+          className="flex items-center gap-1.5 rounded-md px-2.5 py-2 text-fg-secondary transition-colors hover:bg-surface-muted hover:text-fg-primary"
+          onClick={() => {
+            searchSelectedText(contextMenu.text);
+            clearTextSelection();
+            closeContextMenu();
+          }}
+          type="button"
+        >
+          <Search className="h-4 w-4" />
+          {messages.reader.selection.search}
+        </button>
+        <button
+          className="flex items-center gap-1.5 rounded-md px-2.5 py-2 text-fg-secondary transition-colors hover:bg-surface-muted hover:text-fg-primary"
+          onClick={() => {
+            void askChatGpt(contextMenu.text, showToast);
+            clearTextSelection();
+            closeContextMenu();
+          }}
+          type="button"
+        >
+          <Bot className="h-4 w-4" />
+          {messages.reader.selection.chatgpt}
+        </button>
+      </div>
+      {toast && <ReaderSelectionToast message={toast.message} />}
+    </>,
     document.body,
+  );
+}
+
+function ReaderSelectionToast({message}: {message: string}) {
+  return (
+    <div className="fixed bottom-24 left-1/2 z-[210] max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-lg border border-border-subtle bg-surface px-4 py-2 text-center text-sm font-semibold text-fg-primary shadow-lg">
+      {message}
+    </div>
   );
 }
 
@@ -241,6 +294,60 @@ function copySelectedText(text: string) {
 
 function searchSelectedText(text: string) {
   window.open(`https://www.google.com/search?q=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
+}
+
+function askChatGpt(text: string, onError: (message: string) => void) {
+  const encodedText = encodeURIComponent(text);
+  const chatGptWebUrl = `https://chatgpt.com/?prompt=${encodedText}`;
+
+  if (isMobileBrowser()) {
+    openChatGptMobileApp(encodedText, chatGptWebUrl, onError);
+    return;
+  }
+
+  window.open(chatGptWebUrl, '_blank', 'noopener,noreferrer');
+}
+
+function openChatGptMobileApp(
+  encodedText: string,
+  fallbackUrl: string,
+  onError: (message: string) => void,
+) {
+  let errorTimeout: number | null = window.setTimeout(() => {
+    errorTimeout = null;
+    onError(messages.reader.selection.chatgptOpenFailed);
+    window.location.href = fallbackUrl;
+  }, 1100);
+
+  const cancelErrorPrompt = () => {
+    if (document.hidden && errorTimeout !== null) {
+      window.clearTimeout(errorTimeout);
+      errorTimeout = null;
+    }
+
+    document.removeEventListener('visibilitychange', cancelErrorPrompt);
+    window.removeEventListener('pagehide', cancelErrorPrompt);
+  };
+
+  document.addEventListener('visibilitychange', cancelErrorPrompt);
+  window.addEventListener('pagehide', cancelErrorPrompt);
+
+  try {
+    window.location.href = `chatgpt://?prompt=${encodedText}`;
+  } catch {
+    if (errorTimeout !== null) {
+      window.clearTimeout(errorTimeout);
+      errorTimeout = null;
+    }
+
+    cancelErrorPrompt();
+    onError(messages.reader.selection.chatgptOpenFailed);
+    window.location.href = fallbackUrl;
+  }
+}
+
+function isMobileBrowser() {
+  return /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 }
 
 function clearTextSelection() {
