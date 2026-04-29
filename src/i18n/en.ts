@@ -96,6 +96,8 @@ export const en = {
       releasePrevious: 'Release to go to previous chapter',
     },
     selection: {
+      chatgpt: 'ChatGPT',
+      chatgptOpenFailed: 'Could not open ChatGPT app',
       copy: 'Copy',
       search: 'Search',
     },

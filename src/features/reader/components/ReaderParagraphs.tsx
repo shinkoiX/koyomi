@@ -12,6 +12,12 @@ const readerChapterHeadingStyle: CSSProperties = {
   textAlign: 'center',
 };
 
+const readerContentStyle: CSSProperties = {
+  WebkitTouchCallout: 'none',
+  WebkitUserSelect: 'text',
+  userSelect: 'text',
+};
+
 interface ReaderParagraphsProps {
   chapterParagraphs: string[];
   chapterTitle: string;
@@ -29,6 +35,7 @@ export function ReaderParagraphs({
     <div
       className="reader-content space-y-8 font-serif text-lg leading-relaxed text-reader-text md:text-xl"
       onClick={(event) => handleReaderContentClick(event, onReaderLinkClick)}
+      style={readerContentStyle}
     >
       {!hasBodyChapterTitle && (
         <h2
