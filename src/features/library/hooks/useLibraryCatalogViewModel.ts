@@ -40,6 +40,13 @@ export function useLibraryCatalogViewModel() {
     }
   }
 
+  async function addFavoriteBook(bookId: string) {
+    await libraryGateway.addFavoriteBook(bookId);
+    const nextCatalog = await libraryGateway.getCatalog();
+    setCatalog(nextCatalog);
+    setError(null);
+  }
+
   async function updateShelf(shelfId: string, input: UpdateShelfRequest) {
     setIsUpdatingShelf(true);
 
@@ -102,6 +109,7 @@ export function useLibraryCatalogViewModel() {
 
   return {
     activeScanShelfId,
+    addFavoriteBook,
     catalog,
     createShelf,
     deleteShelf,

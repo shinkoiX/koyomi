@@ -196,6 +196,8 @@ export interface LibraryCatalogPayload {
   shelfCollectionsByShelfId: Record<string, ShelfCollectionSummaryRecord[]>;
   shelfStandaloneBooksByShelfId: Record<string, CatalogLibraryBookRecord[]>;
   currentlyReading: ReadingBookRecord | null;
+  favoriteBooksByShelfId: Record<string, CatalogLibraryBookRecord[]>;
+  recentlyReading: ReadingBookRecord[];
   recentlyAdded: Array<{
     id: string;
     title: string;

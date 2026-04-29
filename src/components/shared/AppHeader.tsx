@@ -40,9 +40,9 @@ export function AppHeader({onHomeClick, onOpenBook}: AppHeaderProps) {
             <NavLink className={getNavClassName} end to={appRoutes.library}>
               {messages.header.nav.library}
             </NavLink>
-            <Link className="transition-colors hover:text-fg-primary" to={appRoutes.home}>
-              {messages.header.nav.discover}
-            </Link>
+            <NavLink className={getNavClassName} end to={appRoutes.favorite}>
+              {messages.header.nav.favorite}
+            </NavLink>
           </nav>
         </div>
 
