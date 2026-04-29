@@ -4,13 +4,46 @@ import {getReaderResource} from './epubReaderResourceService.js';
 import type {CachedReaderDocument} from './epubReaderTypes.js';
 import {resolveStoredShelfPath} from './pathUtils.js';
 import {ReaderBookUnavailableError, ReaderResourceUnavailableError} from './readerErrors.js';
-import type {ReaderBookPayload} from './types.js';
+import type {BookChaptersPayload, ReaderBookPayload} from './types.js';
 
 const readerDocumentCache = new Map<string, CachedReaderDocument>();
 
 export {getReaderResource, ReaderBookUnavailableError, ReaderResourceUnavailableError};
 
 export async function getReaderBook(bookId: string, chapterId?: string): Promise<ReaderBookPayload | null> {
+  const readerDocument = await getCachedReaderDocument(bookId);
+
+  if (!readerDocument) {
+    return null;
+  }
+
+  const selectedChapter = selectChapter(readerDocument.chapters, chapterId);
+
+  return {
+    author: readerDocument.author,
+    bookId,
+    chapterParagraphs: selectedChapter.paragraphs,
+    chapters: readerDocument.chapters.map(({id, order, title}) => ({id, order, title})),
+    selectedChapterId: selectedChapter.id,
+    selectedChapterTitle: selectedChapter.title,
+    title: readerDocument.title,
+  };
+}
+
+export async function getBookChapters(bookId: string): Promise<BookChaptersPayload | null> {
+  const readerDocument = await getCachedReaderDocument(bookId);
+
+  if (!readerDocument) {
+    return null;
+  }
+
+  return {
+    bookId,
+    chapters: readerDocument.chapters.map(({id, order, title}) => ({id, order, title})),
+  };
+}
+
+async function getCachedReaderDocument(bookId: string) {
   const book = getCatalogBookById(bookId);
   const activeBookFile = getActiveBookFileByBookId(bookId);
 
@@ -26,17 +59,8 @@ export async function getReaderBook(bookId: string, chapterId?: string): Promise
       author: book.author,
       title: book.title,
     });
-  const selectedChapter = selectChapter(readerDocument.chapters, chapterId);
 
-  return {
-    author: readerDocument.author,
-    bookId,
-    chapterParagraphs: selectedChapter.paragraphs,
-    chapters: readerDocument.chapters.map(({id, order, title}) => ({id, order, title})),
-    selectedChapterId: selectedChapter.id,
-    selectedChapterTitle: selectedChapter.title,
-    title: readerDocument.title,
-  };
+  return readerDocument;
 }
 
 async function loadReaderDocument(

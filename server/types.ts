@@ -136,6 +136,11 @@ export interface ReaderBookPayload {
   chapterParagraphs: string[];
 }
 
+export interface BookChaptersPayload {
+  bookId: string;
+  chapters: ReaderChapterRecord[];
+}
+
 export interface ReaderCacheSettingsRecord {
   imageCacheLimitMb: number;
   textCacheLimitMb: number;

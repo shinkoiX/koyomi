@@ -1,6 +1,7 @@
 import type {
   CreateShelfRequest,
   DirectoryBrowseResult,
+  BookChaptersPayload,
   LibraryCatalog,
   LibraryCatalogPayload,
   BookSearchResult,
@@ -22,6 +23,7 @@ export interface LibraryGateway {
   createShelf(input: CreateShelfRequest): Promise<Shelf>;
   deleteShelf(shelfId: string): Promise<void>;
   getCatalog(): Promise<LibraryCatalog>;
+  getBookChapters(bookId: string): Promise<BookChaptersPayload>;
   getReaderBook(bookId: string, options?: {chapterId?: string}): Promise<ReaderBookPayload>;
   getReaderCacheSettings(): Promise<ReaderCacheSettings>;
   getReaderSelectionMenuSettings(): Promise<ReaderSelectionMenuSettings>;
@@ -60,6 +62,10 @@ class ApiLibraryGateway implements LibraryGateway {
     const catalog = await apiRequest<LibraryCatalogPayload>('/api/catalog');
 
     return mapLibraryCatalogPayload(catalog);
+  }
+
+  async getBookChapters(bookId: string): Promise<BookChaptersPayload> {
+    return apiRequest<BookChaptersPayload>(`/api/books/${bookId}/chapters`);
   }
 
   async getReaderBook(bookId: string, options?: {chapterId?: string}): Promise<ReaderBookPayload> {

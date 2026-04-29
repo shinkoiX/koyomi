@@ -120,14 +120,6 @@ export interface TocChapter {
   isActive: boolean;
 }
 
-export interface BookVolume {
-  id: string;
-  title: string;
-  cover: string;
-  chapters: number;
-  progress: number;
-}
-
 export interface ReaderBookPayload {
   bookId: string;
   title: string;
@@ -140,6 +132,17 @@ export interface ReaderBookPayload {
   selectedChapterId: string;
   selectedChapterTitle: string;
   chapterParagraphs: string[];
+}
+
+export interface BookChapter {
+  id: string;
+  title: string;
+  order: number;
+}
+
+export interface BookChaptersPayload {
+  bookId: string;
+  chapters: BookChapter[];
 }
 
 export interface ReaderCacheSettings {
@@ -162,7 +165,6 @@ export interface LibraryCatalog {
   shelfStandaloneBooksByShelfId: ShelfBooksByShelfId;
   recentlyAdded: RecentBook[];
   currentlyReading: ReadingBook | null;
-  bookVolumes: BookVolume[];
 }
 
 export interface LibraryCatalogPayload {

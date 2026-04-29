@@ -1,5 +1,4 @@
 import type {
-  BookVolume,
   ReadingBook,
   RecentBook,
   TocChapter,
@@ -72,12 +71,4 @@ export const mockChapter = [
   'In an age of affordable beauty, there was something heraldic about Ratz’s lack of it.',
   '"You are too much the artiste, Herr Case," Ratz grunted.',
   'Case took a sip of his beer. "Somebody has to be," he said.',
-];
-
-export const bookVolumes: BookVolume[] = [
-  {id: 'v1', title: 'Volume 1: The Awakening', cover: 'https://picsum.photos/seed/v1/400/600', chapters: 24, progress: 100},
-  {id: 'v2', title: 'Volume 2: The Rebellion', cover: 'https://picsum.photos/seed/v2/400/600', chapters: 28, progress: 45},
-  {id: 'v3', title: 'Volume 3: The Empire', cover: 'https://picsum.photos/seed/v3/400/600', chapters: 32, progress: 0},
-  {id: 'v4', title: 'Volume 4: The Fall', cover: 'https://picsum.photos/seed/v4/400/600', chapters: 20, progress: 0},
-  {id: 'v5', title: 'Volume 5: Rebirth', cover: 'https://picsum.photos/seed/v5/400/600', chapters: 25, progress: 0},
 ];

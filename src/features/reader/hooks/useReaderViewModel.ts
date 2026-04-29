@@ -14,6 +14,7 @@ import {libraryGateway} from '@/services/library/libraryGateway';
 interface UseReaderViewModelOptions {
   bookId: string;
   enabled: boolean;
+  initialChapterId?: string | null;
 }
 
 interface CachedChapterEntry {
@@ -46,7 +47,7 @@ interface ReaderViewModel {
   retryReader: () => void;
 }
 
-export function useReaderViewModel({bookId, enabled}: UseReaderViewModelOptions): ReaderViewModel {
+export function useReaderViewModel({bookId, enabled, initialChapterId}: UseReaderViewModelOptions): ReaderViewModel {
   const [activeChapterId, setActiveChapterId] = useState<string | null>(null);
   const [isReaderCacheSettingsReady, setIsReaderCacheSettingsReady] = useState(false);
   const [isReaderLoading, setIsReaderLoading] = useState(true);
@@ -65,14 +66,14 @@ export function useReaderViewModel({bookId, enabled}: UseReaderViewModelOptions)
     inflightChapterRequestsRef.current.clear();
     releaseAllWarmedImages(warmedImagesRef.current);
     warmedImagesRef.current.clear();
-    setActiveChapterId(null);
+    setActiveChapterId(initialChapterId ?? null);
     setIsReaderCacheSettingsReady(!enabled);
     setIsReaderLoading(enabled);
     setReaderCacheSettings(readerCacheSettingsDefaults);
     setReaderData(null);
     setReaderError(null);
     setRetryKey(0);
-  }, [bookId, enabled]);
+  }, [bookId, enabled, initialChapterId]);
 
   useEffect(() => {
     if (!enabled) {

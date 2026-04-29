@@ -1,26 +1,36 @@
-import {ArrowLeft, BookOpen, Eye, Heart} from 'lucide-react';
+import {ArrowLeft, BookOpen, Clock, Gauge} from 'lucide-react';
 import {motion} from 'motion/react';
 
 import {CoverImage} from '@/components/shared/CoverImage';
-import {bookDetailFallbacks} from '@/features/library/config/display';
 import {messages} from '@/i18n';
 import {themeClasses} from '@/theme/tokens';
 
-import type {BookVolume, SelectableBook} from '../models/types';
+import type {BookChapter, ReadingBook, SelectableBook} from '../models/types';
 
 interface BookDetailViewProps {
   book: SelectableBook;
-  volumes: BookVolume[];
+  chapters: BookChapter[];
+  chapterError: string | null;
+  isChapterLoading: boolean;
   onBack: () => void;
+  onRetryChapters: () => void;
+  onSelectChapter: (chapterId: string) => void;
   onStartReading: () => void;
 }
 
 export function BookDetailView({
   book,
-  volumes,
+  chapters,
+  chapterError,
+  isChapterLoading,
   onBack,
+  onRetryChapters,
+  onSelectChapter,
   onStartReading,
 }: BookDetailViewProps) {
+  const readingProgress = getReadingProgressLabel(book);
+  const lastRead = getLastReadLabel(book);
+
   return (
     <motion.div
       animate={{opacity: 1, scale: 1, y: 0}}
@@ -54,17 +64,18 @@ export function BookDetailView({
               <p className="text-lg font-medium text-accent">{book.author}</p>
             </div>
 
-            <div className={`flex items-center gap-4 text-sm font-medium ${themeClasses.textSecondary}`}>
+            <div className={`flex flex-wrap items-center gap-4 text-sm font-medium ${themeClasses.textSecondary}`}>
               <span className="flex items-center gap-1.5">
-                <Heart className="h-4 w-4" />{' '}
-                {'likes' in book && book.likes ? book.likes : bookDetailFallbacks.likes} {messages.book.likes}
+                <Gauge className="h-4 w-4" />
+                {readingProgress} {messages.book.readingProgress}
               </span>
               <span className="flex items-center gap-1.5">
-                <Eye className="h-4 w-4" />{' '}
-                {'views' in book && book.views ? book.views : bookDetailFallbacks.views} {messages.book.views}
+                <Clock className="h-4 w-4" />
+                {lastRead} {messages.book.lastRead}
               </span>
               <span className="flex items-center gap-1.5">
-                <BookOpen className="h-4 w-4" /> {bookDetailFallbacks.volumeCount} {messages.book.volumes}
+                <BookOpen className="h-4 w-4" />
+                {isChapterLoading ? messages.book.chaptersLoading : `${chapters.length} ${messages.book.chapters}`}
               </span>
             </div>
 
@@ -93,56 +104,66 @@ export function BookDetailView({
       </div>
 
       <div className="border-t border-border-subtle pt-8">
-        <h3 className="mb-6 text-lg font-bold text-fg-primary">{messages.book.allVolumes}</h3>
-        <div className="grid grid-cols-2 gap-6 md:grid-cols-3 lg:grid-cols-5">
-          {volumes.map((volume, index) => (
-            <motion.div
-              key={volume.id}
-              animate={{opacity: 1, y: 0}}
-              className="group flex cursor-pointer flex-col gap-3"
-              initial={{opacity: 0, y: 10}}
-              transition={{duration: 0.3, delay: index * 0.05}}
+        <div className="mb-6 flex items-center justify-between gap-4">
+          <h3 className="text-lg font-bold text-fg-primary">{messages.book.allChapters}</h3>
+          {chapterError && (
+            <button
+              className={`rounded-full px-4 py-2 text-xs font-semibold ${themeClasses.secondaryButton}`}
+              onClick={onRetryChapters}
+              type="button"
             >
-              <div className={`relative aspect-[2/3] overflow-hidden rounded-lg ${themeClasses.panel}`}>
-                <img
-                  alt={volume.title}
-                  className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                  referrerPolicy="no-referrer"
-                  src={volume.cover}
-                />
-
-                <div className="absolute inset-0 flex items-center justify-center bg-overlay/20 opacity-0 transition-opacity duration-300 group-hover:opacity-100">
-                  <button
-                    className="transform rounded-full bg-surface px-4 py-2 text-xs font-bold text-fg-primary shadow-sm transition-all duration-300 hover:text-accent group-hover:translate-y-0"
-                    onClick={onStartReading}
-                    type="button"
-                  >
-                    {messages.common.read}
-                  </button>
-                </div>
-
-                {volume.progress > 0 && (
-                  <div className="absolute bottom-0 left-0 right-0 h-1 bg-overlay/40">
-                    <div
-                      className={volume.progress === 100 ? 'h-full bg-success-accent' : 'h-full bg-accent'}
-                      style={{width: `${volume.progress}%`}}
-                    />
-                  </div>
-                )}
-              </div>
-
-              <div className="flex flex-col px-1">
-                <h4 className="text-sm font-semibold leading-snug text-fg-primary transition-colors group-hover:text-accent">
-                  {volume.title}
-                </h4>
-                <p className={`mt-1 text-xs font-medium ${themeClasses.textSecondary}`}>
-                  {volume.chapters} {messages.book.chapters}
-                </p>
-              </div>
-            </motion.div>
-          ))}
+              {messages.common.retry}
+            </button>
+          )}
         </div>
+
+        {chapterError ? (
+          <p className={`text-sm ${themeClasses.textSecondary}`}>{chapterError || messages.book.chaptersUnavailable}</p>
+        ) : isChapterLoading ? (
+          <p className={`text-sm ${themeClasses.textSecondary}`}>{messages.book.chaptersLoading}</p>
+        ) : (
+          <div className="columns-1 gap-8 md:columns-2 xl:columns-3">
+            {chapters.map((chapter, index) => (
+              <motion.button
+                key={chapter.id}
+                animate={{opacity: 1, y: 0}}
+                className="group -mx-4 mb-1 flex w-[calc(100%+2rem)] break-inside-avoid flex-col items-start rounded-xl border-b border-border-subtle px-4 py-4 text-left transition-colors hover:bg-surface-muted"
+                initial={{opacity: 0, y: 10}}
+                onClick={() => onSelectChapter(chapter.id)}
+                transition={{duration: 0.25, delay: Math.min(index, 12) * 0.025}}
+                type="button"
+              >
+                <span className={`text-sm font-medium ${themeClasses.textSecondary}`}>
+                  {messages.book.chapterLabel} {String(chapter.order).padStart(2, '0')}
+                </span>
+                <span className="mt-1 line-clamp-2 font-semibold leading-snug text-fg-primary transition-colors group-hover:text-accent">
+                  {chapter.title}
+                </span>
+              </motion.button>
+            ))}
+          </div>
+        )}
       </div>
     </motion.div>
   );
+}
+
+function getReadingProgressLabel(book: SelectableBook) {
+  if (isReadingBook(book) && book.progress > 0) {
+    return `${book.progress}%`;
+  }
+
+  return messages.book.notStarted;
+}
+
+function getLastReadLabel(book: SelectableBook) {
+  if (isReadingBook(book) && book.lastRead) {
+    return book.lastRead;
+  }
+
+  return messages.book.neverRead;
+}
+
+function isReadingBook(book: SelectableBook): book is ReadingBook {
+  return 'progress' in book && 'lastRead' in book;
 }

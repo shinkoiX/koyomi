@@ -19,6 +19,7 @@ interface ReaderRouteViewModelInput {
   backTo: string;
   bookId: string;
   catalog: LibraryCatalog;
+  initialChapterId?: string | null;
   navigate: NavigateFunction;
 }
 
@@ -26,6 +27,7 @@ export function useReaderRouteViewModel({
   backTo,
   bookId,
   catalog,
+  initialChapterId,
   navigate,
 }: ReaderRouteViewModelInput) {
   const book = findBookById(catalog, bookId);
@@ -39,6 +41,7 @@ export function useReaderRouteViewModel({
   const reader = useReaderViewModel({
     bookId,
     enabled: book !== undefined,
+    initialChapterId,
   });
 
   useEffect(() => {

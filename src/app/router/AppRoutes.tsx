@@ -15,6 +15,7 @@ import {
   getShelfCollections,
   getShelfStandaloneBooks,
 } from '@/features/library/models/catalogSelectors';
+import {useBookChapters} from '@/features/library/hooks/useBookChapters';
 import {BookshelfCollectionsView} from '@/features/library/pages/BookshelfCollectionsView';
 import {BookDetailView} from '@/features/library/pages/BookDetailView';
 import {HomeView} from '@/features/library/pages/HomeView';
@@ -240,6 +241,10 @@ function BookRoute({catalog}: CatalogRouteProps) {
   const {bookId = ''} = useParams();
   const book = findBookById(catalog, bookId);
   const backTo = getBackTarget(location.state, appRoutes.home);
+  const bookChapters = useBookChapters({
+    bookId,
+    enabled: Boolean(book),
+  });
 
   if (!book) {
     return <NotFoundRoute />;
@@ -248,14 +253,24 @@ function BookRoute({catalog}: CatalogRouteProps) {
   return (
     <BookDetailView
       book={book}
+      chapterError={bookChapters.error}
+      chapters={bookChapters.chapters}
+      isChapterLoading={bookChapters.isLoading}
       onBack={() => navigate(backTo, {replace: true})}
+      onRetryChapters={bookChapters.retry}
+      onSelectChapter={(chapterId) =>
+        navigate(appRoutes.reader(book.id), {
+          state: {
+            backTo,
+            initialChapterId: chapterId,
+          } satisfies BookRouteState,
+        })}
       onStartReading={() =>
         navigate(appRoutes.reader(book.id), {
           state: {
             backTo,
           } satisfies BookRouteState,
         })}
-      volumes={catalog.bookVolumes}
     />
   );
 }
@@ -269,6 +284,7 @@ function ReaderRoute({catalog}: CatalogRouteProps) {
     backTo,
     bookId,
     catalog,
+    initialChapterId: getInitialChapterId(location.state),
     navigate,
   });
 
@@ -277,6 +293,20 @@ function ReaderRoute({catalog}: CatalogRouteProps) {
   }
 
   return <ReaderOverlay {...readerOverlayProps} />;
+}
+
+function getInitialChapterId(state: unknown) {
+  if (
+    typeof state === 'object' &&
+    state !== null &&
+    'initialChapterId' in state &&
+    typeof state.initialChapterId === 'string' &&
+    state.initialChapterId
+  ) {
+    return state.initialChapterId;
+  }
+
+  return null;
 }
 
 function NotFoundRoute() {
