@@ -82,9 +82,27 @@ function initializeDatabase() {
         value_json TEXT NOT NULL,
         updated_at TEXT NOT NULL
       );
+
+      CREATE TABLE IF NOT EXISTS reading_progress (
+        book_id TEXT PRIMARY KEY,
+        chapter_id TEXT NOT NULL,
+        chapter_title TEXT NOT NULL DEFAULT '',
+        paragraph_index INTEGER NOT NULL,
+        paragraph_offset_px REAL NOT NULL,
+        chapter_progress REAL NOT NULL,
+        book_progress REAL NOT NULL,
+        updated_at TEXT NOT NULL,
+        FOREIGN KEY (book_id) REFERENCES books(id) ON DELETE CASCADE
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_reading_progress_updated_at
+        ON reading_progress (updated_at);
     `);
 
-    const addedColumns = ensureBooksTableColumns(database);
+    const addedColumns = [
+      ...ensureBooksTableColumns(database).map((column) => `books.${column}`),
+      ...ensureReadingProgressTableColumns(database).map((column) => `reading_progress.${column}`),
+    ];
 
     databaseLogger.info(
       {
@@ -99,6 +117,32 @@ function initializeDatabase() {
     databaseLogger.error({databasePath, err: error}, 'Failed to initialize database');
     throw error;
   }
+}
+
+function ensureReadingProgressTableColumns(database: Database.Database) {
+  const existingColumns = new Set(
+    (
+      database
+        .prepare('PRAGMA table_info(reading_progress)')
+        .all() as Array<{name: string}>
+    ).map((column) => column.name),
+  );
+
+  const requiredColumns = [
+    {name: 'chapter_title', definition: "TEXT NOT NULL DEFAULT ''"},
+  ] as const;
+  const addedColumns: string[] = [];
+
+  for (const column of requiredColumns) {
+    if (existingColumns.has(column.name)) {
+      continue;
+    }
+
+    database.exec(`ALTER TABLE reading_progress ADD COLUMN ${column.name} ${column.definition}`);
+    addedColumns.push(column.name);
+  }
+
+  return addedColumns;
 }
 
 export const database = initializeDatabase();

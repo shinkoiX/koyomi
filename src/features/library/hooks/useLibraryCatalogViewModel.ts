@@ -1,4 +1,4 @@
-import {useEffect, useState} from 'react';
+import {useCallback, useEffect, useState} from 'react';
 
 import type {CreateShelfRequest, LibraryCatalog, ScanShelfResult, UpdateShelfRequest} from '../models/types';
 
@@ -13,11 +13,7 @@ export function useLibraryCatalogViewModel() {
   const [isUpdatingShelf, setIsUpdatingShelf] = useState(false);
   const [activeScanShelfId, setActiveScanShelfId] = useState<string | null>(null);
 
-  useEffect(() => {
-    void loadCatalog();
-  }, []);
-
-  async function loadCatalog() {
+  const loadCatalog = useCallback(async () => {
     try {
       setError(null);
       const nextCatalog = await libraryGateway.getCatalog();
@@ -25,7 +21,11 @@ export function useLibraryCatalogViewModel() {
     } catch (loadError) {
       setError(getErrorMessage(loadError, 'Failed to load the library.'));
     }
-  }
+  }, []);
+
+  useEffect(() => {
+    void loadCatalog();
+  }, [loadCatalog]);
 
   async function createShelf(input: CreateShelfRequest) {
     setIsCreatingShelf(true);

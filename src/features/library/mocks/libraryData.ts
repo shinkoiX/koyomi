@@ -31,6 +31,9 @@ export const currentlyReading: ReadingBook = {
   progress: 68,
   chapter: 'Chapter 12: The Oubliette',
   lastRead: '2 hours ago',
+  lastReadChapterId: '12',
+  lastReadParagraphIndex: 3,
+  lastReadParagraphOffsetPx: 0,
   cover: 'https://picsum.photos/seed/quantum/400/600',
   description:
     'A post-human heist novel set in a future solar system full of memory theft, identity games, and impossible cities.',

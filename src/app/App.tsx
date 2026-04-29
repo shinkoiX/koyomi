@@ -90,6 +90,7 @@ export default function App() {
           isUpdatingShelf={isUpdatingShelf}
           onCreateShelf={createShelf}
           onDeleteShelf={deleteShelf}
+          onRefreshCatalog={retryLoad}
           onScanShelf={scanShelf}
           onScanShelves={scanShelves}
           onUpdateShelf={updateShelf}

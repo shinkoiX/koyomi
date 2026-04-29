@@ -2,7 +2,7 @@ import type {LibraryCatalog, LibraryCatalogPayload, Shelf, ShelfDto} from './typ
 
 export function mapLibraryCatalogPayload(payload: LibraryCatalogPayload): LibraryCatalog {
   return {
-    currentlyReading: null,
+    currentlyReading: payload.currentlyReading,
     recentlyAdded: payload.recentlyAdded,
     shelfBooksByShelfId: payload.shelfBooksByShelfId,
     shelfCollectionsByShelfId: payload.shelfCollectionsByShelfId,

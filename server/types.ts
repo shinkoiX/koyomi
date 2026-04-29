@@ -86,6 +86,12 @@ export interface CatalogLibraryBookRecord {
   publishedAt?: string;
   isbn?: string;
   subjects?: string[];
+  progress?: number;
+  chapter?: string;
+  lastRead?: string;
+  lastReadChapterId?: string;
+  lastReadParagraphIndex?: number;
+  lastReadParagraphOffsetPx?: number;
 }
 
 export interface CatalogBookRecord {
@@ -154,11 +160,42 @@ export interface ReaderSelectionMenuSettingsRecord {
   chatGptPrompt: string;
 }
 
+export interface ReadingProgressRecord {
+  bookId: string;
+  chapterId: string;
+  chapterTitle: string;
+  paragraphIndex: number;
+  paragraphOffsetPx: number;
+  chapterProgress: number;
+  bookProgress: number;
+  updatedAt: string;
+}
+
+export interface UpdateReadingProgressInput {
+  bookId: string;
+  chapterId: string;
+  chapterTitle: string;
+  paragraphIndex: number;
+  paragraphOffsetPx: number;
+  chapterProgress: number;
+  bookProgress: number;
+}
+
+export interface ReadingBookRecord extends CatalogLibraryBookRecord {
+  progress: number;
+  chapter: string;
+  lastRead: string;
+  lastReadChapterId: string;
+  lastReadParagraphIndex: number;
+  lastReadParagraphOffsetPx: number;
+}
+
 export interface LibraryCatalogPayload {
   shelves: ShelfRecord[];
   shelfBooksByShelfId: Record<string, CatalogLibraryBookRecord[]>;
   shelfCollectionsByShelfId: Record<string, ShelfCollectionSummaryRecord[]>;
   shelfStandaloneBooksByShelfId: Record<string, CatalogLibraryBookRecord[]>;
+  currentlyReading: ReadingBookRecord | null;
   recentlyAdded: Array<{
     id: string;
     title: string;

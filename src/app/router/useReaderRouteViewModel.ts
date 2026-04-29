@@ -1,4 +1,4 @@
-import {useEffect, useRef, useState, type UIEvent} from 'react';
+import {useCallback, useEffect, useRef, useState, type UIEvent} from 'react';
 
 import type {NavigateFunction} from 'react-router-dom';
 
@@ -6,6 +6,7 @@ import {appRoutes} from '@/app/router/paths';
 import type {BookRouteState} from '@/app/router/routeNavigation';
 import type {LibraryCatalog} from '@/features/library/models/types';
 import {findBookById} from '@/features/library/models/catalogSelectors';
+import {useReadingProgress} from '@/features/reader/hooks/useReadingProgress';
 import {useReaderViewModel} from '@/features/reader/hooks/useReaderViewModel';
 import {hasActiveReaderTextSelection} from '@/features/reader/models/textSelection';
 import {messages} from '@/i18n';
@@ -18,17 +19,21 @@ type PendingReaderScrollTarget =
 interface ReaderRouteViewModelInput {
   backTo: string;
   bookId: string;
+  closeTo?: string | null;
   catalog: LibraryCatalog;
   initialChapterId?: string | null;
   navigate: NavigateFunction;
+  restoreProgress?: boolean;
 }
 
 export function useReaderRouteViewModel({
   backTo,
   bookId,
+  closeTo = null,
   catalog,
   initialChapterId,
   navigate,
+  restoreProgress = false,
 }: ReaderRouteViewModelInput) {
   const book = findBookById(catalog, bookId);
   const [showReaderUI, setShowReaderUI] = useState(false);
@@ -42,6 +47,18 @@ export function useReaderRouteViewModel({
     bookId,
     enabled: book !== undefined,
     initialChapterId,
+  });
+  const restoreReaderChapter = useCallback((chapterId: string) => {
+    reader.goToChapter(chapterId);
+  }, [reader.goToChapter]);
+  const readingProgress = useReadingProgress({
+    bookId,
+    enabled: book !== undefined,
+    isReaderLoading: reader.isReaderLoading,
+    onRestoreChapter: restoreReaderChapter,
+    readerData: reader.readerData,
+    readerRef,
+    restoreProgress: restoreProgress && !initialChapterId,
   });
 
   useEffect(() => {
@@ -85,6 +102,12 @@ export function useReaderRouteViewModel({
       return;
     }
 
+    readingProgress.flushProgress();
+    if (closeTo) {
+      navigate(closeTo);
+      return;
+    }
+
     navigate(appRoutes.book(book.id), {
       state: {
         backTo,
@@ -104,6 +127,7 @@ export function useReaderRouteViewModel({
 
   const handleReaderScroll = (event: UIEvent<HTMLDivElement>) => {
     resetReaderUiHideTimer();
+    readingProgress.scheduleProgressSave();
     const currentScrollY = event.currentTarget.scrollTop;
 
     if (currentScrollY > scrollRef.current + 20) {
@@ -153,6 +177,7 @@ export function useReaderRouteViewModel({
         }
 
         setPendingReaderScrollTarget({type: 'top'});
+        readingProgress.flushProgress();
         hideReaderUI();
         reader.goToChapter(nextChapterId);
       },
@@ -164,6 +189,7 @@ export function useReaderRouteViewModel({
         }
 
         setPendingReaderScrollTarget({type: 'bottom'});
+        readingProgress.flushProgress();
         hideReaderUI();
         reader.goToChapter(previousChapterId);
       },
@@ -184,6 +210,7 @@ export function useReaderRouteViewModel({
       onSelectChapter: (chapterId: string) => {
         setIsTocOpen(false);
         setPendingReaderScrollTarget({type: 'top'});
+        readingProgress.flushProgress();
         hideReaderUI();
         reader.goToChapter(chapterId);
       },

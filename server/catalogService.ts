@@ -1,7 +1,15 @@
 import path from 'node:path';
 
-import {listBookFilesByShelfId, listCatalogBooks, listRecentCatalogBooks, toCatalogLibraryBookRecord} from './bookRepository.js';
+import {
+  formatRelativeTime,
+  getCatalogBookById,
+  listBookFilesByShelfId,
+  listCatalogBooks,
+  listRecentCatalogBooks,
+  toCatalogLibraryBookRecord,
+} from './bookRepository.js';
 import {resolveStoredShelfPath} from './pathUtils.js';
+import {listRecentReadingProgress} from './readingProgressRepository.js';
 import {getShelfById, listShelves} from './shelfRepository.js';
 import {compareNaturalText} from './sortUtils.js';
 import type {
@@ -10,6 +18,8 @@ import type {
   CatalogBookRecord,
   CatalogLibraryBookRecord,
   LibraryCatalogPayload,
+  ReadingBookRecord,
+  ReadingProgressRecord,
   ShelfCollectionDetailRecord,
   ShelfCollectionSummaryRecord,
   ShelfRecord,
@@ -25,15 +35,18 @@ export function getLibraryCatalog(): LibraryCatalogPayload {
   const shelfStandaloneBooksByShelfId = Object.fromEntries(
     shelves.map((shelf) => [shelf.id, []]),
   ) as LibraryCatalogPayload['shelfStandaloneBooksByShelfId'];
+  const recentProgress = listRecentReadingProgress(20);
+  const progressByBookId = new Map(recentProgress.map((progress) => [progress.bookId, progress]));
 
   for (const book of books) {
-    shelfBooksByShelfId[book.shelfId]?.push(toCatalogLibraryBookRecord(book));
+    shelfBooksByShelfId[book.shelfId]?.push(toProgressAwareBookRecord(book, progressByBookId.get(book.id) ?? null));
   }
 
   for (const shelf of shelves) {
     const collectionView = buildShelfCollectionView(
       shelf,
       books.filter((book) => book.shelfId === shelf.id),
+      progressByBookId,
     );
 
     shelfCollectionsByShelfId[shelf.id] = collectionView.collections.map(stripCollectionBooks);
@@ -41,6 +54,7 @@ export function getLibraryCatalog(): LibraryCatalogPayload {
   }
 
   return {
+    currentlyReading: getCurrentlyReadingBook(recentProgress),
     recentlyAdded: listRecentCatalogBooks(8).map((book) => ({
       id: book.id,
       title: book.title,
@@ -62,6 +76,38 @@ export function getLibraryCatalog(): LibraryCatalogPayload {
   };
 }
 
+function getCurrentlyReadingBook(progressRecords: ReadingProgressRecord[]): ReadingBookRecord | null {
+  for (const progress of progressRecords) {
+    const book = getCatalogBookById(progress.bookId);
+
+    if (!book) {
+      continue;
+    }
+
+    return toReadingBookRecord(book, progress);
+  }
+
+  return null;
+}
+
+function toProgressAwareBookRecord(book: CatalogBookRecord, progress: ReadingProgressRecord | null): CatalogLibraryBookRecord {
+  return progress ? toReadingBookRecord(book, progress) : toCatalogLibraryBookRecord(book);
+}
+
+function toReadingBookRecord(book: CatalogBookRecord, progress: ReadingProgressRecord): ReadingBookRecord {
+  const roundedProgress = Math.min(Math.max(Math.round(progress.bookProgress * 100), 1), 100);
+
+  return {
+    ...toCatalogLibraryBookRecord(book),
+    chapter: progress.chapterTitle || progress.chapterId,
+    lastRead: formatRelativeTime(progress.updatedAt),
+    lastReadChapterId: progress.chapterId,
+    lastReadParagraphIndex: progress.paragraphIndex,
+    lastReadParagraphOffsetPx: progress.paragraphOffsetPx,
+    progress: roundedProgress,
+  };
+}
+
 export function getShelfCollectionDetail(
   shelfId: string,
   collectionId: string,
@@ -75,12 +121,17 @@ export function getShelfCollectionDetail(
   const collectionView = buildShelfCollectionView(
     shelf,
     listCatalogBooks().filter((book) => book.shelfId === shelf.id),
+    new Map(),
   );
 
   return collectionView.collectionById.get(collectionId) ?? null;
 }
 
-function buildShelfCollectionView(shelf: ShelfRecord, books: CatalogBookRecord[]) {
+function buildShelfCollectionView(
+  shelf: ShelfRecord,
+  books: CatalogBookRecord[],
+  progressByBookId: Map<string, ReadingProgressRecord>,
+) {
   const activeBookFiles = listBookFilesByShelfId(shelf.id).filter((bookFile) => !bookFile.isMissing);
   const booksById = new Map(books.map((book) => [book.id, book]));
   const collections = new Map<string, CollectionAccumulator>();
@@ -105,7 +156,7 @@ function buildShelfCollectionView(shelf: ShelfRecord, books: CatalogBookRecord[]
     if (existingCollection) {
       if (!existingCollection.bookIds.has(book.id)) {
         existingCollection.bookIds.add(book.id);
-        existingCollection.books.push(toCatalogLibraryBookRecord(book));
+        existingCollection.books.push(toProgressAwareBookRecord(book, progressByBookId.get(book.id) ?? null));
         existingCollection.books.sort((left, right) => compareNaturalText(left.title, right.title));
         existingCollection.bookCount += 1;
       }
@@ -121,14 +172,14 @@ function buildShelfCollectionView(shelf: ShelfRecord, books: CatalogBookRecord[]
       ...collectionDescriptor,
       bookCount: 1,
       bookIds: new Set([book.id]),
-      books: [toCatalogLibraryBookRecord(book)],
+      books: [toProgressAwareBookRecord(book, progressByBookId.get(book.id) ?? null)],
       cover: book.coverThumbnail || book.cover,
     });
   }
 
   const standaloneBooks = books
     .filter((book) => standaloneBookIds.has(book.id))
-    .map((book) => toCatalogLibraryBookRecord(book))
+    .map((book) => toProgressAwareBookRecord(book, progressByBookId.get(book.id) ?? null))
     .sort((left, right) => compareNaturalText(left.title, right.title));
   const collectionList = [...collections.values()]
     .sort((left, right) => {

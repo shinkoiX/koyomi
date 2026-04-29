@@ -1,3 +1,5 @@
+import {useEffect} from 'react';
+
 import {Route, Routes, useLocation, useNavigate, useParams} from 'react-router-dom';
 
 import {appRoutes} from '@/app/router/paths';
@@ -26,6 +28,7 @@ import {SettingsView} from '@/features/settings/pages/SettingsView';
 import type {
   CreateShelfRequest,
   LibraryCatalog,
+  SelectableBook,
   ScanShelfResult,
   UpdateShelfRequest,
 } from '@/features/library/models/types';
@@ -41,6 +44,7 @@ interface AppRoutesProps {
   isUpdatingShelf: boolean;
   onCreateShelf: (input: CreateShelfRequest) => Promise<void>;
   onDeleteShelf: (shelfId: string) => Promise<void>;
+  onRefreshCatalog: () => Promise<void>;
   onScanShelf: (shelfId: string) => Promise<ScanShelfResult>;
   onScanShelves: (shelfIds: string[]) => Promise<ScanShelfResult[]>;
   onUpdateShelf: (shelfId: string, input: UpdateShelfRequest) => Promise<void>;
@@ -48,6 +52,10 @@ interface AppRoutesProps {
 
 interface CatalogRouteProps {
   catalog: LibraryCatalog;
+}
+
+interface HomeRouteProps extends CatalogRouteProps {
+  onRefreshCatalog: () => Promise<void>;
 }
 
 export function AppRoutes({
@@ -59,13 +67,14 @@ export function AppRoutes({
   isUpdatingShelf,
   onCreateShelf,
   onDeleteShelf,
+  onRefreshCatalog,
   onScanShelf,
   onScanShelves,
   onUpdateShelf,
 }: AppRoutesProps) {
   return (
     <Routes>
-      <Route element={<HomeRoute catalog={catalog} />} path={appRoutes.home} />
+      <Route element={<HomeRoute catalog={catalog} onRefreshCatalog={onRefreshCatalog} />} path={appRoutes.home} />
       <Route element={<BookshelfCollectionsRoute catalog={catalog} />} path={appRoutes.bookshelfCollections} />
       <Route element={<LibraryRoute catalog={catalog} />} path={appRoutes.library} />
       <Route
@@ -96,15 +105,25 @@ export function AppRoutes({
   );
 }
 
-function HomeRoute({catalog}: CatalogRouteProps) {
+function HomeRoute({catalog, onRefreshCatalog}: HomeRouteProps) {
   const location = useLocation();
   const navigate = useNavigate();
   const shelves = catalog.shelves.map((shelf) => toCatalogShelfCard(catalog, shelf.id));
 
+  useEffect(() => {
+    void onRefreshCatalog();
+  }, [onRefreshCatalog]);
+
   return (
     <HomeView
       currentlyReading={catalog.currentlyReading}
-      onContinueReading={(book) => navigate(appRoutes.reader(book.id))}
+      onContinueReading={(book) => navigate(appRoutes.reader(book.id), {
+        state: {
+          backTo: `${location.pathname}${location.search}`,
+          closeTo: `${location.pathname}${location.search}`,
+          restoreProgress: true,
+        } satisfies BookRouteState,
+      })}
       onOpenBook={(book) => navigateToBook(navigate, book.id, location)}
       onOpenCreateShelf={() => navigate(`${appRoutes.settings}?tab=shelves&create=1`)}
       onOpenShelf={(shelfId) => navigate(appRoutes.shelf(shelfId))}
@@ -269,6 +288,7 @@ function BookRoute({catalog}: CatalogRouteProps) {
         navigate(appRoutes.reader(book.id), {
           state: {
             backTo,
+            restoreProgress: hasReadingProgress(book),
           } satisfies BookRouteState,
         })}
     />
@@ -280,12 +300,15 @@ function ReaderRoute({catalog}: CatalogRouteProps) {
   const navigate = useNavigate();
   const {bookId = ''} = useParams();
   const backTo = getBackTarget(location.state, appRoutes.home);
+  const closeTo = getCloseTarget(location.state);
   const {book, readerOverlayProps} = useReaderRouteViewModel({
     backTo,
     bookId,
+    closeTo,
     catalog,
     initialChapterId: getInitialChapterId(location.state),
     navigate,
+    restoreProgress: getRestoreProgress(location.state),
   });
 
   if (!book) {
@@ -307,6 +330,33 @@ function getInitialChapterId(state: unknown) {
   }
 
   return null;
+}
+
+function getRestoreProgress(state: unknown) {
+  return (
+    typeof state === 'object' &&
+    state !== null &&
+    'restoreProgress' in state &&
+    state.restoreProgress === true
+  );
+}
+
+function getCloseTarget(state: unknown) {
+  if (
+    typeof state === 'object' &&
+    state !== null &&
+    'closeTo' in state &&
+    typeof state.closeTo === 'string' &&
+    state.closeTo
+  ) {
+    return state.closeTo;
+  }
+
+  return null;
+}
+
+function hasReadingProgress(book: SelectableBook) {
+  return 'progress' in book && typeof book.progress === 'number' && book.progress > 0;
 }
 
 function NotFoundRoute() {

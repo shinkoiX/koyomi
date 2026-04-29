@@ -30,6 +30,9 @@ export function BookDetailView({
 }: BookDetailViewProps) {
   const readingProgress = getReadingProgressLabel(book);
   const lastRead = getLastReadLabel(book);
+  const primaryReadingActionLabel = hasReadingProgress(book)
+    ? messages.book.continueReading
+    : messages.book.startReading;
 
   return (
     <motion.div
@@ -90,7 +93,7 @@ export function BookDetailView({
                 onClick={onStartReading}
                 type="button"
               >
-                {messages.book.startReading}
+                {primaryReadingActionLabel}
               </button>
               <button
                 className={`rounded-full px-8 py-3 text-sm font-semibold ${themeClasses.secondaryButton}`}
@@ -166,4 +169,8 @@ function getLastReadLabel(book: SelectableBook) {
 
 function isReadingBook(book: SelectableBook): book is ReadingBook {
   return 'progress' in book && 'lastRead' in book;
+}
+
+function hasReadingProgress(book: SelectableBook) {
+  return isReadingBook(book) && book.progress > 0;
 }

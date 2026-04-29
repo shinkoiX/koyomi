@@ -8,10 +8,12 @@ import type {
   ReaderBookPayload,
   ReaderCacheSettings,
   ReaderSelectionMenuSettings,
+  ReadingProgress,
   ScanShelfResult,
   ShelfCollectionDetail,
   Shelf,
   ShelfDto,
+  UpdateReadingProgressRequest,
   UploadedShelfFile,
   UpdateShelfRequest,
 } from '@/features/library/models/types';
@@ -26,6 +28,7 @@ export interface LibraryGateway {
   getBookChapters(bookId: string): Promise<BookChaptersPayload>;
   getReaderBook(bookId: string, options?: {chapterId?: string}): Promise<ReaderBookPayload>;
   getReaderCacheSettings(): Promise<ReaderCacheSettings>;
+  getReadingProgress(bookId: string): Promise<ReadingProgress | null>;
   getReaderSelectionMenuSettings(): Promise<ReaderSelectionMenuSettings>;
   getShelfCollectionDetail(
     shelfId: string,
@@ -42,6 +45,7 @@ export interface LibraryGateway {
   ): Promise<UploadedShelfFile>;
   updateShelf(shelfId: string, input: UpdateShelfRequest): Promise<Shelf>;
   updateReaderCacheSettings(input: ReaderCacheSettings): Promise<ReaderCacheSettings>;
+  updateReadingProgress(bookId: string, input: UpdateReadingProgressRequest): Promise<ReadingProgress>;
   updateReaderSelectionMenuSettings(input: ReaderSelectionMenuSettings): Promise<ReaderSelectionMenuSettings>;
 }
 
@@ -81,6 +85,10 @@ class ApiLibraryGateway implements LibraryGateway {
 
   async getReaderCacheSettings(): Promise<ReaderCacheSettings> {
     return apiRequest<ReaderCacheSettings>('/api/settings/reader-cache');
+  }
+
+  async getReadingProgress(bookId: string): Promise<ReadingProgress | null> {
+    return apiRequest<ReadingProgress | null>(`/api/books/${bookId}/progress`);
   }
 
   async getReaderSelectionMenuSettings(): Promise<ReaderSelectionMenuSettings> {
@@ -169,6 +177,13 @@ class ApiLibraryGateway implements LibraryGateway {
 
   async updateReaderCacheSettings(input: ReaderCacheSettings): Promise<ReaderCacheSettings> {
     return apiRequest<ReaderCacheSettings>('/api/settings/reader-cache', {
+      body: JSON.stringify(input),
+      method: 'PUT',
+    });
+  }
+
+  async updateReadingProgress(bookId: string, input: UpdateReadingProgressRequest): Promise<ReadingProgress> {
+    return apiRequest<ReadingProgress>(`/api/books/${bookId}/progress`, {
       body: JSON.stringify(input),
       method: 'PUT',
     });
