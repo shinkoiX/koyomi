@@ -1,4 +1,4 @@
-import {useEffect} from 'react';
+import {useEffect, useLayoutEffect} from 'react';
 
 import {useLocation, useNavigate} from 'react-router-dom';
 
@@ -34,6 +34,11 @@ export default function App() {
   useEffect(() => {
     document.title = appConfig.appName;
   }, []);
+
+  useLayoutEffect(() => {
+    window.scrollTo({top: 0, left: 0});
+    document.scrollingElement?.scrollTo({top: 0, left: 0});
+  }, [location.pathname, location.search]);
 
   if (error && !catalog) {
     return (

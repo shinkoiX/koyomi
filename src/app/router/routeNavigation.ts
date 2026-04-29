@@ -4,6 +4,7 @@ import {appRoutes} from '@/app/router/paths';
 
 export interface BookRouteState {
   backTo?: string;
+  initialChapterId?: string;
 }
 
 export function navigateToBook(

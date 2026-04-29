@@ -14,7 +14,7 @@ test('preserves ruby markup in reader paragraphs', async () => {
       process.chdir(tempDirectoryPath);
 
       const {listCatalogBooks} = await import('./bookRepository.js');
-      const {getReaderBook, getReaderResource} = await import('./epubReaderService.js');
+      const {getBookChapters, getReaderBook, getReaderResource} = await import('./epubReaderService.js');
       const {createShelf} = await import('./shelfRepository.js');
       const {scanShelf} = await import('./shelfScanner.js');
 
@@ -167,6 +167,10 @@ test('preserves ruby markup in reader paragraphs', async () => {
         mergedReaderBook.chapters.map((chapter) => chapter.title),
         ['Chapter One', 'Chapter Two'],
       );
+      const mergedBookChapters = await getBookChapters(mergedBook.id);
+      assert.ok(mergedBookChapters);
+      assert.equal(mergedBookChapters.bookId, mergedBook.id);
+      assert.deepEqual(mergedBookChapters.chapters, mergedReaderBook.chapters);
       assert.equal(mergedReaderBook.chapterParagraphs.length, 3);
       assert.match(mergedReaderBook.chapterParagraphs[1], /<img src="\/api\/books\/.+\/resource\?path=images%2Fscene-1\.jpeg" alt="Scene 1" class="reader-image-inline" \/>/);
       assert.match(mergedReaderBook.chapterParagraphs[0], /First chapter opening/);

@@ -12,6 +12,7 @@ import {searchCatalogBooks} from './bookRepository.js';
 import {getLibraryCatalog, getShelfCollectionDetail} from './catalogService.js';
 import {coverAssetsDirectoryPath, coverAssetsPublicPath} from './dataPaths.js';
 import {
+  getBookChapters,
   getReaderBook,
   getReaderResource,
   ReaderBookUnavailableError,
@@ -313,6 +314,31 @@ app.get('/api/books/search', (request, response) => {
   const limit = Number.isFinite(requestedLimit) ? requestedLimit : 8;
 
   response.json(searchCatalogBooks(query, limit));
+});
+
+app.get('/api/books/:bookId/chapters', async (request, response) => {
+  const requestLogger = getRequestLogger(response).child({bookId: request.params.bookId});
+
+  try {
+    const chapters = await getBookChapters(request.params.bookId);
+
+    if (!chapters) {
+      requestLogger.warn('Book chapters not found');
+      response.status(404).json({error: 'Book not found.'});
+      return;
+    }
+
+    response.json(chapters);
+  } catch (error) {
+    if (error instanceof ReaderBookUnavailableError) {
+      requestLogger.warn({err: error}, 'Book chapters are unavailable');
+      response.status(422).json({error: error.message});
+      return;
+    }
+
+    requestLogger.error({err: error}, 'Failed to read book chapters');
+    response.status(500).json({error: 'Failed to read book chapters.'});
+  }
 });
 
 app.get('/api/books/:bookId/reader', async (request, response) => {
