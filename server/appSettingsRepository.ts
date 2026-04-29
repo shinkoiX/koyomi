@@ -1,5 +1,5 @@
 import {database} from './database.js';
-import type {ReaderCacheSettingsRecord} from './types.js';
+import type {ReaderCacheSettingsRecord, ReaderSelectionMenuSettingsRecord} from './types.js';
 
 const readerCacheSettingsDefaults: ReaderCacheSettingsRecord = {
   imageCacheLimitMb: 50,
@@ -8,6 +8,10 @@ const readerCacheSettingsDefaults: ReaderCacheSettingsRecord = {
   preloadBehindChapterCount: 5,
   imageWarmAheadChapterCount: 4,
   imageKeepBehindChapterCount: 2,
+};
+
+const readerSelectionMenuSettingsDefaults: ReaderSelectionMenuSettingsRecord = {
+  chatGptPrompt: 'Translate to ZH',
 };
 
 const getAppSettingStatement = database.prepare(`
@@ -90,10 +94,52 @@ export function updateReaderCacheSettings(settings: ReaderCacheSettingsRecord) {
   return normalizedSettings;
 }
 
+export function getReaderSelectionMenuSettings() {
+  const row = getAppSettingStatement.get('reader_selection_menu_settings') as {value_json: string} | undefined;
+
+  if (!row) {
+    return readerSelectionMenuSettingsDefaults;
+  }
+
+  try {
+    const parsedValue = JSON.parse(row.value_json) as Partial<Record<keyof ReaderSelectionMenuSettingsRecord, unknown>>;
+
+    return {
+      chatGptPrompt: normalizeReaderSelectionMenuPrompt(
+        parsedValue.chatGptPrompt,
+        readerSelectionMenuSettingsDefaults.chatGptPrompt,
+      ),
+    };
+  } catch {
+    return readerSelectionMenuSettingsDefaults;
+  }
+}
+
+export function updateReaderSelectionMenuSettings(settings: ReaderSelectionMenuSettingsRecord) {
+  const normalizedSettings = {
+    chatGptPrompt: normalizeReaderSelectionMenuPrompt(
+      settings.chatGptPrompt,
+      readerSelectionMenuSettingsDefaults.chatGptPrompt,
+    ),
+  };
+
+  upsertAppSettingStatement.run({
+    key: 'reader_selection_menu_settings',
+    updatedAt: new Date().toISOString(),
+    valueJson: JSON.stringify(normalizedSettings),
+  });
+
+  return normalizedSettings;
+}
+
 function normalizeReaderCacheSetting(value: unknown, fallback: number) {
   if (typeof value !== 'number' || !Number.isInteger(value) || value < -1) {
     return fallback;
   }
 
   return value;
+}
+
+function normalizeReaderSelectionMenuPrompt(value: unknown, fallback: string) {
+  return typeof value === 'string' ? value : fallback;
 }

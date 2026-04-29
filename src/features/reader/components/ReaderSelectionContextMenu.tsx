@@ -1,10 +1,12 @@
 import {useCallback, useEffect, useRef, useState, type RefObject} from 'react';
 import {createPortal} from 'react-dom';
 
-import {Bot, Copy, Search} from 'lucide-react';
+import {Bot, Copy, Search, Share2} from 'lucide-react';
 
 import {messages} from '@/i18n';
+import {readerSelectionMenuSettingsDefaults} from '@/features/reader/config/selectionMenuSettings';
 import {getActiveReaderTextSelection} from '@/features/reader/models/textSelection';
+import {libraryGateway} from '@/services/library/libraryGateway';
 
 interface ReaderSelectionContextMenuProps {
   contentContainerRef: RefObject<HTMLDivElement | null>;
@@ -23,7 +25,8 @@ interface ReaderSelectionToastState {
   timeoutId: number;
 }
 
-const contextMenuWidth = 296;
+const desktopContextMenuWidth = 296;
+const mobileContextMenuWidth = 384;
 const contextMenuHeight = 48;
 const contextMenuMargin = 12;
 const contextMenuVerticalGap = 10;
@@ -35,6 +38,7 @@ export function ReaderSelectionContextMenu({
   readerRef,
 }: ReaderSelectionContextMenuProps) {
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
+  const [chatGptPrompt, setChatGptPrompt] = useState(readerSelectionMenuSettingsDefaults.chatGptPrompt);
   const [toast, setToast] = useState<ReaderSelectionToastState | null>(null);
   const menuElementRef = useRef<HTMLDivElement | null>(null);
   const updateTimeoutRef = useRef<number | null>(null);
@@ -85,8 +89,8 @@ export function ReaderSelectionContextMenu({
 
     setContextMenu({
       left: clampPosition(
-        activeSelection.rect.left + activeSelection.rect.width / 2 - contextMenuWidth / 2,
-        contextMenuWidth,
+        activeSelection.rect.left + activeSelection.rect.width / 2 - getContextMenuWidth() / 2,
+        getContextMenuWidth(),
         window.innerWidth,
       ),
       text: activeSelection.text,
@@ -98,6 +102,30 @@ export function ReaderSelectionContextMenu({
     clearPendingUpdate();
     updateTimeoutRef.current = window.setTimeout(updateContextMenu, delay);
   }, [clearPendingUpdate, updateContextMenu]);
+
+  useEffect(() => {
+    let isCancelled = false;
+
+    async function loadSelectionMenuSettings() {
+      try {
+        const settings = await libraryGateway.getReaderSelectionMenuSettings();
+
+        if (!isCancelled) {
+          setChatGptPrompt(settings.chatGptPrompt);
+        }
+      } catch {
+        if (!isCancelled) {
+          setChatGptPrompt(readerSelectionMenuSettingsDefaults.chatGptPrompt);
+        }
+      }
+    }
+
+    void loadSelectionMenuSettings();
+
+    return () => {
+      isCancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     if (!isEnabled) {
@@ -220,7 +248,7 @@ export function ReaderSelectionContextMenu({
         style={{
           left: contextMenu.left,
           top: contextMenu.top,
-          width: contextMenuWidth,
+          width: getContextMenuWidth(),
         }}
       >
         <button
@@ -250,7 +278,7 @@ export function ReaderSelectionContextMenu({
         <button
           className="flex items-center gap-1.5 rounded-md px-2.5 py-2 text-fg-secondary transition-colors hover:bg-surface-muted hover:text-fg-primary"
           onClick={() => {
-            void askChatGpt(contextMenu.text, showToast);
+            void askChatGpt(contextMenu.text, chatGptPrompt, showToast);
             clearTextSelection();
             closeContextMenu();
           }}
@@ -259,6 +287,20 @@ export function ReaderSelectionContextMenu({
           <Bot className="h-4 w-4" />
           {messages.reader.selection.chatgpt}
         </button>
+        {isMobileBrowser() ? (
+          <button
+            className="flex items-center gap-1.5 rounded-md px-2.5 py-2 text-fg-secondary transition-colors hover:bg-surface-muted hover:text-fg-primary"
+            onClick={() => {
+              void shareSelectedText(contextMenu.text, showToast);
+              clearTextSelection();
+              closeContextMenu();
+            }}
+            type="button"
+          >
+            <Share2 className="h-4 w-4" />
+            {messages.reader.selection.share}
+          </button>
+        ) : null}
       </div>
       {toast && <ReaderSelectionToast message={toast.message} />}
     </>,
@@ -296,8 +338,25 @@ function searchSelectedText(text: string) {
   window.open(`https://www.google.com/search?q=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
 }
 
-function askChatGpt(text: string, onError: (message: string) => void) {
-  const encodedText = encodeURIComponent(text);
+async function shareSelectedText(text: string, onError: (message: string) => void) {
+  if (!navigator.share) {
+    onError(messages.reader.selection.shareUnavailable);
+    return;
+  }
+
+  try {
+    await navigator.share({text});
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') {
+      return;
+    }
+
+    onError(messages.reader.selection.shareFailed);
+  }
+}
+
+function askChatGpt(text: string, chatGptPrompt: string, onError: (message: string) => void) {
+  const encodedText = encodeURIComponent(buildChatGptPrompt(chatGptPrompt, text));
   const chatGptWebUrl = `https://chatgpt.com/?prompt=${encodedText}`;
 
   if (isMobileBrowser()) {
@@ -306,6 +365,12 @@ function askChatGpt(text: string, onError: (message: string) => void) {
   }
 
   window.open(chatGptWebUrl, '_blank', 'noopener,noreferrer');
+}
+
+function buildChatGptPrompt(chatGptPrompt: string, selectedText: string) {
+  const trimmedPrompt = chatGptPrompt.trim();
+
+  return trimmedPrompt ? `${trimmedPrompt}\n\n${selectedText}` : selectedText;
 }
 
 function openChatGptMobileApp(
@@ -348,6 +413,10 @@ function openChatGptMobileApp(
 
 function isMobileBrowser() {
   return /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+}
+
+function getContextMenuWidth() {
+  return isMobileBrowser() ? mobileContextMenuWidth : desktopContextMenuWidth;
 }
 
 function clearTextSelection() {

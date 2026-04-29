@@ -2,7 +2,12 @@ import express from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
 
-import {getReaderCacheSettings, updateReaderCacheSettings} from './appSettingsRepository.js';
+import {
+  getReaderCacheSettings,
+  getReaderSelectionMenuSettings,
+  updateReaderCacheSettings,
+  updateReaderSelectionMenuSettings,
+} from './appSettingsRepository.js';
 import {searchCatalogBooks} from './bookRepository.js';
 import {getLibraryCatalog, getShelfCollectionDetail} from './catalogService.js';
 import {coverAssetsDirectoryPath, coverAssetsPublicPath} from './dataPaths.js';
@@ -31,6 +36,7 @@ import {
 import {scanShelf, UnsupportedShelfScanError} from './shelfScanner.js';
 import {
   type ReaderCacheSettingsRecord,
+  type ReaderSelectionMenuSettingsRecord,
   shelfBookTypes,
   type CreateShelfInput,
   type DirectoryBrowseResult,
@@ -88,6 +94,21 @@ app.put('/api/settings/reader-cache', (request, response) => {
   }
 
   response.json(updateReaderCacheSettings(parsedInput.data));
+});
+
+app.get('/api/settings/reader-selection-menu', (_request, response) => {
+  response.json(getReaderSelectionMenuSettings());
+});
+
+app.put('/api/settings/reader-selection-menu', (request, response) => {
+  const parsedInput = parseReaderSelectionMenuSettingsInput(request.body);
+
+  if (parsedInput.success === false) {
+    response.status(400).json({error: parsedInput.error});
+    return;
+  }
+
+  response.json(updateReaderSelectionMenuSettings(parsedInput.data));
 });
 
 app.get('/api/directories', (request, response) => {
@@ -510,6 +531,25 @@ function parseReaderCacheSettingsInput(body: unknown):
       preloadBehindChapterCount,
       imageWarmAheadChapterCount,
       imageKeepBehindChapterCount,
+    },
+  };
+}
+
+function parseReaderSelectionMenuSettingsInput(body: unknown):
+  | {success: true; data: ReaderSelectionMenuSettingsRecord}
+  | {success: false; error: string} {
+  if (!isRecord(body)) {
+    return {success: false, error: 'Invalid request body.'};
+  }
+
+  if (typeof body.chatGptPrompt !== 'string') {
+    return {success: false, error: 'ChatGPT prompt must be a string.'};
+  }
+
+  return {
+    success: true,
+    data: {
+      chatGptPrompt: body.chatGptPrompt,
     },
   };
 }

@@ -6,6 +6,7 @@ import type {
   BookSearchResult,
   ReaderBookPayload,
   ReaderCacheSettings,
+  ReaderSelectionMenuSettings,
   ScanShelfResult,
   ShelfCollectionDetail,
   Shelf,
@@ -23,6 +24,7 @@ export interface LibraryGateway {
   getCatalog(): Promise<LibraryCatalog>;
   getReaderBook(bookId: string, options?: {chapterId?: string}): Promise<ReaderBookPayload>;
   getReaderCacheSettings(): Promise<ReaderCacheSettings>;
+  getReaderSelectionMenuSettings(): Promise<ReaderSelectionMenuSettings>;
   getShelfCollectionDetail(
     shelfId: string,
     collectionId: string,
@@ -38,6 +40,7 @@ export interface LibraryGateway {
   ): Promise<UploadedShelfFile>;
   updateShelf(shelfId: string, input: UpdateShelfRequest): Promise<Shelf>;
   updateReaderCacheSettings(input: ReaderCacheSettings): Promise<ReaderCacheSettings>;
+  updateReaderSelectionMenuSettings(input: ReaderSelectionMenuSettings): Promise<ReaderSelectionMenuSettings>;
 }
 
 class ApiLibraryGateway implements LibraryGateway {
@@ -72,6 +75,10 @@ class ApiLibraryGateway implements LibraryGateway {
 
   async getReaderCacheSettings(): Promise<ReaderCacheSettings> {
     return apiRequest<ReaderCacheSettings>('/api/settings/reader-cache');
+  }
+
+  async getReaderSelectionMenuSettings(): Promise<ReaderSelectionMenuSettings> {
+    return apiRequest<ReaderSelectionMenuSettings>('/api/settings/reader-selection-menu');
   }
 
   async searchBooks(query: string, options?: {limit?: number}): Promise<BookSearchResult[]> {
@@ -156,6 +163,13 @@ class ApiLibraryGateway implements LibraryGateway {
 
   async updateReaderCacheSettings(input: ReaderCacheSettings): Promise<ReaderCacheSettings> {
     return apiRequest<ReaderCacheSettings>('/api/settings/reader-cache', {
+      body: JSON.stringify(input),
+      method: 'PUT',
+    });
+  }
+
+  async updateReaderSelectionMenuSettings(input: ReaderSelectionMenuSettings): Promise<ReaderSelectionMenuSettings> {
+    return apiRequest<ReaderSelectionMenuSettings>('/api/settings/reader-selection-menu', {
       body: JSON.stringify(input),
       method: 'PUT',
     });

@@ -145,6 +145,10 @@ export interface ReaderCacheSettingsRecord {
   imageKeepBehindChapterCount: number;
 }
 
+export interface ReaderSelectionMenuSettingsRecord {
+  chatGptPrompt: string;
+}
+
 export interface LibraryCatalogPayload {
   shelves: ShelfRecord[];
   shelfBooksByShelfId: Record<string, CatalogLibraryBookRecord[]>;

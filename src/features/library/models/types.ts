@@ -151,6 +151,10 @@ export interface ReaderCacheSettings {
   imageKeepBehindChapterCount: number;
 }
 
+export interface ReaderSelectionMenuSettings {
+  chatGptPrompt: string;
+}
+
 export interface LibraryCatalog {
   shelves: Shelf[];
   shelfBooksByShelfId: ShelfBooksByShelfId;
