@@ -78,6 +78,12 @@ export interface LibraryBook extends BookBase {
   views?: string;
   avatar?: string;
   badge?: string;
+  progress?: number;
+  chapter?: string;
+  lastRead?: string;
+  lastReadChapterId?: string;
+  lastReadParagraphIndex?: number;
+  lastReadParagraphOffsetPx?: number;
 }
 
 export type ShelfBooksByShelfId = Record<string, LibraryBook[]>;
@@ -104,6 +110,9 @@ export interface ReadingBook extends BookBase {
   progress: number;
   chapter: string;
   lastRead: string;
+  lastReadChapterId: string;
+  lastReadParagraphIndex: number;
+  lastReadParagraphOffsetPx: number;
   likes?: string;
   views?: string;
 }
@@ -158,6 +167,26 @@ export interface ReaderSelectionMenuSettings {
   chatGptPrompt: string;
 }
 
+export interface ReadingProgress {
+  bookId: string;
+  chapterId: string;
+  chapterTitle: string;
+  paragraphIndex: number;
+  paragraphOffsetPx: number;
+  chapterProgress: number;
+  bookProgress: number;
+  updatedAt: string;
+}
+
+export interface UpdateReadingProgressRequest {
+  chapterId: string;
+  chapterTitle: string;
+  paragraphIndex: number;
+  paragraphOffsetPx: number;
+  chapterProgress: number;
+  bookProgress: number;
+}
+
 export interface LibraryCatalog {
   shelves: Shelf[];
   shelfBooksByShelfId: ShelfBooksByShelfId;
@@ -172,6 +201,7 @@ export interface LibraryCatalogPayload {
   shelfBooksByShelfId: ShelfBooksByShelfId;
   shelfCollectionsByShelfId: ShelfCollectionsByShelfId;
   shelfStandaloneBooksByShelfId: ShelfBooksByShelfId;
+  currentlyReading: ReadingBook | null;
   recentlyAdded: RecentBook[];
 }
 

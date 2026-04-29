@@ -1,4 +1,4 @@
-import {useEffect, useRef, useState, type MutableRefObject} from 'react';
+import {useCallback, useEffect, useRef, useState, type MutableRefObject} from 'react';
 
 import type {ReaderBookPayload, ReaderCacheSettings} from '@/features/library/models/types';
 import {readerCacheSettingsDefaults} from '@/features/reader/config/cacheSettings';
@@ -251,10 +251,10 @@ export function useReaderViewModel({bookId, enabled, initialChapterId}: UseReade
     inflightChapterRequestsRef.current.clear();
   }, []);
 
-  function goToChapter(chapterId: string) {
+  const goToChapter = useCallback((chapterId: string) => {
     setActiveChapterId(chapterId);
     setReaderError(null);
-  }
+  }, []);
 
   function retryReader() {
     preloadGenerationRef.current += 1;

@@ -66,6 +66,7 @@ export const en = {
     chaptersLoading: 'Loading chapters...',
     chaptersUnavailable: 'Chapters are unavailable.',
     startReading: 'Start Reading',
+    continueReading: 'Continue Reading',
     addToLibrary: 'Add to Library',
     defaultDescription: 'No description available.',
   },

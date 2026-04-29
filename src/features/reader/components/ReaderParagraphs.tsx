@@ -88,6 +88,7 @@ function renderReaderParagraph(paragraph: string, key: string, index: number, ch
       <h2
         key={key}
         dangerouslySetInnerHTML={{__html: readerHeading.html}}
+        data-reader-paragraph-index={index}
         className={index === 0
           ? 'reader-chapter-heading mb-12 text-center font-sans text-3xl font-bold leading-tight text-fg-primary'
           : 'reader-section-heading text-xl font-bold text-fg-primary'}
@@ -100,6 +101,7 @@ function renderReaderParagraph(paragraph: string, key: string, index: number, ch
     <p
       key={key}
       dangerouslySetInnerHTML={{__html: paragraph}}
+      data-reader-paragraph-index={index}
       className="reader-paragraph"
     />
   );

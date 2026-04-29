@@ -306,25 +306,30 @@ export function HomeView({
             role="button"
             tabIndex={0}
           >
-            <div className="flex w-full max-w-2xl items-center gap-6">
+            <div className="flex w-full max-w-2xl items-center gap-5 md:gap-6">
               <CoverImage
                 cover={selectBookListCover(currentlyReading)}
-                imageClassName="aspect-[2/3] w-24 shrink-0 rounded-lg border border-border-subtle object-cover shadow-sm transition-transform duration-500 group-hover:scale-105 md:w-28"
+                imageClassName="aspect-[2/3] w-20 shrink-0 rounded-lg border border-border-subtle object-cover shadow-sm transition-transform duration-500 group-hover:scale-105 sm:w-24 md:w-28"
                 title={currentlyReading.title}
               />
 
-              <div className="flex-1 space-y-4">
+              <div className="min-w-0 flex-1 space-y-4">
                 <div>
-                  <h3 className="mb-1 text-2xl font-bold tracking-tight text-fg-primary transition-colors group-hover:text-accent md:text-3xl">
+                  <h3
+                    className="mb-1 line-clamp-3 break-words text-xl font-bold leading-tight text-fg-primary transition-colors group-hover:text-accent sm:text-2xl md:text-3xl"
+                    title={currentlyReading.title}
+                  >
                     {currentlyReading.title}
                   </h3>
-                  <p className={`text-sm font-medium ${themeClasses.textSecondary}`}>{currentlyReading.author}</p>
+                  <p className={`line-clamp-1 break-words text-sm font-medium ${themeClasses.textSecondary}`}>
+                    {currentlyReading.author}
+                  </p>
                 </div>
 
                 <div className="space-y-2.5 pt-2">
-                  <div className={`flex justify-between text-xs font-semibold ${themeClasses.textSecondary}`}>
-                    <span>{currentlyReading.chapter}</span>
-                    <span className="text-accent">{currentlyReading.progress}%</span>
+                  <div className={`grid grid-cols-[minmax(0,1fr)_auto] gap-3 text-xs font-semibold ${themeClasses.textSecondary}`}>
+                    <span className="line-clamp-2 break-words">{currentlyReading.chapter}</span>
+                    <span className="shrink-0 text-accent">{currentlyReading.progress}%</span>
                   </div>
                   <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-muted">
                     <div
@@ -368,14 +373,17 @@ export function HomeView({
                 imageClassName="aspect-[2/3] w-12 rounded border border-border-subtle object-cover shadow-sm"
                 title={book.title}
               />
-              <div className="flex-1">
-                <h4 className="font-semibold text-fg-primary transition-colors group-hover:text-accent">
+              <div className="min-w-0 flex-1">
+                <h4
+                  className="line-clamp-2 break-words font-semibold leading-snug text-fg-primary transition-colors group-hover:text-accent"
+                  title={book.title}
+                >
                   {book.title}
                 </h4>
-                <p className={`text-sm font-medium ${themeClasses.textSecondary}`}>{book.author}</p>
+                <p className={`line-clamp-1 break-words text-sm font-medium ${themeClasses.textSecondary}`}>{book.author}</p>
               </div>
               <span
-                className={`rounded-md px-2.5 py-1 text-xs font-semibold ${themeClasses.panelMuted} ${themeClasses.textTertiary}`}
+                className={`shrink-0 rounded-md px-2.5 py-1 text-xs font-semibold ${themeClasses.panelMuted} ${themeClasses.textTertiary}`}
               >
                 {book.added}
               </span>

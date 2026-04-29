@@ -709,7 +709,7 @@ function escapeSqlLikePattern(value: string) {
   return value.replace(/[\\%_]/g, (character) => `\\${character}`);
 }
 
-function formatRelativeTime(updatedAt: string) {
+export function formatRelativeTime(updatedAt: string) {
   const deltaMs = Date.now() - Date.parse(updatedAt);
   const minutes = Math.max(1, Math.floor(deltaMs / (1000 * 60)));
 

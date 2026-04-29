@@ -8,7 +8,7 @@ import {
   updateReaderCacheSettings,
   updateReaderSelectionMenuSettings,
 } from './appSettingsRepository.js';
-import {searchCatalogBooks} from './bookRepository.js';
+import {getCatalogBookById, searchCatalogBooks} from './bookRepository.js';
 import {getLibraryCatalog, getShelfCollectionDetail} from './catalogService.js';
 import {coverAssetsDirectoryPath, coverAssetsPublicPath} from './dataPaths.js';
 import {
@@ -44,6 +44,8 @@ import {
   type ShelfBookType,
   type UpdateShelfInput,
 } from './types.js';
+import {getReadingProgress, upsertReadingProgress} from './readingProgressRepository.js';
+import {parseReadingProgressInput} from './readingProgressRequest.js';
 import {
   EmptyUploadBodyError,
   parseUploadRelativePath,
@@ -365,6 +367,26 @@ app.get('/api/books/:bookId/reader', async (request, response) => {
     requestLogger.error({chapterId: request.query.chapter, err: error}, 'Failed to read book');
     response.status(500).json({error: 'Failed to read book.'});
   }
+});
+
+app.get('/api/books/:bookId/progress', (request, response) => {
+  response.json(getReadingProgress(request.params.bookId));
+});
+
+app.put('/api/books/:bookId/progress', (request, response) => {
+  if (!getCatalogBookById(request.params.bookId)) {
+    response.status(404).json({error: 'Book not found.'});
+    return;
+  }
+
+  const parsedInput = parseReadingProgressInput(request.params.bookId, request.body);
+
+  if (parsedInput.success === false) {
+    response.status(400).json({error: parsedInput.error});
+    return;
+  }
+
+  response.json(upsertReadingProgress(parsedInput.data));
 });
 
 app.get('/api/books/:bookId/resource', async (request, response) => {
