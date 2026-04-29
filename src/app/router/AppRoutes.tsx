@@ -15,11 +15,14 @@ import {
   findShelfById,
   getShelfBookCount,
   getShelfCollections,
+  getShelfFavoriteBooks,
   getShelfStandaloneBooks,
+  isFavoriteBook,
 } from '@/features/library/models/catalogSelectors';
 import {useBookChapters} from '@/features/library/hooks/useBookChapters';
 import {BookshelfCollectionsView} from '@/features/library/pages/BookshelfCollectionsView';
 import {BookDetailView} from '@/features/library/pages/BookDetailView';
+import {FavoriteView} from '@/features/library/pages/FavoriteView';
 import {HomeView} from '@/features/library/pages/HomeView';
 import {LibraryView} from '@/features/library/pages/LibraryView';
 import {ShelfCollectionDetailView} from '@/features/library/pages/ShelfCollectionDetailView';
@@ -44,6 +47,7 @@ interface AppRoutesProps {
   isUpdatingShelf: boolean;
   onCreateShelf: (input: CreateShelfRequest) => Promise<void>;
   onDeleteShelf: (shelfId: string) => Promise<void>;
+  onAddFavoriteBook: (bookId: string) => Promise<void>;
   onRefreshCatalog: () => Promise<void>;
   onScanShelf: (shelfId: string) => Promise<ScanShelfResult>;
   onScanShelves: (shelfIds: string[]) => Promise<ScanShelfResult[]>;
@@ -58,6 +62,10 @@ interface HomeRouteProps extends CatalogRouteProps {
   onRefreshCatalog: () => Promise<void>;
 }
 
+interface BookRouteProps extends CatalogRouteProps {
+  onAddFavoriteBook: (bookId: string) => Promise<void>;
+}
+
 export function AppRoutes({
   activeScanShelfId,
   catalog,
@@ -67,6 +75,7 @@ export function AppRoutes({
   isUpdatingShelf,
   onCreateShelf,
   onDeleteShelf,
+  onAddFavoriteBook,
   onRefreshCatalog,
   onScanShelf,
   onScanShelves,
@@ -75,6 +84,7 @@ export function AppRoutes({
   return (
     <Routes>
       <Route element={<HomeRoute catalog={catalog} onRefreshCatalog={onRefreshCatalog} />} path={appRoutes.home} />
+      <Route element={<FavoriteRoute catalog={catalog} />} path={appRoutes.favorite} />
       <Route element={<BookshelfCollectionsRoute catalog={catalog} />} path={appRoutes.bookshelfCollections} />
       <Route element={<LibraryRoute catalog={catalog} />} path={appRoutes.library} />
       <Route
@@ -98,7 +108,7 @@ export function AppRoutes({
       />
       <Route element={<ShelfRoute catalog={catalog} />} path="/shelf/:shelfId" />
       <Route element={<ShelfCollectionRoute catalog={catalog} />} path="/shelf/:shelfId/collection/:collectionId" />
-      <Route element={<BookRoute catalog={catalog} />} path="/book/:bookId" />
+      <Route element={<BookRoute catalog={catalog} onAddFavoriteBook={onAddFavoriteBook} />} path="/book/:bookId" />
       <Route element={<ReaderRoute catalog={catalog} />} path="/read/:bookId" />
       <Route element={<NotFoundRoute />} path="*" />
     </Routes>
@@ -131,6 +141,7 @@ function HomeRoute({catalog, onRefreshCatalog}: HomeRouteProps) {
         navigateWithBackTarget(navigate, appRoutes.bookshelfCollections, `${location.pathname}${location.search}`)
       }
       recentlyAdded={catalog.recentlyAdded}
+      recentlyReading={catalog.recentlyReading}
       shelves={shelves}
     />
   );
@@ -164,6 +175,25 @@ function LibraryRoute({catalog}: CatalogRouteProps) {
         navigateWithBackTarget(navigate, appRoutes.shelfCollection(shelfId, collectionId), appRoutes.library)
       }
       onOpenCreateShelf={() => navigate(`${appRoutes.settings}?tab=shelves&create=1`)}
+    />
+  );
+}
+
+function FavoriteRoute({catalog}: CatalogRouteProps) {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const sections = catalog.shelves
+    .map((shelf) => ({
+      books: getShelfFavoriteBooks(catalog, shelf.id),
+      shelf,
+    }))
+    .filter((section) => section.books.length > 0);
+
+  return (
+    <FavoriteView
+      onOpenBook={(bookId) => navigateToBook(navigate, bookId, location)}
+      onOpenLibrary={() => navigate(appRoutes.library)}
+      sections={sections}
     />
   );
 }
@@ -254,7 +284,7 @@ function ShelfCollectionRoute({catalog}: CatalogRouteProps) {
   );
 }
 
-function BookRoute({catalog}: CatalogRouteProps) {
+function BookRoute({catalog, onAddFavoriteBook}: BookRouteProps) {
   const location = useLocation();
   const navigate = useNavigate();
   const {bookId = ''} = useParams();
@@ -275,6 +305,8 @@ function BookRoute({catalog}: CatalogRouteProps) {
       chapterError={bookChapters.error}
       chapters={bookChapters.chapters}
       isChapterLoading={bookChapters.isLoading}
+      isFavorite={isFavoriteBook(catalog, book.id)}
+      onAddToFavorite={() => void onAddFavoriteBook(book.id)}
       onBack={() => navigate(backTo, {replace: true})}
       onRetryChapters={bookChapters.retry}
       onSelectChapter={(chapterId) =>

@@ -5,6 +5,7 @@ import {motion} from 'motion/react';
 
 import {CoverImage} from '@/components/shared/CoverImage';
 import {EmptyActionCard} from '@/components/shared/EmptyActionCard';
+import {HorizontalScroller} from '@/components/shared/HorizontalScroller';
 import {selectBookListCover} from '@/features/library/models/coverPresentation';
 import {messages} from '@/i18n';
 import {themeClasses} from '@/theme/tokens';
@@ -18,6 +19,7 @@ import type {
 interface HomeViewProps {
   shelves: ShelfCard[];
   currentlyReading: ReadingBook | null;
+  recentlyReading: ReadingBook[];
   recentlyAdded: RecentBook[];
   onOpenShelf: (shelfId: string) => void;
   onOpenCreateShelf: () => void;
@@ -29,6 +31,7 @@ interface HomeViewProps {
 export function HomeView({
   shelves,
   currentlyReading,
+  recentlyReading,
   recentlyAdded,
   onOpenShelf,
   onOpenCreateShelf,
@@ -291,70 +294,29 @@ export function HomeView({
         )}
       </section>
 
-      {currentlyReading ? (
+      {(recentlyReading.length > 0 || currentlyReading) ? (
         <section>
           <h2 className="mb-6 text-sm font-bold text-fg-primary">{messages.home.currentlyReading}</h2>
 
-          <div
-            className={`group flex w-full cursor-pointer flex-col items-start justify-between gap-6 rounded-2xl p-6 text-left transition-shadow hover:shadow-md md:flex-row md:items-center md:gap-8 md:p-8 ${themeClasses.panel}`}
-            onClick={() => onOpenBook(currentlyReading)}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter' || event.key === ' ') {
-                onOpenBook(currentlyReading);
-              }
-            }}
-            role="button"
-            tabIndex={0}
+          <HorizontalScroller
+            ariaLabelPrefix={messages.home.currentlyReading}
+            itemSelector="[data-reading-card='true']"
+            scrollMode="item"
           >
-            <div className="flex w-full max-w-2xl items-center gap-5 md:gap-6">
-              <CoverImage
-                cover={selectBookListCover(currentlyReading)}
-                imageClassName="aspect-[2/3] w-20 shrink-0 rounded-lg border border-border-subtle object-cover shadow-sm transition-transform duration-500 group-hover:scale-105 sm:w-24 md:w-28"
-                title={currentlyReading.title}
-              />
-
-              <div className="min-w-0 flex-1 space-y-4">
-                <div>
-                  <h3
-                    className="mb-1 line-clamp-3 break-words text-xl font-bold leading-tight text-fg-primary transition-colors group-hover:text-accent sm:text-2xl md:text-3xl"
-                    title={currentlyReading.title}
-                  >
-                    {currentlyReading.title}
-                  </h3>
-                  <p className={`line-clamp-1 break-words text-sm font-medium ${themeClasses.textSecondary}`}>
-                    {currentlyReading.author}
-                  </p>
-                </div>
-
-                <div className="space-y-2.5 pt-2">
-                  <div className={`grid grid-cols-[minmax(0,1fr)_auto] gap-3 text-xs font-semibold ${themeClasses.textSecondary}`}>
-                    <span className="line-clamp-2 break-words">{currentlyReading.chapter}</span>
-                    <span className="shrink-0 text-accent">{currentlyReading.progress}%</span>
-                  </div>
-                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-muted">
-                    <div
-                      className="h-full rounded-full bg-accent"
-                      style={{width: `${currentlyReading.progress}%`}}
-                    />
-                  </div>
-                  <p className={`pt-1 text-[11px] font-medium ${themeClasses.textTertiary}`}>
-                    {messages.home.lastRead} {currentlyReading.lastRead}
-                  </p>
-                </div>
+            {(recentlyReading.length > 0 ? recentlyReading : [currentlyReading].filter(isReadingBook)).map((book) => (
+              <div
+                data-reading-card="true"
+                key={book.id}
+                className="w-full shrink-0 snap-start"
+              >
+                <ReadingProgressCard
+                  book={book}
+                  onContinueReading={onContinueReading}
+                  onOpenBook={onOpenBook}
+                />
               </div>
-            </div>
-
-            <button
-              className={`w-full rounded-full px-8 py-3.5 text-center text-sm font-semibold md:w-auto ${themeClasses.primaryButton}`}
-              onClick={(event) => {
-                event.stopPropagation();
-                onContinueReading(currentlyReading);
-              }}
-              type="button"
-            >
-              {messages.home.continueReading}
-            </button>
-          </div>
+            ))}
+          </HorizontalScroller>
         </section>
       ) : null}
 
@@ -393,4 +355,81 @@ export function HomeView({
       </section>
     </motion.div>
   );
+}
+
+function ReadingProgressCard({
+  book,
+  onContinueReading,
+  onOpenBook,
+}: {
+  book: ReadingBook;
+  onContinueReading: (book: ReadingBook) => void;
+  onOpenBook: (book: ReadingBook) => void;
+}) {
+  return (
+    <div
+      className={`group flex w-full cursor-pointer flex-col items-start justify-between gap-6 rounded-2xl p-6 text-left transition-shadow hover:shadow-md md:flex-row md:items-center md:gap-8 md:p-8 ${themeClasses.panel}`}
+      onClick={() => onOpenBook(book)}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          onOpenBook(book);
+        }
+      }}
+      role="button"
+      tabIndex={0}
+    >
+      <div className="flex w-full max-w-2xl items-center gap-5 md:gap-6">
+        <CoverImage
+          cover={selectBookListCover(book)}
+          imageClassName="aspect-[2/3] w-20 shrink-0 rounded-lg border border-border-subtle object-cover shadow-sm transition-transform duration-500 group-hover:scale-105 sm:w-24 md:w-28"
+          title={book.title}
+        />
+
+        <div className="min-w-0 flex-1 space-y-4">
+          <div>
+            <h3
+              className="mb-1 line-clamp-3 break-words text-xl font-bold leading-tight text-fg-primary transition-colors group-hover:text-accent sm:text-2xl md:text-3xl"
+              title={book.title}
+            >
+              {book.title}
+            </h3>
+            <p className={`line-clamp-1 break-words text-sm font-medium ${themeClasses.textSecondary}`}>
+              {book.author}
+            </p>
+          </div>
+
+          <div className="space-y-2.5 pt-2">
+            <div className={`grid grid-cols-[minmax(0,1fr)_auto] gap-3 text-xs font-semibold ${themeClasses.textSecondary}`}>
+              <span className="line-clamp-2 break-words">{book.chapter}</span>
+              <span className="shrink-0 text-accent">{book.progress}%</span>
+            </div>
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-muted">
+              <div
+                className="h-full rounded-full bg-accent"
+                style={{width: `${book.progress}%`}}
+              />
+            </div>
+            <p className={`pt-1 text-[11px] font-medium ${themeClasses.textTertiary}`}>
+              {messages.home.lastRead} {book.lastRead}
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <button
+        className={`w-full rounded-full px-8 py-3.5 text-center text-sm font-semibold md:w-auto ${themeClasses.primaryButton}`}
+        onClick={(event) => {
+          event.stopPropagation();
+          onContinueReading(book);
+        }}
+        type="button"
+      >
+        {messages.home.continueReading}
+      </button>
+    </div>
+  );
+}
+
+function isReadingBook(book: ReadingBook | null): book is ReadingBook {
+  return book !== null;
 }

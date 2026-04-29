@@ -18,6 +18,7 @@ import {
   ReaderBookUnavailableError,
   ReaderResourceUnavailableError,
 } from './epubReaderService.js';
+import {addFavoriteBook} from './favoriteBookRepository.js';
 import {getRequestLogger, logger, requestLoggingMiddleware} from './logger.js';
 import {
   appRootPath,
@@ -316,6 +317,16 @@ app.get('/api/books/search', (request, response) => {
   const limit = Number.isFinite(requestedLimit) ? requestedLimit : 8;
 
   response.json(searchCatalogBooks(query, limit));
+});
+
+app.put('/api/books/:bookId/favorite', (request, response) => {
+  if (!getCatalogBookById(request.params.bookId)) {
+    response.status(404).json({error: 'Book not found.'});
+    return;
+  }
+
+  addFavoriteBook(request.params.bookId);
+  response.status(204).end();
 });
 
 app.get('/api/books/:bookId/chapters', async (request, response) => {

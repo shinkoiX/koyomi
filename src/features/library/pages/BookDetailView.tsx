@@ -14,8 +14,10 @@ interface BookDetailViewProps {
   isChapterLoading: boolean;
   onBack: () => void;
   onRetryChapters: () => void;
+  onAddToFavorite: () => void;
   onSelectChapter: (chapterId: string) => void;
   onStartReading: () => void;
+  isFavorite: boolean;
 }
 
 export function BookDetailView({
@@ -24,9 +26,11 @@ export function BookDetailView({
   chapterError,
   isChapterLoading,
   onBack,
+  onAddToFavorite,
   onRetryChapters,
   onSelectChapter,
   onStartReading,
+  isFavorite,
 }: BookDetailViewProps) {
   const readingProgress = getReadingProgressLabel(book);
   const lastRead = getLastReadLabel(book);
@@ -97,9 +101,11 @@ export function BookDetailView({
               </button>
               <button
                 className={`rounded-full px-8 py-3 text-sm font-semibold ${themeClasses.secondaryButton}`}
+                disabled={isFavorite}
+                onClick={onAddToFavorite}
                 type="button"
               >
-                {messages.book.addToLibrary}
+                {isFavorite ? messages.book.addedToFavorite : messages.book.addToFavorite}
               </button>
             </div>
           </div>
@@ -125,12 +131,12 @@ export function BookDetailView({
         ) : isChapterLoading ? (
           <p className={`text-sm ${themeClasses.textSecondary}`}>{messages.book.chaptersLoading}</p>
         ) : (
-          <div className="columns-1 gap-8 md:columns-2 xl:columns-3">
+          <div className="grid grid-cols-1 gap-x-8 md:grid-cols-2">
             {chapters.map((chapter, index) => (
               <motion.button
                 key={chapter.id}
                 animate={{opacity: 1, y: 0}}
-                className="group -mx-4 mb-1 flex w-[calc(100%+2rem)] break-inside-avoid flex-col items-start rounded-xl border-b border-border-subtle px-4 py-4 text-left transition-colors hover:bg-surface-muted"
+                className="group -mx-4 mb-1 flex w-[calc(100%+2rem)] flex-col items-start rounded-xl border-b border-border-subtle px-4 py-4 text-left transition-colors hover:bg-surface-muted md:mx-0 md:w-full"
                 initial={{opacity: 0, y: 10}}
                 onClick={() => onSelectChapter(chapter.id)}
                 transition={{duration: 0.25, delay: Math.min(index, 12) * 0.025}}

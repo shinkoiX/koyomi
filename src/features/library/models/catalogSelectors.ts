@@ -25,6 +25,10 @@ export function getShelfStandaloneBooks(catalog: LibraryCatalog, shelfId: string
   return catalog.shelfStandaloneBooksByShelfId[shelfId] ?? [];
 }
 
+export function getShelfFavoriteBooks(catalog: LibraryCatalog, shelfId: string) {
+  return catalog.favoriteBooksByShelfId[shelfId] ?? [];
+}
+
 export function getShelfBookCount(catalog: LibraryCatalog, shelfId: string) {
   return getShelfBooks(catalog, shelfId).length;
 }
@@ -57,6 +61,10 @@ export function getAllStandaloneBooks(catalog: LibraryCatalog) {
   return standaloneBooks
     .filter((book, index, books) => books.findIndex((candidate) => candidate.id === book.id) === index)
     .sort((left, right) => compareNaturalText(left.title, right.title));
+}
+
+export function isFavoriteBook(catalog: LibraryCatalog, bookId: string) {
+  return Object.values(catalog.favoriteBooksByShelfId).some((books) => books.some((book) => book.id === bookId));
 }
 
 export function findBookById(catalog: LibraryCatalog, bookId: string): SelectableBook | null {

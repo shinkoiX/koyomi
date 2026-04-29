@@ -16,6 +16,7 @@ export default function App() {
   const navigate = useNavigate();
   const {
     activeScanShelfId,
+    addFavoriteBook,
     catalog,
     createShelf,
     deleteShelf,
@@ -90,6 +91,7 @@ export default function App() {
           isUpdatingShelf={isUpdatingShelf}
           onCreateShelf={createShelf}
           onDeleteShelf={deleteShelf}
+          onAddFavoriteBook={addFavoriteBook}
           onRefreshCatalog={retryLoad}
           onScanShelf={scanShelf}
           onScanShelves={scanShelves}

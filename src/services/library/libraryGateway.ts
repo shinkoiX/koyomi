@@ -24,6 +24,7 @@ export interface LibraryGateway {
   browseDirectories(path: string): Promise<DirectoryBrowseResult>;
   createShelf(input: CreateShelfRequest): Promise<Shelf>;
   deleteShelf(shelfId: string): Promise<void>;
+  addFavoriteBook(bookId: string): Promise<void>;
   getCatalog(): Promise<LibraryCatalog>;
   getBookChapters(bookId: string): Promise<BookChaptersPayload>;
   getReaderBook(bookId: string, options?: {chapterId?: string}): Promise<ReaderBookPayload>;
@@ -70,6 +71,12 @@ class ApiLibraryGateway implements LibraryGateway {
 
   async getBookChapters(bookId: string): Promise<BookChaptersPayload> {
     return apiRequest<BookChaptersPayload>(`/api/books/${bookId}/chapters`);
+  }
+
+  async addFavoriteBook(bookId: string): Promise<void> {
+    await apiRequest(`/api/books/${bookId}/favorite`, {
+      method: 'PUT',
+    });
   }
 
   async getReaderBook(bookId: string, options?: {chapterId?: string}): Promise<ReaderBookPayload> {

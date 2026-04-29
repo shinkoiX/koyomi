@@ -97,6 +97,15 @@ function initializeDatabase() {
 
       CREATE INDEX IF NOT EXISTS idx_reading_progress_updated_at
         ON reading_progress (updated_at);
+
+      CREATE TABLE IF NOT EXISTS favorite_books (
+        book_id TEXT PRIMARY KEY,
+        created_at TEXT NOT NULL,
+        FOREIGN KEY (book_id) REFERENCES books(id) ON DELETE CASCADE
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_favorite_books_created_at
+        ON favorite_books (created_at);
     `);
 
     const addedColumns = [

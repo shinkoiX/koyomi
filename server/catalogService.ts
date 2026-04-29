@@ -8,6 +8,7 @@ import {
   listRecentCatalogBooks,
   toCatalogLibraryBookRecord,
 } from './bookRepository.js';
+import {listFavoriteBooksByShelfId} from './favoriteBookRepository.js';
 import {resolveStoredShelfPath} from './pathUtils.js';
 import {listRecentReadingProgress} from './readingProgressRepository.js';
 import {getShelfById, listShelves} from './shelfRepository.js';
@@ -37,6 +38,7 @@ export function getLibraryCatalog(): LibraryCatalogPayload {
   ) as LibraryCatalogPayload['shelfStandaloneBooksByShelfId'];
   const recentProgress = listRecentReadingProgress(20);
   const progressByBookId = new Map(recentProgress.map((progress) => [progress.bookId, progress]));
+  const favoriteBooksByShelfId = listFavoriteBooksByShelfId();
 
   for (const book of books) {
     shelfBooksByShelfId[book.shelfId]?.push(toProgressAwareBookRecord(book, progressByBookId.get(book.id) ?? null));
@@ -55,6 +57,10 @@ export function getLibraryCatalog(): LibraryCatalogPayload {
 
   return {
     currentlyReading: getCurrentlyReadingBook(recentProgress),
+    favoriteBooksByShelfId: Object.fromEntries(
+      shelves.map((shelf) => [shelf.id, favoriteBooksByShelfId.get(shelf.id) ?? []]),
+    ),
+    recentlyReading: getRecentlyReadingBooks(recentProgress, 5),
     recentlyAdded: listRecentCatalogBooks(8).map((book) => ({
       id: book.id,
       title: book.title,
@@ -77,6 +83,12 @@ export function getLibraryCatalog(): LibraryCatalogPayload {
 }
 
 function getCurrentlyReadingBook(progressRecords: ReadingProgressRecord[]): ReadingBookRecord | null {
+  return getRecentlyReadingBooks(progressRecords, 1)[0] ?? null;
+}
+
+function getRecentlyReadingBooks(progressRecords: ReadingProgressRecord[], limit: number): ReadingBookRecord[] {
+  const readingBooks: ReadingBookRecord[] = [];
+
   for (const progress of progressRecords) {
     const book = getCatalogBookById(progress.bookId);
 
@@ -84,10 +96,14 @@ function getCurrentlyReadingBook(progressRecords: ReadingProgressRecord[]): Read
       continue;
     }
 
-    return toReadingBookRecord(book, progress);
+    readingBooks.push(toReadingBookRecord(book, progress));
+
+    if (readingBooks.length >= limit) {
+      break;
+    }
   }
 
-  return null;
+  return readingBooks;
 }
 
 function toProgressAwareBookRecord(book: CatalogBookRecord, progress: ReadingProgressRecord | null): CatalogLibraryBookRecord {

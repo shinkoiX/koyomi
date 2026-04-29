@@ -17,7 +17,7 @@ export const en = {
     nav: {
       home: 'Home',
       library: 'Library',
-      discover: 'Discover',
+      favorite: 'Favorite',
     },
     searchPlaceholder: 'Search novels...',
     searchAriaLabel: 'Search books',
@@ -45,6 +45,9 @@ export const en = {
   library: {
     emptyTitle: 'No books in your library yet.',
   },
+  favorite: {
+    emptyTitle: 'No favorite books yet.',
+  },
   shelf: {
     backToShelf: 'Back to Shelf',
     booksInCollection: 'Books in this collection',
@@ -67,7 +70,8 @@ export const en = {
     chaptersUnavailable: 'Chapters are unavailable.',
     startReading: 'Start Reading',
     continueReading: 'Continue Reading',
-    addToLibrary: 'Add to Library',
+    addToFavorite: 'Add to Favorite',
+    addedToFavorite: 'Added to Favorite',
     defaultDescription: 'No description available.',
   },
   reader: {

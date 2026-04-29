@@ -1,7 +1,7 @@
 import {useEffect, useRef, useState} from 'react';
 
-import {Compass, Home, LibraryBig} from 'lucide-react';
-import {Link, NavLink} from 'react-router-dom';
+import {Heart, Home, LibraryBig} from 'lucide-react';
+import {NavLink} from 'react-router-dom';
 
 import {appRoutes} from '@/app/router/paths';
 import {messages} from '@/i18n';
@@ -67,14 +67,15 @@ export function MobileFloatingNav() {
       >
         <LibraryBig className="h-5 w-5" />
       </NavLink>
-      <Link
-        aria-label={messages.header.nav.discover}
-        className="flex h-11 w-11 items-center justify-center rounded-full text-fg-secondary transition-colors hover:bg-surface-muted hover:text-fg-primary"
-        title={messages.header.nav.discover}
-        to={appRoutes.home}
+      <NavLink
+        aria-label={messages.header.nav.favorite}
+        className={getMobileNavClassName}
+        end
+        title={messages.header.nav.favorite}
+        to={appRoutes.favorite}
       >
-        <Compass className="h-5 w-5" />
-      </Link>
+        <Heart className="h-5 w-5" />
+      </NavLink>
     </nav>
   );
 }
