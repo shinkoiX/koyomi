@@ -3,8 +3,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import {
+  getPluginSettings,
   getReaderCacheSettings,
   getReaderSelectionMenuSettings,
+  updatePluginSettings,
   updateReaderCacheSettings,
   updateReaderSelectionMenuSettings,
 } from './appSettingsRepository.js';
@@ -37,6 +39,7 @@ import {
 } from './shelfRepository.js';
 import {scanShelf, UnsupportedShelfScanError} from './shelfScanner.js';
 import {
+  type PluginSettingsRecord,
   type ReaderCacheSettingsRecord,
   type ReaderSelectionMenuSettingsRecord,
   shelfBookTypes,
@@ -45,6 +48,7 @@ import {
   type ShelfBookType,
   type UpdateShelfInput,
 } from './types.js';
+import {listPluginDescriptors} from './pluginRegistry.js';
 import {getReadingProgress, upsertReadingProgress} from './readingProgressRepository.js';
 import {parseReadingProgressInput} from './readingProgressRequest.js';
 import {
@@ -113,6 +117,31 @@ app.put('/api/settings/reader-selection-menu', (request, response) => {
   }
 
   response.json(updateReaderSelectionMenuSettings(parsedInput.data));
+});
+
+app.get('/api/settings/plugins', (_request, response) => {
+  const settings = getPluginSettings();
+
+  response.json({
+    enabledPluginIds: settings.enabledPluginIds,
+    plugins: listPluginDescriptors(settings),
+  });
+});
+
+app.put('/api/settings/plugins', (request, response) => {
+  const parsedInput = parsePluginSettingsInput(request.body);
+
+  if (parsedInput.success === false) {
+    response.status(400).json({error: parsedInput.error});
+    return;
+  }
+
+  const settings = updatePluginSettings(parsedInput.data);
+
+  response.json({
+    enabledPluginIds: settings.enabledPluginIds,
+    plugins: listPluginDescriptors(settings),
+  });
 });
 
 app.get('/api/directories', (request, response) => {
@@ -609,6 +638,29 @@ function parseReaderSelectionMenuSettingsInput(body: unknown):
     success: true,
     data: {
       chatGptPrompt: body.chatGptPrompt,
+    },
+  };
+}
+
+function parsePluginSettingsInput(body: unknown):
+  | {success: true; data: PluginSettingsRecord}
+  | {success: false; error: string} {
+  if (!isRecord(body)) {
+    return {success: false, error: 'Invalid request body.'};
+  }
+
+  if (!Array.isArray(body.enabledPluginIds)) {
+    return {success: false, error: 'Enabled plugin IDs must be an array.'};
+  }
+
+  if (body.enabledPluginIds.some((pluginId) => typeof pluginId !== 'string')) {
+    return {success: false, error: 'Enabled plugin IDs must be strings.'};
+  }
+
+  return {
+    success: true,
+    data: {
+      enabledPluginIds: body.enabledPluginIds,
     },
   };
 }

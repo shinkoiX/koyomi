@@ -175,14 +175,26 @@ export function UploadChoicePanel({
 export function SettingsToggleRow({
   title,
   description,
+  disabled = false,
   enabled = false,
+  onChange,
 }: {
   title: string;
   description: string;
+  disabled?: boolean;
   enabled?: boolean;
+  onChange?: (enabled: boolean) => void;
 }) {
   return (
-    <div className="group flex cursor-pointer items-center justify-between">
+    <button
+      aria-pressed={enabled}
+      className={`group flex w-full items-center justify-between gap-4 text-left ${
+        disabled ? 'cursor-not-allowed opacity-70' : 'cursor-pointer'
+      }`}
+      disabled={disabled}
+      onClick={() => onChange?.(!enabled)}
+      type="button"
+    >
       <div>
         <p className="text-sm font-medium text-fg-primary">{title}</p>
         <p className={`mt-1 text-sm ${themeClasses.textSecondary}`}>{description}</p>
@@ -198,7 +210,7 @@ export function SettingsToggleRow({
           }`}
         />
       </div>
-    </div>
+    </button>
   );
 }
 

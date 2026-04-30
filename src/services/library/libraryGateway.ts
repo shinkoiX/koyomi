@@ -8,6 +8,7 @@ import type {
   ReaderBookPayload,
   ReaderCacheSettings,
   ReaderSelectionMenuSettings,
+  PluginSettings,
   ReadingProgress,
   ScanShelfResult,
   ShelfCollectionDetail,
@@ -29,6 +30,7 @@ export interface LibraryGateway {
   getBookChapters(bookId: string): Promise<BookChaptersPayload>;
   getReaderBook(bookId: string, options?: {chapterId?: string}): Promise<ReaderBookPayload>;
   getReaderCacheSettings(): Promise<ReaderCacheSettings>;
+  getPluginSettings(): Promise<PluginSettings>;
   getReadingProgress(bookId: string): Promise<ReadingProgress | null>;
   getReaderSelectionMenuSettings(): Promise<ReaderSelectionMenuSettings>;
   getShelfCollectionDetail(
@@ -46,6 +48,7 @@ export interface LibraryGateway {
   ): Promise<UploadedShelfFile>;
   updateShelf(shelfId: string, input: UpdateShelfRequest): Promise<Shelf>;
   updateReaderCacheSettings(input: ReaderCacheSettings): Promise<ReaderCacheSettings>;
+  updatePluginSettings(input: {enabledPluginIds: string[]}): Promise<PluginSettings>;
   updateReadingProgress(bookId: string, input: UpdateReadingProgressRequest): Promise<ReadingProgress>;
   updateReaderSelectionMenuSettings(input: ReaderSelectionMenuSettings): Promise<ReaderSelectionMenuSettings>;
 }
@@ -92,6 +95,10 @@ class ApiLibraryGateway implements LibraryGateway {
 
   async getReaderCacheSettings(): Promise<ReaderCacheSettings> {
     return apiRequest<ReaderCacheSettings>('/api/settings/reader-cache');
+  }
+
+  async getPluginSettings(): Promise<PluginSettings> {
+    return apiRequest<PluginSettings>('/api/settings/plugins');
   }
 
   async getReadingProgress(bookId: string): Promise<ReadingProgress | null> {
@@ -184,6 +191,13 @@ class ApiLibraryGateway implements LibraryGateway {
 
   async updateReaderCacheSettings(input: ReaderCacheSettings): Promise<ReaderCacheSettings> {
     return apiRequest<ReaderCacheSettings>('/api/settings/reader-cache', {
+      body: JSON.stringify(input),
+      method: 'PUT',
+    });
+  }
+
+  async updatePluginSettings(input: {enabledPluginIds: string[]}): Promise<PluginSettings> {
+    return apiRequest<PluginSettings>('/api/settings/plugins', {
       body: JSON.stringify(input),
       method: 'PUT',
     });

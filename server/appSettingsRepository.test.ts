@@ -13,8 +13,10 @@ test('reads default app settings and persists updates in the database', async ()
 
       const {database} = await import('./database.js');
       const {
+        getPluginSettings,
         getReaderCacheSettings,
         getReaderSelectionMenuSettings,
+        updatePluginSettings,
         updateReaderCacheSettings,
         updateReaderSelectionMenuSettings,
       } = await import('./appSettingsRepository.js');
@@ -51,6 +53,33 @@ test('reads default app settings and persists updates in the database', async ()
         chatGptPrompt: 'Translate to ZH',
       });
 
+      assert.deepEqual(getPluginSettings(), {
+        enabledPluginIds: ['local-epub'],
+      });
+
+      const updatedPluginSettings = updatePluginSettings({
+        enabledPluginIds: [],
+      });
+
+      assert.deepEqual(updatedPluginSettings, {
+        enabledPluginIds: ['local-epub'],
+      });
+      assert.deepEqual(getPluginSettings(), updatedPluginSettings);
+
+      database.prepare(`
+        UPDATE app_settings
+        SET value_json = ?, updated_at = ?
+        WHERE key = ?
+      `).run(
+        JSON.stringify({enabledPluginIds: ['unknown-plugin', 'local-epub']}),
+        new Date().toISOString(),
+        'plugin_settings',
+      );
+
+      assert.deepEqual(getPluginSettings(), {
+        enabledPluginIds: ['local-epub'],
+      });
+
       const updatedSelectionMenuSettings = updateReaderSelectionMenuSettings({
         chatGptPrompt: 'Explain in Japanese',
       });
@@ -68,6 +97,16 @@ test('reads default app settings and persists updates in the database', async ()
 
       assert.deepEqual(getReaderSelectionMenuSettings(), {
         chatGptPrompt: 'Translate to ZH',
+      });
+
+      database.prepare(`
+        UPDATE app_settings
+        SET value_json = ?, updated_at = ?
+        WHERE key = ?
+      `).run('{"enabledPluginIds":', new Date().toISOString(), 'plugin_settings');
+
+      assert.deepEqual(getPluginSettings(), {
+        enabledPluginIds: ['local-epub'],
       });
     } finally {
       process.chdir(originalCwd);

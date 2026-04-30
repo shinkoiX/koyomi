@@ -15,6 +15,7 @@ import {settingsTabs, isSettingsTabId} from '@/features/settings/models/settings
 
 import {CreateShelfModal} from '../components/CreateShelfModal';
 import {MenuSettingsPanel} from '../components/MenuSettingsPanel';
+import {PluginSettingsPanel} from '../components/PluginSettingsPanel';
 import {ReaderCacheSettingsPanel} from '../components/ReaderCacheSettingsPanel';
 import {ReadingSettingsPanel} from '../components/ReadingSettingsPanel';
 import {ShelfManagementPanel} from '../components/ShelfManagementPanel';
@@ -97,6 +98,10 @@ export function SettingsView({
 
   if (activeTab === 'menu') {
     content = <MenuSettingsPanel />;
+  }
+
+  if (activeTab === 'plugins') {
+    content = <PluginSettingsPanel />;
   }
 
   if (activeTab === 'shelves') {
