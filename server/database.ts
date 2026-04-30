@@ -106,6 +106,23 @@ function initializeDatabase() {
 
       CREATE INDEX IF NOT EXISTS idx_favorite_books_created_at
         ON favorite_books (created_at);
+
+      CREATE TABLE IF NOT EXISTS book_metadata_identities (
+        book_id TEXT NOT NULL,
+        source_id TEXT NOT NULL,
+        external_id TEXT NOT NULL,
+        external_url TEXT NOT NULL DEFAULT '',
+        isbn TEXT NOT NULL DEFAULT '',
+        matched_title TEXT NOT NULL DEFAULT '',
+        matched_author TEXT NOT NULL DEFAULT '',
+        confidence REAL NOT NULL DEFAULT 0,
+        updated_at TEXT NOT NULL,
+        PRIMARY KEY (book_id, source_id),
+        FOREIGN KEY (book_id) REFERENCES books(id) ON DELETE CASCADE
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_book_metadata_identities_source_external
+        ON book_metadata_identities (source_id, external_id);
     `);
 
     const addedColumns = [

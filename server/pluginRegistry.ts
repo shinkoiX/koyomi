@@ -1,4 +1,5 @@
 import type {PluginDescriptor, PluginSettingsRecord} from './types.js';
+import {getRakutenBooksConfigStatus, rakutenBooksPluginId} from './pluginConfigRepository.js';
 
 const pluginCatalog = [
   {
@@ -9,6 +10,14 @@ const pluginCatalog = [
     locked: true,
     name: 'Local EPUB',
   },
+  {
+    builtIn: false,
+    category: 'metadata',
+    description: 'Searches Rakuten Books and applies matched book metadata.',
+    id: rakutenBooksPluginId,
+    locked: false,
+    name: 'Rakuten Books',
+  },
 ] as const;
 
 export function listPluginDescriptors(settings: PluginSettingsRecord): PluginDescriptor[] {
@@ -16,6 +25,7 @@ export function listPluginDescriptors(settings: PluginSettingsRecord): PluginDes
 
   return pluginCatalog.map((plugin) => ({
     ...plugin,
+    configured: plugin.id === rakutenBooksPluginId ? getRakutenBooksConfigStatus().configured : undefined,
     enabled: enabledPluginIds.includes(plugin.id),
   }));
 }

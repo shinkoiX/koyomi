@@ -174,6 +174,7 @@ export interface PluginDescriptor {
   name: string;
   description: string;
   category: PluginCategory;
+  configured?: boolean;
   enabled: boolean;
   locked: boolean;
   builtIn: boolean;
@@ -184,7 +185,18 @@ export interface PluginSettings {
   plugins: PluginDescriptor[];
 }
 
-export type MetadataScrapeSourceId = 'file-metadata';
+export interface RakutenBooksPluginConfig {
+  accessKeyMasked: string;
+  applicationIdMasked: string;
+  configured: boolean;
+}
+
+export interface UpdateRakutenBooksPluginConfigRequest {
+  accessKey: string;
+  applicationId: string;
+}
+
+export type MetadataScrapeSourceId = 'file-metadata' | 'rakuten-books';
 
 export interface BookMetadataSnapshot {
   title: string;
