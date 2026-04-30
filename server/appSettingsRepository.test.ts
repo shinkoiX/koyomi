@@ -50,6 +50,12 @@ test('reads default app settings and persists updates in the database', async ()
       assert.deepEqual(getReaderCacheSettings(), updatedCacheSettings);
 
       assert.deepEqual(getReaderSelectionMenuSettings(), {
+        actions: [
+          {enabled: true, id: 'copy'},
+          {enabled: true, id: 'search'},
+          {enabled: true, id: 'chatgpt'},
+          {enabled: true, id: 'share'},
+        ],
         chatGptPrompt: 'Translate to ZH',
       });
 
@@ -81,10 +87,22 @@ test('reads default app settings and persists updates in the database', async ()
       });
 
       const updatedSelectionMenuSettings = updateReaderSelectionMenuSettings({
+        actions: [
+          {enabled: true, id: 'chatgpt'},
+          {enabled: false, id: 'copy'},
+          {enabled: true, id: 'search'},
+          {enabled: false, id: 'share'},
+        ],
         chatGptPrompt: 'Explain in Japanese',
       });
 
       assert.deepEqual(updatedSelectionMenuSettings, {
+        actions: [
+          {enabled: true, id: 'chatgpt'},
+          {enabled: false, id: 'copy'},
+          {enabled: true, id: 'search'},
+          {enabled: false, id: 'share'},
+        ],
         chatGptPrompt: 'Explain in Japanese',
       });
       assert.deepEqual(getReaderSelectionMenuSettings(), updatedSelectionMenuSettings);
@@ -93,9 +111,63 @@ test('reads default app settings and persists updates in the database', async ()
         UPDATE app_settings
         SET value_json = ?, updated_at = ?
         WHERE key = ?
+      `).run(
+        JSON.stringify({chatGptPrompt: 'Legacy prompt'}),
+        new Date().toISOString(),
+        'reader_selection_menu_settings',
+      );
+
+      assert.deepEqual(getReaderSelectionMenuSettings(), {
+        actions: [
+          {enabled: true, id: 'copy'},
+          {enabled: true, id: 'search'},
+          {enabled: true, id: 'chatgpt'},
+          {enabled: true, id: 'share'},
+        ],
+        chatGptPrompt: 'Legacy prompt',
+      });
+
+      database.prepare(`
+        UPDATE app_settings
+        SET value_json = ?, updated_at = ?
+        WHERE key = ?
+      `).run(
+        JSON.stringify({
+          actions: [
+            {enabled: false, id: 'copy'},
+            {enabled: false, id: 'search'},
+            {enabled: false, id: 'chatgpt'},
+            {enabled: false, id: 'share'},
+          ],
+          chatGptPrompt: 'Invalid actions',
+        }),
+        new Date().toISOString(),
+        'reader_selection_menu_settings',
+      );
+
+      assert.deepEqual(getReaderSelectionMenuSettings(), {
+        actions: [
+          {enabled: true, id: 'copy'},
+          {enabled: true, id: 'search'},
+          {enabled: true, id: 'chatgpt'},
+          {enabled: true, id: 'share'},
+        ],
+        chatGptPrompt: 'Invalid actions',
+      });
+
+      database.prepare(`
+        UPDATE app_settings
+        SET value_json = ?, updated_at = ?
+        WHERE key = ?
       `).run('{"chatGptPrompt":', new Date().toISOString(), 'reader_selection_menu_settings');
 
       assert.deepEqual(getReaderSelectionMenuSettings(), {
+        actions: [
+          {enabled: true, id: 'copy'},
+          {enabled: true, id: 'search'},
+          {enabled: true, id: 'chatgpt'},
+          {enabled: true, id: 'share'},
+        ],
         chatGptPrompt: 'Translate to ZH',
       });
 

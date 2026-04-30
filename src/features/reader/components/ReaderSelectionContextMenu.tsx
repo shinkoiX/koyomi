@@ -1,8 +1,9 @@
-import {type RefObject} from 'react';
+import {type Key, type RefObject} from 'react';
 import {createPortal} from 'react-dom';
 
 import {Bot, Copy, Search, Share2} from 'lucide-react';
 
+import type {ReaderSelectionMenuActionId} from '@/features/library/models/types';
 import {messages} from '@/i18n';
 
 import {useReaderSelectionContextMenu} from './useReaderSelectionContextMenu';
@@ -30,6 +31,12 @@ export function ReaderSelectionContextMenu({
       : null;
   }
 
+  if (viewModel.menuActionIds.length === 0) {
+    return viewModel.toast
+      ? createPortal(<ReaderSelectionToast message={viewModel.toast.message} />, document.body)
+      : null;
+  }
+
   return createPortal(
     <>
       <div
@@ -44,28 +51,18 @@ export function ReaderSelectionContextMenu({
           width: viewModel.menuWidth,
         }}
       >
-        <ReaderSelectionMenuButton
-          icon={Copy}
-          label={messages.reader.selection.copy}
-          onClick={viewModel.handleCopy}
-        />
-        <ReaderSelectionMenuButton
-          icon={Search}
-          label={messages.reader.selection.search}
-          onClick={viewModel.handleSearch}
-        />
-        <ReaderSelectionMenuButton
-          icon={Bot}
-          label={messages.reader.selection.chatgpt}
-          onClick={viewModel.handleAskChatGpt}
-        />
-        {viewModel.isMobile ? (
-          <ReaderSelectionMenuButton
-            icon={Share2}
-            label={messages.reader.selection.share}
-            onClick={viewModel.handleShare}
-          />
-        ) : null}
+        {viewModel.menuActionIds.map((actionId) => {
+          const action = menuActions[actionId];
+
+          return (
+            <ReaderSelectionMenuButton
+              key={actionId}
+              icon={action.icon}
+              label={action.label}
+              onClick={action.getHandler(viewModel)}
+            />
+          );
+        })}
       </div>
       {viewModel.toast && <ReaderSelectionToast message={viewModel.toast.message} />}
     </>,
@@ -73,12 +70,40 @@ export function ReaderSelectionContextMenu({
   );
 }
 
+const menuActions: Record<ReaderSelectionMenuActionId, {
+  getHandler: (viewModel: ReturnType<typeof useReaderSelectionContextMenu>) => () => void;
+  icon: typeof Copy;
+  label: string;
+}> = {
+  chatgpt: {
+    getHandler: (viewModel) => viewModel.handleAskChatGpt,
+    icon: Bot,
+    label: messages.reader.selection.chatgpt,
+  },
+  copy: {
+    getHandler: (viewModel) => viewModel.handleCopy,
+    icon: Copy,
+    label: messages.reader.selection.copy,
+  },
+  search: {
+    getHandler: (viewModel) => viewModel.handleSearch,
+    icon: Search,
+    label: messages.reader.selection.search,
+  },
+  share: {
+    getHandler: (viewModel) => viewModel.handleShare,
+    icon: Share2,
+    label: messages.reader.selection.share,
+  },
+};
+
 function ReaderSelectionMenuButton({
   icon: Icon,
   label,
   onClick,
 }: {
   icon: typeof Copy;
+  key?: Key;
   label: string;
   onClick: () => void;
 }) {

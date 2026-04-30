@@ -26,11 +26,12 @@ interface ContextMenuState {
 }
 
 const desktopContextMenuWidth = 296;
-const mobileContextMenuWidth = 384;
 const contextMenuHeight = 48;
 const contextMenuMargin = 12;
 const contextMenuVerticalGap = 10;
 const selectionSettleDelayMs = 40;
+const contextMenuHorizontalPadding = 12;
+const contextMenuButtonWidth = 92;
 
 export function useReaderSelectionContextMenu({
   contentContainerRef,
@@ -38,11 +39,16 @@ export function useReaderSelectionContextMenu({
   readerRef,
 }: UseReaderSelectionContextMenuInput) {
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
+  const [menuActions, setMenuActions] = useState(readerSelectionMenuSettingsDefaults.actions);
   const [chatGptPrompt, setChatGptPrompt] = useState(readerSelectionMenuSettingsDefaults.chatGptPrompt);
   const {clearToast, showToast, toast} = useReaderSelectionToast();
   const menuElementRef = useRef<HTMLDivElement | null>(null);
   const updateTimeoutRef = useRef<number | null>(null);
-  const menuWidth = getContextMenuWidth();
+  const visibleMenuActionIds = menuActions
+    .filter((action) => action.enabled)
+    .filter((action) => action.id !== 'share' || isMobileBrowser())
+    .map((action) => action.id);
+  const menuWidth = getContextMenuWidth(visibleMenuActionIds.length);
 
   const closeContextMenu = useCallback(() => {
     setContextMenu(null);
@@ -97,10 +103,12 @@ export function useReaderSelectionContextMenu({
         const settings = await libraryGateway.getReaderSelectionMenuSettings();
 
         if (!isCancelled) {
+          setMenuActions(settings.actions);
           setChatGptPrompt(settings.chatGptPrompt);
         }
       } catch {
         if (!isCancelled) {
+          setMenuActions(readerSelectionMenuSettingsDefaults.actions);
           setChatGptPrompt(readerSelectionMenuSettingsDefaults.chatGptPrompt);
         }
       }
@@ -260,6 +268,7 @@ export function useReaderSelectionContextMenu({
     handleShare,
     isMobile: isMobileBrowser(),
     menuElementRef,
+    menuActionIds: visibleMenuActionIds,
     menuWidth,
     toast,
   };
@@ -272,8 +281,15 @@ function clampPosition(position: number, menuSize: number, viewportSize: number)
   );
 }
 
-function getContextMenuWidth() {
-  return isMobileBrowser() ? mobileContextMenuWidth : desktopContextMenuWidth;
+function getContextMenuWidth(actionCount: number) {
+  if (actionCount <= 0) {
+    return desktopContextMenuWidth;
+  }
+
+  return Math.max(
+    128,
+    actionCount * contextMenuButtonWidth + contextMenuHorizontalPadding,
+  );
 }
 
 function clearTextSelection() {

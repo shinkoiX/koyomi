@@ -51,6 +51,7 @@ import {
 import {scanShelf, UnsupportedShelfScanError} from './shelfScanner.js';
 import {
   type PluginSettingsRecord,
+  type ReaderSelectionMenuActionId,
   type EditableBookMetadata,
   type MetadataScrapeCandidateRecord,
   type MetadataScrapeSourceId,
@@ -813,12 +814,57 @@ function parseReaderSelectionMenuSettingsInput(body: unknown):
     return {success: false, error: 'ChatGPT prompt must be a string.'};
   }
 
+  if (!Array.isArray(body.actions)) {
+    return {success: false, error: 'Menu actions must be an array.'};
+  }
+
+  const seenActionIds = new Set<ReaderSelectionMenuActionId>();
+  const actions: ReaderSelectionMenuSettingsRecord['actions'] = [];
+
+  for (const action of body.actions) {
+    if (!isRecord(action)) {
+      return {success: false, error: 'Menu actions must be objects.'};
+    }
+
+    if (!isReaderSelectionMenuActionId(action.id)) {
+      return {success: false, error: 'Menu action id is invalid.'};
+    }
+
+    if (typeof action.enabled !== 'boolean') {
+      return {success: false, error: 'Menu action enabled value must be a boolean.'};
+    }
+
+    if (seenActionIds.has(action.id)) {
+      return {success: false, error: 'Menu action ids must be unique.'};
+    }
+
+    seenActionIds.add(action.id);
+    actions.push({
+      enabled: action.enabled,
+      id: action.id,
+    });
+  }
+
+  if (actions.length === 0 || actions.every((action) => !action.enabled)) {
+    return {success: false, error: 'At least one menu action must be enabled.'};
+  }
+
   return {
     success: true,
     data: {
+      actions,
       chatGptPrompt: body.chatGptPrompt,
     },
   };
+}
+
+function isReaderSelectionMenuActionId(value: unknown): value is ReaderSelectionMenuActionId {
+  return (
+    value === 'copy' ||
+    value === 'search' ||
+    value === 'chatgpt' ||
+    value === 'share'
+  );
 }
 
 function parsePluginSettingsInput(body: unknown):
