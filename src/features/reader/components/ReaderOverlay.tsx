@@ -321,6 +321,7 @@ export function ReaderOverlay({
           </div>
 
           <ReaderSelectionContextMenu
+            bookId={activeBook?.id}
             contentContainerRef={contentContainerRef}
             isEnabled={!isLoading && !error}
             readerRef={readerRef}

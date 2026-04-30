@@ -16,7 +16,7 @@ const readerCacheSettingsDefaults: ReaderCacheSettingsRecord = {
   imageKeepBehindChapterCount: 2,
 };
 
-const readerSelectionMenuActionIds = ['copy', 'search', 'chatgpt', 'share'] as const satisfies readonly ReaderSelectionMenuActionId[];
+const readerSelectionMenuActionIds = ['copy', 'search', 'chatgpt', 'share', 'translate'] as const satisfies readonly ReaderSelectionMenuActionId[];
 
 const readerSelectionMenuSettingsDefaults: ReaderSelectionMenuSettingsRecord = {
   actions: readerSelectionMenuActionIds.map((id) => ({

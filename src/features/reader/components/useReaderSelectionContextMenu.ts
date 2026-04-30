@@ -9,11 +9,13 @@ import {
   shareReaderSelectionText,
 } from '@/features/reader/models/readerSelectionActions';
 import {getActiveReaderTextSelection} from '@/features/reader/models/textSelection';
+import {messages} from '@/i18n';
 import {libraryGateway} from '@/services/library/libraryGateway';
 
 import {useReaderSelectionToast} from './useReaderSelectionToast';
 
 interface UseReaderSelectionContextMenuInput {
+  bookId?: string;
   contentContainerRef: RefObject<HTMLDivElement | null>;
   isEnabled: boolean;
   readerRef: RefObject<HTMLDivElement | null>;
@@ -25,15 +27,26 @@ interface ContextMenuState {
   top: number;
 }
 
+interface TranslationDialogState {
+  cacheHit: boolean;
+  errorMessage: string | null;
+  isOpen: boolean;
+  isStreaming: boolean;
+  text: string;
+}
+
 const desktopContextMenuWidth = 296;
 const contextMenuHeight = 48;
 const contextMenuMargin = 12;
 const contextMenuVerticalGap = 10;
 const selectionSettleDelayMs = 40;
-const contextMenuHorizontalPadding = 12;
-const contextMenuButtonWidth = 92;
+const contextMenuHorizontalPadding = 18;
+const desktopContextMenuButtonWidth = 104;
+const mobileContextMenuButtonWidth = 86;
+const maxVisibleContextMenuActions = 4;
 
 export function useReaderSelectionContextMenu({
+  bookId,
   contentContainerRef,
   isEnabled,
   readerRef,
@@ -41,12 +54,22 @@ export function useReaderSelectionContextMenu({
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
   const [menuActions, setMenuActions] = useState(readerSelectionMenuSettingsDefaults.actions);
   const [chatGptPrompt, setChatGptPrompt] = useState(readerSelectionMenuSettingsDefaults.chatGptPrompt);
+  const [isTranslationConfigured, setIsTranslationConfigured] = useState(false);
+  const [translationDialog, setTranslationDialog] = useState<TranslationDialogState>({
+    cacheHit: false,
+    errorMessage: null,
+    isOpen: false,
+    isStreaming: false,
+    text: '',
+  });
   const {clearToast, showToast, toast} = useReaderSelectionToast();
   const menuElementRef = useRef<HTMLDivElement | null>(null);
   const updateTimeoutRef = useRef<number | null>(null);
   const visibleMenuActionIds = menuActions
     .filter((action) => action.enabled)
     .filter((action) => action.id !== 'share' || isMobileBrowser())
+    .filter((action) => action.id !== 'translate' || isTranslationConfigured)
+    .slice(0, maxVisibleContextMenuActions)
     .map((action) => action.id);
   const menuWidth = getContextMenuWidth(visibleMenuActionIds.length);
 
@@ -100,16 +123,27 @@ export function useReaderSelectionContextMenu({
 
     async function loadSelectionMenuSettings() {
       try {
-        const settings = await libraryGateway.getReaderSelectionMenuSettings();
+        const [settings, translationSettings] = await Promise.all([
+          libraryGateway.getReaderSelectionMenuSettings(),
+          libraryGateway.getTranslationSettings(),
+        ]);
 
         if (!isCancelled) {
           setMenuActions(settings.actions);
           setChatGptPrompt(settings.chatGptPrompt);
+          setIsTranslationConfigured(
+            (translationSettings.provider === 'openai' || translationSettings.provider === 'deeplx') &&
+            translationSettings.apiKeyConfigured &&
+            translationSettings.baseUrl.trim() !== '' &&
+            (translationSettings.provider === 'deeplx' || translationSettings.model.trim() !== '') &&
+            (translationSettings.provider === 'openai' || translationSettings.targetLang.trim() !== ''),
+          );
         }
       } catch {
         if (!isCancelled) {
           setMenuActions(readerSelectionMenuSettingsDefaults.actions);
           setChatGptPrompt(readerSelectionMenuSettingsDefaults.chatGptPrompt);
+          setIsTranslationConfigured(false);
         }
       }
     }
@@ -260,17 +294,79 @@ export function useReaderSelectionContextMenu({
     closeContextMenu();
   }
 
+  function handleTranslate() {
+    if (!contextMenu) {
+      return;
+    }
+
+    const selectedText = contextMenu.text;
+    clearTextSelection();
+    closeContextMenu();
+    setTranslationDialog({
+      cacheHit: false,
+      errorMessage: null,
+      isOpen: true,
+      isStreaming: true,
+      text: '',
+    });
+
+    void libraryGateway.translateReaderSelection(
+      {
+        bookId,
+        selectedText,
+      },
+      {
+        onDone: ({cacheHit}) => {
+          setTranslationDialog((current) => ({
+            ...current,
+            cacheHit,
+            isStreaming: false,
+          }));
+        },
+        onError: (message) => {
+          setTranslationDialog((current) => ({
+            ...current,
+            errorMessage: message,
+            isStreaming: false,
+          }));
+        },
+        onText: (text) => {
+          setTranslationDialog((current) => ({
+            ...current,
+            text: `${current.text}${text}`,
+          }));
+        },
+      },
+    ).catch((error) => {
+      setTranslationDialog((current) => ({
+        ...current,
+        errorMessage: error instanceof Error ? error.message : messages.reader.selection.translationFailed,
+        isStreaming: false,
+      }));
+    });
+  }
+
+  function closeTranslationDialog() {
+    setTranslationDialog((current) => ({
+      ...current,
+      isOpen: false,
+    }));
+  }
+
   return {
     contextMenu,
+    closeTranslationDialog,
     handleAskChatGpt,
     handleCopy,
     handleSearch,
     handleShare,
+    handleTranslate,
     isMobile: isMobileBrowser(),
     menuElementRef,
     menuActionIds: visibleMenuActionIds,
     menuWidth,
     toast,
+    translationDialog,
   };
 }
 
@@ -286,10 +382,13 @@ function getContextMenuWidth(actionCount: number) {
     return desktopContextMenuWidth;
   }
 
-  return Math.max(
+  const buttonWidth = isMobileBrowser() ? mobileContextMenuButtonWidth : desktopContextMenuButtonWidth;
+  const contentWidth = Math.max(
     128,
-    actionCount * contextMenuButtonWidth + contextMenuHorizontalPadding,
+    actionCount * buttonWidth + contextMenuHorizontalPadding,
   );
+
+  return Math.min(contentWidth, window.innerWidth - contextMenuMargin * 2);
 }
 
 function clearTextSelection() {
