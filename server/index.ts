@@ -23,6 +23,14 @@ import {
 import {addFavoriteBook} from './favoriteBookRepository.js';
 import {getRequestLogger, logger, requestLoggingMiddleware} from './logger.js';
 import {
+  listMetadataBooks,
+  MetadataBookNotFoundError,
+  metadataScrapeSources,
+  scrapeMetadata,
+  UnsupportedMetadataScrapeSourceError,
+  updateMetadataBook,
+} from './metadataService.js';
+import {
   appRootPath,
   toAbsoluteClientPath,
   toClientPath,
@@ -40,6 +48,8 @@ import {
 import {scanShelf, UnsupportedShelfScanError} from './shelfScanner.js';
 import {
   type PluginSettingsRecord,
+  type EditableBookMetadata,
+  type MetadataScrapeSourceId,
   type ReaderCacheSettingsRecord,
   type ReaderSelectionMenuSettingsRecord,
   shelfBookTypes,
@@ -126,6 +136,61 @@ app.get('/api/settings/plugins', (_request, response) => {
     enabledPluginIds: settings.enabledPluginIds,
     plugins: listPluginDescriptors(settings),
   });
+});
+
+app.get('/api/metadata/books', (_request, response) => {
+  response.json({
+    books: listMetadataBooks(),
+    sources: metadataScrapeSources,
+  });
+});
+
+app.post('/api/metadata/scrape', async (request, response) => {
+  const requestLogger = getRequestLogger(response);
+  const parsedInput = parseMetadataScrapeInput(request.body);
+
+  if (parsedInput.success === false) {
+    response.status(400).json({error: parsedInput.error});
+    return;
+  }
+
+  try {
+    response.json({
+      results: await scrapeMetadata(parsedInput.data),
+    });
+  } catch (error) {
+    if (error instanceof UnsupportedMetadataScrapeSourceError) {
+      requestLogger.warn({sourceId: parsedInput.data.sourceId}, 'Rejected unsupported metadata source');
+      response.status(400).json({error: error.message});
+      return;
+    }
+
+    requestLogger.error({err: error, sourceId: parsedInput.data.sourceId}, 'Failed to scrape metadata');
+    response.status(500).json({error: 'Failed to scrape metadata.'});
+  }
+});
+
+app.put('/api/metadata/books/:bookFileId', (request, response) => {
+  const requestLogger = getRequestLogger(response).child({bookFileId: request.params.bookFileId});
+  const parsedInput = parseEditableBookMetadataInput(request.body);
+
+  if (parsedInput.success === false) {
+    response.status(400).json({error: parsedInput.error});
+    return;
+  }
+
+  try {
+    response.json(updateMetadataBook(request.params.bookFileId, parsedInput.data));
+  } catch (error) {
+    if (error instanceof MetadataBookNotFoundError) {
+      requestLogger.warn('Metadata book update target not found');
+      response.status(404).json({error: error.message});
+      return;
+    }
+
+    requestLogger.error({err: error}, 'Failed to update metadata book');
+    response.status(500).json({error: 'Failed to update metadata book.'});
+  }
 });
 
 app.put('/api/settings/plugins', (request, response) => {
@@ -663,6 +728,68 @@ function parsePluginSettingsInput(body: unknown):
       enabledPluginIds: body.enabledPluginIds,
     },
   };
+}
+
+function parseMetadataScrapeInput(body: unknown):
+  | {success: true; data: {sourceId: MetadataScrapeSourceId; bookFileIds: string[]}}
+  | {success: false; error: string} {
+  if (!isRecord(body)) {
+    return {success: false, error: 'Invalid request body.'};
+  }
+
+  if (body.sourceId !== 'file-metadata') {
+    return {success: false, error: 'Metadata source is invalid.'};
+  }
+
+  if (!Array.isArray(body.bookFileIds) || body.bookFileIds.length === 0) {
+    return {success: false, error: 'At least one book file is required.'};
+  }
+
+  if (body.bookFileIds.some((bookFileId) => typeof bookFileId !== 'string' || bookFileId.trim().length === 0)) {
+    return {success: false, error: 'Book file IDs must be non-empty strings.'};
+  }
+
+  return {
+    success: true,
+    data: {
+      bookFileIds: [...new Set(body.bookFileIds.map((bookFileId) => bookFileId.trim()))],
+      sourceId: body.sourceId,
+    },
+  };
+}
+
+function parseEditableBookMetadataInput(body: unknown):
+  | {success: true; data: EditableBookMetadata}
+  | {success: false; error: string} {
+  if (!isRecord(body)) {
+    return {success: false, error: 'Invalid request body.'};
+  }
+
+  const subjectsValue = body.subjects;
+
+  if (subjectsValue !== undefined && (!Array.isArray(subjectsValue) || subjectsValue.some((subject) => typeof subject !== 'string'))) {
+    return {success: false, error: 'Subjects must be an array of strings.'};
+  }
+
+  return {
+    success: true,
+    data: {
+      author: parseMetadataTextInput(body.author),
+      cover: parseMetadataTextInput(body.cover),
+      coverThumbnail: parseMetadataTextInput(body.coverThumbnail),
+      description: parseMetadataTextInput(body.description),
+      isbn: parseMetadataTextInput(body.isbn),
+      language: parseMetadataTextInput(body.language),
+      publishedAt: parseMetadataTextInput(body.publishedAt),
+      publisher: parseMetadataTextInput(body.publisher),
+      subjects: Array.isArray(subjectsValue) ? subjectsValue : [],
+      title: parseMetadataTextInput(body.title),
+    },
+  };
+}
+
+function parseMetadataTextInput(value: unknown) {
+  return typeof value === 'string' ? value : '';
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

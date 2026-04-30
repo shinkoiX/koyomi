@@ -320,6 +320,32 @@ export function getBookFileByPath(shelfId: string, storedPath: string) {
   return row ? mapBookFileRow(row) : null;
 }
 
+export function getBookFileById(bookFileId: string) {
+  const row = database
+    .prepare(`
+      SELECT
+        id,
+        book_id,
+        shelf_id,
+        stored_path,
+        source_type,
+        file_name,
+        file_size,
+        file_mtime,
+        content_fingerprint,
+        is_missing,
+        last_scanned_at,
+        created_at,
+        updated_at
+      FROM book_files
+      WHERE id = ?
+      LIMIT 1
+    `)
+    .get(bookFileId) as BookFileRow | undefined;
+
+  return row ? mapBookFileRow(row) : null;
+}
+
 export function getActiveBookFileByBookId(bookId: string) {
   const row = database
     .prepare(`
