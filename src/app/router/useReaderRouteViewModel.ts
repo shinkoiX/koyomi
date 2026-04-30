@@ -271,57 +271,71 @@ function scrollToReaderFragment(readerElement: HTMLDivElement, fragmentId: strin
 
 function scrollReaderToBottomAfterImagesSettle(readerElement: HTMLDivElement, onComplete: () => void) {
   let isCancelled = false;
+  let animationFrameId: number | null = null;
+  let lastScrollHeight = -1;
+  let stableFrameCount = 0;
+  const requiredStableFrameCount = 3;
 
   const scrollToBottom = () => {
-    readerElement.scrollTo({top: readerElement.scrollHeight});
+    readerElement.scrollTo({
+      top: Math.max(readerElement.scrollHeight - readerElement.clientHeight, 0),
+    });
   };
 
-  const animationFrameId = requestAnimationFrame(scrollToBottom);
-  const incompleteImages = (Array.from(readerElement.querySelectorAll('img')) as HTMLImageElement[])
-    .filter((imageElement) => !imageElement.complete);
+  const getImages = () => Array.from(readerElement.querySelectorAll('img')) as HTMLImageElement[];
 
-  if (incompleteImages.length === 0) {
-    scrollToBottom();
-    onComplete();
-    return () => cancelAnimationFrame(animationFrameId);
-  }
+  const hasIncompleteImages = () => getImages().some((imageElement) => !imageElement.complete);
 
-  let settledImageCount = 0;
-  const onImageSettled = () => {
+  const complete = () => {
     if (isCancelled) {
       return;
     }
 
-    settledImageCount += 1;
+    isCancelled = true;
     scrollToBottom();
-
-    if (settledImageCount >= incompleteImages.length) {
-      onComplete();
-    }
+    onComplete();
   };
 
-  for (const imageElement of incompleteImages) {
-    imageElement.addEventListener('load', onImageSettled);
-    imageElement.addEventListener('error', onImageSettled);
-  }
+  const scheduleNextFrame = () => {
+    animationFrameId = requestAnimationFrame(checkSettled);
+  };
+
+  const checkSettled = () => {
+    if (isCancelled) {
+      return;
+    }
+
+    scrollToBottom();
+
+    const currentScrollHeight = readerElement.scrollHeight;
+
+    if (currentScrollHeight === lastScrollHeight && !hasIncompleteImages()) {
+      stableFrameCount += 1;
+    } else {
+      stableFrameCount = 0;
+      lastScrollHeight = currentScrollHeight;
+    }
+
+    if (stableFrameCount >= requiredStableFrameCount) {
+      complete();
+      return;
+    }
+
+    scheduleNextFrame();
+  };
+
+  scheduleNextFrame();
 
   const fallbackTimeoutId = window.setTimeout(() => {
-    if (isCancelled) {
-      return;
-    }
-
-    scrollToBottom();
-    onComplete();
+    complete();
   }, 1500);
 
   return () => {
     isCancelled = true;
-    cancelAnimationFrame(animationFrameId);
     window.clearTimeout(fallbackTimeoutId);
 
-    for (const imageElement of incompleteImages) {
-      imageElement.removeEventListener('load', onImageSettled);
-      imageElement.removeEventListener('error', onImageSettled);
+    if (animationFrameId !== null) {
+      cancelAnimationFrame(animationFrameId);
     }
   };
 }
