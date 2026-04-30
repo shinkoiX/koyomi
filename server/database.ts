@@ -123,6 +123,23 @@ function initializeDatabase() {
 
       CREATE INDEX IF NOT EXISTS idx_book_metadata_identities_source_external
         ON book_metadata_identities (source_id, external_id);
+
+      CREATE TABLE IF NOT EXISTS translation_cache (
+        cache_key TEXT PRIMARY KEY,
+        provider TEXT NOT NULL,
+        base_url TEXT NOT NULL,
+        model TEXT NOT NULL,
+        prompt TEXT NOT NULL,
+        selected_text TEXT NOT NULL,
+        selected_text_hash TEXT NOT NULL,
+        translated_text TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        expires_at TEXT NOT NULL,
+        last_hit_at TEXT
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_translation_cache_expires_at
+        ON translation_cache (expires_at);
     `);
 
     const addedColumns = [

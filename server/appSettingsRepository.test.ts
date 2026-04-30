@@ -20,6 +20,10 @@ test('reads default app settings and persists updates in the database', async ()
         updateReaderCacheSettings,
         updateReaderSelectionMenuSettings,
       } = await import('./appSettingsRepository.js');
+      const {
+        getTranslationSettingsStatus,
+        updateTranslationSettings,
+      } = await import('./translationSettingsRepository.js');
 
       assert.deepEqual(getReaderCacheSettings(), {
         imageCacheLimitMb: 50,
@@ -55,8 +59,25 @@ test('reads default app settings and persists updates in the database', async ()
           {enabled: true, id: 'search'},
           {enabled: true, id: 'chatgpt'},
           {enabled: true, id: 'share'},
+          {enabled: true, id: 'translate'},
         ],
         chatGptPrompt: 'Translate to ZH',
+      });
+
+      assert.deepEqual(getTranslationSettingsStatus(), {
+        apiKeyConfigured: false,
+        apiKeyMasked: '',
+        baseUrl: '',
+        deeplxApiKeyConfigured: false,
+        deeplxApiKeyMasked: '',
+        deeplxBaseUrl: '',
+        fullTextLoggingEnabled: false,
+        model: 'gpt-5.5',
+        openAiApiKeyConfigured: false,
+        openAiApiKeyMasked: '',
+        openAiBaseUrl: '',
+        provider: 'none',
+        targetLang: 'ZH',
       });
 
       assert.deepEqual(getPluginSettings(), {
@@ -92,6 +113,7 @@ test('reads default app settings and persists updates in the database', async ()
           {enabled: false, id: 'copy'},
           {enabled: true, id: 'search'},
           {enabled: false, id: 'share'},
+          {enabled: true, id: 'translate'},
         ],
         chatGptPrompt: 'Explain in Japanese',
       });
@@ -102,6 +124,7 @@ test('reads default app settings and persists updates in the database', async ()
           {enabled: false, id: 'copy'},
           {enabled: true, id: 'search'},
           {enabled: false, id: 'share'},
+          {enabled: true, id: 'translate'},
         ],
         chatGptPrompt: 'Explain in Japanese',
       });
@@ -123,6 +146,7 @@ test('reads default app settings and persists updates in the database', async ()
           {enabled: true, id: 'search'},
           {enabled: true, id: 'chatgpt'},
           {enabled: true, id: 'share'},
+          {enabled: true, id: 'translate'},
         ],
         chatGptPrompt: 'Legacy prompt',
       });
@@ -138,6 +162,7 @@ test('reads default app settings and persists updates in the database', async ()
             {enabled: false, id: 'search'},
             {enabled: false, id: 'chatgpt'},
             {enabled: false, id: 'share'},
+            {enabled: false, id: 'translate'},
           ],
           chatGptPrompt: 'Invalid actions',
         }),
@@ -151,8 +176,102 @@ test('reads default app settings and persists updates in the database', async ()
           {enabled: true, id: 'search'},
           {enabled: true, id: 'chatgpt'},
           {enabled: true, id: 'share'},
+          {enabled: true, id: 'translate'},
         ],
         chatGptPrompt: 'Invalid actions',
+      });
+
+      process.env.KOYOMI_SECRET_KEY = 'translation-settings-test-secret';
+      const updatedTranslationSettings = updateTranslationSettings({
+        apiKey: 'sk-test',
+        baseUrl: 'https://api.openai.example/v1/',
+        fullTextLoggingEnabled: true,
+        model: 'gpt-5.5',
+        provider: 'openai',
+        targetLang: 'ZH',
+      });
+
+      assert.deepEqual(updatedTranslationSettings, {
+        apiKeyConfigured: true,
+        apiKeyMasked: 'Configured',
+        baseUrl: 'https://api.openai.example/v1',
+        deeplxApiKeyConfigured: false,
+        deeplxApiKeyMasked: '',
+        deeplxBaseUrl: '',
+        fullTextLoggingEnabled: true,
+        model: 'gpt-5.5',
+        openAiApiKeyConfigured: true,
+        openAiApiKeyMasked: 'Configured',
+        openAiBaseUrl: 'https://api.openai.example/v1',
+        provider: 'openai',
+        targetLang: 'ZH',
+      });
+
+      assert.deepEqual(updateTranslationSettings({
+        baseUrl: 'https://api.openai.example/v1',
+        fullTextLoggingEnabled: false,
+        model: 'gpt-5.5',
+        provider: 'openai',
+        targetLang: 'ZH',
+      }), {
+        apiKeyConfigured: true,
+        apiKeyMasked: 'Configured',
+        baseUrl: 'https://api.openai.example/v1',
+        deeplxApiKeyConfigured: false,
+        deeplxApiKeyMasked: '',
+        deeplxBaseUrl: '',
+        fullTextLoggingEnabled: false,
+        model: 'gpt-5.5',
+        openAiApiKeyConfigured: true,
+        openAiApiKeyMasked: 'Configured',
+        openAiBaseUrl: 'https://api.openai.example/v1',
+        provider: 'openai',
+        targetLang: 'ZH',
+      });
+
+      assert.deepEqual(updateTranslationSettings({
+        apiKey: 'deeplx-key',
+        baseUrl: 'https://deeplx.example/',
+        fullTextLoggingEnabled: false,
+        model: 'gpt-5.5',
+        provider: 'deeplx',
+        targetLang: 'JA',
+      }), {
+        apiKeyConfigured: true,
+        apiKeyMasked: 'Configured',
+        baseUrl: 'https://deeplx.example',
+        deeplxApiKeyConfigured: true,
+        deeplxApiKeyMasked: 'Configured',
+        deeplxBaseUrl: 'https://deeplx.example',
+        fullTextLoggingEnabled: false,
+        model: 'gpt-5.5',
+        openAiApiKeyConfigured: true,
+        openAiApiKeyMasked: 'Configured',
+        openAiBaseUrl: 'https://api.openai.example/v1',
+        provider: 'deeplx',
+        targetLang: 'JA',
+      });
+
+      assert.deepEqual(updateTranslationSettings({
+        baseUrl: 'https://api.openai.example/v1',
+        fullTextLoggingEnabled: false,
+        model: 'gpt-5.5',
+        provider: 'openai',
+        targetLang: 'JA',
+      }), {
+        apiKeyConfigured: true,
+        apiKeyMasked: 'Configured',
+        baseUrl: 'https://api.openai.example/v1',
+        deeplxApiKeyConfigured: true,
+        deeplxApiKeyMasked: 'Configured',
+        deeplxBaseUrl: 'https://deeplx.example',
+        fullTextLoggingEnabled: false,
+        model: 'gpt-5.5',
+        openAiApiKeyConfigured: true,
+        openAiApiKeyMasked: 'Configured',
+        openAiBaseUrl: 'https://api.openai.example/v1',
+        provider: 'openai',
+        targetLang: 'JA',
       });
 
       database.prepare(`
@@ -167,6 +286,7 @@ test('reads default app settings and persists updates in the database', async ()
           {enabled: true, id: 'search'},
           {enabled: true, id: 'chatgpt'},
           {enabled: true, id: 'share'},
+          {enabled: true, id: 'translate'},
         ],
         chatGptPrompt: 'Translate to ZH',
       });

@@ -163,7 +163,7 @@ export interface ReaderCacheSettings {
   imageKeepBehindChapterCount: number;
 }
 
-export type ReaderSelectionMenuActionId = 'copy' | 'search' | 'chatgpt' | 'share';
+export type ReaderSelectionMenuActionId = 'copy' | 'search' | 'chatgpt' | 'share' | 'translate';
 
 export interface ReaderSelectionMenuActionSettings {
   enabled: boolean;
@@ -173,6 +173,38 @@ export interface ReaderSelectionMenuActionSettings {
 export interface ReaderSelectionMenuSettings {
   actions: ReaderSelectionMenuActionSettings[];
   chatGptPrompt: string;
+}
+
+export type TranslationProvider = 'none' | 'openai' | 'deeplx';
+
+export interface TranslationSettings {
+  apiKeyConfigured: boolean;
+  apiKeyMasked: string;
+  baseUrl: string;
+  deeplxApiKeyConfigured: boolean;
+  deeplxApiKeyMasked: string;
+  deeplxBaseUrl: string;
+  fullTextLoggingEnabled: boolean;
+  model: string;
+  openAiApiKeyConfigured: boolean;
+  openAiApiKeyMasked: string;
+  openAiBaseUrl: string;
+  provider: TranslationProvider;
+  targetLang: string;
+}
+
+export interface UpdateTranslationSettingsRequest {
+  apiKey?: string;
+  baseUrl: string;
+  fullTextLoggingEnabled: boolean;
+  model: string;
+  provider: TranslationProvider;
+  targetLang: string;
+}
+
+export interface ReaderSelectionTranslationRequest {
+  bookId?: string;
+  selectedText: string;
 }
 
 export type PluginCategory = 'file' | 'metadata' | 'reader';

@@ -1,7 +1,7 @@
 import {type Key, type RefObject} from 'react';
 import {createPortal} from 'react-dom';
 
-import {Bot, Copy, Search, Share2} from 'lucide-react';
+import {Bot, Copy, Languages, Search, Share2, X} from 'lucide-react';
 
 import type {ReaderSelectionMenuActionId} from '@/features/library/models/types';
 import {messages} from '@/i18n';
@@ -9,31 +9,48 @@ import {messages} from '@/i18n';
 import {useReaderSelectionContextMenu} from './useReaderSelectionContextMenu';
 
 interface ReaderSelectionContextMenuProps {
+  bookId?: string;
   contentContainerRef: RefObject<HTMLDivElement | null>;
   isEnabled: boolean;
   readerRef: RefObject<HTMLDivElement | null>;
 }
 
 export function ReaderSelectionContextMenu({
+  bookId,
   contentContainerRef,
   isEnabled,
   readerRef,
 }: ReaderSelectionContextMenuProps) {
   const viewModel = useReaderSelectionContextMenu({
+    bookId,
     contentContainerRef,
     isEnabled,
     readerRef,
   });
+  const auxiliaryContent = (
+    <>
+      {viewModel.toast && <ReaderSelectionToast message={viewModel.toast.message} />}
+      {viewModel.translationDialog.isOpen ? (
+        <ReaderSelectionTranslationDialog
+          cacheHit={viewModel.translationDialog.cacheHit}
+          errorMessage={viewModel.translationDialog.errorMessage}
+          isStreaming={viewModel.translationDialog.isStreaming}
+          onClose={viewModel.closeTranslationDialog}
+          text={viewModel.translationDialog.text}
+        />
+      ) : null}
+    </>
+  );
 
   if (!viewModel.contextMenu) {
-    return viewModel.toast
-      ? createPortal(<ReaderSelectionToast message={viewModel.toast.message} />, document.body)
+    return viewModel.toast || viewModel.translationDialog.isOpen
+      ? createPortal(auxiliaryContent, document.body)
       : null;
   }
 
   if (viewModel.menuActionIds.length === 0) {
-    return viewModel.toast
-      ? createPortal(<ReaderSelectionToast message={viewModel.toast.message} />, document.body)
+    return viewModel.toast || viewModel.translationDialog.isOpen
+      ? createPortal(auxiliaryContent, document.body)
       : null;
   }
 
@@ -41,7 +58,7 @@ export function ReaderSelectionContextMenu({
     <>
       <div
         ref={viewModel.menuElementRef}
-        className="fixed z-[200] flex items-center gap-1 rounded-lg border border-border-subtle bg-surface px-1.5 py-1.5 text-sm font-semibold text-fg-primary shadow-lg"
+        className="fixed z-[200] flex items-center gap-1 overflow-hidden rounded-lg border border-border-subtle bg-surface px-1.5 py-1.5 text-sm font-semibold text-fg-primary shadow-lg"
         onClick={(event) => event.stopPropagation()}
         onContextMenu={(event) => event.preventDefault()}
         onPointerDown={(event) => event.stopPropagation()}
@@ -64,7 +81,7 @@ export function ReaderSelectionContextMenu({
           );
         })}
       </div>
-      {viewModel.toast && <ReaderSelectionToast message={viewModel.toast.message} />}
+      {auxiliaryContent}
     </>,
     document.body,
   );
@@ -95,6 +112,11 @@ const menuActions: Record<ReaderSelectionMenuActionId, {
     icon: Share2,
     label: messages.reader.selection.share,
   },
+  translate: {
+    getHandler: (viewModel) => viewModel.handleTranslate,
+    icon: Languages,
+    label: messages.reader.selection.translate,
+  },
 };
 
 function ReaderSelectionMenuButton({
@@ -109,12 +131,12 @@ function ReaderSelectionMenuButton({
 }) {
   return (
     <button
-      className="flex items-center gap-1.5 rounded-md px-2.5 py-2 text-fg-secondary transition-colors hover:bg-surface-muted hover:text-fg-primary"
+      className="flex min-w-fit flex-1 items-center justify-center gap-1 rounded-md px-1 py-2 text-xs text-fg-secondary transition-colors hover:bg-surface-muted hover:text-fg-primary md:gap-1.5 md:px-2.5 md:text-sm"
       onClick={onClick}
       type="button"
     >
-      <Icon className="h-4 w-4" />
-      {label}
+      <Icon className="h-4 w-4 shrink-0" />
+      <span className="whitespace-nowrap">{label}</span>
     </button>
   );
 }
@@ -123,6 +145,60 @@ function ReaderSelectionToast({message}: {message: string}) {
   return (
     <div className="fixed bottom-24 left-1/2 z-[210] max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-lg border border-border-subtle bg-surface px-4 py-2 text-center text-sm font-semibold text-fg-primary shadow-lg">
       {message}
+    </div>
+  );
+}
+
+function ReaderSelectionTranslationDialog({
+  cacheHit,
+  errorMessage,
+  isStreaming,
+  onClose,
+  text,
+}: {
+  cacheHit: boolean;
+  errorMessage: string | null;
+  isStreaming: boolean;
+  onClose: () => void;
+  text: string;
+}) {
+  return (
+    <div className="fixed inset-0 z-[220] flex items-center justify-center bg-overlay/40 p-4 backdrop-blur-sm">
+      <div className="flex max-h-[calc(100vh-2rem)] w-full max-w-xl flex-col rounded-2xl bg-surface shadow-2xl">
+        <div className="flex items-center justify-between gap-4 border-b border-border-subtle px-5 py-4">
+          <div className="min-w-0">
+            <h3 className="text-base font-semibold text-fg-primary">{messages.reader.selection.translationTitle}</h3>
+            <p className="mt-1 text-xs text-fg-tertiary">
+              {cacheHit ? messages.reader.selection.translationCached : isStreaming ? messages.reader.selection.translationLoading : ''}
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              className="rounded-full p-2 text-fg-tertiary transition-colors hover:bg-surface-muted hover:text-fg-secondary disabled:cursor-not-allowed disabled:opacity-40"
+              disabled={!text}
+              onClick={() => {
+                void navigator.clipboard?.writeText(text);
+              }}
+              title={messages.reader.selection.translationCopy}
+              type="button"
+            >
+              <Copy className="h-4 w-4" />
+            </button>
+            <button
+              className="rounded-full p-2 text-fg-tertiary transition-colors hover:bg-surface-muted hover:text-fg-secondary"
+              onClick={onClose}
+              title={messages.common.close}
+              type="button"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+        <div className="min-h-48 overflow-y-auto whitespace-pre-wrap px-5 py-5 text-sm leading-7 text-fg-primary">
+          {text || (isStreaming ? messages.reader.selection.translationLoading : '')}
+          {errorMessage ? <p className="mt-4 text-sm text-danger">{errorMessage}</p> : null}
+        </div>
+      </div>
     </div>
   );
 }

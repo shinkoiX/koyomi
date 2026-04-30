@@ -14,6 +14,7 @@ import type {
   MetadataScrapeSourceId,
   ReaderBookPayload,
   ReaderCacheSettings,
+  ReaderSelectionTranslationRequest,
   ReaderSelectionMenuSettings,
   PluginSettings,
   RakutenBooksPluginConfig,
@@ -25,8 +26,10 @@ import type {
   UpdateReadingProgressRequest,
   UpdateBookMetadataRequest,
   UpdateRakutenBooksPluginConfigRequest,
+  UpdateTranslationSettingsRequest,
   UploadedShelfFile,
   UpdateShelfRequest,
+  TranslationSettings,
 } from '@/features/library/models/types';
 import {mapLibraryCatalogPayload} from '@/features/library/models/catalogMapper';
 import {apiRequest} from '@/services/http/apiClient';
@@ -42,6 +45,7 @@ export interface LibraryGateway {
   getReaderCacheSettings(): Promise<ReaderCacheSettings>;
   getPluginSettings(): Promise<PluginSettings>;
   getRakutenBooksPluginConfig(): Promise<RakutenBooksPluginConfig>;
+  getTranslationSettings(): Promise<TranslationSettings>;
   getMetadataBooks(): Promise<MetadataBooksPayload>;
   getReadingProgress(bookId: string): Promise<ReadingProgress | null>;
   getReaderSelectionMenuSettings(): Promise<ReaderSelectionMenuSettings>;
@@ -62,6 +66,15 @@ export interface LibraryGateway {
   updateReaderCacheSettings(input: ReaderCacheSettings): Promise<ReaderCacheSettings>;
   updatePluginSettings(input: {enabledPluginIds: string[]}): Promise<PluginSettings>;
   updateRakutenBooksPluginConfig(input: UpdateRakutenBooksPluginConfigRequest): Promise<RakutenBooksPluginConfig>;
+  updateTranslationSettings(input: UpdateTranslationSettingsRequest): Promise<TranslationSettings>;
+  translateReaderSelection(
+    input: ReaderSelectionTranslationRequest,
+    handlers: {
+      onDone: (metadata: {cacheHit: boolean}) => void;
+      onError: (message: string) => void;
+      onText: (text: string) => void;
+    },
+  ): Promise<void>;
   scrapeMetadata(input: {sourceId: MetadataScrapeSourceId; bookFileIds: string[]}): Promise<MetadataScrapePayload>;
   searchMetadataCandidates(input: MetadataCandidateSearchRequest): Promise<MetadataCandidateSearchPayload>;
   applyMetadataCandidate(
@@ -123,6 +136,10 @@ class ApiLibraryGateway implements LibraryGateway {
 
   async getRakutenBooksPluginConfig(): Promise<RakutenBooksPluginConfig> {
     return apiRequest<RakutenBooksPluginConfig>('/api/settings/plugins/rakuten-books/config');
+  }
+
+  async getTranslationSettings(): Promise<TranslationSettings> {
+    return apiRequest<TranslationSettings>('/api/settings/translation');
   }
 
   async getMetadataBooks(): Promise<MetadataBooksPayload> {
@@ -238,6 +255,63 @@ class ApiLibraryGateway implements LibraryGateway {
     });
   }
 
+  async updateTranslationSettings(input: UpdateTranslationSettingsRequest): Promise<TranslationSettings> {
+    return apiRequest<TranslationSettings>('/api/settings/translation', {
+      body: JSON.stringify(input),
+      method: 'PUT',
+    });
+  }
+
+  async translateReaderSelection(
+    input: ReaderSelectionTranslationRequest,
+    handlers: {
+      onDone: (metadata: {cacheHit: boolean}) => void;
+      onError: (message: string) => void;
+      onText: (text: string) => void;
+    },
+  ): Promise<void> {
+    const response = await fetch('/api/reader/translate', {
+      body: JSON.stringify(input),
+      headers: {
+        'Accept': 'text/event-stream',
+        'Content-Type': 'application/json',
+      },
+      method: 'POST',
+    });
+
+    if (!response.ok) {
+      const payload = await response.json().catch(() => null) as {error?: unknown} | null;
+      handlers.onError(typeof payload?.error === 'string' ? payload.error : 'Failed to translate selected text.');
+      return;
+    }
+
+    if (!response.body) {
+      handlers.onError('Translation stream is unavailable.');
+      return;
+    }
+
+    for await (const event of parseSseStream(response.body)) {
+      if (event.event === 'delta') {
+        const payload = parseSseJson<{text?: unknown}>(event.data);
+        if (typeof payload?.text === 'string') {
+          handlers.onText(payload.text);
+        }
+        continue;
+      }
+
+      if (event.event === 'done') {
+        const payload = parseSseJson<{cacheHit?: unknown}>(event.data);
+        handlers.onDone({cacheHit: payload?.cacheHit === true});
+        continue;
+      }
+
+      if (event.event === 'error') {
+        const payload = parseSseJson<{message?: unknown}>(event.data);
+        handlers.onError(typeof payload?.message === 'string' ? payload.message : 'Translation failed.');
+      }
+    }
+  }
+
   async scrapeMetadata(input: {sourceId: MetadataScrapeSourceId; bookFileIds: string[]}): Promise<MetadataScrapePayload> {
     return apiRequest<MetadataScrapePayload>('/api/metadata/scrape', {
       body: JSON.stringify(input),
@@ -304,4 +378,58 @@ export const libraryGateway: LibraryGateway = new ApiLibraryGateway();
 
 function toShelfCollectionCacheKey(shelfId: string, collectionId: string) {
   return `${shelfId}::${collectionId}`;
+}
+
+async function* parseSseStream(stream: ReadableStream<Uint8Array>) {
+  const reader = stream.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+
+  while (true) {
+    const {done, value} = await reader.read();
+
+    if (done) {
+      break;
+    }
+
+    buffer += decoder.decode(value, {stream: true});
+    const parts = buffer.split(/\r?\n\r?\n/);
+    buffer = parts.pop() ?? '';
+
+    for (const part of parts) {
+      yield parseSseEvent(part);
+    }
+  }
+
+  buffer += decoder.decode();
+
+  if (buffer.trim()) {
+    yield parseSseEvent(buffer);
+  }
+}
+
+function parseSseEvent(rawEvent: string) {
+  const event = {data: '', event: 'message'};
+
+  for (const line of rawEvent.split(/\r?\n/)) {
+    if (line.startsWith('event:')) {
+      event.event = line.slice('event:'.length).trim();
+      continue;
+    }
+
+    if (line.startsWith('data:')) {
+      event.data += `${line.slice('data:'.length).trimStart()}\n`;
+    }
+  }
+
+  event.data = event.data.replace(/\n$/, '');
+  return event;
+}
+
+function parseSseJson<T>(data: string): T | null {
+  try {
+    return JSON.parse(data) as T;
+  } catch {
+    return null;
+  }
 }

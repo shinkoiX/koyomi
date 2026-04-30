@@ -57,6 +57,7 @@ import {
   type MetadataScrapeSourceId,
   type ReaderCacheSettingsRecord,
   type ReaderSelectionMenuSettingsRecord,
+  type TranslationSettingsInputRecord,
   shelfBookTypes,
   type CreateShelfInput,
   type DirectoryBrowseResult,
@@ -71,6 +72,13 @@ import {
   rakutenBooksPluginId,
   updateRakutenBooksConfig,
 } from './pluginConfigRepository.js';
+import {
+  getTranslationSettingsStatus,
+  InvalidTranslationSettingsError,
+  MissingSecretKeyError as MissingTranslationSecretKeyError,
+  updateTranslationSettings,
+} from './translationSettingsRepository.js';
+import {streamReaderSelectionTranslation} from './translationService.js';
 import {getReadingProgress, upsertReadingProgress} from './readingProgressRepository.js';
 import {parseReadingProgressInput} from './readingProgressRequest.js';
 import {
@@ -141,6 +149,53 @@ app.put('/api/settings/reader-selection-menu', (request, response) => {
   }
 
   response.json(updateReaderSelectionMenuSettings(parsedInput.data));
+});
+
+app.get('/api/settings/translation', (_request, response) => {
+  response.json(getTranslationSettingsStatus());
+});
+
+app.put('/api/settings/translation', (request, response) => {
+  const requestLogger = getRequestLogger(response);
+  const parsedInput = parseTranslationSettingsInput(request.body);
+
+  if (parsedInput.success === false) {
+    response.status(400).json({error: parsedInput.error});
+    return;
+  }
+
+  try {
+    response.json(updateTranslationSettings(parsedInput.data));
+  } catch (error) {
+    if (error instanceof InvalidTranslationSettingsError || error instanceof MissingTranslationSecretKeyError) {
+      response.status(400).json({error: error.message});
+      return;
+    }
+
+    requestLogger.error({err: error}, 'Failed to update translation settings');
+    response.status(500).json({error: 'Failed to update translation settings.'});
+  }
+});
+
+app.post('/api/reader/translate', (request, response) => {
+  const requestLogger = getRequestLogger(response);
+  const parsedInput = parseReaderTranslationInput(request.body);
+
+  if (parsedInput.success === false) {
+    response.status(400).json({error: parsedInput.error});
+    return;
+  }
+
+  streamReaderSelectionTranslation(parsedInput.data, response).catch((error) => {
+    requestLogger.error({err: error}, 'Failed to stream reader translation');
+
+    if (!response.headersSent) {
+      response.status(500).json({error: 'Failed to stream translation.'});
+      return;
+    }
+
+    response.end();
+  });
 });
 
 app.get('/api/settings/plugins', (_request, response) => {
@@ -863,8 +918,77 @@ function isReaderSelectionMenuActionId(value: unknown): value is ReaderSelection
     value === 'copy' ||
     value === 'search' ||
     value === 'chatgpt' ||
-    value === 'share'
+    value === 'share' ||
+    value === 'translate'
   );
+}
+
+function parseTranslationSettingsInput(body: unknown):
+  | {success: true; data: TranslationSettingsInputRecord}
+  | {success: false; error: string} {
+  if (!isRecord(body)) {
+    return {success: false, error: 'Invalid request body.'};
+  }
+
+  if (body.provider !== 'none' && body.provider !== 'openai' && body.provider !== 'deeplx') {
+    return {success: false, error: 'Translation provider is invalid.'};
+  }
+
+  if (typeof body.baseUrl !== 'string') {
+    return {success: false, error: 'Translation base URL must be a string.'};
+  }
+
+  if (typeof body.model !== 'string') {
+    return {success: false, error: 'Translation model must be a string.'};
+  }
+
+  if (typeof body.targetLang !== 'string') {
+    return {success: false, error: 'Translation target language must be a string.'};
+  }
+
+  if (typeof body.fullTextLoggingEnabled !== 'boolean') {
+    return {success: false, error: 'Full text logging setting must be a boolean.'};
+  }
+
+  if ('apiKey' in body && body.apiKey !== undefined && typeof body.apiKey !== 'string') {
+    return {success: false, error: 'Translation API key must be a string.'};
+  }
+
+  return {
+    success: true,
+    data: {
+      apiKey: typeof body.apiKey === 'string' ? body.apiKey : undefined,
+      baseUrl: body.baseUrl,
+      fullTextLoggingEnabled: body.fullTextLoggingEnabled,
+      model: body.model,
+      provider: body.provider,
+      targetLang: body.targetLang,
+    },
+  };
+}
+
+function parseReaderTranslationInput(body: unknown):
+  | {success: true; data: {bookId?: string; selectedText: string}}
+  | {success: false; error: string} {
+  if (!isRecord(body)) {
+    return {success: false, error: 'Invalid request body.'};
+  }
+
+  if (typeof body.selectedText !== 'string') {
+    return {success: false, error: 'Selected text must be a string.'};
+  }
+
+  if ('bookId' in body && body.bookId !== undefined && typeof body.bookId !== 'string') {
+    return {success: false, error: 'Book id must be a string.'};
+  }
+
+  return {
+    success: true,
+    data: {
+      bookId: typeof body.bookId === 'string' ? body.bookId : undefined,
+      selectedText: body.selectedText,
+    },
+  };
 }
 
 function parsePluginSettingsInput(body: unknown):
