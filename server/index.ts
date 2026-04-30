@@ -2,6 +2,7 @@ import express from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
 
+import {loadDotEnvFile} from './env.js';
 import {
   getPluginSettings,
   getReaderCacheSettings,
@@ -24,8 +25,8 @@ import {addFavoriteBook} from './favoriteBookRepository.js';
 import {getRequestLogger, logger, requestLoggingMiddleware} from './logger.js';
 import {
   listMetadataBooks,
+  listMetadataScrapeSources,
   MetadataBookNotFoundError,
-  metadataScrapeSources,
   scrapeMetadata,
   UnsupportedMetadataScrapeSourceError,
   updateMetadataBook,
@@ -59,6 +60,13 @@ import {
   type UpdateShelfInput,
 } from './types.js';
 import {listPluginDescriptors} from './pluginRegistry.js';
+import {
+  getRakutenBooksConfigStatus,
+  InvalidPluginConfigError,
+  MissingSecretKeyError,
+  rakutenBooksPluginId,
+  updateRakutenBooksConfig,
+} from './pluginConfigRepository.js';
 import {getReadingProgress, upsertReadingProgress} from './readingProgressRepository.js';
 import {parseReadingProgressInput} from './readingProgressRequest.js';
 import {
@@ -67,6 +75,8 @@ import {
   saveUploadedShelfFile,
   UploadPathError,
 } from './uploadService.js';
+
+loadDotEnvFile();
 
 const serverPort = Number(process.env.PORT ?? process.env.SERVER_PORT ?? 4000);
 const serverHost = process.env.HOST ?? process.env.SERVER_HOST ?? '127.0.0.1';
@@ -138,10 +148,47 @@ app.get('/api/settings/plugins', (_request, response) => {
   });
 });
 
+app.get('/api/settings/plugins/:pluginId/config', (request, response) => {
+  if (request.params.pluginId !== rakutenBooksPluginId) {
+    response.status(404).json({error: 'Plugin config not found.'});
+    return;
+  }
+
+  response.json(getRakutenBooksConfigStatus());
+});
+
+app.put('/api/settings/plugins/:pluginId/config', (request, response) => {
+  const requestLogger = getRequestLogger(response).child({pluginId: request.params.pluginId});
+
+  if (request.params.pluginId !== rakutenBooksPluginId) {
+    response.status(404).json({error: 'Plugin config not found.'});
+    return;
+  }
+
+  const parsedInput = parseRakutenBooksConfigInput(request.body);
+
+  if (parsedInput.success === false) {
+    response.status(400).json({error: parsedInput.error});
+    return;
+  }
+
+  try {
+    response.json(updateRakutenBooksConfig(parsedInput.data));
+  } catch (error) {
+    if (error instanceof InvalidPluginConfigError || error instanceof MissingSecretKeyError) {
+      response.status(400).json({error: error.message});
+      return;
+    }
+
+    requestLogger.error({err: error}, 'Failed to update plugin config');
+    response.status(500).json({error: 'Failed to update plugin config.'});
+  }
+});
+
 app.get('/api/metadata/books', (_request, response) => {
   response.json({
     books: listMetadataBooks(),
-    sources: metadataScrapeSources,
+    sources: listMetadataScrapeSources(),
   });
 });
 
@@ -737,7 +784,7 @@ function parseMetadataScrapeInput(body: unknown):
     return {success: false, error: 'Invalid request body.'};
   }
 
-  if (body.sourceId !== 'file-metadata') {
+  if (body.sourceId !== 'file-metadata' && body.sourceId !== rakutenBooksPluginId) {
     return {success: false, error: 'Metadata source is invalid.'};
   }
 
@@ -754,6 +801,29 @@ function parseMetadataScrapeInput(body: unknown):
     data: {
       bookFileIds: [...new Set(body.bookFileIds.map((bookFileId) => bookFileId.trim()))],
       sourceId: body.sourceId,
+    },
+  };
+}
+
+function parseRakutenBooksConfigInput(body: unknown):
+  | {success: true; data: {accessKey: string; applicationId: string}}
+  | {success: false; error: string} {
+  if (!isRecord(body)) {
+    return {success: false, error: 'Invalid request body.'};
+  }
+
+  const applicationId = typeof body.applicationId === 'string' ? body.applicationId.trim() : '';
+  const accessKey = typeof body.accessKey === 'string' ? body.accessKey.trim() : '';
+
+  if (!applicationId || !accessKey) {
+    return {success: false, error: 'Application ID and access key are required.'};
+  }
+
+  return {
+    success: true,
+    data: {
+      accessKey,
+      applicationId,
     },
   };
 }

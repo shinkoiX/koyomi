@@ -13,6 +13,7 @@ import type {
   ReaderCacheSettings,
   ReaderSelectionMenuSettings,
   PluginSettings,
+  RakutenBooksPluginConfig,
   ReadingProgress,
   ScanShelfResult,
   ShelfCollectionDetail,
@@ -20,6 +21,7 @@ import type {
   ShelfDto,
   UpdateReadingProgressRequest,
   UpdateBookMetadataRequest,
+  UpdateRakutenBooksPluginConfigRequest,
   UploadedShelfFile,
   UpdateShelfRequest,
 } from '@/features/library/models/types';
@@ -36,6 +38,7 @@ export interface LibraryGateway {
   getReaderBook(bookId: string, options?: {chapterId?: string}): Promise<ReaderBookPayload>;
   getReaderCacheSettings(): Promise<ReaderCacheSettings>;
   getPluginSettings(): Promise<PluginSettings>;
+  getRakutenBooksPluginConfig(): Promise<RakutenBooksPluginConfig>;
   getMetadataBooks(): Promise<MetadataBooksPayload>;
   getReadingProgress(bookId: string): Promise<ReadingProgress | null>;
   getReaderSelectionMenuSettings(): Promise<ReaderSelectionMenuSettings>;
@@ -55,6 +58,7 @@ export interface LibraryGateway {
   updateShelf(shelfId: string, input: UpdateShelfRequest): Promise<Shelf>;
   updateReaderCacheSettings(input: ReaderCacheSettings): Promise<ReaderCacheSettings>;
   updatePluginSettings(input: {enabledPluginIds: string[]}): Promise<PluginSettings>;
+  updateRakutenBooksPluginConfig(input: UpdateRakutenBooksPluginConfigRequest): Promise<RakutenBooksPluginConfig>;
   scrapeMetadata(input: {sourceId: MetadataScrapeSourceId; bookFileIds: string[]}): Promise<MetadataScrapePayload>;
   updateMetadataBook(bookFileId: string, input: UpdateBookMetadataRequest): Promise<MetadataBookItem>;
   updateReadingProgress(bookId: string, input: UpdateReadingProgressRequest): Promise<ReadingProgress>;
@@ -107,6 +111,10 @@ class ApiLibraryGateway implements LibraryGateway {
 
   async getPluginSettings(): Promise<PluginSettings> {
     return apiRequest<PluginSettings>('/api/settings/plugins');
+  }
+
+  async getRakutenBooksPluginConfig(): Promise<RakutenBooksPluginConfig> {
+    return apiRequest<RakutenBooksPluginConfig>('/api/settings/plugins/rakuten-books/config');
   }
 
   async getMetadataBooks(): Promise<MetadataBooksPayload> {
@@ -210,6 +218,13 @@ class ApiLibraryGateway implements LibraryGateway {
 
   async updatePluginSettings(input: {enabledPluginIds: string[]}): Promise<PluginSettings> {
     return apiRequest<PluginSettings>('/api/settings/plugins', {
+      body: JSON.stringify(input),
+      method: 'PUT',
+    });
+  }
+
+  async updateRakutenBooksPluginConfig(input: UpdateRakutenBooksPluginConfigRequest): Promise<RakutenBooksPluginConfig> {
+    return apiRequest<RakutenBooksPluginConfig>('/api/settings/plugins/rakuten-books/config', {
       body: JSON.stringify(input),
       method: 'PUT',
     });

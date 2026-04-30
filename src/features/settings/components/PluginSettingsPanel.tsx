@@ -1,4 +1,5 @@
-import {Puzzle} from 'lucide-react';
+import {AnimatePresence, motion} from 'motion/react';
+import {Puzzle, Settings, X} from 'lucide-react';
 
 import {usePluginSettingsViewModel} from '@/features/settings/hooks/usePluginSettingsViewModel';
 import {messages} from '@/i18n';
@@ -43,6 +44,16 @@ export function PluginSettingsPanel() {
                   </p>
                 </div>
               </div>
+              {plugin.id === 'rakuten-books' ? (
+                <button
+                  className={themeClasses.controlButtonCompact}
+                  onClick={viewModel.openRakutenConfig}
+                  type="button"
+                >
+                  <Settings className="h-4 w-4" />
+                  {messages.settings.pluginsForm.configure}
+                </button>
+              ) : null}
             </div>
 
             <SettingsToggleRow
@@ -52,9 +63,115 @@ export function PluginSettingsPanel() {
               onChange={(enabled) => viewModel.togglePlugin(plugin, enabled)}
               title={messages.settings.pluginsForm.enabled}
             />
+            {plugin.id === 'rakuten-books' ? (
+              <p className={`mt-3 text-xs ${plugin.configured ? 'text-success' : themeClasses.textSecondary}`}>
+                {plugin.configured
+                  ? messages.settings.pluginsForm.configured
+                  : messages.settings.pluginsForm.notConfigured}
+              </p>
+            ) : null}
           </div>
         ))}
       </div>
+
+      <AnimatePresence>
+        {viewModel.isRakutenConfigOpen ? (
+          <motion.div
+            animate={{opacity: 1}}
+            className={themeClasses.dialogBackdrop}
+            exit={{opacity: 0}}
+            initial={{opacity: 0}}
+            onClick={viewModel.closeRakutenConfig}
+          >
+            <motion.div
+              animate={{opacity: 1, scale: 1, y: 0}}
+              className={themeClasses.dialogPanel}
+              exit={{opacity: 0, scale: 0.95, y: 20}}
+              initial={{opacity: 0, scale: 0.95, y: 20}}
+              onClick={(event) => event.stopPropagation()}
+            >
+              <div className="mb-8 flex items-center justify-between">
+                <h3 className="text-2xl font-bold text-fg-primary">{messages.settings.pluginsForm.rakutenConfigTitle}</h3>
+                <button
+                  className="rounded-full p-2 text-fg-tertiary transition-colors hover:bg-surface-muted hover:text-fg-secondary"
+                  onClick={viewModel.closeRakutenConfig}
+                  title={messages.common.close}
+                  type="button"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+
+              <form
+                className="space-y-6"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void viewModel.saveRakutenConfig();
+                }}
+              >
+                <PluginConfigField
+                  label={messages.settings.pluginsForm.applicationId}
+                  onChange={(value) => viewModel.setRakutenConfigDraft((current) => ({
+                    ...current,
+                    applicationId: value,
+                  }))}
+                  value={viewModel.rakutenConfigDraft.applicationId}
+                />
+                <PluginConfigField
+                  label={messages.settings.pluginsForm.accessKey}
+                  onChange={(value) => viewModel.setRakutenConfigDraft((current) => ({
+                    ...current,
+                    accessKey: value,
+                  }))}
+                  value={viewModel.rakutenConfigDraft.accessKey}
+                />
+
+                <div className="mt-10 flex justify-end gap-3">
+                  <button
+                    className={themeClasses.dialogActionSecondary}
+                    disabled={viewModel.isSavingRakutenConfig}
+                    onClick={viewModel.closeRakutenConfig}
+                    type="button"
+                  >
+                    {messages.common.cancel}
+                  </button>
+                  <button
+                    className={themeClasses.dialogActionPrimary}
+                    disabled={viewModel.isSavingRakutenConfig}
+                    type="submit"
+                  >
+                    {viewModel.isSavingRakutenConfig
+                      ? messages.settings.pluginsForm.saving
+                      : messages.common.save}
+                  </button>
+                </div>
+              </form>
+            </motion.div>
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+function PluginConfigField({
+  label,
+  onChange,
+  value,
+}: {
+  label: string;
+  onChange: (value: string) => void;
+  value: string;
+}) {
+  return (
+    <div>
+      <label className="mb-2 block text-sm font-medium text-fg-secondary">{label}</label>
+      <input
+        className={themeClasses.formInput}
+        onChange={(event) => onChange(event.target.value)}
+        type="password"
+        value={value}
+      />
     </div>
   );
 }

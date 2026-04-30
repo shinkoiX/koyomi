@@ -12,9 +12,15 @@ test('lists active metadata books and refreshes metadata from EPUB files', async
 
     try {
       process.chdir(tempDirectoryPath);
+      process.env.KOYOMI_PUBLIC_ORIGIN = 'https://test-koyomi.shinkoi.com';
+      process.env.KOYOMI_SECRET_KEY = 'metadata-service-test-secret';
+      process.env.RAKUTEN_BOOKS_SEARCH_URL = 'https://openapi.rakuten.example.test/search';
 
+      const {database} = await import('./database.js');
+      const {updatePluginSettings} = await import('./appSettingsRepository.js');
       const {getCatalogBookById} = await import('./bookRepository.js');
-      const {listMetadataBooks, scrapeMetadata, updateMetadataBook} = await import('./metadataService.js');
+      const {listMetadataBooks, listMetadataScrapeSources, scrapeMetadata, updateMetadataBook} = await import('./metadataService.js');
+      const {updateRakutenBooksConfig} = await import('./pluginConfigRepository.js');
       const {createShelf} = await import('./shelfRepository.js');
       const {scanShelf} = await import('./shelfScanner.js');
 
@@ -112,8 +118,8 @@ test('lists active metadata books and refreshes metadata from EPUB files', async
 
       const manuallyUpdatedBook = updateMetadataBook(firstBook.bookFileId, {
         author: 'Manual Author',
-        cover: '',
-        coverThumbnail: '',
+        cover: '/api/assets/covers/file-cover.jpg',
+        coverThumbnail: '/api/assets/covers/file-cover.thumb.webp',
         description: 'Manual description.',
         isbn: 'manual-isbn',
         language: 'en',
@@ -126,6 +132,116 @@ test('lists active metadata books and refreshes metadata from EPUB files', async
       assert.equal(manuallyUpdatedBook.currentMetadata.title, 'Manual Title');
       assert.equal(manuallyUpdatedBook.currentMetadata.author, 'Manual Author');
       assert.deepEqual(manuallyUpdatedBook.currentMetadata.subjects, ['Manual', 'Edited']);
+
+      updateRakutenBooksConfig({
+        accessKey: 'rakuten-access-key',
+        applicationId: 'rakuten-application-id',
+      });
+      updatePluginSettings({enabledPluginIds: ['rakuten-books']});
+
+      assert.ok(listMetadataScrapeSources().some((source) => source.id === 'rakuten-books'));
+      const storedConfigRow = database
+        .prepare('SELECT value_json FROM app_settings WHERE key = ?')
+        .get('plugin_config:rakuten-books') as {value_json: string};
+
+      assert.ok(!storedConfigRow.value_json.includes('rakuten-access-key'));
+      assert.ok(!storedConfigRow.value_json.includes('rakuten-application-id'));
+
+      const originalFetch = globalThis.fetch;
+      let fetchCallCount = 0;
+      globalThis.fetch = async (request) => {
+        fetchCallCount += 1;
+        const requestUrl = new URL(request instanceof Request ? request.url : String(request));
+
+        assert.equal(requestUrl.searchParams.get('title'), 'Manual Title');
+        assert.equal(requestUrl.searchParams.get('author'), 'Manual Author');
+        assert.equal(requestUrl.searchParams.get('applicationId'), 'rakuten-application-id');
+        assert.equal(requestUrl.searchParams.get('accessKey'), 'rakuten-access-key');
+
+        if (fetchCallCount === 1) {
+          return new Response(JSON.stringify({error: 'rate limited'}), {
+            headers: {'Retry-After': '0.01'},
+            status: 429,
+          });
+        }
+
+        return new Response(JSON.stringify({
+          Items: [
+            {
+              author: 'Different Author',
+              booksGenreId: '001004008006',
+              isbn: '9780000000000',
+              itemCaption: 'Wrong description.',
+              itemUrl: 'https://books.rakuten.co.jp/rb/00000000/',
+              largeImageUrl: 'https://example.test/wrong-cover.jpg',
+              publisherName: 'Wrong Publisher',
+              salesDate: '2026年07月10日頃',
+              title: 'Different Title',
+            },
+            {
+              author: 'Manual Author/Other Illustrator',
+              booksGenreId: '001004008006',
+              isbn: '9784040764382',
+              itemCaption: 'Rakuten description.',
+              itemUrl: 'https://books.rakuten.co.jp/rb/18593324/',
+              largeImageUrl: 'https://example.test/rakuten-cover.jpg',
+              publisherName: 'KADOKAWA',
+              salesDate: '2026年06月10日頃',
+              title: 'Manual Title Special Edition',
+            },
+          ],
+        }), {
+          headers: {'Content-Type': 'application/json'},
+          status: 200,
+        });
+      };
+
+      try {
+        const rakutenResults = await scrapeMetadata({
+          bookFileIds: [firstBook.bookFileId],
+          sourceId: 'rakuten-books',
+        });
+
+        assert.equal(rakutenResults[0]?.status, 'applied');
+        assert.equal(fetchCallCount, 2);
+        assert.equal(rakutenResults[0]?.scrapedMetadata?.title, 'Manual Title Special Edition');
+        assert.equal(rakutenResults[0]?.scrapedMetadata?.publishedAt, '2026年06月10日');
+        assert.deepEqual(rakutenResults[0]?.scrapedMetadata?.subjects, ['Manual', 'Edited']);
+
+        const rakutenUpdatedBook = getCatalogBookById(firstBook.bookId);
+
+        assert.equal(rakutenUpdatedBook?.cover, '/api/assets/covers/file-cover.jpg');
+        assert.equal(rakutenUpdatedBook?.coverThumbnail, '/api/assets/covers/file-cover.thumb.webp');
+        assert.equal(rakutenUpdatedBook?.title, 'Manual Title Special Edition');
+        assert.equal(rakutenUpdatedBook?.description, 'Rakuten description.');
+        assert.equal(rakutenUpdatedBook?.publisher, 'KADOKAWA');
+        assert.equal(rakutenUpdatedBook?.isbn, '9784040764382');
+        assert.deepEqual(rakutenUpdatedBook?.subjects, ['Manual', 'Edited']);
+
+        const identityRow = database
+          .prepare(`
+            SELECT source_id, external_id, external_url, isbn, matched_title, matched_author
+            FROM book_metadata_identities
+            WHERE book_id = ?
+          `)
+          .get(firstBook.bookId) as {
+            external_id: string;
+            external_url: string;
+            isbn: string;
+            matched_author: string;
+            matched_title: string;
+            source_id: string;
+          };
+
+        assert.equal(identityRow.source_id, 'rakuten-books');
+        assert.equal(identityRow.external_id, '18593324');
+        assert.equal(identityRow.external_url, 'https://books.rakuten.co.jp/rb/18593324/');
+        assert.equal(identityRow.isbn, '9784040764382');
+        assert.equal(identityRow.matched_title, 'Manual Title Special Edition');
+        assert.equal(identityRow.matched_author, 'Manual Author/Other Illustrator');
+      } finally {
+        globalThis.fetch = originalFetch;
+      }
     } finally {
       process.chdir(originalCwd);
     }
