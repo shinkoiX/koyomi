@@ -6,6 +6,13 @@ import type {
   TranslationSettings,
 } from '@/features/library/models/types';
 import {readerSelectionMenuSettingsDefaults} from '@/features/reader/config/selectionMenuSettings';
+import {
+  getDefaultTranslationSettings,
+  getDefaultTranslationSettingsDraft,
+  getProviderTranslationDraft,
+  toTranslationSettingsDraft,
+  type TranslationSettingsDraft,
+} from '@/features/settings/models/translationSettingsDraft';
 import {messages} from '@/i18n';
 import {libraryGateway} from '@/services/library/libraryGateway';
 
@@ -268,76 +275,6 @@ export function useReaderSelectionMenuSettingsViewModel() {
     translationSettings,
     updateChatGptPrompt,
     updateTranslationDraft,
-  };
-}
-
-interface TranslationSettingsDraft {
-  apiKey: string;
-  baseUrl: string;
-  fullTextLoggingEnabled: boolean;
-  model: string;
-  provider: 'deeplx' | 'openai';
-  targetLang: string;
-}
-
-function getDefaultTranslationSettingsDraft(): TranslationSettingsDraft {
-  return {
-    apiKey: '',
-    baseUrl: '',
-    fullTextLoggingEnabled: false,
-    model: 'gpt-5.5',
-    provider: 'openai',
-    targetLang: 'ZH',
-  };
-}
-
-function toTranslationSettingsDraft(settings: TranslationSettings): TranslationSettingsDraft {
-  const provider = settings.provider === 'deeplx' ? 'deeplx' : 'openai';
-
-  return {
-    apiKey: '',
-    fullTextLoggingEnabled: settings.fullTextLoggingEnabled,
-    provider,
-    ...getProviderTranslationDraft(settings, provider),
-  };
-}
-
-function getDefaultTranslationSettings(): TranslationSettings {
-  return {
-    apiKeyConfigured: false,
-    apiKeyMasked: '',
-    baseUrl: '',
-    deeplxApiKeyConfigured: false,
-    deeplxApiKeyMasked: '',
-    deeplxBaseUrl: '',
-    fullTextLoggingEnabled: false,
-    model: 'gpt-5.5',
-    openAiApiKeyConfigured: false,
-    openAiApiKeyMasked: '',
-    openAiBaseUrl: '',
-    provider: 'none',
-    targetLang: 'ZH',
-  };
-}
-
-function getProviderTranslationDraft(
-  settings: TranslationSettings,
-  provider: TranslationSettingsDraft['provider'],
-): Omit<TranslationSettingsDraft, 'fullTextLoggingEnabled' | 'provider'> {
-  if (provider === 'deeplx') {
-    return {
-      apiKey: '',
-      baseUrl: settings.deeplxBaseUrl,
-      model: settings.model,
-      targetLang: settings.targetLang,
-    };
-  }
-
-  return {
-    apiKey: '',
-    baseUrl: settings.openAiBaseUrl,
-    model: settings.model,
-    targetLang: settings.targetLang,
   };
 }
 
