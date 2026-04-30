@@ -163,7 +163,15 @@ export interface ReaderCacheSettings {
   imageKeepBehindChapterCount: number;
 }
 
+export type ReaderSelectionMenuActionId = 'copy' | 'search' | 'chatgpt' | 'share';
+
+export interface ReaderSelectionMenuActionSettings {
+  enabled: boolean;
+  id: ReaderSelectionMenuActionId;
+}
+
 export interface ReaderSelectionMenuSettings {
+  actions: ReaderSelectionMenuActionSettings[];
   chatGptPrompt: string;
 }
 

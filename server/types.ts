@@ -156,7 +156,15 @@ export interface ReaderCacheSettingsRecord {
   imageKeepBehindChapterCount: number;
 }
 
+export type ReaderSelectionMenuActionId = 'copy' | 'search' | 'chatgpt' | 'share';
+
+export interface ReaderSelectionMenuActionSettingsRecord {
+  enabled: boolean;
+  id: ReaderSelectionMenuActionId;
+}
+
 export interface ReaderSelectionMenuSettingsRecord {
+  actions: ReaderSelectionMenuActionSettingsRecord[];
   chatGptPrompt: string;
 }
 

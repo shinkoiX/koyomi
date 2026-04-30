@@ -159,8 +159,12 @@ export const en = {
       saveFailed: 'Failed to save reader cache settings.',
     },
     menuForm: {
+      atLeastOneAction: 'At least one menu action must be enabled.',
       chatgptPrompt: 'ChatGPT Prompt',
       loadFailed: 'Failed to load menu settings.',
+      menuActions: 'Menu Buttons',
+      moveDown: 'Move down',
+      moveUp: 'Move up',
       saveFailed: 'Failed to save menu settings.',
     },
     pluginsForm: {
