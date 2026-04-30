@@ -1,5 +1,6 @@
 import {database} from './database.js';
-import type {ReaderCacheSettingsRecord, ReaderSelectionMenuSettingsRecord} from './types.js';
+import {getDefaultPluginSettings, normalizePluginSettings} from './pluginRegistry.js';
+import type {PluginSettingsRecord, ReaderCacheSettingsRecord, ReaderSelectionMenuSettingsRecord} from './types.js';
 
 const readerCacheSettingsDefaults: ReaderCacheSettingsRecord = {
   imageCacheLimitMb: 50,
@@ -13,6 +14,8 @@ const readerCacheSettingsDefaults: ReaderCacheSettingsRecord = {
 const readerSelectionMenuSettingsDefaults: ReaderSelectionMenuSettingsRecord = {
   chatGptPrompt: 'Translate to ZH',
 };
+
+const pluginSettingsDefaults = getDefaultPluginSettings();
 
 const getAppSettingStatement = database.prepare(`
   SELECT value_json
@@ -125,6 +128,38 @@ export function updateReaderSelectionMenuSettings(settings: ReaderSelectionMenuS
 
   upsertAppSettingStatement.run({
     key: 'reader_selection_menu_settings',
+    updatedAt: new Date().toISOString(),
+    valueJson: JSON.stringify(normalizedSettings),
+  });
+
+  return normalizedSettings;
+}
+
+export function getPluginSettings() {
+  const row = getAppSettingStatement.get('plugin_settings') as {value_json: string} | undefined;
+
+  if (!row) {
+    return pluginSettingsDefaults;
+  }
+
+  try {
+    const parsedValue = JSON.parse(row.value_json) as Partial<Record<keyof PluginSettingsRecord, unknown>>;
+
+    return normalizePluginSettings({
+      enabledPluginIds: Array.isArray(parsedValue.enabledPluginIds)
+        ? parsedValue.enabledPluginIds.filter((pluginId): pluginId is string => typeof pluginId === 'string')
+        : pluginSettingsDefaults.enabledPluginIds,
+    });
+  } catch {
+    return pluginSettingsDefaults;
+  }
+}
+
+export function updatePluginSettings(settings: PluginSettingsRecord) {
+  const normalizedSettings = normalizePluginSettings(settings);
+
+  upsertAppSettingStatement.run({
+    key: 'plugin_settings',
     updatedAt: new Date().toISOString(),
     valueJson: JSON.stringify(normalizedSettings),
   });

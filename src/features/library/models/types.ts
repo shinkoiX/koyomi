@@ -167,6 +167,23 @@ export interface ReaderSelectionMenuSettings {
   chatGptPrompt: string;
 }
 
+export type PluginCategory = 'file' | 'metadata' | 'reader';
+
+export interface PluginDescriptor {
+  id: string;
+  name: string;
+  description: string;
+  category: PluginCategory;
+  enabled: boolean;
+  locked: boolean;
+  builtIn: boolean;
+}
+
+export interface PluginSettings {
+  enabledPluginIds: string[];
+  plugins: PluginDescriptor[];
+}
+
 export interface ReadingProgress {
   bookId: string;
   chapterId: string;
