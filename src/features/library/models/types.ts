@@ -184,6 +184,57 @@ export interface PluginSettings {
   plugins: PluginDescriptor[];
 }
 
+export type MetadataScrapeSourceId = 'file-metadata';
+
+export interface BookMetadataSnapshot {
+  title: string;
+  author: string;
+  cover: string;
+  coverThumbnail: string;
+  description: string;
+  publisher: string;
+  language: string;
+  publishedAt: string;
+  isbn: string;
+  subjects: string[];
+}
+
+export interface MetadataScrapeSource {
+  id: MetadataScrapeSourceId;
+  name: string;
+}
+
+export interface MetadataBookItem {
+  bookFileId: string;
+  bookId: string;
+  shelfId: string;
+  shelfName: string;
+  seriesName: string;
+  fileName: string;
+  storedPath: string;
+  currentMetadata: BookMetadataSnapshot;
+}
+
+export type UpdateBookMetadataRequest = BookMetadataSnapshot;
+
+export interface MetadataBooksPayload {
+  books: MetadataBookItem[];
+  sources: MetadataScrapeSource[];
+}
+
+export interface MetadataScrapeResult {
+  bookFileId: string;
+  bookId: string;
+  status: 'applied' | 'error' | 'skipped';
+  error?: string;
+  previousMetadata: BookMetadataSnapshot;
+  scrapedMetadata?: BookMetadataSnapshot;
+}
+
+export interface MetadataScrapePayload {
+  results: MetadataScrapeResult[];
+}
+
 export interface ReadingProgress {
   bookId: string;
   chapterId: string;

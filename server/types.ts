@@ -176,6 +176,41 @@ export interface PluginSettingsRecord {
   enabledPluginIds: string[];
 }
 
+export type MetadataScrapeSourceId = 'file-metadata';
+
+export interface MetadataBookItemRecord {
+  bookFileId: string;
+  bookId: string;
+  shelfId: string;
+  shelfName: string;
+  seriesName: string;
+  fileName: string;
+  storedPath: string;
+  currentMetadata: {
+    title: string;
+    author: string;
+    cover: string;
+    coverThumbnail: string;
+    description: string;
+    publisher: string;
+    language: string;
+    publishedAt: string;
+    isbn: string;
+    subjects: string[];
+  };
+}
+
+export interface MetadataScrapeResultRecord {
+  bookFileId: string;
+  bookId: string;
+  status: 'applied' | 'error' | 'skipped';
+  error?: string;
+  previousMetadata: MetadataBookItemRecord['currentMetadata'];
+  scrapedMetadata?: MetadataBookItemRecord['currentMetadata'];
+}
+
+export type EditableBookMetadata = MetadataBookItemRecord['currentMetadata'];
+
 export interface ReadingProgressRecord {
   bookId: string;
   chapterId: string;

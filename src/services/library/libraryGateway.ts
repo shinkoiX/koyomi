@@ -5,6 +5,10 @@ import type {
   LibraryCatalog,
   LibraryCatalogPayload,
   BookSearchResult,
+  MetadataBooksPayload,
+  MetadataBookItem,
+  MetadataScrapePayload,
+  MetadataScrapeSourceId,
   ReaderBookPayload,
   ReaderCacheSettings,
   ReaderSelectionMenuSettings,
@@ -15,6 +19,7 @@ import type {
   Shelf,
   ShelfDto,
   UpdateReadingProgressRequest,
+  UpdateBookMetadataRequest,
   UploadedShelfFile,
   UpdateShelfRequest,
 } from '@/features/library/models/types';
@@ -31,6 +36,7 @@ export interface LibraryGateway {
   getReaderBook(bookId: string, options?: {chapterId?: string}): Promise<ReaderBookPayload>;
   getReaderCacheSettings(): Promise<ReaderCacheSettings>;
   getPluginSettings(): Promise<PluginSettings>;
+  getMetadataBooks(): Promise<MetadataBooksPayload>;
   getReadingProgress(bookId: string): Promise<ReadingProgress | null>;
   getReaderSelectionMenuSettings(): Promise<ReaderSelectionMenuSettings>;
   getShelfCollectionDetail(
@@ -49,6 +55,8 @@ export interface LibraryGateway {
   updateShelf(shelfId: string, input: UpdateShelfRequest): Promise<Shelf>;
   updateReaderCacheSettings(input: ReaderCacheSettings): Promise<ReaderCacheSettings>;
   updatePluginSettings(input: {enabledPluginIds: string[]}): Promise<PluginSettings>;
+  scrapeMetadata(input: {sourceId: MetadataScrapeSourceId; bookFileIds: string[]}): Promise<MetadataScrapePayload>;
+  updateMetadataBook(bookFileId: string, input: UpdateBookMetadataRequest): Promise<MetadataBookItem>;
   updateReadingProgress(bookId: string, input: UpdateReadingProgressRequest): Promise<ReadingProgress>;
   updateReaderSelectionMenuSettings(input: ReaderSelectionMenuSettings): Promise<ReaderSelectionMenuSettings>;
 }
@@ -99,6 +107,10 @@ class ApiLibraryGateway implements LibraryGateway {
 
   async getPluginSettings(): Promise<PluginSettings> {
     return apiRequest<PluginSettings>('/api/settings/plugins');
+  }
+
+  async getMetadataBooks(): Promise<MetadataBooksPayload> {
+    return apiRequest<MetadataBooksPayload>('/api/metadata/books');
   }
 
   async getReadingProgress(bookId: string): Promise<ReadingProgress | null> {
@@ -198,6 +210,20 @@ class ApiLibraryGateway implements LibraryGateway {
 
   async updatePluginSettings(input: {enabledPluginIds: string[]}): Promise<PluginSettings> {
     return apiRequest<PluginSettings>('/api/settings/plugins', {
+      body: JSON.stringify(input),
+      method: 'PUT',
+    });
+  }
+
+  async scrapeMetadata(input: {sourceId: MetadataScrapeSourceId; bookFileIds: string[]}): Promise<MetadataScrapePayload> {
+    return apiRequest<MetadataScrapePayload>('/api/metadata/scrape', {
+      body: JSON.stringify(input),
+      method: 'POST',
+    });
+  }
+
+  async updateMetadataBook(bookFileId: string, input: UpdateBookMetadataRequest): Promise<MetadataBookItem> {
+    return apiRequest<MetadataBookItem>(`/api/metadata/books/${bookFileId}`, {
       body: JSON.stringify(input),
       method: 'PUT',
     });

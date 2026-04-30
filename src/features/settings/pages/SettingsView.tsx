@@ -14,6 +14,7 @@ import {messages} from '@/i18n';
 import {settingsTabs, isSettingsTabId} from '@/features/settings/models/settingsTabs';
 
 import {CreateShelfModal} from '../components/CreateShelfModal';
+import {MetadataManagerPanel} from '../components/MetadataManagerPanel';
 import {MenuSettingsPanel} from '../components/MenuSettingsPanel';
 import {PluginSettingsPanel} from '../components/PluginSettingsPanel';
 import {ReaderCacheSettingsPanel} from '../components/ReaderCacheSettingsPanel';
@@ -102,6 +103,10 @@ export function SettingsView({
 
   if (activeTab === 'plugins') {
     content = <PluginSettingsPanel />;
+  }
+
+  if (activeTab === 'metadata') {
+    content = <MetadataManagerPanel />;
   }
 
   if (activeTab === 'shelves') {
