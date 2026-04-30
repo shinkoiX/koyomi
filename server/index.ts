@@ -24,10 +24,12 @@ import {
 import {addFavoriteBook} from './favoriteBookRepository.js';
 import {getRequestLogger, logger, requestLoggingMiddleware} from './logger.js';
 import {
+  applyMetadataScrapeCandidate,
   listMetadataBooks,
   listMetadataScrapeSources,
   MetadataBookNotFoundError,
   scrapeMetadata,
+  searchMetadataScrapeCandidates,
   UnsupportedMetadataScrapeSourceError,
   updateMetadataBook,
 } from './metadataService.js';
@@ -50,6 +52,7 @@ import {scanShelf, UnsupportedShelfScanError} from './shelfScanner.js';
 import {
   type PluginSettingsRecord,
   type EditableBookMetadata,
+  type MetadataScrapeCandidateRecord,
   type MetadataScrapeSourceId,
   type ReaderCacheSettingsRecord,
   type ReaderSelectionMenuSettingsRecord,
@@ -214,6 +217,70 @@ app.post('/api/metadata/scrape', async (request, response) => {
 
     requestLogger.error({err: error, sourceId: parsedInput.data.sourceId}, 'Failed to scrape metadata');
     response.status(500).json({error: 'Failed to scrape metadata.'});
+  }
+});
+
+app.post('/api/metadata/candidates', async (request, response) => {
+  const requestLogger = getRequestLogger(response);
+  const parsedInput = parseMetadataCandidateSearchInput(request.body);
+
+  if (parsedInput.success === false) {
+    response.status(400).json({error: parsedInput.error});
+    return;
+  }
+
+  try {
+    response.json({
+      candidates: await searchMetadataScrapeCandidates(parsedInput.data),
+    });
+  } catch (error) {
+    if (error instanceof UnsupportedMetadataScrapeSourceError) {
+      requestLogger.warn({sourceId: parsedInput.data.sourceId}, 'Rejected unsupported metadata candidate source');
+      response.status(400).json({error: error.message});
+      return;
+    }
+
+    if (error instanceof MetadataBookNotFoundError) {
+      requestLogger.warn({bookFileId: parsedInput.data.bookFileId}, 'Metadata candidate target not found');
+      response.status(404).json({error: error.message});
+      return;
+    }
+
+    requestLogger.error({err: error, sourceId: parsedInput.data.sourceId}, 'Failed to search metadata candidates');
+    response.status(500).json({error: 'Failed to search metadata candidates.'});
+  }
+});
+
+app.post('/api/metadata/books/:bookFileId/apply-candidate', (request, response) => {
+  const requestLogger = getRequestLogger(response).child({bookFileId: request.params.bookFileId});
+  const parsedInput = parseMetadataCandidateApplyInput(request.body);
+
+  if (parsedInput.success === false) {
+    response.status(400).json({error: parsedInput.error});
+    return;
+  }
+
+  try {
+    response.json(applyMetadataScrapeCandidate({
+      bookFileId: request.params.bookFileId,
+      candidate: parsedInput.data.candidate,
+      sourceId: parsedInput.data.sourceId,
+    }));
+  } catch (error) {
+    if (error instanceof UnsupportedMetadataScrapeSourceError) {
+      requestLogger.warn({sourceId: parsedInput.data.sourceId}, 'Rejected unsupported metadata candidate apply source');
+      response.status(400).json({error: error.message});
+      return;
+    }
+
+    if (error instanceof MetadataBookNotFoundError) {
+      requestLogger.warn('Metadata candidate apply target not found');
+      response.status(404).json({error: error.message});
+      return;
+    }
+
+    requestLogger.error({err: error, sourceId: parsedInput.data.sourceId}, 'Failed to apply metadata candidate');
+    response.status(500).json({error: 'Failed to apply metadata candidate.'});
   }
 });
 
@@ -800,6 +867,80 @@ function parseMetadataScrapeInput(body: unknown):
     success: true,
     data: {
       bookFileIds: [...new Set(body.bookFileIds.map((bookFileId) => bookFileId.trim()))],
+      sourceId: body.sourceId,
+    },
+  };
+}
+
+function parseMetadataCandidateSearchInput(body: unknown):
+  | {success: true; data: {author: string; bookFileId: string; isbn: string; sourceId: MetadataScrapeSourceId; title: string}}
+  | {success: false; error: string} {
+  if (!isRecord(body)) {
+    return {success: false, error: 'Invalid request body.'};
+  }
+
+  if (body.sourceId !== rakutenBooksPluginId) {
+    return {success: false, error: 'Metadata candidate source is invalid.'};
+  }
+
+  const bookFileId = typeof body.bookFileId === 'string' ? body.bookFileId.trim() : '';
+
+  if (!bookFileId) {
+    return {success: false, error: 'Book file ID is required.'};
+  }
+
+  return {
+    success: true,
+    data: {
+      author: parseMetadataTextInput(body.author),
+      bookFileId,
+      isbn: parseMetadataTextInput(body.isbn),
+      sourceId: body.sourceId,
+      title: parseMetadataTextInput(body.title),
+    },
+  };
+}
+
+function parseMetadataCandidateApplyInput(body: unknown):
+  | {success: true; data: {candidate: MetadataScrapeCandidateRecord; sourceId: MetadataScrapeSourceId}}
+  | {success: false; error: string} {
+  if (!isRecord(body)) {
+    return {success: false, error: 'Invalid request body.'};
+  }
+
+  if (body.sourceId !== rakutenBooksPluginId || !isRecord(body.candidate)) {
+    return {success: false, error: 'Metadata candidate is invalid.'};
+  }
+
+  const candidate = body.candidate;
+
+  if (candidate.sourceId !== rakutenBooksPluginId || !isRecord(candidate.metadata)) {
+    return {success: false, error: 'Metadata candidate is invalid.'};
+  }
+
+  return {
+    success: true,
+    data: {
+      candidate: {
+        confidence: typeof candidate.confidence === 'number' ? candidate.confidence : 0,
+        externalId: parseMetadataTextInput(candidate.externalId),
+        externalUrl: parseMetadataTextInput(candidate.externalUrl),
+        metadata: {
+          author: parseMetadataTextInput(candidate.metadata.author),
+          cover: parseMetadataTextInput(candidate.metadata.cover),
+          coverThumbnail: parseMetadataTextInput(candidate.metadata.coverThumbnail),
+          description: parseMetadataTextInput(candidate.metadata.description),
+          isbn: parseMetadataTextInput(candidate.metadata.isbn),
+          language: parseMetadataTextInput(candidate.metadata.language),
+          publishedAt: parseMetadataTextInput(candidate.metadata.publishedAt),
+          publisher: parseMetadataTextInput(candidate.metadata.publisher),
+          subjects: Array.isArray(candidate.metadata.subjects)
+            ? candidate.metadata.subjects.filter((subject): subject is string => typeof subject === 'string')
+            : [],
+          title: parseMetadataTextInput(candidate.metadata.title),
+        },
+        sourceId: candidate.sourceId,
+      },
       sourceId: body.sourceId,
     },
   };

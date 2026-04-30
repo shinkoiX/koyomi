@@ -212,6 +212,14 @@ export interface MetadataScrapeResultRecord {
 
 export type EditableBookMetadata = MetadataBookItemRecord['currentMetadata'];
 
+export interface MetadataScrapeCandidateRecord {
+  confidence: number;
+  externalId: string;
+  externalUrl: string;
+  metadata: MetadataBookItemRecord['currentMetadata'];
+  sourceId: MetadataScrapeSourceId;
+}
+
 export interface ReadingProgressRecord {
   bookId: string;
   chapterId: string;

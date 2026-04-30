@@ -15,6 +15,7 @@ import {getRakutenBooksConfigStatus, rakutenBooksPluginId} from './pluginConfigR
 import {
   getRakutenBooksSourceId,
   scrapeRakutenBooksMetadata,
+  searchRakutenBooksCandidates,
 } from './rakutenBooksMetadataSource.js';
 import {listShelves} from './shelfRepository.js';
 import type {
@@ -22,6 +23,7 @@ import type {
   CatalogBookRecord,
   EditableBookMetadata,
   MetadataBookItemRecord,
+  MetadataScrapeCandidateRecord,
   MetadataScrapeResultRecord,
   MetadataScrapeSourceId,
   ShelfRecord,
@@ -143,6 +145,102 @@ export function updateMetadataBook(bookFileId: string, metadata: EditableBookMet
   };
 }
 
+export async function searchMetadataScrapeCandidates(input: {
+  author: string;
+  bookFileId: string;
+  isbn: string;
+  sourceId: MetadataScrapeSourceId;
+  title: string;
+}): Promise<MetadataScrapeCandidateRecord[]> {
+  if (input.sourceId === 'file-metadata') {
+    throw new UnsupportedMetadataScrapeSourceError(input.sourceId);
+  }
+
+  if (!listMetadataScrapeSources().some((source) => source.id === input.sourceId)) {
+    throw new UnsupportedMetadataScrapeSourceError(input.sourceId);
+  }
+
+  const {book, bookFile, previousMetadata} = getMetadataBookContext(input.bookFileId);
+  const candidates = await searchRakutenBooksCandidates({
+    author: input.author,
+    currentMetadata: previousMetadata,
+    fallbackTitle: path.parse(bookFile.fileName).name,
+    isbn: input.isbn,
+    title: input.title,
+  });
+
+  metadataServiceLogger.info(
+    {
+      bookFileId: bookFile.id,
+      bookId: book.id,
+      candidateCount: candidates.length,
+      sourceId: getRakutenBooksSourceId(),
+    },
+    'Found metadata scrape candidates',
+  );
+
+  return candidates.map((candidate) => ({
+    ...candidate,
+    metadata: preserveFileMetadataFields(candidate.metadata, previousMetadata),
+    sourceId: getRakutenBooksSourceId() as MetadataScrapeSourceId,
+  }));
+}
+
+export function applyMetadataScrapeCandidate(input: {
+  bookFileId: string;
+  candidate: MetadataScrapeCandidateRecord;
+  sourceId: MetadataScrapeSourceId;
+}): MetadataBookItemRecord {
+  if (input.sourceId !== rakutenBooksPluginId || input.candidate.sourceId !== rakutenBooksPluginId) {
+    throw new UnsupportedMetadataScrapeSourceError(input.sourceId);
+  }
+
+  const {book, bookFile, previousMetadata, shelf} = getMetadataBookContext(input.bookFileId);
+  const metadata = normalizeEditableMetadata(preserveFileMetadataFields(input.candidate.metadata, previousMetadata));
+
+  updateBookFromScan(book.id, metadata);
+  upsertBookMetadataIdentity({
+    bookId: book.id,
+    confidence: input.candidate.confidence,
+    externalId: input.candidate.externalId,
+    externalUrl: input.candidate.externalUrl,
+    isbn: metadata.isbn,
+    matchedAuthor: metadata.author,
+    matchedTitle: metadata.title,
+    sourceId: getRakutenBooksSourceId(),
+  });
+
+  metadataServiceLogger.info(
+    {
+      bookFileId: bookFile.id,
+      bookId: book.id,
+      confidence: input.candidate.confidence,
+      externalId: input.candidate.externalId,
+      isbn: metadata.isbn,
+      sourceId: getRakutenBooksSourceId(),
+      title: metadata.title,
+    },
+    'Applied selected metadata scrape candidate',
+  );
+
+  const updatedBook = getCatalogBookById(book.id);
+
+  if (!updatedBook) {
+    throw new MetadataBookNotFoundError();
+  }
+
+  return {
+    bookFileId: bookFile.id,
+    bookId: updatedBook.id,
+    currentMetadata: toMetadataRecord(updatedBook),
+    fileName: bookFile.fileName,
+    seriesName: resolveSeriesName(shelf, bookFile),
+    shelfId: shelf.id,
+    shelfName: shelf.name,
+    storedPath: bookFile.storedPath,
+  };
+}
+
 export class MetadataBookNotFoundError extends Error {
   constructor() {
     super('Metadata book not found.');
@@ -155,6 +253,28 @@ export class UnsupportedMetadataScrapeSourceError extends Error {
     super(`Metadata source is not supported: ${sourceId}`);
     this.name = 'UnsupportedMetadataScrapeSourceError';
   }
+}
+
+function getMetadataBookContext(bookFileId: string) {
+  const bookFile = getBookFileById(bookFileId);
+
+  if (!bookFile || bookFile.isMissing) {
+    throw new MetadataBookNotFoundError();
+  }
+
+  const book = getCatalogBookById(bookFile.bookId);
+  const shelf = listShelves().find((candidate) => candidate.id === bookFile.shelfId) ?? null;
+
+  if (!book || !shelf) {
+    throw new MetadataBookNotFoundError();
+  }
+
+  return {
+    book,
+    bookFile,
+    previousMetadata: toMetadataRecord(book),
+    shelf,
+  };
 }
 
 async function scrapeFileMetadata(bookFileId: string): Promise<MetadataScrapeResultRecord> {
@@ -362,6 +482,17 @@ function normalizeEditableMetadata(metadata: EditableBookMetadata): EditableBook
       ? metadata.subjects.map(normalizeMetadataText).filter((subject) => subject.length > 0)
       : [],
     title: normalizeMetadataText(metadata.title) || 'Untitled',
+  };
+}
+
+function preserveFileMetadataFields(
+  metadata: EditableBookMetadata,
+  previousMetadata: EditableBookMetadata,
+): EditableBookMetadata {
+  return {
+    ...metadata,
+    cover: previousMetadata.cover,
+    coverThumbnail: previousMetadata.coverThumbnail,
   };
 }
 

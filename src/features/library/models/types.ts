@@ -247,6 +247,26 @@ export interface MetadataScrapePayload {
   results: MetadataScrapeResult[];
 }
 
+export interface MetadataScrapeCandidate {
+  confidence: number;
+  externalId: string;
+  externalUrl: string;
+  metadata: BookMetadataSnapshot;
+  sourceId: MetadataScrapeSourceId;
+}
+
+export interface MetadataCandidateSearchRequest {
+  author: string;
+  bookFileId: string;
+  isbn: string;
+  sourceId: MetadataScrapeSourceId;
+  title: string;
+}
+
+export interface MetadataCandidateSearchPayload {
+  candidates: MetadataScrapeCandidate[];
+}
+
 export interface ReadingProgress {
   bookId: string;
   chapterId: string;

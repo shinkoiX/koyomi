@@ -2,6 +2,7 @@ import {useEffect, useMemo, useState} from 'react';
 
 import type {
   BookMetadataSnapshot,
+  MetadataScrapeCandidate,
   MetadataBookItem,
   MetadataBooksPayload,
   MetadataScrapeResult,
@@ -65,6 +66,12 @@ export function useMetadataManagerViewModel() {
   const [metadataDraft, setMetadataDraft] = useState<BookMetadataSnapshot>(() => buildEmptyMetadataDraft());
   const [editErrorMessage, setEditErrorMessage] = useState<string | null>(null);
   const [isSavingEdit, setIsSavingEdit] = useState(false);
+  const [candidateBook, setCandidateBook] = useState<MetadataBookItem | null>(null);
+  const [candidateDraft, setCandidateDraft] = useState({author: '', isbn: '', title: ''});
+  const [metadataCandidates, setMetadataCandidates] = useState<MetadataScrapeCandidate[]>([]);
+  const [candidateErrorMessage, setCandidateErrorMessage] = useState<string | null>(null);
+  const [isSearchingCandidates, setIsSearchingCandidates] = useState(false);
+  const [isApplyingCandidate, setIsApplyingCandidate] = useState(false);
   const [sourceId, setSourceId] = useState<MetadataScrapeSourceId>('file-metadata');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -209,6 +216,15 @@ export function useMetadataManagerViewModel() {
   }
 
   async function scrapeBook(bookFileId: string) {
+    if (sourceId !== 'file-metadata') {
+      const book = payload.books.find((candidate) => candidate.bookFileId === bookFileId);
+
+      if (book) {
+        openCandidateSearch(book);
+        return;
+      }
+    }
+
     await scrapeBooks([bookFileId]);
   }
 
@@ -258,6 +274,118 @@ export function useMetadataManagerViewModel() {
 
   function getIsBookScraping(bookFileId: string) {
     return activeBookFileIds.has(bookFileId);
+  }
+
+  function openCandidateSearch(book: MetadataBookItem) {
+    const nextDraft = {
+      author: book.currentMetadata.author,
+      isbn: book.currentMetadata.isbn,
+      title: book.currentMetadata.title || stripFileExtension(book.fileName),
+    };
+
+    setCandidateBook(book);
+    setCandidateDraft(nextDraft);
+    setMetadataCandidates([]);
+    setCandidateErrorMessage(null);
+    void searchCandidates(book, nextDraft);
+  }
+
+  function closeCandidateSearch() {
+    if (isSearchingCandidates || isApplyingCandidate) {
+      return;
+    }
+
+    setCandidateBook(null);
+    setMetadataCandidates([]);
+    setCandidateErrorMessage(null);
+  }
+
+  function updateCandidateDraftValue(key: 'author' | 'isbn' | 'title', value: string) {
+    setCandidateDraft((current) => ({
+      ...current,
+      [key]: value,
+    }));
+    setCandidateErrorMessage(null);
+  }
+
+  async function searchCandidates(
+    targetBook = candidateBook,
+    targetDraft = candidateDraft,
+  ) {
+    if (!targetBook || sourceId === 'file-metadata') {
+      return;
+    }
+
+    setIsSearchingCandidates(true);
+    setActiveBookFileIds(new Set([targetBook.bookFileId]));
+    setCandidateErrorMessage(null);
+
+    try {
+      const response = await libraryGateway.searchMetadataCandidates({
+        author: targetDraft.author,
+        bookFileId: targetBook.bookFileId,
+        isbn: targetDraft.isbn,
+        sourceId,
+        title: targetDraft.title,
+      });
+
+      setMetadataCandidates(response.candidates);
+      if (response.candidates.length === 0) {
+        setCandidateErrorMessage(messages.settings.metadataForm.noCandidates);
+      }
+    } catch (error) {
+      setCandidateErrorMessage(error instanceof Error ? error.message : messages.settings.metadataForm.candidateSearchFailed);
+    } finally {
+      setIsSearchingCandidates(false);
+      setActiveBookFileIds(new Set());
+    }
+  }
+
+  async function applyCandidate(candidate: MetadataScrapeCandidate) {
+    if (!candidateBook || sourceId === 'file-metadata') {
+      return;
+    }
+
+    setIsApplyingCandidate(true);
+    setActiveBookFileIds(new Set([candidateBook.bookFileId]));
+    setCandidateErrorMessage(null);
+
+    try {
+      const updatedBook = await libraryGateway.applyMetadataCandidate(candidateBook.bookFileId, {
+        candidate,
+        sourceId,
+      });
+
+      setPayload((current) => ({
+        ...current,
+        books: current.books.map((book) => (
+          book.bookFileId === updatedBook.bookFileId ? updatedBook : book
+        )),
+      }));
+      setResultsByBookFileId((current) => ({
+        ...current,
+        [updatedBook.bookFileId]: {
+          bookFileId: updatedBook.bookFileId,
+          bookId: updatedBook.bookId,
+          previousMetadata: candidateBook.currentMetadata,
+          scrapedMetadata: updatedBook.currentMetadata,
+          status: 'applied',
+        },
+      }));
+      setSelectedBookFileIds((current) => {
+        const next = new Set(current);
+
+        next.delete(updatedBook.bookFileId);
+        return next;
+      });
+      setCandidateBook(null);
+      setMetadataCandidates([]);
+    } catch (error) {
+      setCandidateErrorMessage(error instanceof Error ? error.message : messages.settings.metadataForm.applyCandidateFailed);
+    } finally {
+      setIsApplyingCandidate(false);
+      setActiveBookFileIds(new Set());
+    }
   }
 
   function toggleMetadataColumn(columnId: MetadataColumnId, selected: boolean) {
@@ -350,6 +478,10 @@ export function useMetadataManagerViewModel() {
 
   return {
     closeMetadataEditor,
+    applyCandidate,
+    candidateBook,
+    candidateDraft,
+    candidateErrorMessage,
     editErrorMessage,
     editingBook,
     errorMessage,
@@ -359,14 +491,18 @@ export function useMetadataManagerViewModel() {
     isAllVisibleSelected,
     isLoading,
     isSavingEdit,
+    isApplyingCandidate,
     isScraping,
+    isSearchingCandidates,
     metadataColumnWidths,
+    metadataCandidates,
     metadataDraft,
     openMetadataEditor,
     query,
     resetMetadataColumns,
     resizeMetadataColumn,
     scrapeBook,
+    searchCandidates,
     scrapeSelectedBooks,
     selectedBookFileIds,
     selectedCount: selectedBookFileIds.size,
@@ -383,6 +519,8 @@ export function useMetadataManagerViewModel() {
     seriesOptions,
     shelfOptions,
     toggleMetadataColumn,
+    closeCandidateSearch,
+    updateCandidateDraftValue,
     updateMetadataDraftValue,
     toggleAllVisible,
     toggleBookSelection,
@@ -401,6 +539,10 @@ const standaloneSeriesFilterValue = '__standalone__';
 
 function getSeriesFilterValue(seriesName: string) {
   return seriesName || standaloneSeriesFilterValue;
+}
+
+function stripFileExtension(fileName: string) {
+  return fileName.replace(/\.[^.]+$/, '');
 }
 
 export function getMetadataColumnValue(metadata: BookMetadataSnapshot, columnId: MetadataColumnId) {
