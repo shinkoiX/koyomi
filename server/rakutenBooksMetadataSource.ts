@@ -9,6 +9,14 @@ export interface RakutenBooksMatch {
   metadata: MetadataBookItemRecord['currentMetadata'];
 }
 
+export interface RakutenBooksSearchInput {
+  author?: string;
+  currentMetadata: MetadataBookItemRecord['currentMetadata'];
+  fallbackTitle: string;
+  isbn?: string;
+  title?: string;
+}
+
 interface RakutenBookItem {
   author?: string;
   isbn?: string;
@@ -42,6 +50,12 @@ export async function scrapeRakutenBooksMetadata(input: {
   currentMetadata: MetadataBookItemRecord['currentMetadata'];
   fallbackTitle: string;
 }): Promise<RakutenBooksMatch | null> {
+  const candidates = await searchRakutenBooksCandidates(input);
+
+  return candidates[0] ?? null;
+}
+
+export async function searchRakutenBooksCandidates(input: RakutenBooksSearchInput): Promise<RakutenBooksMatch[]> {
   const config = getRakutenBooksConfig();
 
   if (!config) {
@@ -54,112 +68,221 @@ export async function scrapeRakutenBooksMetadata(input: {
     throw new RakutenBooksMetadataError('KOYOMI_PUBLIC_ORIGIN is required for Rakuten Books requests.');
   }
 
-  const queryTitle = input.currentMetadata.title || input.fallbackTitle;
-  const queryAuthor = input.currentMetadata.author;
-  const searchUrl = new URL(process.env.RAKUTEN_BOOKS_SEARCH_URL?.trim() || defaultRakutenBooksSearchUrl);
+  const searchAttempts = buildRakutenSearchAttempts({
+    author: input.author ?? input.currentMetadata.author,
+    fallbackTitle: input.fallbackTitle,
+    isbn: input.isbn ?? input.currentMetadata.isbn,
+    title: input.title ?? input.currentMetadata.title,
+  });
   const startedAt = process.hrtime.bigint();
-
-  searchUrl.searchParams.set('applicationId', config.applicationId);
-  searchUrl.searchParams.set('accessKey', config.accessKey);
-  searchUrl.searchParams.set('title', queryTitle);
-  searchUrl.searchParams.set('format', 'json');
-  searchUrl.searchParams.set('formatVersion', '2');
-  searchUrl.searchParams.set('hits', '5');
-
-  if (queryAuthor) {
-    searchUrl.searchParams.set('author', queryAuthor);
-  }
 
   rakutenBooksLogger.info(
     {
-      authorProvided: Boolean(queryAuthor),
-      endpointOrigin: searchUrl.origin,
-      title: queryTitle,
+      attemptCount: searchAttempts.length,
+      title: searchAttempts[0]?.title || input.currentMetadata.title || input.fallbackTitle,
     },
     'Started Rakuten Books metadata search',
   );
 
-  const requestInit: RequestInit = {
+  const candidatesByExternalId = new Map<string, RakutenBooksMatch>();
+  let resultCount = 0;
+  let lastSearchUrlOrigin = '';
+
+  for (const [attemptIndex, searchAttempt] of searchAttempts.entries()) {
+    const searchUrl = buildRakutenSearchUrl(config, searchAttempt);
+    const requestInit = buildRakutenRequestInit(publicOrigin);
+    let response: Response;
+
+    lastSearchUrlOrigin = searchUrl.origin;
+    rakutenBooksLogger.info(
+      {
+        attempt: attemptIndex + 1,
+        authorProvided: Boolean(searchAttempt.author),
+        endpointOrigin: searchUrl.origin,
+        isbnProvided: Boolean(searchAttempt.isbn),
+        title: searchAttempt.title,
+      },
+      'Started Rakuten Books metadata search attempt',
+    );
+
+    try {
+      response = await fetchRakutenBooksWithRetry(searchUrl, requestInit, startedAt);
+    } catch (error) {
+      rakutenBooksLogger.error(
+        {
+          attempt: attemptIndex + 1,
+          durationMs: getDurationMs(startedAt),
+          err: error,
+        },
+        'Rakuten Books metadata request failed',
+      );
+      throw error;
+    }
+
+    if (!response.ok) {
+      rakutenBooksLogger.warn(
+        {
+          attempt: attemptIndex + 1,
+          durationMs: getDurationMs(startedAt),
+          status: response.status,
+        },
+        'Rakuten Books metadata request rejected',
+      );
+      throw new RakutenBooksMetadataError(`Rakuten Books request failed with status ${response.status}.`);
+    }
+
+    const payload = await response.json() as RakutenBookSearchResponse;
+    const items = Array.isArray(payload.Items) ? payload.Items : [];
+
+    resultCount += items.length;
+
+    if (items.length === 0) {
+      continue;
+    }
+
+    const rankedItems = rankRakutenBookItems(items, {
+      author: input.author ?? input.currentMetadata.author,
+      isbn: input.isbn ?? input.currentMetadata.isbn,
+      title: searchAttempt.title || input.currentMetadata.title || input.fallbackTitle,
+    });
+
+    for (const rankedItem of rankedItems) {
+      const match = toRakutenBooksMatch(rankedItem, input.currentMetadata);
+      const existingMatch = candidatesByExternalId.get(match.externalId);
+
+      if (!existingMatch || match.confidence > existingMatch.confidence) {
+        candidatesByExternalId.set(match.externalId, match);
+      }
+    }
+
+    break;
+  }
+
+  const candidates = [...candidatesByExternalId.values()]
+    .sort((left, right) => right.confidence - left.confidence)
+    .slice(0, 20);
+
+  if (candidates.length === 0) {
+    rakutenBooksLogger.info(
+      {
+        durationMs: getDurationMs(startedAt),
+        endpointOrigin: lastSearchUrlOrigin,
+        resultCount,
+      },
+      'Rakuten Books metadata search returned no candidates',
+    );
+    return [];
+  }
+
+  const bestItem = candidates[0];
+
+  rakutenBooksLogger.info(
+    {
+      confidence: bestItem?.confidence,
+      candidateCount: candidates.length,
+      durationMs: getDurationMs(startedAt),
+      externalId: bestItem?.externalId,
+      isbn: bestItem?.metadata.isbn,
+      resultCount,
+      title: bestItem?.metadata.title,
+    },
+    'Found Rakuten Books metadata candidates',
+  );
+
+  return candidates;
+}
+
+function toRakutenBooksMatch(
+  rankedItem: {confidence: number; item: RakutenBookItem},
+  currentMetadata: MetadataBookItemRecord['currentMetadata'],
+): RakutenBooksMatch {
+  return {
+    confidence: rankedItem.confidence,
+    externalId: resolveRakutenExternalId(rankedItem.item),
+    externalUrl: normalizeText(rankedItem.item.itemUrl),
+    metadata: {
+      author: normalizeText(rankedItem.item.author),
+      cover: currentMetadata.cover,
+      coverThumbnail: currentMetadata.coverThumbnail,
+      description: normalizeText(rankedItem.item.itemCaption),
+      isbn: normalizeText(rankedItem.item.isbn),
+      language: currentMetadata.language,
+      publishedAt: normalizeRakutenSalesDate(rankedItem.item.salesDate),
+      publisher: normalizeText(rankedItem.item.publisherName),
+      subjects: currentMetadata.subjects,
+      title: normalizeText(rankedItem.item.title) || currentMetadata.title,
+    },
+  };
+}
+
+function buildRakutenSearchUrl(
+  config: {accessKey: string; applicationId: string},
+  searchAttempt: RakutenSearchAttempt,
+) {
+  const searchUrl = new URL(process.env.RAKUTEN_BOOKS_SEARCH_URL?.trim() || defaultRakutenBooksSearchUrl);
+
+  searchUrl.searchParams.set('applicationId', config.applicationId);
+  searchUrl.searchParams.set('accessKey', config.accessKey);
+  searchUrl.searchParams.set('format', 'json');
+  searchUrl.searchParams.set('formatVersion', '2');
+  searchUrl.searchParams.set('hits', '20');
+
+  if (searchAttempt.isbn) {
+    searchUrl.searchParams.set('isbn', searchAttempt.isbn);
+  } else {
+    searchUrl.searchParams.set('title', searchAttempt.title);
+  }
+
+  if (searchAttempt.author) {
+    searchUrl.searchParams.set('author', searchAttempt.author);
+  }
+
+  return searchUrl;
+}
+
+function buildRakutenRequestInit(publicOrigin: string): RequestInit {
+  return {
     headers: {
       Origin: publicOrigin,
       Referer: `${publicOrigin.replace(/\/+$/, '')}/`,
       'User-Agent': process.env.RAKUTEN_BOOKS_USER_AGENT?.trim() || defaultUserAgent,
     },
   };
-  let response: Response;
+}
 
-  try {
-    response = await fetchRakutenBooksWithRetry(searchUrl, requestInit, startedAt);
-  } catch (error) {
-    rakutenBooksLogger.error(
-      {
-        durationMs: getDurationMs(startedAt),
-        err: error,
-      },
-      'Rakuten Books metadata request failed',
-    );
-    throw error;
+interface RakutenSearchAttempt {
+  author: string;
+  isbn: string;
+  title: string;
+}
+
+function buildRakutenSearchAttempts(input: {
+  author: string;
+  fallbackTitle: string;
+  isbn: string;
+  title: string;
+}): RakutenSearchAttempt[] {
+  const attempts: RakutenSearchAttempt[] = [];
+  const author = normalizeRakutenAuthor(input.author);
+  const isbn = normalizeRakutenIsbn(input.isbn);
+  const rawTitleCandidates = shouldPreferFallbackTitle(input.title)
+    ? [input.fallbackTitle, input.title]
+    : [input.title, input.fallbackTitle];
+  const titleCandidates = normalizeUniqueValues(rawTitleCandidates.map(cleanRakutenQueryTitle));
+
+  if (isbn) {
+    attempts.push({author: '', isbn, title: ''});
   }
 
-  if (!response.ok) {
-    rakutenBooksLogger.warn(
-      {
-        durationMs: getDurationMs(startedAt),
-        status: response.status,
-      },
-      'Rakuten Books metadata request rejected',
-    );
-    throw new RakutenBooksMetadataError(`Rakuten Books request failed with status ${response.status}.`);
+  for (const title of titleCandidates) {
+    attempts.push({author, isbn: '', title});
   }
 
-  const payload = await response.json() as RakutenBookSearchResponse;
-  const items = Array.isArray(payload.Items) ? payload.Items : [];
-  const bestItem = selectBestRakutenBookItem(items, {
-    author: queryAuthor,
-    isbn: input.currentMetadata.isbn,
-    title: queryTitle,
-  });
-
-  if (!bestItem) {
-    rakutenBooksLogger.info(
-      {
-        durationMs: getDurationMs(startedAt),
-        resultCount: items.length,
-      },
-      'Rakuten Books metadata search returned no candidates',
-    );
-    return null;
+  for (const title of titleCandidates) {
+    attempts.push({author: '', isbn: '', title});
   }
 
-  rakutenBooksLogger.info(
-    {
-      confidence: bestItem.confidence,
-      durationMs: getDurationMs(startedAt),
-      externalId: resolveRakutenExternalId(bestItem.item),
-      isbn: normalizeText(bestItem.item.isbn),
-      resultCount: items.length,
-      title: normalizeText(bestItem.item.title),
-    },
-    'Selected Rakuten Books metadata match',
-  );
-
-  return {
-    confidence: bestItem.confidence,
-    externalId: resolveRakutenExternalId(bestItem.item),
-    externalUrl: normalizeText(bestItem.item.itemUrl),
-    metadata: {
-      author: normalizeText(bestItem.item.author),
-      cover: input.currentMetadata.cover,
-      coverThumbnail: input.currentMetadata.coverThumbnail,
-      description: normalizeText(bestItem.item.itemCaption),
-      isbn: normalizeText(bestItem.item.isbn),
-      language: input.currentMetadata.language,
-      publishedAt: normalizeRakutenSalesDate(bestItem.item.salesDate),
-      publisher: normalizeText(bestItem.item.publisherName),
-      subjects: input.currentMetadata.subjects,
-      title: normalizeText(bestItem.item.title) || input.currentMetadata.title,
-    },
-  };
+  return attempts;
 }
 
 function getDurationMs(startedAt: bigint) {
@@ -233,21 +356,16 @@ export function getRakutenBooksSourceId() {
   return rakutenBooksPluginId;
 }
 
-function selectBestRakutenBookItem(
+function rankRakutenBookItems(
   items: RakutenBookItem[],
   query: Pick<CatalogBookRecord, 'author' | 'isbn' | 'title'>,
 ) {
-  let bestItem: {confidence: number; item: RakutenBookItem} | null = null;
-
-  for (const item of items) {
-    const confidence = scoreRakutenBookItem(item, query);
-
-    if (!bestItem || confidence > bestItem.confidence) {
-      bestItem = {confidence, item};
-    }
-  }
-
-  return bestItem;
+  return items
+    .map((item) => ({
+      confidence: scoreRakutenBookItem(item, query),
+      item,
+    }))
+    .sort((left, right) => right.confidence - left.confidence);
 }
 
 function scoreRakutenBookItem(item: RakutenBookItem, query: Pick<CatalogBookRecord, 'author' | 'isbn' | 'title'>) {
@@ -258,6 +376,55 @@ function scoreRakutenBookItem(item: RakutenBookItem, query: Pick<CatalogBookReco
     : 0;
 
   return Math.round(((titleScore * 0.6) + (authorScore * 0.3) + (isbnScore * 0.1)) * 1000) / 1000;
+}
+
+function shouldPreferFallbackTitle(title: string) {
+  const normalizedTitle = normalizeText(title);
+
+  return /^\[[^\]]+\]/.test(normalizedTitle) || /シリーズ\s*[0-9０-９]+$/u.test(normalizedTitle);
+}
+
+function cleanRakutenQueryTitle(value: string) {
+  return normalizeText(value)
+    .replace(/\.epub$/i, '')
+    .replace(/^\[[^\]]+\]\s*/u, '')
+    .replace(/\s*\([^)]*(?:文庫|BOOKS|コミック|ノベル|Z-Library)[^)]*\)\s*$/iu, '')
+    .replace(/\s*（[^）]*(?:文庫|BOOKS|コミック|ノベル|Z-Library)[^）]*）\s*$/iu, '')
+    .replace(/\s*[（(][0-9０-９]+[）)]\s*$/u, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function normalizeRakutenAuthor(value: string) {
+  return normalizeText(value)
+    .split(/[,/／、]/u)[0]
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function normalizeRakutenIsbn(value: string) {
+  const isbn = normalizeText(value).replace(/[^0-9Xx]/g, '').toUpperCase();
+
+  return isbn.length === 10 || isbn.length === 13 ? isbn : '';
+}
+
+function normalizeUniqueValues(values: string[]) {
+  const normalizedValues: string[] = [];
+  const seenValues = new Set<string>();
+
+  for (const value of values) {
+    const normalizedValue = normalizeText(value);
+    const key = normalizeComparableText(normalizedValue);
+
+    if (!normalizedValue || seenValues.has(key)) {
+      continue;
+    }
+
+    seenValues.add(key);
+    normalizedValues.push(normalizedValue);
+  }
+
+  return normalizedValues;
 }
 
 function getTextSimilarity(left: string | undefined, right: string | undefined) {
@@ -289,7 +456,13 @@ function toTokens(value: string) {
 }
 
 function normalizeComparableText(value: string | undefined) {
-  return normalizeText(value).toLowerCase().replace(/\s+/g, ' ').trim();
+  return normalizeText(value)
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .replace(/([#＃])0+([0-9]+)/g, '$1$2')
+    .replace(/[（(][0-9]+[）)]$/g, '')
+    .trim();
 }
 
 function normalizeText(value: string | undefined) {

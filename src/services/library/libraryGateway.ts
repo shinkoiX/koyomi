@@ -7,6 +7,9 @@ import type {
   BookSearchResult,
   MetadataBooksPayload,
   MetadataBookItem,
+  MetadataCandidateSearchPayload,
+  MetadataCandidateSearchRequest,
+  MetadataScrapeCandidate,
   MetadataScrapePayload,
   MetadataScrapeSourceId,
   ReaderBookPayload,
@@ -60,6 +63,11 @@ export interface LibraryGateway {
   updatePluginSettings(input: {enabledPluginIds: string[]}): Promise<PluginSettings>;
   updateRakutenBooksPluginConfig(input: UpdateRakutenBooksPluginConfigRequest): Promise<RakutenBooksPluginConfig>;
   scrapeMetadata(input: {sourceId: MetadataScrapeSourceId; bookFileIds: string[]}): Promise<MetadataScrapePayload>;
+  searchMetadataCandidates(input: MetadataCandidateSearchRequest): Promise<MetadataCandidateSearchPayload>;
+  applyMetadataCandidate(
+    bookFileId: string,
+    input: {candidate: MetadataScrapeCandidate; sourceId: MetadataScrapeSourceId},
+  ): Promise<MetadataBookItem>;
   updateMetadataBook(bookFileId: string, input: UpdateBookMetadataRequest): Promise<MetadataBookItem>;
   updateReadingProgress(bookId: string, input: UpdateReadingProgressRequest): Promise<ReadingProgress>;
   updateReaderSelectionMenuSettings(input: ReaderSelectionMenuSettings): Promise<ReaderSelectionMenuSettings>;
@@ -232,6 +240,23 @@ class ApiLibraryGateway implements LibraryGateway {
 
   async scrapeMetadata(input: {sourceId: MetadataScrapeSourceId; bookFileIds: string[]}): Promise<MetadataScrapePayload> {
     return apiRequest<MetadataScrapePayload>('/api/metadata/scrape', {
+      body: JSON.stringify(input),
+      method: 'POST',
+    });
+  }
+
+  async searchMetadataCandidates(input: MetadataCandidateSearchRequest): Promise<MetadataCandidateSearchPayload> {
+    return apiRequest<MetadataCandidateSearchPayload>('/api/metadata/candidates', {
+      body: JSON.stringify(input),
+      method: 'POST',
+    });
+  }
+
+  async applyMetadataCandidate(
+    bookFileId: string,
+    input: {candidate: MetadataScrapeCandidate; sourceId: MetadataScrapeSourceId},
+  ): Promise<MetadataBookItem> {
+    return apiRequest<MetadataBookItem>(`/api/metadata/books/${bookFileId}/apply-candidate`, {
       body: JSON.stringify(input),
       method: 'POST',
     });

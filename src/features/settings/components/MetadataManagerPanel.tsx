@@ -14,6 +14,7 @@ import {messages} from '@/i18n';
 import {themeClasses} from '@/theme/tokens';
 
 import {InlineNotice, SectionTitle} from './SettingsPrimitives';
+import {MetadataCandidateModal} from './MetadataCandidateModal';
 import {MetadataEditModal} from './MetadataEditModal';
 
 export function MetadataManagerPanel() {
@@ -153,7 +154,6 @@ export function MetadataManagerPanel() {
               {viewModel.filteredBooks.map((book) => {
                 const result = viewModel.getResult(book.bookFileId);
                 const isBookScraping = viewModel.getIsBookScraping(book.bookFileId);
-                const scrapedMetadata = result?.scrapedMetadata;
 
                 return (
                   <tr
@@ -192,9 +192,9 @@ export function MetadataManagerPanel() {
                         <td key={definition.id} className="px-4 py-4" style={{width: columnWidth}}>
                           <MetadataComparisonCell
                             currentValue={getMetadataColumnValue(book.currentMetadata, definition.id)}
-                            scrapedValue={scrapedMetadata
-                              ? getMetadataColumnValue(scrapedMetadata, definition.id)
-                              : ''}
+                            previousValue={result?.status === 'applied'
+                              ? getMetadataColumnValue(result.previousMetadata, definition.id)
+                              : null}
                           />
                         </td>
                       );
@@ -234,6 +234,18 @@ export function MetadataManagerPanel() {
       onChange={viewModel.updateMetadataDraftValue}
       onClose={viewModel.closeMetadataEditor}
       onSave={viewModel.saveMetadataEditor}
+    />
+    <MetadataCandidateModal
+      book={viewModel.candidateBook}
+      candidates={viewModel.metadataCandidates}
+      draft={viewModel.candidateDraft}
+      error={viewModel.candidateErrorMessage}
+      isApplying={viewModel.isApplyingCandidate}
+      isSearching={viewModel.isSearchingCandidates}
+      onApply={viewModel.applyCandidate}
+      onChange={viewModel.updateCandidateDraftValue}
+      onClose={viewModel.closeCandidateSearch}
+      onSearch={viewModel.searchCandidates}
     />
     </>
   );
@@ -380,19 +392,30 @@ function FilterSelect({
   );
 }
 
-function MetadataComparisonCell({currentValue, scrapedValue}: {currentValue: string; scrapedValue: string}) {
+function MetadataComparisonCell({currentValue, previousValue}: {currentValue: string; previousValue: string | null}) {
   const currentText = currentValue || messages.settings.metadataForm.emptyValue;
+  const previousText = previousValue || messages.settings.metadataForm.emptyValue;
+  const hasChanged = previousValue !== null && normalizeComparisonText(currentValue) !== normalizeComparisonText(previousValue);
 
   return (
     <div className="min-w-0">
-      <p className="line-clamp-2 text-sm font-medium text-fg-primary" title={currentText}>{currentText}</p>
-      {scrapedValue ? (
-        <p className="mt-2 line-clamp-2 border-t border-border-subtle pt-2 text-sm text-fg-primary" title={scrapedValue}>
-          {scrapedValue}
+      <p
+        className={`line-clamp-2 text-sm font-medium ${hasChanged ? 'text-success' : 'text-fg-primary'}`}
+        title={currentText}
+      >
+        {currentText}
+      </p>
+      {hasChanged ? (
+        <p className="mt-2 line-clamp-2 border-t border-border-subtle pt-2 text-sm text-fg-primary" title={previousText}>
+          {previousText}
         </p>
       ) : null}
     </div>
   );
+}
+
+function normalizeComparisonText(value: string | null) {
+  return (value ?? '').trim();
 }
 
 function ResultBadge({error, status}: {error?: string; status: 'applied' | 'error' | 'skipped'}) {

@@ -152,12 +152,7 @@ function ReadonlyField({label, value}: {label: string; value: string}) {
   return (
     <div>
       <label className="mb-2 block text-sm font-medium text-fg-secondary">{label}</label>
-      <input
-        className={`${themeClasses.formInput} cursor-not-allowed text-fg-secondary`}
-        readOnly
-        type="text"
-        value={value}
-      />
+      <p className="break-all text-sm leading-6 text-fg-primary">{value || messages.settings.metadataForm.emptyValue}</p>
     </div>
   );
 }
