@@ -11,10 +11,10 @@ test('searches active catalog books by metadata and ignores missing files', asyn
     try {
       process.chdir(tempDirectoryPath);
 
-      const {createBook} = await import('./books/bookRepository.js');
-      const {createBookFile, markBookFileMissing} = await import('./books/bookFileRepository.js');
-      const {searchCatalogBooks} = await import('./books/catalogBookRepository.js');
-      const {createShelf} = await import('./library/shelfRepository.js');
+      const {createBook} = await import('./bookRepository.js');
+      const {createBookFile, markBookFileMissing} = await import('./bookFileRepository.js');
+      const {searchCatalogBooks} = await import('./catalogBookRepository.js');
+      const {createShelf} = await import('../library/shelfRepository.js');
       const shelf = createShelf({
         bookType: 'Novel',
         name: 'Search Shelf',
@@ -137,8 +137,8 @@ test('searches active catalog books by metadata and ignores missing files', asyn
   });
 });
 
-type CreateBook = typeof import('./books/bookRepository.js').createBook;
-type CreateBookFile = typeof import('./books/bookFileRepository.js').createBookFile;
+type CreateBook = typeof import('./bookRepository.js').createBook;
+type CreateBookFile = typeof import('./bookFileRepository.js').createBookFile;
 
 function createIndexedBook(input: {
   author: string;

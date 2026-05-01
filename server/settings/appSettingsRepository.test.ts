@@ -11,23 +11,23 @@ test('reads default app settings and persists updates in the database', async ()
     try {
       process.chdir(tempDirectoryPath);
 
-      const {database} = await import('./database.js');
+      const {database} = await import('../database.js');
       const {
         getReaderCacheSettings,
         updateReaderCacheSettings,
-      } = await import('./settings/readerCacheSettingsRepository.js');
+      } = await import('./readerCacheSettingsRepository.js');
       const {
         getReaderSelectionMenuSettings,
         updateReaderSelectionMenuSettings,
-      } = await import('./settings/readerSelectionMenuSettingsRepository.js');
+      } = await import('./readerSelectionMenuSettingsRepository.js');
       const {
         getPluginSettings,
         updatePluginSettings,
-      } = await import('./settings/pluginSettingsRepository.js');
+      } = await import('./pluginSettingsRepository.js');
       const {
         getTranslationSettingsStatus,
         updateTranslationSettings,
-      } = await import('./settings/translationSettingsRepository.js');
+      } = await import('./translationSettingsRepository.js');
 
       assert.deepEqual(getReaderCacheSettings(), {
         imageCacheLimitMb: 50,
