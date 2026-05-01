@@ -9,12 +9,14 @@ interface ShelfCollectionCardProps {
   collection: ShelfCollectionSummary;
   index?: number;
   onOpenCollection: (collection: ShelfCollectionSummary) => void;
+  slideshowPlaybackSeed?: number;
 }
 
 export function ShelfCollectionCard({
   collection,
   index = 0,
   onOpenCollection,
+  slideshowPlaybackSeed,
 }: ShelfCollectionCardProps) {
   return (
     <div className="group flex flex-col gap-3" data-index={index}>
@@ -28,6 +30,7 @@ export function ShelfCollectionCard({
           cover={collection.cover}
           covers={collection.covers}
           className="h-full w-full transition-transform duration-500 group-hover:scale-105"
+          playbackSeed={slideshowPlaybackSeed}
           staggerIndex={index}
           title={collection.name}
         />
