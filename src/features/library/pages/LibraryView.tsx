@@ -1,6 +1,9 @@
+import {useState} from 'react';
+
 import {BookOpen} from 'lucide-react';
 import {motion} from 'motion/react';
 
+import {createCoverSlideshowPlaybackSeed} from '@/components/shared/CoverSlideshow';
 import {EmptyActionCard} from '@/components/shared/EmptyActionCard';
 import {LibraryBookCard} from '@/features/library/components/LibraryBookCard';
 import {ShelfCollectionCard} from '@/features/library/components/ShelfCollectionCard';
@@ -24,6 +27,7 @@ export function LibraryView({
   onOpenCreateShelf,
 }: LibraryViewProps) {
   const hasContent = collections.length > 0 || books.length > 0;
+  const [slideshowPlaybackSeed] = useState(createCoverSlideshowPlaybackSeed);
 
   return (
     <motion.div
@@ -50,6 +54,7 @@ export function LibraryView({
                 collection={collection}
                 index={index}
                 onOpenCollection={() => onOpenCollection(collection.shelfId, collection.id)}
+                slideshowPlaybackSeed={slideshowPlaybackSeed}
               />
             </motion.div>
           ))}

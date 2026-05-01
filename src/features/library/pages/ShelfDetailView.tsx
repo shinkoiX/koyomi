@@ -1,6 +1,9 @@
+import {useState} from 'react';
+
 import {ArrowLeft} from 'lucide-react';
 import {motion} from 'motion/react';
 
+import {createCoverSlideshowPlaybackSeed} from '@/components/shared/CoverSlideshow';
 import {LibraryBookCard} from '@/features/library/components/LibraryBookCard';
 import {ShelfCollectionCard} from '@/features/library/components/ShelfCollectionCard';
 import {messages} from '@/i18n';
@@ -28,6 +31,7 @@ export function ShelfDetailView({
   onOpenCollection,
 }: ShelfDetailViewProps) {
   const hasContent = collections.length > 0 || standaloneBooks.length > 0;
+  const [slideshowPlaybackSeed] = useState(createCoverSlideshowPlaybackSeed);
 
   return (
     <motion.div
@@ -72,6 +76,7 @@ export function ShelfDetailView({
                 collection={collection}
                 index={index}
                 onOpenCollection={onOpenCollection}
+                slideshowPlaybackSeed={slideshowPlaybackSeed}
               />
             </motion.div>
           ))}

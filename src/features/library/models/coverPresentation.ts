@@ -45,12 +45,10 @@ export function selectShelfPreviewCovers({
 }: ShelfCoverSelectionInput) {
   const covers: string[] = [];
 
-  for (const collection of collections) {
-    addPreviewCover(covers, selectCollectionCover(collection));
+  addCollectionCoverRound(covers, collections, 0);
 
-    if (isShelfCoverPreviewFilled(covers)) {
-      return covers;
-    }
+  if (isShelfCoverPreviewFilled(covers)) {
+    return covers;
   }
 
   for (const book of standaloneBooks) {
@@ -59,6 +57,18 @@ export function selectShelfPreviewCovers({
     if (isShelfCoverPreviewFilled(covers)) {
       return covers;
     }
+  }
+
+  for (let coverIndex = 1; !isShelfCoverPreviewFilled(covers); coverIndex += 1) {
+    const addedCoverCount = addCollectionCoverRound(covers, collections, coverIndex);
+
+    if (addedCoverCount === 0) {
+      break;
+    }
+  }
+
+  if (isShelfCoverPreviewFilled(covers)) {
+    return covers;
   }
 
   for (const book of books) {
@@ -72,8 +82,28 @@ export function selectShelfPreviewCovers({
   return covers;
 }
 
-function selectCollectionCover(collection: ShelfCollectionSummary) {
-  return collection.covers[0] ?? collection.cover;
+function addCollectionCoverRound(
+  covers: string[],
+  collections: ShelfCollectionSummary[],
+  coverIndex: number,
+) {
+  let addedCoverCount = 0;
+
+  for (const collection of collections) {
+    if (addPreviewCover(covers, selectCollectionCover(collection, coverIndex))) {
+      addedCoverCount += 1;
+    }
+
+    if (isShelfCoverPreviewFilled(covers)) {
+      return addedCoverCount;
+    }
+  }
+
+  return addedCoverCount;
+}
+
+function selectCollectionCover(collection: ShelfCollectionSummary, coverIndex: number) {
+  return collection.covers[coverIndex] ?? (coverIndex === 0 ? collection.cover : '');
 }
 
 function addPreviewCover(covers: string[], cover: string) {
@@ -81,7 +111,10 @@ function addPreviewCover(covers: string[], cover: string) {
 
   if (normalizedCover && !covers.includes(normalizedCover)) {
     covers.push(normalizedCover);
+    return true;
   }
+
+  return false;
 }
 
 function isShelfCoverPreviewFilled(covers: string[]) {

@@ -14,8 +14,6 @@ import type {
 } from '../types.js';
 import {toProgressAwareBookRecord} from './catalogReadingBooks.js';
 
-const maxCollectionCoverPreviewCount = 4;
-
 export function buildShelfCollectionView(
   shelf: ShelfRecord,
   books: CatalogBookRecord[],
@@ -116,7 +114,6 @@ function addCollectionCover(collection: CollectionAccumulator, cover: string) {
   if (
     normalizedCover
     && !collection.covers.includes(normalizedCover)
-    && collection.covers.length < maxCollectionCoverPreviewCount
   ) {
     collection.covers.push(normalizedCover);
   }
