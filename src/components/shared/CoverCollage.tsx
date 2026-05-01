@@ -1,6 +1,10 @@
+import {useEffect, useMemo, useState} from 'react';
+
 import {CoverImage} from './CoverImage';
 
-const maxCollageCoverCount = 4;
+const gridCoverCount = 4;
+const maxCollageCoverCount = 24;
+const gridRotationIntervalMs = 12000;
 
 interface CoverCollageProps {
   className: string;
@@ -15,10 +19,29 @@ export function CoverCollage({
   cover = '',
   covers = [],
   title,
-  variant = 'portrait',
 }: CoverCollageProps) {
-  const previewCovers = normalizePreviewCovers(covers, cover);
-  const layoutIndex = getStableLayoutIndex(`${title}|${previewCovers.join('|')}`, collageLayoutVariantCount);
+  const previewCovers = useMemo(() => normalizePreviewCovers(covers, cover), [cover, covers]);
+  const pageCount = getGridPageCount(previewCovers.length);
+  const [pageIndex, setPageIndex] = useState(() => getInitialGridPageIndex(title, previewCovers));
+  const activePageIndex = pageCount === 0 ? 0 : pageIndex % pageCount;
+
+  useEffect(() => {
+    setPageIndex(getInitialGridPageIndex(title, previewCovers));
+  }, [previewCovers, title]);
+
+  useEffect(() => {
+    if (pageCount < 2) {
+      return;
+    }
+
+    const intervalId = window.setInterval(() => {
+      setPageIndex((currentPageIndex) => currentPageIndex + 1);
+    }, gridRotationIntervalMs);
+
+    return () => {
+      window.clearInterval(intervalId);
+    };
+  }, [pageCount]);
 
   if (previewCovers.length < 2) {
     return (
@@ -32,41 +55,43 @@ export function CoverCollage({
 
   return (
     <div className={`relative overflow-hidden bg-surface-muted ${className}`.trim()}>
-      <CoverImage
-        cover={previewCovers[0]}
-        imageClassName="absolute inset-0 h-full w-full scale-110 opacity-35 blur-md"
-        title={title}
-      />
-      <div className="absolute inset-0 bg-surface/55" />
-      <div className="absolute inset-0 bg-gradient-to-t from-overlay/35 via-transparent to-surface/10" />
-
-      {variant === 'landscape' ? (
-        <LandscapeCovers covers={previewCovers} layoutIndex={layoutIndex} title={title} />
-      ) : (
-        <PortraitCovers covers={previewCovers} layoutIndex={layoutIndex} title={title} />
-      )}
+      {Array.from({length: pageCount}, (_, gridPageIndex) => (
+        <div key={gridPageIndex} className="absolute inset-0">
+          <CoverGridPage
+            covers={getVisibleGridCovers(previewCovers, gridPageIndex)}
+            isActive={gridPageIndex === activePageIndex}
+            title={title}
+          />
+        </div>
+      ))}
+      <div className="absolute inset-0 bg-gradient-to-t from-overlay/8 via-transparent to-surface/5" />
     </div>
   );
 }
 
-function PortraitCovers({
+function CoverGridPage({
   covers,
-  layoutIndex,
+  isActive,
   title,
 }: {
   covers: string[];
-  layoutIndex: number;
+  isActive: boolean;
   title: string;
 }) {
-  const coverClasses = portraitCoverClassSets[layoutIndex];
-
   return (
-    <div className="absolute inset-0">
+    <div
+      className={`absolute inset-0 grid grid-cols-2 grid-rows-2 gap-0.5 p-0.5 transition-opacity duration-[1400ms] ease-out ${
+        isActive ? 'opacity-100' : 'pointer-events-none opacity-0'
+      }`}
+    >
       {covers.map((cover, index) => (
-        <div key={cover} className={`absolute aspect-[2/3] ${coverClasses[index]}`}>
+        <div
+          key={`${cover}-${index}`}
+          className="min-h-0 min-w-0 overflow-hidden rounded-[3px] bg-surface-muted shadow-sm"
+        >
           <CoverImage
             cover={cover}
-            imageClassName="h-full w-full rounded-md border border-surface/70 object-cover shadow-lg"
+            imageClassName="h-full w-full brightness-110"
             title={`${title} ${index + 1}`}
           />
         </div>
@@ -75,87 +100,31 @@ function PortraitCovers({
   );
 }
 
-function LandscapeCovers({
-  covers,
-  layoutIndex,
-  title,
-}: {
-  covers: string[];
-  layoutIndex: number;
-  title: string;
-}) {
-  const coverClasses = landscapeCoverClassSets[layoutIndex];
+function getGridPageCount(coverCount: number) {
+  if (coverCount < 2) {
+    return 0;
+  }
 
-  return (
-    <div className="absolute inset-0">
-      {covers.map((cover, index) => (
-        <div key={cover} className={`absolute aspect-[2/3] ${coverClasses[index]}`}>
-          <CoverImage
-            cover={cover}
-            imageClassName="h-full w-full rounded-md border border-surface/70 object-cover shadow-lg"
-            title={`${title} ${index + 1}`}
-          />
-        </div>
-      ))}
-    </div>
-  );
+  return Math.max(1, Math.ceil(coverCount / gridCoverCount));
 }
 
-const portraitCoverClassSets = [
-  [
-    'left-[8%] top-[18%] z-10 w-[46%] -rotate-6',
-    'right-[8%] top-[10%] z-20 w-[50%] rotate-3',
-    'bottom-[8%] left-[28%] z-30 w-[48%] rotate-6',
-    'bottom-[18%] right-[-8%] z-0 w-[42%] rotate-12 opacity-80',
-  ],
-  [
-    'left-[-4%] top-[10%] z-20 w-[49%] rotate-6',
-    'right-[6%] top-[19%] z-30 w-[47%] -rotate-5',
-    'bottom-[7%] left-[10%] z-10 w-[43%] -rotate-12 opacity-85',
-    'bottom-[10%] right-[12%] z-40 w-[46%] rotate-7',
-  ],
-  [
-    'left-[13%] top-[7%] z-30 w-[48%] -rotate-3',
-    'right-[-4%] top-[23%] z-10 w-[43%] rotate-10 opacity-85',
-    'bottom-[9%] left-[-3%] z-20 w-[45%] rotate-8',
-    'bottom-[7%] right-[10%] z-40 w-[49%] -rotate-6',
-  ],
-  [
-    'left-[-5%] top-[22%] z-0 w-[42%] -rotate-10 opacity-80',
-    'left-[25%] top-[8%] z-30 w-[50%] rotate-5',
-    'bottom-[10%] left-[7%] z-40 w-[48%] -rotate-4',
-    'bottom-[17%] right-[-5%] z-20 w-[44%] rotate-10 opacity-90',
-  ],
-];
+function getVisibleGridCovers(covers: string[], pageIndex: number) {
+  if (covers.length === 0) {
+    return [];
+  }
 
-const landscapeCoverClassSets = [
-  [
-    'left-[10%] top-[15%] z-10 w-[26%] -rotate-6',
-    'left-[31%] top-[9%] z-20 w-[28%] rotate-2',
-    'right-[20%] top-[17%] z-30 w-[26%] rotate-6',
-    'right-[7%] top-[24%] z-0 w-[24%] rotate-12 opacity-85',
-  ],
-  [
-    'left-[4%] top-[22%] z-20 w-[27%] rotate-6',
-    'left-[26%] top-[10%] z-40 w-[29%] -rotate-4',
-    'right-[23%] top-[22%] z-10 w-[25%] rotate-10',
-    'right-[5%] top-[11%] z-30 w-[27%] -rotate-7 opacity-90',
-  ],
-  [
-    'left-[7%] top-[9%] z-30 w-[28%] -rotate-8',
-    'left-[29%] top-[23%] z-10 w-[25%] rotate-9 opacity-90',
-    'right-[25%] top-[8%] z-40 w-[28%] rotate-4',
-    'right-[6%] top-[25%] z-20 w-[25%] -rotate-10 opacity-85',
-  ],
-  [
-    'left-[2%] top-[12%] z-0 w-[25%] -rotate-12 opacity-80',
-    'left-[23%] top-[18%] z-30 w-[28%] rotate-5',
-    'right-[24%] top-[10%] z-40 w-[29%] -rotate-3',
-    'right-[3%] top-[20%] z-10 w-[26%] rotate-9',
-  ],
-];
+  const pageStartIndex = (pageIndex * gridCoverCount) % covers.length;
 
-const collageLayoutVariantCount = portraitCoverClassSets.length;
+  return Array.from({length: gridCoverCount}, (_, index) => covers[(pageStartIndex + index) % covers.length]);
+}
+
+function getInitialGridPageIndex(title: string, covers: string[]) {
+  if (covers.length <= gridCoverCount) {
+    return 0;
+  }
+
+  return getStableLayoutIndex(`${title}|${covers.join('|')}`, Math.ceil(covers.length / gridCoverCount));
+}
 
 function normalizePreviewCovers(covers: string[], cover: string) {
   const values = cover ? [cover, ...covers] : covers;

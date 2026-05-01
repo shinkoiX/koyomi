@@ -139,7 +139,6 @@ function normalizePreviewCovers(covers: string[], cover: string) {
     if (normalizedValue && !previewCovers.includes(normalizedValue)) {
       previewCovers.push(normalizedValue);
     }
-
   }
 
   return previewCovers;

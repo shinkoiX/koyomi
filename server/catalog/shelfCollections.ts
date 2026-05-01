@@ -14,6 +14,8 @@ import type {
 } from '../types.js';
 import {toProgressAwareBookRecord} from './catalogReadingBooks.js';
 
+const maxCollectionCoverPreviewCount = 6;
+
 export function buildShelfCollectionView(
   shelf: ShelfRecord,
   books: CatalogBookRecord[],
@@ -68,7 +70,7 @@ export function buildShelfCollectionView(
       bookCount: collection.bookCount,
       books: collection.books,
       cover: collection.cover,
-      covers: collection.covers,
+      covers: selectRandomCovers(collection.covers, maxCollectionCoverPreviewCount),
     }));
 
   return {
@@ -85,7 +87,7 @@ export function stripCollectionBooks(collection: ShelfCollectionDetailRecord): S
     sourceType: collection.sourceType,
     bookCount: collection.bookCount,
     cover: collection.cover,
-    covers: collection.covers,
+    covers: selectRandomCovers(collection.covers, maxCollectionCoverPreviewCount),
   };
 }
 
@@ -117,6 +119,17 @@ function addCollectionCover(collection: CollectionAccumulator, cover: string) {
   ) {
     collection.covers.push(normalizedCover);
   }
+}
+
+function selectRandomCovers(covers: string[], count: number) {
+  const randomizedCovers = [...covers];
+
+  for (let index = randomizedCovers.length - 1; index > 0; index -= 1) {
+    const targetIndex = Math.floor(Math.random() * (index + 1));
+    [randomizedCovers[index], randomizedCovers[targetIndex]] = [randomizedCovers[targetIndex], randomizedCovers[index]];
+  }
+
+  return randomizedCovers.slice(0, count);
 }
 
 function compareCollections(left: CollectionAccumulator, right: CollectionAccumulator) {

@@ -8,7 +8,7 @@ interface ShelfCoverSelectionInput {
   standaloneBooks: CoverSourceBook[];
 }
 
-const maxShelfCoverPreviewCount = 4;
+const maxShelfCoverPreviewCount = 24;
 
 export function selectBookListCover(book: CoverSourceBook) {
   const thumbnail = book.coverThumbnail?.trim();
