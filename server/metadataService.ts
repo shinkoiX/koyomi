@@ -5,7 +5,7 @@ import {
   listBookFilesByShelfId,
   updateBookFromScan,
 } from './bookRepository.js';
-import {getPluginSettings} from './appSettingsRepository.js';
+import {getPluginSettings} from './settings/pluginSettingsRepository.js';
 import {listShelves} from './library/shelfRepository.js';
 import {createLogger} from './logger.js';
 import {
@@ -25,7 +25,7 @@ import {getRakutenBooksConfigStatus, rakutenBooksPluginId} from './settings/plug
 import {
   getRakutenBooksSourceId,
   searchRakutenBooksCandidates,
-} from './rakutenBooksMetadataSource.js';
+} from './metadata/rakutenBooksMetadataSource.js';
 import type {
   EditableBookMetadata,
   MetadataBookItemRecord,

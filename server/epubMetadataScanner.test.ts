@@ -7,7 +7,7 @@ import test from 'node:test';
 import JSZip from 'jszip';
 import sharp from 'sharp';
 
-import {scanEpubMetadata} from './epubMetadataScanner.js';
+import {scanEpubMetadata} from './epub/epubMetadataScanner.js';
 
 test('reads OPF metadata and extracts an EPUB 3 cover image', async () => {
   await withTempDirectory(async (tempDirectoryPath) => {

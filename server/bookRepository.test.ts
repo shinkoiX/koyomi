@@ -12,7 +12,7 @@ test('searches active catalog books by metadata and ignores missing files', asyn
       process.chdir(tempDirectoryPath);
 
       const {createBook, createBookFile, markBookFileMissing, searchCatalogBooks} = await import('./bookRepository.js');
-      const {createShelf} = await import('./shelfRepository.js');
+      const {createShelf} = await import('./library/shelfRepository.js');
       const shelf = createShelf({
         bookType: 'Novel',
         name: 'Search Shelf',
