@@ -5,9 +5,9 @@ import {XMLParser} from 'fast-xml-parser';
 import JSZip from 'jszip';
 import type {Logger} from 'pino';
 
-import {writeCoverAssets} from '../coverAssetProcessor.js';
 import {coverAssetsDirectoryPath, coverAssetsPublicPath} from '../dataPaths.js';
 import {createLogger} from '../logger.js';
+import {writeCoverAssets} from './coverAssetProcessor.js';
 
 export interface EpubBookMetadata {
   title: string;

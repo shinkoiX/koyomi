@@ -1,5 +1,5 @@
 import {createLogger} from '../logger.js';
-import {getRakutenBooksConfig, rakutenBooksPluginId} from '../pluginConfigRepository.js';
+import {getRakutenBooksConfig, rakutenBooksPluginId} from '../settings/pluginConfigRepository.js';
 import {getDurationMs} from './metadataScrapeResults.js';
 import {
   buildRakutenSearchAttempts,

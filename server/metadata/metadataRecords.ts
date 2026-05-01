@@ -1,6 +1,6 @@
 import path from 'node:path';
 
-import type {EpubBookMetadata} from '../epubMetadataScanner.js';
+import type {EpubBookMetadata} from '../epub/epubMetadataScanner.js';
 import {resolveStoredShelfPath} from '../pathUtils.js';
 import type {
   BookFileRecord,

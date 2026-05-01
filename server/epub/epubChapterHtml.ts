@@ -10,12 +10,12 @@ import {
   renderImageNode,
   renderNodeAnchorTargets,
 } from './readerHtmlLinks.js';
-import type {OrderedXmlNode} from '../epubReaderTypes.js';
+import type {OrderedXmlNode} from './epubReaderTypes.js';
 import {
   escapeHtml,
   escapeHtmlAttribute,
   stripMarkupToText,
-} from '../epubXmlUtils.js';
+} from './epubXmlUtils.js';
 
 const preserveOrderXmlParser = new XMLParser({
   ignoreAttributes: false,

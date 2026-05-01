@@ -15,14 +15,14 @@ import {
   MissingSecretKeyError,
   rakutenBooksPluginId,
   updateRakutenBooksConfig,
-} from '../../pluginConfigRepository.js';
+} from '../../settings/pluginConfigRepository.js';
 import {listPluginDescriptors} from '../../pluginRegistry.js';
 import {
   getTranslationSettingsStatus,
   InvalidTranslationSettingsError,
   MissingSecretKeyError as MissingTranslationSecretKeyError,
   updateTranslationSettings,
-} from '../../translationSettingsRepository.js';
+} from '../../settings/translationSettingsRepository.js';
 import {
   parsePluginSettingsInput,
   parseRakutenBooksConfigInput,

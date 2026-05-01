@@ -1,5 +1,5 @@
 import type {PluginDescriptor, PluginSettingsRecord} from './types.js';
-import {getRakutenBooksConfigStatus, rakutenBooksPluginId} from './pluginConfigRepository.js';
+import {getRakutenBooksConfigStatus, rakutenBooksPluginId} from './settings/pluginConfigRepository.js';
 
 const pluginCatalog = [
   {
