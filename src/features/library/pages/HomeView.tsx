@@ -1,4 +1,4 @@
-import {useEffect, useRef, useState} from 'react';
+import {useEffect, useMemo, useRef, useState} from 'react';
 
 import {ChevronLeft, ChevronRight, Library} from 'lucide-react';
 import {motion} from 'motion/react';
@@ -7,6 +7,7 @@ import {CoverImage} from '@/components/shared/CoverImage';
 import {EmptyActionCard} from '@/components/shared/EmptyActionCard';
 import {HorizontalScroller} from '@/components/shared/HorizontalScroller';
 import {ShelfCoverCollage} from '@/features/library/components/ShelfCoverCollage';
+import {useIncrementalVisibleItems} from '@/features/library/hooks/useIncrementalVisibleItems';
 import {selectBookListCover} from '@/features/library/models/coverPresentation';
 import {messages} from '@/i18n';
 import {themeClasses} from '@/theme/tokens';
@@ -45,6 +46,18 @@ export function HomeView({
   const [canScrollShelvesLeft, setCanScrollShelvesLeft] = useState(false);
   const [canScrollShelvesRight, setCanScrollShelvesRight] = useState(false);
   const [activeShelfControl, setActiveShelfControl] = useState<'left' | 'right' | null>(null);
+  const shelfResetKey = useMemo(() => shelves.map((shelf) => shelf.id).join('|'), [shelves]);
+  const {
+    hasMore: hasMoreShelves,
+    sentinelRef: shelfSentinelRef,
+    visibleItems: visibleShelves,
+  } = useIncrementalVisibleItems({
+    incrementCount: 20,
+    initialCount: 10,
+    items: shelves,
+    resetKey: shelfResetKey,
+    rootRef: shelfScrollerRef,
+  });
 
   useEffect(() => {
     const scroller = shelfScrollerRef.current;
@@ -74,7 +87,7 @@ export function HomeView({
       scroller.removeEventListener('scroll', updateScrollControls);
       window.removeEventListener('resize', updateScrollControls);
     };
-  }, [shelves.length]);
+  }, [visibleShelves.length]);
 
   useEffect(() => {
     return () => {
@@ -250,7 +263,7 @@ export function HomeView({
               ref={shelfScrollerRef}
               className="flex snap-x snap-mandatory gap-6 overflow-x-auto pb-4 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
             >
-              {shelves.map((shelf) => (
+              {visibleShelves.map((shelf) => (
                 <motion.button
                   data-shelf-card="true"
                   key={shelf.id}
@@ -285,6 +298,13 @@ export function HomeView({
                   </div>
                 </motion.button>
               ))}
+              {hasMoreShelves ? (
+                <div
+                  ref={shelfSentinelRef}
+                  aria-hidden="true"
+                  className="h-1 w-1 shrink-0"
+                />
+              ) : null}
             </div>
           </div>
         ) : (
