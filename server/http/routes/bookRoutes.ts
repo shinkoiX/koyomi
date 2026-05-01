@@ -1,0 +1,130 @@
+import type {Express} from 'express';
+
+import {getCatalogBookById, searchCatalogBooks} from '../../bookRepository.js';
+import {
+  getBookChapters,
+  getReaderBook,
+  getReaderResource,
+  ReaderBookUnavailableError,
+  ReaderResourceUnavailableError,
+} from '../../epubReaderService.js';
+import {addFavoriteBook} from '../../favoriteBookRepository.js';
+import {getRequestLogger} from '../../logger.js';
+import {getReadingProgress, upsertReadingProgress} from '../../readingProgressRepository.js';
+import {parseReadingProgressInput} from '../../readingProgressRequest.js';
+
+export function registerBookRoutes(app: Express) {
+  app.get('/api/books/search', (request, response) => {
+    const query = typeof request.query.q === 'string' ? request.query.q : '';
+    const requestedLimit = typeof request.query.limit === 'string' ? Number(request.query.limit) : 8;
+    const limit = Number.isFinite(requestedLimit) ? requestedLimit : 8;
+
+    response.json(searchCatalogBooks(query, limit));
+  });
+
+  app.put('/api/books/:bookId/favorite', (request, response) => {
+    if (!getCatalogBookById(request.params.bookId)) {
+      response.status(404).json({error: 'Book not found.'});
+      return;
+    }
+
+    addFavoriteBook(request.params.bookId);
+    response.status(204).end();
+  });
+
+  app.get('/api/books/:bookId/chapters', async (request, response) => {
+    const requestLogger = getRequestLogger(response).child({bookId: request.params.bookId});
+
+    try {
+      const chapters = await getBookChapters(request.params.bookId);
+
+      if (!chapters) {
+        requestLogger.warn('Book chapters not found');
+        response.status(404).json({error: 'Book not found.'});
+        return;
+      }
+
+      response.json(chapters);
+    } catch (error) {
+      if (error instanceof ReaderBookUnavailableError) {
+        requestLogger.warn({err: error}, 'Book chapters are unavailable');
+        response.status(422).json({error: error.message});
+        return;
+      }
+
+      requestLogger.error({err: error}, 'Failed to read book chapters');
+      response.status(500).json({error: 'Failed to read book chapters.'});
+    }
+  });
+
+  app.get('/api/books/:bookId/reader', async (request, response) => {
+    const requestLogger = getRequestLogger(response).child({bookId: request.params.bookId});
+
+    try {
+      const chapterId = typeof request.query.chapter === 'string' ? request.query.chapter : undefined;
+      const readerBook = await getReaderBook(request.params.bookId, chapterId);
+
+      if (!readerBook) {
+        requestLogger.warn({chapterId}, 'Reader book not found');
+        response.status(404).json({error: 'Book not found.'});
+        return;
+      }
+
+      response.json(readerBook);
+    } catch (error) {
+      if (error instanceof ReaderBookUnavailableError) {
+        requestLogger.warn({chapterId: request.query.chapter, err: error}, 'Reader book is unavailable');
+        response.status(422).json({error: error.message});
+        return;
+      }
+
+      requestLogger.error({chapterId: request.query.chapter, err: error}, 'Failed to read book');
+      response.status(500).json({error: 'Failed to read book.'});
+    }
+  });
+
+  app.get('/api/books/:bookId/progress', (request, response) => {
+    response.json(getReadingProgress(request.params.bookId));
+  });
+
+  app.put('/api/books/:bookId/progress', (request, response) => {
+    if (!getCatalogBookById(request.params.bookId)) {
+      response.status(404).json({error: 'Book not found.'});
+      return;
+    }
+
+    const parsedInput = parseReadingProgressInput(request.params.bookId, request.body);
+
+    if (parsedInput.success === false) {
+      response.status(400).json({error: parsedInput.error});
+      return;
+    }
+
+    response.json(upsertReadingProgress(parsedInput.data));
+  });
+
+  app.get('/api/books/:bookId/resource', async (request, response) => {
+    const requestLogger = getRequestLogger(response).child({bookId: request.params.bookId});
+    const resourcePath = typeof request.query.path === 'string' ? request.query.path : '';
+
+    if (!resourcePath) {
+      response.status(400).json({error: 'Book resource path is required.'});
+      return;
+    }
+
+    try {
+      const resource = await getReaderResource(request.params.bookId, resourcePath);
+      response.setHeader('Cache-Control', 'public, max-age=3600');
+      response.type(resource.contentType).send(resource.buffer);
+    } catch (error) {
+      if (error instanceof ReaderResourceUnavailableError) {
+        requestLogger.warn({err: error, resourcePath}, 'Reader resource is unavailable');
+        response.status(404).json({error: error.message});
+        return;
+      }
+
+      requestLogger.error({err: error, resourcePath}, 'Failed to load reader resource');
+      response.status(500).json({error: 'Failed to load reader resource.'});
+    }
+  });
+}
