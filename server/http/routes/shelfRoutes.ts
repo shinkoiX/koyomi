@@ -10,7 +10,7 @@ import {
   ShelfNotFoundError,
   updateShelf,
 } from '../../library/shelfRepository.js';
-import {scanShelf, UnsupportedShelfScanError} from '../../shelfScanner.js';
+import {scanShelf, UnsupportedShelfScanError} from '../../scanning/shelfScanner.js';
 import {
   EmptyUploadBodyError,
   parseUploadRelativePath,

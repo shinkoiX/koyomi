@@ -17,12 +17,12 @@ test('lists active metadata books and refreshes metadata from EPUB files', async
       process.env.RAKUTEN_BOOKS_SEARCH_URL = 'https://openapi.rakuten.example.test/search';
 
       const {database} = await import('./database.js');
-      const {updatePluginSettings} = await import('./appSettingsRepository.js');
+      const {updatePluginSettings} = await import('./settings/pluginSettingsRepository.js');
       const {getCatalogBookById} = await import('./bookRepository.js');
       const {listMetadataBooks, listMetadataScrapeSources, scrapeMetadata, updateMetadataBook} = await import('./metadataService.js');
-      const {updateRakutenBooksConfig} = await import('./pluginConfigRepository.js');
-      const {createShelf} = await import('./shelfRepository.js');
-      const {scanShelf} = await import('./shelfScanner.js');
+      const {updateRakutenBooksConfig} = await import('./settings/pluginConfigRepository.js');
+      const {createShelf} = await import('./library/shelfRepository.js');
+      const {scanShelf} = await import('./scanning/shelfScanner.js');
 
       const uploadsDirectoryPath = path.join(tempDirectoryPath, 'uploads');
       const firstEpubPath = path.join(uploadsDirectoryPath, 'first.epub');

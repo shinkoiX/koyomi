@@ -1,13 +1,17 @@
 import type {Express} from 'express';
 
 import {
-  getPluginSettings,
   getReaderCacheSettings,
-  getReaderSelectionMenuSettings,
-  updatePluginSettings,
   updateReaderCacheSettings,
+} from '../../settings/readerCacheSettingsRepository.js';
+import {
+  getReaderSelectionMenuSettings,
   updateReaderSelectionMenuSettings,
-} from '../../appSettingsRepository.js';
+} from '../../settings/readerSelectionMenuSettingsRepository.js';
+import {
+  getPluginSettings,
+  updatePluginSettings,
+} from '../../settings/pluginSettingsRepository.js';
 import {getRequestLogger} from '../../logger.js';
 import {
   getRakutenBooksConfigStatus,

@@ -4,7 +4,7 @@ import path from 'node:path';
 import type {Response} from 'express';
 
 import {dataDirectoryPath} from './dataPaths.js';
-import {getReaderSelectionMenuSettings} from './appSettingsRepository.js';
+import {getReaderSelectionMenuSettings} from './settings/readerSelectionMenuSettingsRepository.js';
 import {createLogger, getRequestId} from './logger.js';
 import {writeSseEvent} from './translation/sseEvents.js';
 import {

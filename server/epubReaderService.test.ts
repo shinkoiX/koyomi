@@ -14,9 +14,9 @@ test('preserves ruby markup in reader paragraphs', async () => {
       process.chdir(tempDirectoryPath);
 
       const {listCatalogBooks} = await import('./bookRepository.js');
-      const {getBookChapters, getReaderBook, getReaderResource} = await import('./epubReaderService.js');
-      const {createShelf} = await import('./shelfRepository.js');
-      const {scanShelf} = await import('./shelfScanner.js');
+      const {getBookChapters, getReaderBook, getReaderResource} = await import('./epub/epubReaderService.js');
+      const {createShelf} = await import('./library/shelfRepository.js');
+      const {scanShelf} = await import('./scanning/shelfScanner.js');
 
       const uploadsDirectoryPath = path.join(tempDirectoryPath, 'uploads');
       const epubPath = path.join(uploadsDirectoryPath, 'bungaku-shojo.epub');

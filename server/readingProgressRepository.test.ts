@@ -12,8 +12,8 @@ test('persists and lists reading progress for active books', async () => {
       process.chdir(tempDirectoryPath);
 
       const {createBook, createBookFile, markBookFileMissing} = await import('./bookRepository.js');
-      const {getReadingProgress, listRecentReadingProgress, upsertReadingProgress} = await import('./readingProgressRepository.js');
-      const {createShelf} = await import('./shelfRepository.js');
+      const {getReadingProgress, listRecentReadingProgress, upsertReadingProgress} = await import('./library/readingProgressRepository.js');
+      const {createShelf} = await import('./library/shelfRepository.js');
       const shelf = createShelf({
         bookType: 'Novel',
         name: 'Progress Shelf',
