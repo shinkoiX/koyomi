@@ -8,10 +8,10 @@ import {
   ReaderBookUnavailableError,
   ReaderResourceUnavailableError,
 } from '../../epub/epubReaderService.js';
-import {addFavoriteBook} from '../../favoriteBookRepository.js';
+import {addFavoriteBook} from '../../library/favoriteBookRepository.js';
 import {getRequestLogger} from '../../logger.js';
-import {getReadingProgress, upsertReadingProgress} from '../../readingProgressRepository.js';
-import {parseReadingProgressInput} from '../../readingProgressRequest.js';
+import {getReadingProgress, upsertReadingProgress} from '../../library/readingProgressRepository.js';
+import {parseReadingProgressInput} from '../../library/readingProgressRequest.js';
 
 export function registerBookRoutes(app: Express) {
   app.get('/api/books/search', (request, response) => {

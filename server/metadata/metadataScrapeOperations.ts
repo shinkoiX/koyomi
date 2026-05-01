@@ -5,7 +5,7 @@ import {
   getCatalogBookById,
   updateBookFromScan,
 } from '../bookRepository.js';
-import {upsertBookMetadataIdentity} from '../bookMetadataIdentityRepository.js';
+import {upsertBookMetadataIdentity} from './bookMetadataIdentityRepository.js';
 import {scanEpubMetadata} from '../epub/epubMetadataScanner.js';
 import {createLogger} from '../logger.js';
 import {resolveStoredShelfPath} from '../pathUtils.js';

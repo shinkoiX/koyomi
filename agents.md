@@ -89,6 +89,11 @@ server/
     directoryBrowser.ts     # filesystem directory browsing helper used by HTTP routes
     routes/
       *Routes.ts            # Express route registration grouped by API area
+  library/
+    shelfRepository.ts      # shelf persistence and shelf lifecycle errors
+    favoriteBookRepository.ts # favorite book persistence and catalog projections
+    readingProgress*.ts     # reader progress persistence and request parsing
+    uploadService.ts        # shelf upload path validation and streamed file persistence
   books/
     *Repository.ts          # book, book file, and catalog projection persistence
     *Mappers.ts             # row-to-domain mapping helpers
@@ -105,6 +110,7 @@ server/
     *TocParser.ts           # EPUB nav/NCX TOC parsing
     *XmlUtils.ts            # EPUB XML and ZIP path helpers
   metadata/
+    bookMetadataIdentityRepository.ts # external metadata source identity persistence
     *Records.ts             # metadata normalization and presentation helpers
     *Results.ts             # scrape result helpers
     rakutenBooks*.ts        # Rakuten Books source, request, matching, and type helpers
@@ -135,7 +141,7 @@ Rules for backend structure:
 - Put request validation in `server/http/*RequestParsers.ts` or a feature-specific `*Request.ts` module.
 - Put domain orchestration in services. Services may call repositories, filesystem helpers, plugin integrations, and mappers.
 - Put SQLite reads/writes in repositories. Avoid raw SQL in route handlers and services unless a module is already a repository.
-- Prefer domain folders for large areas such as `books/`, `catalog/`, `metadata/`, `settings/`, `translation/`, `epub/`, and `scanning/`; root-level files may stay as compatibility barrels during incremental moves.
+- Prefer domain folders for large areas such as `library/`, `books/`, `catalog/`, `metadata/`, `settings/`, `translation/`, `epub/`, and `scanning/`; root-level files may stay as compatibility barrels during incremental moves.
 - Keep service files as public orchestration APIs. Move reusable context lookup, record mapping, provider calls, request throttling, ranking, and render helpers into domain submodules when they grow.
 - Keep filesystem path normalization in path-focused helpers such as `pathUtils.ts`, upload handling in `uploadService.ts`, and HTTP directory browsing in `server/http/directoryBrowser.ts`.
 - Prefer explicit error classes for expected failures that routes need to map to `4xx` responses.
