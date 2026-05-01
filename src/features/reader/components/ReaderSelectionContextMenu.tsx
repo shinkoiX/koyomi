@@ -6,6 +6,7 @@ import {Bot, Copy, Languages, Search, Share2, X} from 'lucide-react';
 import type {ReaderSelectionMenuActionId} from '@/features/library/models/types';
 import {messages} from '@/i18n';
 
+import {ReaderSelectionMarkdown} from './ReaderSelectionMarkdown';
 import {useReaderSelectionContextMenu} from './useReaderSelectionContextMenu';
 
 interface ReaderSelectionContextMenuProps {
@@ -194,8 +195,12 @@ function ReaderSelectionTranslationDialog({
             </button>
           </div>
         </div>
-        <div className="min-h-48 overflow-y-auto whitespace-pre-wrap px-5 py-5 text-sm leading-7 text-fg-primary">
-          {text || (isStreaming ? messages.reader.selection.translationLoading : '')}
+        <div className="min-h-48 overflow-y-auto px-5 py-5 text-sm text-fg-primary">
+          {text
+            ? <ReaderSelectionMarkdown isStreaming={isStreaming} text={text} />
+            : isStreaming
+              ? messages.reader.selection.translationLoading
+              : ''}
           {errorMessage ? <p className="mt-4 text-sm text-danger">{errorMessage}</p> : null}
         </div>
       </div>
