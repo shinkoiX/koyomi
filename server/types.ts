@@ -116,6 +116,7 @@ export interface ShelfCollectionSummaryRecord {
   sourceType: BookFileSourceType;
   bookCount: number;
   cover: string;
+  covers: string[];
 }
 
 export interface ShelfCollectionDetailRecord extends ShelfCollectionSummaryRecord {

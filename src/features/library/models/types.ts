@@ -17,6 +17,7 @@ export interface ShelfCard {
   name: string;
   bookType: ShelfBookType;
   cover: string;
+  covers: string[];
   count: number;
 }
 
@@ -94,6 +95,7 @@ export interface ShelfCollectionSummary {
   sourceType: 'upload' | 'watch';
   bookCount: number;
   cover: string;
+  covers: string[];
 }
 
 export interface ShelfCollectionDetail extends ShelfCollectionSummary {

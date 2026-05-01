@@ -14,6 +14,8 @@ import type {
 } from '../types.js';
 import {toProgressAwareBookRecord} from './catalogReadingBooks.js';
 
+const maxCollectionCoverPreviewCount = 4;
+
 export function buildShelfCollectionView(
   shelf: ShelfRecord,
   books: CatalogBookRecord[],
@@ -51,6 +53,7 @@ export function buildShelfCollectionView(
       bookIds: new Set([book.id]),
       books: [toProgressAwareBookRecord(book, progressByBookId.get(book.id) ?? null)],
       cover: book.coverThumbnail || book.cover,
+      covers: [book.coverThumbnail || book.cover].filter(Boolean),
     });
   }
 
@@ -67,6 +70,7 @@ export function buildShelfCollectionView(
       bookCount: collection.bookCount,
       books: collection.books,
       cover: collection.cover,
+      covers: collection.covers,
     }));
 
   return {
@@ -83,6 +87,7 @@ export function stripCollectionBooks(collection: ShelfCollectionDetailRecord): S
     sourceType: collection.sourceType,
     bookCount: collection.bookCount,
     cover: collection.cover,
+    covers: collection.covers,
   };
 }
 
@@ -100,6 +105,20 @@ function addBookToCollection(
 
   if (!collection.cover) {
     collection.cover = book.coverThumbnail || book.cover;
+  }
+
+  addCollectionCover(collection, book.coverThumbnail || book.cover);
+}
+
+function addCollectionCover(collection: CollectionAccumulator, cover: string) {
+  const normalizedCover = cover.trim();
+
+  if (
+    normalizedCover
+    && !collection.covers.includes(normalizedCover)
+    && collection.covers.length < maxCollectionCoverPreviewCount
+  ) {
+    collection.covers.push(normalizedCover);
   }
 }
 

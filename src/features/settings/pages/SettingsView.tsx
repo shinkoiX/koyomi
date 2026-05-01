@@ -8,6 +8,7 @@ import type {
   ScanShelfResult,
   Shelf,
   ShelfBooksByShelfId,
+  ShelfCollectionsByShelfId,
   UpdateShelfRequest,
 } from '@/features/library/models/types';
 import {messages} from '@/i18n';
@@ -38,6 +39,8 @@ interface SettingsViewProps {
   onScanShelves: (shelfIds: string[]) => Promise<ScanShelfResult[]>;
   onUpdateShelf: (shelfId: string, input: UpdateShelfRequest) => Promise<void>;
   shelfBooksByShelfId: ShelfBooksByShelfId;
+  shelfCollectionsByShelfId: ShelfCollectionsByShelfId;
+  shelfStandaloneBooksByShelfId: ShelfBooksByShelfId;
   shelves: Shelf[];
 }
 
@@ -53,6 +56,8 @@ export function SettingsView({
   onScanShelves,
   onUpdateShelf,
   shelfBooksByShelfId,
+  shelfCollectionsByShelfId,
+  shelfStandaloneBooksByShelfId,
   shelves,
 }: SettingsViewProps) {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -63,6 +68,8 @@ export function SettingsView({
     activeScanShelfId,
     shelves,
     shelfBooksByShelfId,
+    shelfCollectionsByShelfId,
+    shelfStandaloneBooksByShelfId,
     isCreatingShelf,
     isDeletingShelf,
     isScanningShelves,

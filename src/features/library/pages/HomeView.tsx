@@ -3,6 +3,7 @@ import {useEffect, useRef, useState} from 'react';
 import {ChevronLeft, ChevronRight, Library} from 'lucide-react';
 import {motion} from 'motion/react';
 
+import {CoverCollage} from '@/components/shared/CoverCollage';
 import {CoverImage} from '@/components/shared/CoverImage';
 import {EmptyActionCard} from '@/components/shared/EmptyActionCard';
 import {HorizontalScroller} from '@/components/shared/HorizontalScroller';
@@ -261,9 +262,10 @@ export function HomeView({
                   whileHover={{y: -4}}
                 >
                   <div className={`relative aspect-[2/3] overflow-hidden rounded-lg ${themeClasses.panel}`}>
-                    <CoverImage
+                    <CoverCollage
                       cover={shelf.cover}
-                      imageClassName="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                      covers={shelf.covers}
+                      className="h-full w-full transition-transform duration-500 group-hover:scale-105"
                       title={shelf.name}
                     />
                     <div className="absolute inset-0 bg-overlay/10 transition-colors duration-300 group-hover:bg-overlay/0" />

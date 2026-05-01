@@ -2,7 +2,7 @@ import {
   findShelfById,
   getShelfBookCount,
 } from '@/features/library/models/catalogSelectors';
-import {selectShelfCover} from '@/features/library/models/coverPresentation';
+import {selectShelfPreviewCovers} from '@/features/library/models/coverPresentation';
 import {toShelfCard} from '@/features/library/models/shelfPresentation';
 import type {LibraryCatalog} from '@/features/library/models/types';
 
@@ -16,6 +16,10 @@ export function toCatalogShelfCard(catalog: LibraryCatalog, shelfId: string) {
   return toShelfCard(
     shelf,
     getShelfBookCount(catalog, shelf.id),
-    selectShelfCover(catalog.shelfBooksByShelfId[shelf.id] ?? []),
+    selectShelfPreviewCovers({
+      books: catalog.shelfBooksByShelfId[shelf.id] ?? [],
+      collections: catalog.shelfCollectionsByShelfId[shelf.id] ?? [],
+      standaloneBooks: catalog.shelfStandaloneBooksByShelfId[shelf.id] ?? [],
+    }),
   );
 }

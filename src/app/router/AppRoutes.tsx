@@ -101,6 +101,8 @@ export function AppRoutes({
             onScanShelves={onScanShelves}
             onUpdateShelf={onUpdateShelf}
             shelfBooksByShelfId={catalog.shelfBooksByShelfId}
+            shelfCollectionsByShelfId={catalog.shelfCollectionsByShelfId}
+            shelfStandaloneBooksByShelfId={catalog.shelfStandaloneBooksByShelfId}
             shelves={catalog.shelves}
           />
         }
