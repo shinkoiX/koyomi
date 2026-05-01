@@ -13,8 +13,8 @@ test('skips unchanged EPUB files on subsequent scans', async () => {
     try {
       process.chdir(tempDirectoryPath);
 
-      const {createShelf} = await import('./library/shelfRepository.js');
-      const {scanShelf} = await import('./scanning/shelfScanner.js');
+      const {createShelf} = await import('../library/shelfRepository.js');
+      const {scanShelf} = await import('./shelfScanner.js');
 
       const uploadsDirectoryPath = path.join(tempDirectoryPath, 'uploads');
       const epubPath = path.join(uploadsDirectoryPath, 'book.epub');

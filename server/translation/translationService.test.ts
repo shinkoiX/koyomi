@@ -16,9 +16,9 @@ test('streams reader selection translations, caches results, and writes full tex
       process.chdir(tempDirectoryPath);
       process.env.KOYOMI_SECRET_KEY = 'translation-service-test-secret';
 
-      const {updateReaderSelectionMenuSettings} = await import('./settings/readerSelectionMenuSettingsRepository.js');
-      const {updateTranslationSettings} = await import('./settings/translationSettingsRepository.js');
-      const {streamReaderSelectionTranslation} = await import('./translationService.js');
+      const {updateReaderSelectionMenuSettings} = await import('../settings/readerSelectionMenuSettingsRepository.js');
+      const {updateTranslationSettings} = await import('../settings/translationSettingsRepository.js');
+      const {streamReaderSelectionTranslation} = await import('../translationService.js');
 
       updateReaderSelectionMenuSettings({
         actions: [
