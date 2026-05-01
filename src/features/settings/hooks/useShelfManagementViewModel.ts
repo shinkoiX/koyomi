@@ -5,9 +5,10 @@ import type {
   ScanShelfResult,
   Shelf,
   ShelfBooksByShelfId,
+  ShelfCollectionsByShelfId,
   UpdateShelfRequest,
 } from '@/features/library/models/types';
-import {selectShelfCover} from '@/features/library/models/coverPresentation';
+import {selectShelfPreviewCovers} from '@/features/library/models/coverPresentation';
 import {toShelfCard} from '@/features/library/models/shelfPresentation';
 import {messages} from '@/i18n';
 import type {
@@ -26,6 +27,8 @@ interface UseShelfManagementViewModelOptions {
   activeScanShelfId: string | null;
   shelves: Shelf[];
   shelfBooksByShelfId: ShelfBooksByShelfId;
+  shelfCollectionsByShelfId: ShelfCollectionsByShelfId;
+  shelfStandaloneBooksByShelfId: ShelfBooksByShelfId;
   isCreatingShelf: boolean;
   isDeletingShelf: boolean;
   isScanningShelves: boolean;
@@ -41,6 +44,8 @@ export function useShelfManagementViewModel({
   activeScanShelfId,
   shelves,
   shelfBooksByShelfId,
+  shelfCollectionsByShelfId,
+  shelfStandaloneBooksByShelfId,
   isCreatingShelf,
   isDeletingShelf,
   isScanningShelves,
@@ -68,7 +73,11 @@ export function useShelfManagementViewModel({
     toShelfListItem(
       shelf,
       shelfBooksByShelfId[shelf.id]?.length ?? 0,
-      selectShelfCover(shelfBooksByShelfId[shelf.id] ?? []),
+      selectShelfPreviewCovers({
+        books: shelfBooksByShelfId[shelf.id] ?? [],
+        collections: shelfCollectionsByShelfId[shelf.id] ?? [],
+        standaloneBooks: shelfStandaloneBooksByShelfId[shelf.id] ?? [],
+      }),
     ),
   );
   const activeUploadShelf = shelves.find((shelf) => shelf.id === activeUploadShelfId) ?? null;
@@ -307,8 +316,8 @@ export function useShelfManagementViewModel({
   };
 }
 
-function toShelfListItem(shelf: Shelf, count: number, cover: string): ShelfListItem {
-  const shelfCard = toShelfCard(shelf, count, cover);
+function toShelfListItem(shelf: Shelf, count: number, covers: string[]): ShelfListItem {
+  const shelfCard = toShelfCard(shelf, count, covers);
 
   return {
     ...shelfCard,

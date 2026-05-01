@@ -1,6 +1,6 @@
 import {Settings, Upload} from 'lucide-react';
 
-import {CoverImage} from '@/components/shared/CoverImage';
+import {CoverCollage} from '@/components/shared/CoverCollage';
 import {messages} from '@/i18n';
 import type {ShelfListItem} from '@/features/settings/models/shelfManagement';
 import {themeClasses} from '@/theme/tokens';
@@ -19,10 +19,12 @@ export function ShelfGrid({shelves, onOpenSettings, onOpenUpload}: ShelfGridProp
       {shelves.map((shelf) => (
         <div key={shelf.id} className="group flex cursor-pointer flex-col items-center">
           <div className="relative mb-4 aspect-[3/2] w-full overflow-hidden rounded-2xl bg-surface-muted shadow-sm transition-all group-hover:shadow-md">
-            <CoverImage
+            <CoverCollage
               cover={shelf.cover}
-              imageClassName="h-full w-full object-cover"
+              covers={shelf.covers}
+              className="h-full w-full"
               title={shelf.name}
+              variant="landscape"
             />
             <div className="absolute inset-0 bg-overlay/35 transition-colors group-hover:bg-overlay/45" />
             <h4 className="absolute inset-0 flex items-center justify-center px-4 text-center text-2xl font-bold tracking-wide text-surface drop-shadow-md">

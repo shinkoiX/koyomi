@@ -9,6 +9,7 @@ export interface ShelfListItem {
   watchedPath: string;
   uploadsPath: string;
   cover: string;
+  covers: string[];
   count: number;
 }
 

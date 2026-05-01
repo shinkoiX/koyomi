@@ -1,6 +1,6 @@
 import {FolderOpen} from 'lucide-react';
 
-import {CoverImage} from '@/components/shared/CoverImage';
+import {CoverSlideshow} from '@/components/shared/CoverSlideshow';
 import {themeClasses} from '@/theme/tokens';
 
 import type {ShelfCollectionSummary} from '../models/types';
@@ -24,9 +24,11 @@ export function ShelfCollectionCard({
         title={collection.name}
         type="button"
       >
-        <CoverImage
+        <CoverSlideshow
           cover={collection.cover}
-          imageClassName="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+          covers={collection.covers}
+          className="h-full w-full transition-transform duration-500 group-hover:scale-105"
+          staggerIndex={index}
           title={collection.name}
         />
         <div className="absolute inset-0 bg-gradient-to-t from-overlay/75 via-overlay/20 to-transparent transition-colors duration-300 group-hover:from-overlay/80" />
