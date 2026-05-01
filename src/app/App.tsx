@@ -92,7 +92,6 @@ export default function App() {
           onCreateShelf={createShelf}
           onDeleteShelf={deleteShelf}
           onAddFavoriteBook={addFavoriteBook}
-          onRefreshCatalog={retryLoad}
           onScanShelf={scanShelf}
           onScanShelves={scanShelves}
           onUpdateShelf={updateShelf}

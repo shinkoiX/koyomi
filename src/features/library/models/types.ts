@@ -102,6 +102,10 @@ export interface ShelfCollectionDetail extends ShelfCollectionSummary {
   books: LibraryBook[];
 }
 
+export interface CoverPreviewBatch {
+  covers: string[];
+}
+
 export type ShelfCollectionsByShelfId = Record<string, ShelfCollectionSummary[]>;
 
 export interface LibraryCollectionItem extends ShelfCollectionSummary {

@@ -8,7 +8,7 @@ interface ShelfCoverSelectionInput {
   standaloneBooks: CoverSourceBook[];
 }
 
-const maxShelfCoverPreviewCount = 24;
+const maxShelfCoverPreviewCount = 8;
 
 export function selectBookListCover(book: CoverSourceBook) {
   const thumbnail = book.coverThumbnail?.trim();
@@ -44,23 +44,10 @@ export function selectShelfPreviewCovers({
   standaloneBooks,
 }: ShelfCoverSelectionInput) {
   const covers: string[] = [];
+  const shuffledCollections = selectRandomItems(collections);
 
-  addCollectionCoverRound(covers, collections, 0);
-
-  if (isShelfCoverPreviewFilled(covers)) {
-    return covers;
-  }
-
-  for (const book of standaloneBooks) {
-    addPreviewCover(covers, selectBookListCover(book));
-
-    if (isShelfCoverPreviewFilled(covers)) {
-      return covers;
-    }
-  }
-
-  for (let coverIndex = 1; !isShelfCoverPreviewFilled(covers); coverIndex += 1) {
-    const addedCoverCount = addCollectionCoverRound(covers, collections, coverIndex);
+  for (let coverIndex = 0; !isShelfCoverPreviewFilled(covers); coverIndex += 1) {
+    const addedCoverCount = addCollectionCoverRound(covers, shuffledCollections, coverIndex);
 
     if (addedCoverCount === 0) {
       break;
@@ -71,7 +58,19 @@ export function selectShelfPreviewCovers({
     return covers;
   }
 
-  for (const book of books) {
+  for (const book of selectRandomItems(standaloneBooks)) {
+    addPreviewCover(covers, selectBookListCover(book));
+
+    if (isShelfCoverPreviewFilled(covers)) {
+      return covers;
+    }
+  }
+
+  if (isShelfCoverPreviewFilled(covers)) {
+    return covers;
+  }
+
+  for (const book of selectRandomItems(books)) {
     addPreviewCover(covers, selectBookListCover(book));
 
     if (isShelfCoverPreviewFilled(covers)) {
@@ -119,4 +118,15 @@ function addPreviewCover(covers: string[], cover: string) {
 
 function isShelfCoverPreviewFilled(covers: string[]) {
   return covers.length === maxShelfCoverPreviewCount;
+}
+
+function selectRandomItems<T>(items: T[]) {
+  const randomizedItems = [...items];
+
+  for (let index = randomizedItems.length - 1; index > 0; index -= 1) {
+    const targetIndex = Math.floor(Math.random() * (index + 1));
+    [randomizedItems[index], randomizedItems[targetIndex]] = [randomizedItems[targetIndex], randomizedItems[index]];
+  }
+
+  return randomizedItems;
 }

@@ -123,6 +123,10 @@ export interface ShelfCollectionDetailRecord extends ShelfCollectionSummaryRecor
   books: CatalogLibraryBookRecord[];
 }
 
+export interface CoverPreviewBatchPayload {
+  covers: string[];
+}
+
 export interface RecentCatalogBookRecord extends CatalogBookRecord {
   added: string;
 }
