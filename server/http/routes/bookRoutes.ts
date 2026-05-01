@@ -7,7 +7,7 @@ import {
   getReaderResource,
   ReaderBookUnavailableError,
   ReaderResourceUnavailableError,
-} from '../../epubReaderService.js';
+} from '../../epub/epubReaderService.js';
 import {addFavoriteBook} from '../../favoriteBookRepository.js';
 import {getRequestLogger} from '../../logger.js';
 import {getReadingProgress, upsertReadingProgress} from '../../readingProgressRepository.js';

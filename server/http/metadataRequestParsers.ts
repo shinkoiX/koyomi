@@ -1,4 +1,4 @@
-import {rakutenBooksPluginId} from '../pluginConfigRepository.js';
+import {rakutenBooksPluginId} from '../settings/pluginConfigRepository.js';
 import type {
   EditableBookMetadata,
   MetadataScrapeCandidateRecord,

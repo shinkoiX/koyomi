@@ -8,8 +8,8 @@ import {
   extractParagraphsFromMarkup,
   markLeadingChapterTitleParagraph,
 } from './epubChapterHtml.js';
-import type {ManifestItem, ParsedChapter, SpineItemRef, TocEntry, XmlRecord} from '../epubReaderTypes.js';
-import {buildTocEntries, isReadableDocument, mapManifestItem} from '../epubTocParser.js';
+import type {ManifestItem, ParsedChapter, SpineItemRef, TocEntry, XmlRecord} from './epubReaderTypes.js';
+import {buildTocEntries, isReadableDocument, mapManifestItem} from './epubTocParser.js';
 import {
   asArray,
   findPackageDocumentPath,
@@ -18,7 +18,7 @@ import {
   readZipText,
   resolveZipHref,
   stripFragment,
-} from '../epubXmlUtils.js';
+} from './epubXmlUtils.js';
 import {ReaderBookUnavailableError} from '../readerErrors.js';
 
 export async function readEpubChapters(bookId: string, filePath: string, fallbackTitle: string): Promise<ParsedChapter[]> {

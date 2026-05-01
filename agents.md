@@ -96,9 +96,14 @@ server/
     *ReadingBooks.ts        # reading-progress-aware catalog book projections
     *Collections.ts         # shelf collection grouping and summary/detail projection helpers
   epub/
+    coverAssetProcessor.ts # cover image persistence and thumbnail generation
     *Html*.ts               # reader HTML node traversal, link/image rewriting, and render helpers
     *Reader.ts              # EPUB spine/TOC chapter grouping and reader chapter selection
+    *ReaderService.ts       # reader payload and resource loading APIs
+    *ReaderTypes.ts         # EPUB reader-specific records
     *Scanner.ts             # EPUB metadata and cover extraction
+    *TocParser.ts           # EPUB nav/NCX TOC parsing
+    *XmlUtils.ts            # EPUB XML and ZIP path helpers
   metadata/
     *Records.ts             # metadata normalization and presentation helpers
     *Results.ts             # scrape result helpers
@@ -109,6 +114,8 @@ server/
     shelfScanMerge.ts       # persistence merge for prepared scan results
   settings/
     appSettingsStore.ts     # shared app_settings JSON persistence helpers
+    secretCrypto.ts         # encrypted secret helpers and encrypted record validation
+    pluginConfigRepository.ts # encrypted per-plugin configuration persistence
     *SettingsRepository.ts  # setting-area defaults, normalization, and read/write APIs
   translation/
     *Providers.ts           # provider-specific translation request execution

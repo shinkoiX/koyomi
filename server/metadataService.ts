@@ -20,7 +20,7 @@ import {
 } from './metadata/metadataBookContext.js';
 import {getDurationMs} from './metadata/metadataScrapeResults.js';
 import {scrapeFileMetadata, scrapeRakutenMetadata} from './metadata/metadataScrapeOperations.js';
-import {getRakutenBooksConfigStatus, rakutenBooksPluginId} from './pluginConfigRepository.js';
+import {getRakutenBooksConfigStatus, rakutenBooksPluginId} from './settings/pluginConfigRepository.js';
 import {
   getRakutenBooksSourceId,
   searchRakutenBooksCandidates,

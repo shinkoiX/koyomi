@@ -1,4 +1,4 @@
-import type {OrderedXmlNode} from '../epubReaderTypes.js';
+import type {OrderedXmlNode} from './epubReaderTypes.js';
 
 export function getOrderedNodeTagName(node: OrderedXmlNode) {
   return Object.keys(node).find((key) => key !== ':@') ?? null;

@@ -5,8 +5,8 @@ import path from 'node:path';
 
 import type {Logger} from 'pino';
 
-import type {EpubBookMetadata} from '../epubMetadataScanner.js';
-import {scanEpubMetadata} from '../epubMetadataScanner.js';
+import type {EpubBookMetadata} from '../epub/epubMetadataScanner.js';
+import {scanEpubMetadata} from '../epub/epubMetadataScanner.js';
 import type {BookFileRecord, BookFileSourceType} from '../types.js';
 
 export interface FileScanCandidate {

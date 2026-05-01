@@ -1,6 +1,6 @@
 import path from 'node:path';
 
-import type {OrderedXmlNode} from '../epubReaderTypes.js';
+import type {OrderedXmlNode} from './epubReaderTypes.js';
 import {
   escapeHtml,
   escapeHtmlAttribute,
@@ -9,7 +9,7 @@ import {
   safeDecodeUri,
   safeDecodeUriComponent,
   stripFragment,
-} from '../epubXmlUtils.js';
+} from './epubXmlUtils.js';
 import {getOrderedNodeAttributes} from './epubHtmlNodeUtils.js';
 
 export function renderImageNode(bookId: string, documentPath: string, node: OrderedXmlNode) {

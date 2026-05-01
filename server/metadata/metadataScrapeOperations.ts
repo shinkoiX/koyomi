@@ -6,7 +6,7 @@ import {
   updateBookFromScan,
 } from '../bookRepository.js';
 import {upsertBookMetadataIdentity} from '../bookMetadataIdentityRepository.js';
-import {scanEpubMetadata} from '../epubMetadataScanner.js';
+import {scanEpubMetadata} from '../epub/epubMetadataScanner.js';
 import {createLogger} from '../logger.js';
 import {resolveStoredShelfPath} from '../pathUtils.js';
 import type {MetadataScrapeResultRecord} from '../types.js';

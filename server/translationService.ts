@@ -16,7 +16,7 @@ import {
   upsertTranslationCache,
 } from './translation/translationCacheRepository.js';
 import {streamOpenAiTranslation, translateWithDeepLx} from './translation/translationProviders.js';
-import {getTranslationRuntimeSettings} from './translationSettingsRepository.js';
+import {getTranslationRuntimeSettings} from './settings/translationSettingsRepository.js';
 
 interface TranslateReaderSelectionInput {
   bookId?: string;
