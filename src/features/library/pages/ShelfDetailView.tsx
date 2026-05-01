@@ -1,4 +1,4 @@
-import {useState} from 'react';
+import {useMemo, useState} from 'react';
 
 import {ArrowLeft} from 'lucide-react';
 import {motion} from 'motion/react';
@@ -6,10 +6,15 @@ import {motion} from 'motion/react';
 import {createCoverSlideshowPlaybackSeed} from '@/components/shared/CoverSlideshow';
 import {LibraryBookCard} from '@/features/library/components/LibraryBookCard';
 import {ShelfCollectionCard} from '@/features/library/components/ShelfCollectionCard';
+import {useIncrementalVisibleItems} from '@/features/library/hooks/useIncrementalVisibleItems';
 import {messages} from '@/i18n';
 import {themeClasses} from '@/theme/tokens';
 
 import type {LibraryBook, Shelf, ShelfCollectionSummary} from '../models/types';
+
+type ShelfGridItem =
+  | {collection: ShelfCollectionSummary; id: string; type: 'collection'}
+  | {book: LibraryBook; id: string; type: 'book'};
 
 interface ShelfDetailViewProps {
   collections: ShelfCollectionSummary[];
@@ -32,6 +37,29 @@ export function ShelfDetailView({
 }: ShelfDetailViewProps) {
   const hasContent = collections.length > 0 || standaloneBooks.length > 0;
   const [slideshowPlaybackSeed] = useState(createCoverSlideshowPlaybackSeed);
+  const gridItems = useMemo<ShelfGridItem[]>(() => [
+    ...collections.map((collection) => ({
+      collection,
+      id: `collection:${collection.id}`,
+      type: 'collection' as const,
+    })),
+    ...standaloneBooks.map((book) => ({
+      book,
+      id: `book:${book.id}`,
+      type: 'book' as const,
+    })),
+  ], [collections, standaloneBooks]);
+  const gridResetKey = useMemo(() => `${shelf.id}:${gridItems.map((item) => item.id).join('|')}`, [gridItems, shelf.id]);
+  const {
+    hasMore,
+    sentinelRef,
+    visibleItems,
+  } = useIncrementalVisibleItems({
+    incrementCount: 60,
+    initialCount: 30,
+    items: gridItems,
+    resetKey: gridResetKey,
+  });
 
   return (
     <motion.div
@@ -64,38 +92,35 @@ export function ShelfDetailView({
           <p className={`mt-3 text-sm ${themeClasses.textSecondary}`}>{messages.shelf.emptyDescription}</p>
         </div>
       ) : (
-        <div className="grid grid-cols-2 gap-6 md:grid-cols-3 lg:grid-cols-5">
-          {collections.map((collection, index) => (
-            <motion.div
-              key={collection.id}
-              animate={{opacity: 1, y: 0}}
-              initial={{opacity: 0, y: 10}}
-              transition={{duration: 0.3, delay: index * 0.05}}
-            >
-              <ShelfCollectionCard
-                collection={collection}
-                index={index}
-                onOpenCollection={onOpenCollection}
-                shelfId={shelf.id}
-                slideshowPlaybackSeed={slideshowPlaybackSeed}
-              />
-            </motion.div>
-          ))}
-          {standaloneBooks.map((book, index) => (
-            <motion.div
-              key={book.id}
-              animate={{opacity: 1, y: 0}}
-              initial={{opacity: 0, y: 10}}
-              transition={{duration: 0.3, delay: (collections.length + index) * 0.05}}
-            >
-              <LibraryBookCard
-                book={book}
-                index={collections.length + index}
-                onOpenBook={onOpenBook}
-              />
-            </motion.div>
-          ))}
-        </div>
+        <>
+          <div className="grid grid-cols-2 gap-6 md:grid-cols-3 lg:grid-cols-5">
+            {visibleItems.map((item, index) => (
+              <motion.div
+                key={item.id}
+                animate={{opacity: 1, y: 0}}
+                initial={{opacity: 0, y: 10}}
+                transition={{duration: 0.3, delay: index * 0.05}}
+              >
+                {item.type === 'collection' ? (
+                  <ShelfCollectionCard
+                    collection={item.collection}
+                    index={index}
+                    onOpenCollection={onOpenCollection}
+                    shelfId={shelf.id}
+                    slideshowPlaybackSeed={slideshowPlaybackSeed}
+                  />
+                ) : (
+                  <LibraryBookCard
+                    book={item.book}
+                    index={index}
+                    onOpenBook={onOpenBook}
+                  />
+                )}
+              </motion.div>
+            ))}
+          </div>
+          {hasMore ? <div ref={sentinelRef} aria-hidden="true" className="h-1" /> : null}
+        </>
       )}
     </motion.div>
   );

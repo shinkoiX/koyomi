@@ -1,7 +1,10 @@
+import {useMemo} from 'react';
+
 import {ArrowLeft} from 'lucide-react';
 import {motion} from 'motion/react';
 
 import {LibraryBookCard} from '@/features/library/components/LibraryBookCard';
+import {useIncrementalVisibleItems} from '@/features/library/hooks/useIncrementalVisibleItems';
 import {messages} from '@/i18n';
 import {themeClasses} from '@/theme/tokens';
 
@@ -20,6 +23,21 @@ export function ShelfCollectionDetailView({
   onOpenBook,
   shelf,
 }: ShelfCollectionDetailViewProps) {
+  const bookResetKey = useMemo(
+    () => `${shelf.id}:${collection.id}:${collection.books.map((book) => book.id).join('|')}`,
+    [collection.books, collection.id, shelf.id],
+  );
+  const {
+    hasMore,
+    sentinelRef,
+    visibleItems: visibleBooks,
+  } = useIncrementalVisibleItems({
+    incrementCount: 60,
+    initialCount: 60,
+    items: collection.books,
+    resetKey: bookResetKey,
+  });
+
   return (
     <motion.div
       animate={{opacity: 1, scale: 1, y: 0}}
@@ -52,18 +70,21 @@ export function ShelfCollectionDetailView({
           <p className={`mt-3 text-sm ${themeClasses.textSecondary}`}>{messages.shelf.collectionEmptyDescription}</p>
         </div>
       ) : (
-        <div className="grid grid-cols-2 gap-6 md:grid-cols-3 lg:grid-cols-5">
-          {collection.books.map((book, index) => (
-            <motion.div
-              key={book.id}
-              animate={{opacity: 1, y: 0}}
-              initial={{opacity: 0, y: 10}}
-              transition={{duration: 0.3, delay: index * 0.05}}
-            >
-              <LibraryBookCard book={book} index={index} onOpenBook={onOpenBook} />
-            </motion.div>
-          ))}
-        </div>
+        <>
+          <div className="grid grid-cols-2 gap-6 md:grid-cols-3 lg:grid-cols-5">
+            {visibleBooks.map((book, index) => (
+              <motion.div
+                key={book.id}
+                animate={{opacity: 1, y: 0}}
+                initial={{opacity: 0, y: 10}}
+                transition={{duration: 0.3, delay: index * 0.05}}
+              >
+                <LibraryBookCard book={book} index={index} onOpenBook={onOpenBook} />
+              </motion.div>
+            ))}
+          </div>
+          {hasMore ? <div ref={sentinelRef} aria-hidden="true" className="h-1" /> : null}
+        </>
       )}
     </motion.div>
   );
