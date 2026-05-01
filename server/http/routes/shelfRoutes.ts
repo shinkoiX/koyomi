@@ -9,14 +9,14 @@ import {
   listShelves,
   ShelfNotFoundError,
   updateShelf,
-} from '../../shelfRepository.js';
+} from '../../library/shelfRepository.js';
 import {scanShelf, UnsupportedShelfScanError} from '../../shelfScanner.js';
 import {
   EmptyUploadBodyError,
   parseUploadRelativePath,
   saveUploadedShelfFile,
   UploadPathError,
-} from '../../uploadService.js';
+} from '../../library/uploadService.js';
 import {parseCreateShelfInput} from '../shelfRequestParsers.js';
 
 export function registerShelfRoutes(app: Express) {

@@ -2,7 +2,7 @@ import type {Express} from 'express';
 
 import {getLibraryCatalog, getShelfCollectionDetail} from '../../catalogService.js';
 import {getRequestLogger} from '../../logger.js';
-import {getShelfById} from '../../shelfRepository.js';
+import {getShelfById} from '../../library/shelfRepository.js';
 import {browseDirectories} from '../directoryBrowser.js';
 import {
   getPathQueryValue,

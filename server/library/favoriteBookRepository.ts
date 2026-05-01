@@ -1,0 +1,114 @@
+import {database} from '../database.js';
+import {toCatalogLibraryBookRecord} from '../bookRepository.js';
+import type {CatalogLibraryBookRecord} from '../types.js';
+
+interface FavoriteBookRow {
+  id: string;
+  shelf_id: string;
+  title: string;
+  author: string;
+  cover: string;
+  cover_thumbnail: string;
+  description: string;
+  publisher: string;
+  language: string;
+  published_at: string;
+  isbn: string;
+  subjects_json: string;
+  updated_at: string;
+  favorite_created_at: string;
+}
+
+interface FavoriteBookRecord extends CatalogLibraryBookRecord {
+  favoriteCreatedAt: string;
+  shelfId: string;
+}
+
+const favoriteBookColumns = `
+  b.id,
+  b.shelf_id,
+  b.title,
+  b.author,
+  b.cover,
+  b.cover_thumbnail,
+  b.description,
+  b.publisher,
+  b.language,
+  b.published_at,
+  b.isbn,
+  b.subjects_json,
+  b.updated_at,
+  fb.created_at AS favorite_created_at
+`;
+
+const listFavoriteBooksStatement = database.prepare(`
+  SELECT ${favoriteBookColumns}
+  FROM favorite_books fb
+  JOIN books b ON b.id = fb.book_id
+  WHERE EXISTS (
+    SELECT 1
+    FROM book_files f
+    WHERE f.book_id = b.id
+      AND f.is_missing = 0
+  )
+  ORDER BY b.shelf_id ASC, datetime(fb.created_at) DESC, b.id DESC
+`);
+
+const upsertFavoriteBookStatement = database.prepare(`
+  INSERT INTO favorite_books (book_id, created_at)
+  VALUES (?, ?)
+  ON CONFLICT(book_id) DO NOTHING
+`);
+
+export function addFavoriteBook(bookId: string) {
+  upsertFavoriteBookStatement.run(bookId, new Date().toISOString());
+}
+
+export function listFavoriteBooksByShelfId() {
+  const rows = listFavoriteBooksStatement.all() as FavoriteBookRow[];
+  const favoriteBooksByShelfId = new Map<string, CatalogLibraryBookRecord[]>();
+
+  for (const favoriteBook of rows.map(mapFavoriteBookRow)) {
+    const shelfBooks = favoriteBooksByShelfId.get(favoriteBook.shelfId) ?? [];
+    shelfBooks.push(favoriteBook);
+    favoriteBooksByShelfId.set(favoriteBook.shelfId, shelfBooks);
+  }
+
+  return favoriteBooksByShelfId;
+}
+
+function mapFavoriteBookRow(row: FavoriteBookRow): FavoriteBookRecord {
+  return {
+    ...toCatalogLibraryBookRecord({
+      author: row.author || 'Unknown author',
+      cover: row.cover,
+      coverThumbnail: row.cover_thumbnail || undefined,
+      description: row.description || undefined,
+      id: row.id,
+      isbn: row.isbn || undefined,
+      language: row.language || undefined,
+      publishedAt: row.published_at || undefined,
+      publisher: row.publisher || undefined,
+      shelfId: row.shelf_id,
+      subjects: parseSubjectsJson(row.subjects_json),
+      title: row.title,
+      updatedAt: row.updated_at,
+    }),
+    favoriteCreatedAt: row.favorite_created_at,
+    shelfId: row.shelf_id,
+  };
+}
+
+function parseSubjectsJson(value: string) {
+  try {
+    const subjects = JSON.parse(value) as unknown;
+
+    if (Array.isArray(subjects)) {
+      return subjects.filter((subject): subject is string => typeof subject === 'string');
+    }
+  } catch {
+    return [];
+  }
+
+  return [];
+}

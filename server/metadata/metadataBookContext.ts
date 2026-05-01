@@ -2,7 +2,7 @@ import {
   getBookFileById,
   getCatalogBookById,
 } from '../bookRepository.js';
-import {listShelves} from '../shelfRepository.js';
+import {listShelves} from '../library/shelfRepository.js';
 import type {BookFileRecord, CatalogBookRecord, MetadataBookItemRecord, ShelfRecord} from '../types.js';
 import {resolveSeriesName, toMetadataRecord} from './metadataRecords.js';
 

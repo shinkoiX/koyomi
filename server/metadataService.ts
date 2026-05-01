@@ -5,8 +5,8 @@ import {
   listBookFilesByShelfId,
   updateBookFromScan,
 } from './bookRepository.js';
-import {upsertBookMetadataIdentity} from './bookMetadataIdentityRepository.js';
 import {getPluginSettings} from './appSettingsRepository.js';
+import {listShelves} from './library/shelfRepository.js';
 import {createLogger} from './logger.js';
 import {
   normalizeEditableMetadata,
@@ -18,6 +18,7 @@ import {
   MetadataBookNotFoundError,
   toMetadataBookItemRecord,
 } from './metadata/metadataBookContext.js';
+import {upsertBookMetadataIdentity} from './metadata/bookMetadataIdentityRepository.js';
 import {getDurationMs} from './metadata/metadataScrapeResults.js';
 import {scrapeFileMetadata, scrapeRakutenMetadata} from './metadata/metadataScrapeOperations.js';
 import {getRakutenBooksConfigStatus, rakutenBooksPluginId} from './settings/pluginConfigRepository.js';
@@ -25,7 +26,6 @@ import {
   getRakutenBooksSourceId,
   searchRakutenBooksCandidates,
 } from './rakutenBooksMetadataSource.js';
-import {listShelves} from './shelfRepository.js';
 import type {
   EditableBookMetadata,
   MetadataBookItemRecord,

@@ -4,9 +4,9 @@ import {
 } from './bookRepository.js';
 import {getCurrentlyReadingBook, getRecentlyReadingBooks, toProgressAwareBookRecord} from './catalog/catalogReadingBooks.js';
 import {buildShelfCollectionView, stripCollectionBooks} from './catalog/shelfCollections.js';
-import {listFavoriteBooksByShelfId} from './favoriteBookRepository.js';
-import {listRecentReadingProgress} from './readingProgressRepository.js';
-import {getShelfById, listShelves} from './shelfRepository.js';
+import {listFavoriteBooksByShelfId} from './library/favoriteBookRepository.js';
+import {listRecentReadingProgress} from './library/readingProgressRepository.js';
+import {getShelfById, listShelves} from './library/shelfRepository.js';
 import type {
   LibraryCatalogPayload,
   ShelfCollectionDetailRecord,
