@@ -1,0 +1,130 @@
+import type {
+  BookFileRecord,
+  BookFileSourceType,
+  BookRecord,
+  CatalogBookRecord,
+} from '../types.js';
+
+export interface BookRow {
+  id: string;
+  shelf_id: string;
+  content_fingerprint: string;
+  title: string;
+  author: string;
+  cover: string;
+  cover_thumbnail: string;
+  description: string;
+  publisher: string;
+  language: string;
+  published_at: string;
+  isbn: string;
+  subjects_json: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface BookFileRow {
+  id: string;
+  book_id: string;
+  shelf_id: string;
+  stored_path: string;
+  source_type: BookFileSourceType;
+  file_name: string;
+  file_size: number;
+  file_mtime: number;
+  content_fingerprint: string;
+  is_missing: number;
+  last_scanned_at: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CatalogBookRow {
+  id: string;
+  shelf_id: string;
+  title: string;
+  author: string;
+  cover: string;
+  cover_thumbnail: string;
+  description: string;
+  publisher: string;
+  language: string;
+  published_at: string;
+  isbn: string;
+  subjects_json: string;
+  updated_at: string;
+}
+
+export function mapBookRow(row: BookRow): BookRecord {
+  return {
+    id: row.id,
+    shelfId: row.shelf_id,
+    contentFingerprint: row.content_fingerprint,
+    title: row.title,
+    author: row.author,
+    cover: row.cover,
+    coverThumbnail: row.cover_thumbnail,
+    description: row.description,
+    publisher: row.publisher,
+    language: row.language,
+    publishedAt: row.published_at,
+    isbn: row.isbn,
+    subjects: parseSubjectsJson(row.subjects_json),
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+export function mapBookFileRow(row: BookFileRow): BookFileRecord {
+  return {
+    id: row.id,
+    bookId: row.book_id,
+    shelfId: row.shelf_id,
+    storedPath: row.stored_path,
+    sourceType: row.source_type,
+    fileName: row.file_name,
+    fileSize: row.file_size,
+    fileMtime: row.file_mtime,
+    contentFingerprint: row.content_fingerprint,
+    isMissing: row.is_missing === 1,
+    lastScannedAt: row.last_scanned_at,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+export function mapCatalogBookRow(row: CatalogBookRow): CatalogBookRecord {
+  return {
+    id: row.id,
+    shelfId: row.shelf_id,
+    title: row.title,
+    author: row.author || 'Unknown author',
+    cover: row.cover,
+    coverThumbnail: row.cover_thumbnail || undefined,
+    description: row.description || undefined,
+    publisher: row.publisher || undefined,
+    language: row.language || undefined,
+    publishedAt: row.published_at || undefined,
+    isbn: row.isbn || undefined,
+    subjects: parseSubjectsJson(row.subjects_json),
+    updatedAt: row.updated_at,
+  };
+}
+
+export function parseSubjectsJson(value: string) {
+  try {
+    const subjects = JSON.parse(value) as unknown;
+
+    if (Array.isArray(subjects)) {
+      return subjects.filter((subject): subject is string => typeof subject === 'string');
+    }
+  } catch {
+    return [];
+  }
+
+  return [];
+}
+
+export function escapeSqlLikePattern(value: string) {
+  return value.replace(/[\\%_]/g, (character) => `\\${character}`);
+}

@@ -1,0 +1,109 @@
+import {
+  createBook,
+  createBookFile,
+  updateBookFileFromScan,
+  updateBookFromScan,
+} from '../bookRepository.js';
+import type {PreparedFileScanResult} from './shelfScanPreparation.js';
+import type {BookFileRecord, BookRecord, ShelfRecord, ShelfScanResult} from '../types.js';
+
+export function applyPreparedScanResult(input: {
+  booksByFingerprint: Map<string, BookRecord>;
+  existingBookFilesByStoredPath: Map<string, BookFileRecord>;
+  preparedScanResult: Exclude<PreparedFileScanResult, {kind: 'error'} | {kind: 'unchanged'}>;
+  result: ShelfScanResult;
+  shelf: ShelfRecord;
+}) {
+  const {preparedScanResult} = input;
+
+  if (preparedScanResult.kind === 'refresh') {
+    updateBookFileFromScan(preparedScanResult.existingBookFile.id, {
+      bookId: preparedScanResult.existingBookFile.bookId,
+      contentFingerprint: preparedScanResult.existingBookFile.contentFingerprint,
+      fileMtime: preparedScanResult.fileMtime,
+      fileName: preparedScanResult.fileName,
+      fileSize: preparedScanResult.fileSize,
+      lastScannedAt: preparedScanResult.scannedAt,
+      sourceType: preparedScanResult.sourceType,
+    });
+    input.existingBookFilesByStoredPath.set(preparedScanResult.storedPath, {
+      ...preparedScanResult.existingBookFile,
+      fileMtime: preparedScanResult.fileMtime,
+      fileName: preparedScanResult.fileName,
+      fileSize: preparedScanResult.fileSize,
+      isMissing: false,
+      lastScannedAt: preparedScanResult.scannedAt,
+      sourceType: preparedScanResult.sourceType,
+      updatedAt: preparedScanResult.scannedAt,
+    });
+    input.result.updatedFileCount += 1;
+    return;
+  }
+
+  let book = input.booksByFingerprint.get(preparedScanResult.contentFingerprint) ?? null;
+  const bookExisted = book !== null;
+
+  if (!book) {
+    book = createBook({
+      author: preparedScanResult.metadata.author,
+      contentFingerprint: preparedScanResult.contentFingerprint,
+      cover: preparedScanResult.metadata.cover,
+      coverThumbnail: preparedScanResult.metadata.coverThumbnail,
+      description: preparedScanResult.metadata.description,
+      publisher: preparedScanResult.metadata.publisher,
+      language: preparedScanResult.metadata.language,
+      publishedAt: preparedScanResult.metadata.publishedAt,
+      isbn: preparedScanResult.metadata.isbn,
+      subjects: preparedScanResult.metadata.subjects,
+      shelfId: input.shelf.id,
+      title: preparedScanResult.metadata.title,
+    });
+    input.booksByFingerprint.set(preparedScanResult.contentFingerprint, book);
+    input.result.importedBookCount += 1;
+  } else {
+    updateBookFromScan(book.id, preparedScanResult.metadata);
+  }
+
+  if (preparedScanResult.existingBookFile) {
+    updateBookFileFromScan(preparedScanResult.existingBookFile.id, {
+      bookId: book.id,
+      contentFingerprint: preparedScanResult.contentFingerprint,
+      fileMtime: preparedScanResult.fileMtime,
+      fileName: preparedScanResult.fileName,
+      fileSize: preparedScanResult.fileSize,
+      lastScannedAt: preparedScanResult.scannedAt,
+      sourceType: preparedScanResult.sourceType,
+    });
+    input.existingBookFilesByStoredPath.set(preparedScanResult.storedPath, {
+      ...preparedScanResult.existingBookFile,
+      bookId: book.id,
+      contentFingerprint: preparedScanResult.contentFingerprint,
+      fileMtime: preparedScanResult.fileMtime,
+      fileName: preparedScanResult.fileName,
+      fileSize: preparedScanResult.fileSize,
+      isMissing: false,
+      lastScannedAt: preparedScanResult.scannedAt,
+      sourceType: preparedScanResult.sourceType,
+      updatedAt: preparedScanResult.scannedAt,
+    });
+    input.result.updatedFileCount += 1;
+    return;
+  }
+
+  const createdBookFile = createBookFile({
+    bookId: book.id,
+    contentFingerprint: preparedScanResult.contentFingerprint,
+    fileMtime: preparedScanResult.fileMtime,
+    fileName: preparedScanResult.fileName,
+    fileSize: preparedScanResult.fileSize,
+    lastScannedAt: preparedScanResult.scannedAt,
+    shelfId: input.shelf.id,
+    sourceType: preparedScanResult.sourceType,
+    storedPath: preparedScanResult.storedPath,
+  });
+  input.existingBookFilesByStoredPath.set(preparedScanResult.storedPath, createdBookFile);
+
+  if (bookExisted) {
+    input.result.duplicateFileCount += 1;
+  }
+}

@@ -2,7 +2,7 @@
 
 ## Goal
 
-This project should stay easy to scale from a small frontend prototype into a production-ready app with more pages, reusable UI, and backend API integration.
+This project should stay easy to scale from a local full-stack reader app into a production-ready app with more pages, reusable UI, backend API growth, and durable local data handling.
 
 All implementation work should optimize for maintainability, clear ownership, and safe iteration.
 
@@ -16,6 +16,16 @@ All implementation work should optimize for maintainability, clear ownership, an
 - Preserve i18n readiness from the beginning.
 - Prefer reusable components over repeated markup or duplicated `className` strings.
 - Keep the directory structure explicit and predictable so API integration and new pages can be added without refactoring the whole app.
+- Keep backend route handling, request parsing, services, repositories, and filesystem/database concerns separated.
+
+## Commands
+
+- `npm run dev`: run the Vite client and Express server together.
+- `npm run dev:client`: run only the Vite client on port 3000.
+- `npm run dev:server`: run only the Express server through `tsx watch`.
+- `npm run build`: build the client and server.
+- `npm run test:server`: run Node tests for server modules serially.
+- `npm run lint`: run TypeScript checks for both client and server.
 
 ## Architecture
 
@@ -31,33 +41,27 @@ View models should not render layout-heavy JSX unless there is a very strong rea
 
 Models should stay framework-light whenever possible.
 
-## Directory Direction
+## Frontend Directory Direction
 
-Target a structure close to this as the app grows:
+The current frontend is feature-first. Keep feature-specific views, hooks, models, and components inside the owning feature:
 
 ```text
 src/
   app/
-    providers/
     router/
-    styles/
-  pages/
-    Home/
-      HomePage.tsx
-      HomeView.tsx
-      HomeViewModel.ts
   components/
-    ui/
     shared/
   features/
-    reader/
     library/
-  models/
-    book/
-    user/
+      components/
+      hooks/
+      models/
+      pages/
+    reader/
+    settings/
   services/
-    api/
     http/
+    library/
   hooks/
   i18n/
   theme/
@@ -72,6 +76,63 @@ Rules for structure:
 - Keep API client code out of page files.
 - Keep theme tokens centralized.
 - Avoid dumping unrelated helpers into a generic `utils` file.
+
+## Backend Direction
+
+The backend is a TypeScript Express app in `server/`. Keep it modular by responsibility:
+
+```text
+server/
+  index.ts                  # app wiring, HTTP middleware, static serving, route registration, listen
+  http/
+    *RequestParsers.ts      # request-body/query/path parsing and validation grouped by API area
+    directoryBrowser.ts     # filesystem directory browsing helper used by HTTP routes
+    routes/
+      *Routes.ts            # Express route registration grouped by API area
+  books/
+    *Repository.ts          # book, book file, and catalog projection persistence
+    *Mappers.ts             # row-to-domain mapping helpers
+  catalog/
+    *ReadingBooks.ts        # reading-progress-aware catalog book projections
+    *Collections.ts         # shelf collection grouping and summary/detail projection helpers
+  epub/
+    *Html*.ts               # reader HTML node traversal, link/image rewriting, and render helpers
+    *Reader.ts              # EPUB spine/TOC chapter grouping and reader chapter selection
+    *Scanner.ts             # EPUB metadata and cover extraction
+  metadata/
+    *Records.ts             # metadata normalization and presentation helpers
+    *Results.ts             # scrape result helpers
+    rakutenBooks*.ts        # Rakuten Books source, request, matching, and type helpers
+  scanning/
+    shelfScanner.ts         # shelf scan orchestration and missing-file detection
+    shelfScanPreparation.ts # file discovery, hashing, metadata scan preparation, concurrency helpers
+    shelfScanMerge.ts       # persistence merge for prepared scan results
+  settings/
+    appSettingsStore.ts     # shared app_settings JSON persistence helpers
+    *SettingsRepository.ts  # setting-area defaults, normalization, and read/write APIs
+  translation/
+    *Providers.ts           # provider-specific translation request execution
+    *Repository.ts          # translation cache persistence
+    *Events.ts              # SSE event formatting
+  *Service.ts               # domain orchestration and integration logic
+  *Repository.ts            # SQLite persistence and data access
+  *Request.ts               # request-specific parsers for complex endpoints
+  *Types.ts or types.ts     # API/domain records and DTOs
+  *.test.ts                 # focused Node tests beside the module under test
+```
+
+Rules for backend structure:
+
+- Keep `server/index.ts` focused on Express wiring and route handlers. Do not add large validators, mappers, filesystem walkers, or business workflows directly there.
+- Keep route handlers in `server/http/routes/*Routes.ts`, grouped by API area such as library, books, metadata, reader, and settings.
+- Put request validation in `server/http/*RequestParsers.ts` or a feature-specific `*Request.ts` module.
+- Put domain orchestration in services. Services may call repositories, filesystem helpers, plugin integrations, and mappers.
+- Put SQLite reads/writes in repositories. Avoid raw SQL in route handlers and services unless a module is already a repository.
+- Prefer domain folders for large areas such as `books/`, `catalog/`, `metadata/`, `settings/`, `translation/`, `epub/`, and `scanning/`; root-level files may stay as compatibility barrels during incremental moves.
+- Keep service files as public orchestration APIs. Move reusable context lookup, record mapping, provider calls, request throttling, ranking, and render helpers into domain submodules when they grow.
+- Keep filesystem path normalization in path-focused helpers such as `pathUtils.ts`, upload handling in `uploadService.ts`, and HTTP directory browsing in `server/http/directoryBrowser.ts`.
+- Prefer explicit error classes for expected failures that routes need to map to `4xx` responses.
+- Log unexpected backend failures with the request logger before returning `500`.
 
 ## Component Rules
 
@@ -117,6 +178,14 @@ Rules for structure:
 - Define domain models and response mapping in dedicated files.
 - Keep networking concerns in `services/api` or equivalent.
 - Avoid wiring fetch logic directly into large page components.
+- Keep server API response shapes typed in shared backend model files and mapped before they reach frontend view models.
+
+## Data and Secrets
+
+- Local app data lives under `data/` and user library uploads under `library/`; do not hard-code absolute machine-specific paths in source.
+- Store encrypted plugin/API secrets through the existing secret helpers and settings repositories.
+- Do not log raw secret values, access keys, uploaded file contents, or full translation text.
+- Keep generated runtime outputs such as `dist/`, `data/logs/`, cover caches, and uploaded books out of source edits unless the task explicitly targets them.
 
 ## Naming
 
