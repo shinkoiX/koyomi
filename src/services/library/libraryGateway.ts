@@ -2,6 +2,7 @@ import type {
   CreateShelfRequest,
   DirectoryBrowseResult,
   BookChaptersPayload,
+  CoverPreviewBatch,
   LibraryCatalog,
   LibraryCatalogPayload,
   BookSearchResult,
@@ -40,6 +41,15 @@ export interface LibraryGateway {
   deleteShelf(shelfId: string): Promise<void>;
   addFavoriteBook(bookId: string): Promise<void>;
   getCatalog(): Promise<LibraryCatalog>;
+  getShelfCoverPreviewBatch(
+    shelfId: string,
+    options?: {count?: number; excludedCovers?: string[]},
+  ): Promise<CoverPreviewBatch>;
+  getShelfCollectionCoverPreviewBatch(
+    shelfId: string,
+    collectionId: string,
+    options?: {count?: number},
+  ): Promise<CoverPreviewBatch>;
   getBookChapters(bookId: string): Promise<BookChaptersPayload>;
   getReaderBook(bookId: string, options?: {chapterId?: string}): Promise<ReaderBookPayload>;
   getReaderCacheSettings(): Promise<ReaderCacheSettings>;
@@ -103,6 +113,27 @@ class ApiLibraryGateway implements LibraryGateway {
     const catalog = await apiRequest<LibraryCatalogPayload>('/api/catalog');
 
     return mapLibraryCatalogPayload(catalog);
+  }
+
+  async getShelfCoverPreviewBatch(
+    shelfId: string,
+    options?: {count?: number; excludedCovers?: string[]},
+  ): Promise<CoverPreviewBatch> {
+    const query = toCoverBatchQuery(options);
+
+    return apiRequest<CoverPreviewBatch>(`/api/shelves/${shelfId}/covers${query}`);
+  }
+
+  async getShelfCollectionCoverPreviewBatch(
+    shelfId: string,
+    collectionId: string,
+    options?: {count?: number},
+  ): Promise<CoverPreviewBatch> {
+    const query = toCoverBatchQuery(options);
+
+    return apiRequest<CoverPreviewBatch>(
+      `/api/shelves/${shelfId}/collections/${encodeURIComponent(collectionId)}/covers${query}`,
+    );
   }
 
   async getBookChapters(bookId: string): Promise<BookChaptersPayload> {
@@ -378,6 +409,24 @@ export const libraryGateway: LibraryGateway = new ApiLibraryGateway();
 
 function toShelfCollectionCacheKey(shelfId: string, collectionId: string) {
   return `${shelfId}::${collectionId}`;
+}
+
+function toCoverBatchQuery(options: {count?: number; excludedCovers?: string[]} | undefined) {
+  if (options?.count === undefined && !options?.excludedCovers?.length) {
+    return '';
+  }
+
+  const searchParams = new URLSearchParams();
+
+  if (options?.count !== undefined) {
+    searchParams.set('count', String(options.count));
+  }
+
+  for (const cover of options?.excludedCovers ?? []) {
+    searchParams.append('excludeCover', cover);
+  }
+
+  return `?${searchParams.toString()}`;
 }
 
 async function* parseSseStream(stream: ReadableStream<Uint8Array>) {

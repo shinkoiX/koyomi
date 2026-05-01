@@ -1,8 +1,14 @@
 import type {Express} from 'express';
 
-import {getLibraryCatalog, getShelfCollectionDetail} from '../../catalogService.js';
+import {
+  getLibraryCatalog,
+  getShelfCollectionCoverPreviewBatch,
+  getShelfCollectionDetail,
+  getShelfCoverPreviewBatch,
+} from '../../catalogService.js';
 import {getRequestLogger} from '../../logger.js';
 import {getShelfById} from '../../library/shelfRepository.js';
+import {parseCoverBatchCount, parseExcludedCoverQuery} from '../catalogRequestParsers.js';
 import {browseDirectories} from '../directoryBrowser.js';
 import {
   getPathQueryValue,
@@ -51,5 +57,49 @@ export function registerCatalogRoutes(app: Express) {
     }
 
     response.json(collection);
+  });
+
+  app.get('/api/shelves/:shelfId/covers', (request, response) => {
+    const parsedCount = parseCoverBatchCount(request.query.count, {defaultCount: 4, maxCount: 24});
+
+    if (parsedCount.success === false) {
+      response.status(400).json({error: parsedCount.error});
+      return;
+    }
+
+    const coverBatch = getShelfCoverPreviewBatch(
+      request.params.shelfId,
+      parsedCount.count,
+      parseExcludedCoverQuery(request.query.excludeCover),
+    );
+
+    if (!coverBatch) {
+      response.status(404).json({error: 'Shelf not found.'});
+      return;
+    }
+
+    response.json(coverBatch);
+  });
+
+  app.get('/api/shelves/:shelfId/collections/:collectionId/covers', (request, response) => {
+    const parsedCount = parseCoverBatchCount(request.query.count, {defaultCount: 1, maxCount: 6});
+
+    if (parsedCount.success === false) {
+      response.status(400).json({error: parsedCount.error});
+      return;
+    }
+
+    const coverBatch = getShelfCollectionCoverPreviewBatch(
+      request.params.shelfId,
+      request.params.collectionId,
+      parsedCount.count,
+    );
+
+    if (!coverBatch) {
+      response.status(404).json({error: 'Collection not found.'});
+      return;
+    }
+
+    response.json(coverBatch);
   });
 }

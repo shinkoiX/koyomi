@@ -1,6 +1,9 @@
+import {useCallback} from 'react';
+
 import {FolderOpen} from 'lucide-react';
 
 import {CoverSlideshow} from '@/components/shared/CoverSlideshow';
+import {libraryGateway} from '@/services/library/libraryGateway';
 import {themeClasses} from '@/theme/tokens';
 
 import type {ShelfCollectionSummary} from '../models/types';
@@ -9,6 +12,7 @@ interface ShelfCollectionCardProps {
   collection: ShelfCollectionSummary;
   index?: number;
   onOpenCollection: (collection: ShelfCollectionSummary) => void;
+  shelfId: string;
   slideshowPlaybackSeed?: number;
 }
 
@@ -16,8 +20,14 @@ export function ShelfCollectionCard({
   collection,
   index = 0,
   onOpenCollection,
+  shelfId,
   slideshowPlaybackSeed,
 }: ShelfCollectionCardProps) {
+  const loadNextCovers = useCallback(async (count: number) => {
+    const batch = await libraryGateway.getShelfCollectionCoverPreviewBatch(shelfId, collection.id, {count});
+    return batch.covers;
+  }, [collection.id, shelfId]);
+
   return (
     <div className="group flex flex-col gap-3" data-index={index}>
       <button
@@ -30,6 +40,7 @@ export function ShelfCollectionCard({
           cover={collection.cover}
           covers={collection.covers}
           className="h-full w-full transition-transform duration-500 group-hover:scale-105"
+          loadNextCovers={loadNextCovers}
           playbackSeed={slideshowPlaybackSeed}
           staggerIndex={index}
           title={collection.name}

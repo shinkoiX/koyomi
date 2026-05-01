@@ -1,5 +1,3 @@
-import {useEffect} from 'react';
-
 import {Route, Routes, useLocation, useNavigate, useParams} from 'react-router-dom';
 
 import {appRoutes} from '@/app/router/paths';
@@ -48,7 +46,6 @@ interface AppRoutesProps {
   onCreateShelf: (input: CreateShelfRequest) => Promise<void>;
   onDeleteShelf: (shelfId: string) => Promise<void>;
   onAddFavoriteBook: (bookId: string) => Promise<void>;
-  onRefreshCatalog: () => Promise<void>;
   onScanShelf: (shelfId: string) => Promise<ScanShelfResult>;
   onScanShelves: (shelfIds: string[]) => Promise<ScanShelfResult[]>;
   onUpdateShelf: (shelfId: string, input: UpdateShelfRequest) => Promise<void>;
@@ -56,10 +53,6 @@ interface AppRoutesProps {
 
 interface CatalogRouteProps {
   catalog: LibraryCatalog;
-}
-
-interface HomeRouteProps extends CatalogRouteProps {
-  onRefreshCatalog: () => Promise<void>;
 }
 
 interface BookRouteProps extends CatalogRouteProps {
@@ -76,14 +69,13 @@ export function AppRoutes({
   onCreateShelf,
   onDeleteShelf,
   onAddFavoriteBook,
-  onRefreshCatalog,
   onScanShelf,
   onScanShelves,
   onUpdateShelf,
 }: AppRoutesProps) {
   return (
     <Routes>
-      <Route element={<HomeRoute catalog={catalog} onRefreshCatalog={onRefreshCatalog} />} path={appRoutes.home} />
+      <Route element={<HomeRoute catalog={catalog} />} path={appRoutes.home} />
       <Route element={<FavoriteRoute catalog={catalog} />} path={appRoutes.favorite} />
       <Route element={<BookshelfCollectionsRoute catalog={catalog} />} path={appRoutes.bookshelfCollections} />
       <Route element={<LibraryRoute catalog={catalog} />} path={appRoutes.library} />
@@ -117,14 +109,10 @@ export function AppRoutes({
   );
 }
 
-function HomeRoute({catalog, onRefreshCatalog}: HomeRouteProps) {
+function HomeRoute({catalog}: CatalogRouteProps) {
   const location = useLocation();
   const navigate = useNavigate();
   const shelves = catalog.shelves.map((shelf) => toCatalogShelfCard(catalog, shelf.id));
-
-  useEffect(() => {
-    void onRefreshCatalog();
-  }, [onRefreshCatalog]);
 
   return (
     <HomeView

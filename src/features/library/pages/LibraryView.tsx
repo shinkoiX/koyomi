@@ -54,6 +54,7 @@ export function LibraryView({
                 collection={collection}
                 index={index}
                 onOpenCollection={() => onOpenCollection(collection.shelfId, collection.id)}
+                shelfId={collection.shelfId}
                 slideshowPlaybackSeed={slideshowPlaybackSeed}
               />
             </motion.div>

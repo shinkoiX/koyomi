@@ -76,6 +76,7 @@ export function ShelfDetailView({
                 collection={collection}
                 index={index}
                 onOpenCollection={onOpenCollection}
+                shelfId={shelf.id}
                 slideshowPlaybackSeed={slideshowPlaybackSeed}
               />
             </motion.div>
