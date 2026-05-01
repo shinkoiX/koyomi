@@ -4,9 +4,11 @@ import type {Logger} from 'pino';
 
 import {
   listBooksByShelfId,
+} from '../books/bookRepository.js';
+import {
   listBookFilesByShelfId,
   markBookFileMissing,
-} from '../bookRepository.js';
+} from '../books/bookFileRepository.js';
 import {createLogger} from '../logger.js';
 import {isPathWithinDirectory, resolveStoredShelfPath, toClientPath} from '../pathUtils.js';
 import {applyPreparedScanResult} from './shelfScanMerge.js';

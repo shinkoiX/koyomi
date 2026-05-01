@@ -1,7 +1,7 @@
 import {
   listCatalogBooks,
   listRecentCatalogBooks,
-} from './bookRepository.js';
+} from './books/catalogBookRepository.js';
 import {getCurrentlyReadingBook, getRecentlyReadingBooks, toProgressAwareBookRecord} from './catalog/catalogReadingBooks.js';
 import {buildShelfCollectionView, stripCollectionBooks} from './catalog/shelfCollections.js';
 import {listFavoriteBooksByShelfId} from './library/favoriteBookRepository.js';

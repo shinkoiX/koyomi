@@ -1,9 +1,11 @@
 import {
   createBook,
+  updateBookFromScan,
+} from '../books/bookRepository.js';
+import {
   createBookFile,
   updateBookFileFromScan,
-  updateBookFromScan,
-} from '../bookRepository.js';
+} from '../books/bookFileRepository.js';
 import type {PreparedFileScanResult} from './shelfScanPreparation.js';
 import type {BookFileRecord, BookRecord, ShelfRecord, ShelfScanResult} from '../types.js';
 

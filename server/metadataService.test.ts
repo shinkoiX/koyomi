@@ -18,7 +18,7 @@ test('lists active metadata books and refreshes metadata from EPUB files', async
 
       const {database} = await import('./database.js');
       const {updatePluginSettings} = await import('./settings/pluginSettingsRepository.js');
-      const {getCatalogBookById} = await import('./bookRepository.js');
+      const {getCatalogBookById} = await import('./books/catalogBookRepository.js');
       const {listMetadataBooks, listMetadataScrapeSources, scrapeMetadata, updateMetadataBook} = await import('./metadataService.js');
       const {updateRakutenBooksConfig} = await import('./settings/pluginConfigRepository.js');
       const {createShelf} = await import('./library/shelfRepository.js');
