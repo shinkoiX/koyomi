@@ -2,9 +2,9 @@ import path from 'node:path';
 
 import {
   getBookFileById,
-  getCatalogBookById,
-  updateBookFromScan,
-} from '../bookRepository.js';
+} from '../books/bookFileRepository.js';
+import {updateBookFromScan} from '../books/bookRepository.js';
+import {getCatalogBookById} from '../books/catalogBookRepository.js';
 import {upsertBookMetadataIdentity} from './bookMetadataIdentityRepository.js';
 import {scanEpubMetadata} from '../epub/epubMetadataScanner.js';
 import {createLogger} from '../logger.js';

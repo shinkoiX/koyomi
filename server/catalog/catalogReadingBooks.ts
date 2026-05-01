@@ -2,7 +2,7 @@ import {
   formatRelativeTime,
   getCatalogBookById,
   toCatalogLibraryBookRecord,
-} from '../bookRepository.js';
+} from '../books/catalogBookRepository.js';
 import type {
   CatalogBookRecord,
   CatalogLibraryBookRecord,

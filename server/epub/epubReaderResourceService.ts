@@ -3,7 +3,7 @@ import path from 'node:path';
 
 import JSZip from 'jszip';
 
-import {getActiveBookFileByBookId} from '../bookRepository.js';
+import {getActiveBookFileByBookId} from '../books/bookFileRepository.js';
 import {normalizeZipPath} from './epubXmlUtils.js';
 import {resolveStoredShelfPath} from '../pathUtils.js';
 import {ReaderResourceUnavailableError} from '../readerErrors.js';

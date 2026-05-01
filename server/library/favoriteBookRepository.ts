@@ -1,5 +1,5 @@
 import {database} from '../database.js';
-import {toCatalogLibraryBookRecord} from '../bookRepository.js';
+import {toCatalogLibraryBookRecord} from '../books/catalogBookRepository.js';
 import type {CatalogLibraryBookRecord} from '../types.js';
 
 interface FavoriteBookRow {

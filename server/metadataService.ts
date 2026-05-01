@@ -1,10 +1,14 @@
 import path from 'node:path';
 
 import {
-  getCatalogBookById,
   listBookFilesByShelfId,
+} from './books/bookFileRepository.js';
+import {
+  getCatalogBookById,
+} from './books/catalogBookRepository.js';
+import {
   updateBookFromScan,
-} from './bookRepository.js';
+} from './books/bookRepository.js';
 import {getPluginSettings} from './settings/pluginSettingsRepository.js';
 import {listShelves} from './library/shelfRepository.js';
 import {createLogger} from './logger.js';

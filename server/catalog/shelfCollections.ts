@@ -1,6 +1,6 @@
 import path from 'node:path';
 
-import {listBookFilesByShelfId} from '../bookRepository.js';
+import {listBookFilesByShelfId} from '../books/bookFileRepository.js';
 import {resolveStoredShelfPath} from '../pathUtils.js';
 import {compareNaturalText} from '../sortUtils.js';
 import type {

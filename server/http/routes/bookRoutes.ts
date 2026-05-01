@@ -1,6 +1,6 @@
 import type {Express} from 'express';
 
-import {getCatalogBookById, searchCatalogBooks} from '../../bookRepository.js';
+import {getCatalogBookById, searchCatalogBooks} from '../../books/catalogBookRepository.js';
 import {
   getBookChapters,
   getReaderBook,

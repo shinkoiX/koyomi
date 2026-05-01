@@ -1,4 +1,5 @@
-import {getActiveBookFileByBookId, getCatalogBookById} from '../bookRepository.js';
+import {getActiveBookFileByBookId} from '../books/bookFileRepository.js';
+import {getCatalogBookById} from '../books/catalogBookRepository.js';
 import {readEpubChapters, selectChapter} from './epubChapterReader.js';
 import {getReaderResource} from './epubReaderResourceService.js';
 import type {CachedReaderDocument} from './epubReaderTypes.js';
