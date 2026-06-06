@@ -19,6 +19,8 @@ export interface BookRow {
   published_at: string;
   isbn: string;
   serial_url: string;
+  serial_started_at: string;
+  serial_updated_at: string;
   subjects_json: string;
   created_at: string;
   updated_at: string;
@@ -53,6 +55,8 @@ export interface CatalogBookRow {
   published_at: string;
   isbn: string;
   serial_url: string;
+  serial_started_at: string;
+  serial_updated_at: string;
   subjects_json: string;
   updated_at: string;
 }
@@ -72,6 +76,8 @@ export function mapBookRow(row: BookRow): BookRecord {
     publishedAt: row.published_at,
     isbn: row.isbn,
     serialUrl: row.serial_url,
+    serialStartedAt: row.serial_started_at,
+    serialUpdatedAt: row.serial_updated_at,
     subjects: parseSubjectsJson(row.subjects_json),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -110,6 +116,8 @@ export function mapCatalogBookRow(row: CatalogBookRow): CatalogBookRecord {
     publishedAt: row.published_at || undefined,
     isbn: row.isbn || undefined,
     serialUrl: row.serial_url || undefined,
+    serialStartedAt: row.serial_started_at || undefined,
+    serialUpdatedAt: row.serial_updated_at || undefined,
     subjects: parseSubjectsJson(row.subjects_json),
     updatedAt: row.updated_at,
   };

@@ -37,6 +37,8 @@ export interface BookRecord {
   publishedAt: string;
   isbn: string;
   serialUrl: string;
+  serialStartedAt: string;
+  serialUpdatedAt: string;
   subjects: string[];
   createdAt: string;
   updatedAt: string;
@@ -87,6 +89,8 @@ export interface CatalogLibraryBookRecord {
   publishedAt?: string;
   isbn?: string;
   serialUrl?: string;
+  serialStartedAt?: string;
+  serialUpdatedAt?: string;
   subjects?: string[];
   progress?: number;
   chapter?: string;
@@ -109,6 +113,8 @@ export interface CatalogBookRecord {
   publishedAt?: string;
   isbn?: string;
   serialUrl?: string;
+  serialStartedAt?: string;
+  serialUpdatedAt?: string;
   subjects?: string[];
   updatedAt: string;
 }
@@ -267,6 +273,8 @@ export interface MetadataBookItemRecord {
     publishedAt: string;
     isbn: string;
     serialUrl: string;
+    serialStartedAt: string;
+    serialUpdatedAt: string;
   };
 }
 
@@ -392,6 +400,8 @@ export interface LibraryCatalogPayload {
     publishedAt?: string;
     isbn?: string;
     serialUrl?: string;
+    serialStartedAt?: string;
+    serialUpdatedAt?: string;
     subjects?: string[];
     added: string;
   }>;

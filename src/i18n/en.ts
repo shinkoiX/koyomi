@@ -216,6 +216,8 @@ export const en = {
       columnLanguage: 'Language',
       columnPublishedAt: 'Published',
       columnPublisher: 'Publisher',
+      columnSerialStartedAt: 'Serial Started',
+      columnSerialUpdatedAt: 'Serial Updated',
       columnSerialUrl: 'Serial URL',
       columnSubjects: 'Subjects',
       columnTitle: 'Title',

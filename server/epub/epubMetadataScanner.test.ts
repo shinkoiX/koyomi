@@ -28,6 +28,7 @@ test('reads OPF metadata and extracts an EPUB 3 cover image', async () => {
             <dc:language>en</dc:language>
             <dc:date>2024-01-31</dc:date>
             <dc:identifier opf:scheme="ISBN">978-1-4028-9462-6</dc:identifier>
+            <dc:source>https://kakuyomu.jp/works/16817330662422093388</dc:source>
             <dc:subject>Fiction</dc:subject>
             <dc:subject>Adventure</dc:subject>
           </metadata>
@@ -54,6 +55,9 @@ test('reads OPF metadata and extracts an EPUB 3 cover image', async () => {
     assert.equal(metadata.language, 'en');
     assert.equal(metadata.publishedAt, '2024-01-31');
     assert.equal(metadata.isbn, '9781402894626');
+    assert.equal(metadata.serialUrl, 'https://kakuyomu.jp/works/16817330662422093388');
+    assert.equal(metadata.serialStartedAt, '');
+    assert.equal(metadata.serialUpdatedAt, '');
     assert.deepEqual(metadata.subjects, ['Fiction', 'Adventure']);
     assert.equal(metadata.cover, `/covers/${fingerprint}.png`);
     assert.equal(metadata.coverThumbnail, `/covers/${fingerprint}.thumb.webp`);

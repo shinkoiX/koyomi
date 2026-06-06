@@ -97,6 +97,20 @@ export function MetadataEditModal({
                 onChange={(value) => onChange('serialUrl', value)}
                 value={draft.serialUrl}
               />
+              {book.shelfBookType === 'NovelWeb' ? (
+                <>
+                  <MetadataTextField
+                    label={messages.settings.metadataForm.columnSerialStartedAt}
+                    onChange={(value) => onChange('serialStartedAt', value)}
+                    value={draft.serialStartedAt}
+                  />
+                  <MetadataTextField
+                    label={messages.settings.metadataForm.columnSerialUpdatedAt}
+                    onChange={(value) => onChange('serialUpdatedAt', value)}
+                    value={draft.serialUpdatedAt}
+                  />
+                </>
+              ) : null}
               <MetadataTextField
                 label={messages.settings.metadataForm.columnLanguage}
                 onChange={(value) => onChange('language', value)}

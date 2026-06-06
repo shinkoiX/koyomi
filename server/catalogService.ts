@@ -63,6 +63,8 @@ export function getLibraryCatalog(): LibraryCatalogPayload {
       publishedAt: book.publishedAt,
       isbn: book.isbn,
       serialUrl: book.serialUrl,
+      serialStartedAt: book.serialStartedAt,
+      serialUpdatedAt: book.serialUpdatedAt,
       subjects: book.subjects,
       added: book.added,
     })),

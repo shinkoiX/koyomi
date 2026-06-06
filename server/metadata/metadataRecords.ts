@@ -21,6 +21,8 @@ export function toMetadataRecord(book: CatalogBookRecord): MetadataBookItemRecor
     publishedAt: book.publishedAt ?? '',
     publisher: book.publisher ?? '',
     serialUrl: book.serialUrl ?? '',
+    serialStartedAt: book.serialStartedAt ?? '',
+    serialUpdatedAt: book.serialUpdatedAt ?? '',
     title: book.title,
   };
 }
@@ -35,7 +37,9 @@ export function normalizeEpubMetadata(metadata: EpubBookMetadata): MetadataBookI
     language: metadata.language,
     publishedAt: metadata.publishedAt,
     publisher: metadata.publisher,
-    serialUrl: '',
+    serialStartedAt: metadata.serialStartedAt,
+    serialUpdatedAt: metadata.serialUpdatedAt,
+    serialUrl: metadata.serialUrl,
     title: metadata.title,
   };
 }
@@ -51,6 +55,8 @@ export function normalizeEditableMetadata(metadata: EditableBookMetadata): Edita
     publishedAt: normalizeMetadataText(metadata.publishedAt),
     publisher: normalizeMetadataText(metadata.publisher),
     serialUrl: normalizeMetadataText(metadata.serialUrl),
+    serialStartedAt: normalizeMetadataText(metadata.serialStartedAt),
+    serialUpdatedAt: normalizeMetadataText(metadata.serialUpdatedAt),
     title: normalizeMetadataText(metadata.title) || 'Untitled',
   };
 }
@@ -64,6 +70,8 @@ export function preserveFileMetadataFields(
     cover: previousMetadata.cover,
     coverThumbnail: previousMetadata.coverThumbnail,
     serialUrl: previousMetadata.serialUrl,
+    serialStartedAt: previousMetadata.serialStartedAt,
+    serialUpdatedAt: previousMetadata.serialUpdatedAt,
   };
 }
 
@@ -100,6 +108,8 @@ export function buildEmptyMetadata(): MetadataBookItemRecord['currentMetadata'] 
     publishedAt: '',
     publisher: '',
     serialUrl: '',
+    serialStartedAt: '',
+    serialUpdatedAt: '',
     title: '',
   };
 }

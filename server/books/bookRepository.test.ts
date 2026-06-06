@@ -162,6 +162,8 @@ function createIndexedBook(input: {
     language: 'en',
     publishedAt: '',
     publisher: '',
+    serialStartedAt: '',
+    serialUpdatedAt: '',
     serialUrl: '',
     shelfId: input.shelfId,
     subjects: input.subjects,
