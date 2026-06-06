@@ -1,21 +1,27 @@
-import {createLogger} from '../logger.js';
-import {getAppSettingJson, upsertAppSettingJson} from './appSettingsStore.js';
+import {createLogger} from '../../logger.js';
+import {
+  InvalidPluginConfigError,
+  type PluginParseResult,
+} from '../pluginContracts.js';
+import type {PluginConfigStatusRecord} from '../../types.js';
+import {getAppSettingJson, upsertAppSettingJson} from '../../settings/appSettingsStore.js';
 import {
   decryptSecret,
   encryptSecret,
   isEncryptedSecretRecord,
   MissingSecretKeyError,
   type EncryptedSecretRecord,
-} from './secretCrypto.js';
+} from '../../settings/secretCrypto.js';
+import type {RakutenBooksConfig} from './rakutenBooksTypes.js';
 
 export const rakutenBooksPluginId = 'rakuten-books';
 
 export interface RakutenBooksConfigInput {
-  accessKey: string;
-  applicationId: string;
+  accessKey?: string;
+  applicationId?: string;
 }
 
-export interface RakutenBooksConfigStatus {
+export interface RakutenBooksConfigStatus extends PluginConfigStatusRecord {
   accessKeyMasked: string;
   applicationIdMasked: string;
   configured: boolean;
@@ -29,6 +35,28 @@ interface StoredRakutenBooksConfig {
 const pluginConfigLogger = createLogger({component: 'pluginConfigRepository'});
 
 export {MissingSecretKeyError};
+
+export function parseRakutenBooksConfigInput(body: unknown): PluginParseResult<RakutenBooksConfigInput> {
+  if (!isRecord(body)) {
+    return {success: false, error: 'Invalid request body.'};
+  }
+
+  const applicationId = typeof body.applicationId === 'string' ? body.applicationId.trim() : '';
+  const accessKey = typeof body.accessKey === 'string' ? body.accessKey.trim() : '';
+  const currentConfig = readStoredRakutenBooksConfig();
+
+  if ((!applicationId || !accessKey) && !currentConfig) {
+    return {success: false, error: 'Application ID and access key are required.'};
+  }
+
+  return {
+    success: true,
+    data: {
+      accessKey,
+      applicationId,
+    },
+  };
+}
 
 export function getRakutenBooksConfigStatus(): RakutenBooksConfigStatus {
   const config = readStoredRakutenBooksConfig();
@@ -48,7 +76,7 @@ export function getRakutenBooksConfigStatus(): RakutenBooksConfigStatus {
   };
 }
 
-export function getRakutenBooksConfig(): RakutenBooksConfigInput | null {
+export function getRakutenBooksConfig(): RakutenBooksConfig | null {
   const config = readStoredRakutenBooksConfig();
 
   if (!config) {
@@ -62,18 +90,19 @@ export function getRakutenBooksConfig(): RakutenBooksConfigInput | null {
 }
 
 export function updateRakutenBooksConfig(input: RakutenBooksConfigInput): RakutenBooksConfigStatus {
+  const currentConfig = readStoredRakutenBooksConfig();
   const normalizedInput = {
-    accessKey: input.accessKey.trim(),
-    applicationId: input.applicationId.trim(),
+    accessKey: input.accessKey?.trim(),
+    applicationId: input.applicationId?.trim(),
   };
 
-  if (!normalizedInput.accessKey || !normalizedInput.applicationId) {
+  if ((!normalizedInput.accessKey || !normalizedInput.applicationId) && !currentConfig) {
     throw new InvalidPluginConfigError('Application ID and access key are required.');
   }
 
   const storedConfig: StoredRakutenBooksConfig = {
-    accessKey: encryptSecret(normalizedInput.accessKey),
-    applicationId: encryptSecret(normalizedInput.applicationId),
+    accessKey: normalizedInput.accessKey ? encryptSecret(normalizedInput.accessKey) : currentConfig!.accessKey,
+    applicationId: normalizedInput.applicationId ? encryptSecret(normalizedInput.applicationId) : currentConfig!.applicationId,
   };
 
   upsertAppSettingJson(getPluginConfigKey(rakutenBooksPluginId), storedConfig);
@@ -81,13 +110,6 @@ export function updateRakutenBooksConfig(input: RakutenBooksConfigInput): Rakute
   pluginConfigLogger.info({pluginId: rakutenBooksPluginId}, 'Updated encrypted plugin configuration');
 
   return getRakutenBooksConfigStatus();
-}
-
-export class InvalidPluginConfigError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = 'InvalidPluginConfigError';
-  }
 }
 
 function readStoredRakutenBooksConfig(): StoredRakutenBooksConfig | null {
@@ -114,4 +136,8 @@ function readStoredRakutenBooksConfig(): StoredRakutenBooksConfig | null {
 
 function getPluginConfigKey(pluginId: string) {
   return `plugin_config:${pluginId}`;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
 }

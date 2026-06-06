@@ -1,4 +1,4 @@
-import type {MetadataBookItemRecord} from '../types.js';
+import type {MetadataBookItemRecord} from '../../types.js';
 
 export interface RakutenBooksConfig {
   accessKey: string;

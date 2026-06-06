@@ -20,6 +20,7 @@ export function getBookByFingerprint(shelfId: string, contentFingerprint: string
         language,
         published_at,
         isbn,
+        serial_url,
         subjects_json,
         created_at,
         updated_at
@@ -47,6 +48,7 @@ export function listBooksByShelfId(shelfId: string) {
         language,
         published_at,
         isbn,
+        serial_url,
         subjects_json,
         created_at,
         updated_at
@@ -70,6 +72,7 @@ export function createBook(input: {
   language: string;
   publishedAt: string;
   isbn: string;
+  serialUrl: string;
   subjects: string[];
 }) {
   const timestamp = new Date().toISOString();
@@ -86,6 +89,7 @@ export function createBook(input: {
     language: input.language,
     publishedAt: input.publishedAt,
     isbn: input.isbn,
+    serialUrl: input.serialUrl,
     subjects: input.subjects,
     createdAt: timestamp,
     updatedAt: timestamp,
@@ -106,6 +110,7 @@ export function createBook(input: {
         language,
         published_at,
         isbn,
+        serial_url,
         subjects_json,
         created_at,
         updated_at
@@ -123,6 +128,7 @@ export function createBook(input: {
         @language,
         @published_at,
         @isbn,
+        @serial_url,
         @subjects_json,
         @created_at,
         @updated_at
@@ -141,6 +147,7 @@ export function createBook(input: {
       language: book.language,
       published_at: book.publishedAt,
       isbn: book.isbn,
+      serial_url: book.serialUrl,
       subjects_json: JSON.stringify(book.subjects),
       created_at: book.createdAt,
       updated_at: book.updatedAt,
@@ -161,6 +168,7 @@ export function updateBookFromScan(
     language: string;
     publishedAt: string;
     isbn: string;
+    serialUrl: string;
     subjects: string[];
   },
 ) {
@@ -178,6 +186,7 @@ export function updateBookFromScan(
           language = @language,
           published_at = @published_at,
           isbn = @isbn,
+          serial_url = @serial_url,
           subjects_json = @subjects_json,
           updated_at = @updated_at
       WHERE id = @id
@@ -193,6 +202,7 @@ export function updateBookFromScan(
       language: input.language,
       published_at: input.publishedAt,
       isbn: input.isbn,
+      serial_url: input.serialUrl,
       subjects_json: JSON.stringify(input.subjects),
       updated_at: updatedAt,
     });

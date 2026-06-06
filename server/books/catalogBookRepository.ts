@@ -25,6 +25,7 @@ export function listCatalogBooks() {
         b.language,
         b.published_at,
         b.isbn,
+        b.serial_url,
         b.subjects_json,
         b.updated_at
       FROM books b
@@ -56,6 +57,7 @@ export function getCatalogBookById(bookId: string) {
         b.language,
         b.published_at,
         b.isbn,
+        b.serial_url,
         b.subjects_json,
         b.updated_at
       FROM books b
@@ -98,6 +100,7 @@ export function searchCatalogBooks(query: string, limit: number) {
         b.language,
         b.published_at,
         b.isbn,
+        b.serial_url,
         b.subjects_json,
         b.updated_at
       FROM books b
@@ -112,6 +115,7 @@ export function searchCatalogBooks(query: string, limit: number) {
           OR LOWER(b.author) LIKE @containsPattern ESCAPE '\\'
           OR LOWER(b.description) LIKE @containsPattern ESCAPE '\\'
           OR LOWER(b.isbn) LIKE @containsPattern ESCAPE '\\'
+          OR LOWER(b.serial_url) LIKE @containsPattern ESCAPE '\\'
           OR LOWER(b.subjects_json) LIKE @containsPattern ESCAPE '\\'
         )
       ORDER BY
@@ -120,6 +124,7 @@ export function searchCatalogBooks(query: string, limit: number) {
           WHEN LOWER(b.title) LIKE @containsPattern ESCAPE '\\' THEN 1
           WHEN LOWER(b.author) LIKE @containsPattern ESCAPE '\\' THEN 2
           WHEN LOWER(b.subjects_json) LIKE @containsPattern ESCAPE '\\' THEN 3
+          WHEN LOWER(b.serial_url) LIKE @containsPattern ESCAPE '\\' THEN 3
           WHEN LOWER(b.isbn) LIKE @containsPattern ESCAPE '\\' THEN 3
           ELSE 4
         END,
@@ -154,6 +159,7 @@ export function toCatalogLibraryBookRecord(book: CatalogBookRecord): CatalogLibr
     language: book.language,
     publishedAt: book.publishedAt,
     isbn: book.isbn,
+    serialUrl: book.serialUrl,
     subjects: book.subjects,
   };
 }

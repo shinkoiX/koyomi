@@ -44,10 +44,12 @@ export function PluginSettingsPanel() {
                   </p>
                 </div>
               </div>
-              {plugin.id === 'rakuten-books' ? (
+              {plugin.config ? (
                 <button
                   className={themeClasses.controlButtonCompact}
-                  onClick={viewModel.openRakutenConfig}
+                  onClick={() => {
+                    void viewModel.openPluginConfig(plugin);
+                  }}
                   type="button"
                 >
                   <Settings className="h-4 w-4" />
@@ -63,7 +65,7 @@ export function PluginSettingsPanel() {
               onChange={(enabled) => viewModel.togglePlugin(plugin, enabled)}
               title={messages.settings.pluginsForm.enabled}
             />
-            {plugin.id === 'rakuten-books' ? (
+            {plugin.config ? (
               <p className={`mt-3 text-xs ${plugin.configured ? 'text-success' : themeClasses.textSecondary}`}>
                 {plugin.configured
                   ? messages.settings.pluginsForm.configured
@@ -75,13 +77,13 @@ export function PluginSettingsPanel() {
       </div>
 
       <AnimatePresence>
-        {viewModel.isRakutenConfigOpen ? (
+        {viewModel.configuringPlugin?.config ? (
           <motion.div
             animate={{opacity: 1}}
             className={themeClasses.dialogBackdrop}
             exit={{opacity: 0}}
             initial={{opacity: 0}}
-            onClick={viewModel.closeRakutenConfig}
+            onClick={viewModel.closePluginConfig}
           >
             <motion.div
               animate={{opacity: 1, scale: 1, y: 0}}
@@ -91,10 +93,10 @@ export function PluginSettingsPanel() {
               onClick={(event) => event.stopPropagation()}
             >
               <div className="mb-8 flex items-center justify-between">
-                <h3 className="text-2xl font-bold text-fg-primary">{messages.settings.pluginsForm.rakutenConfigTitle}</h3>
+                <h3 className="text-2xl font-bold text-fg-primary">{viewModel.configuringPlugin.config.title}</h3>
                 <button
                   className="rounded-full p-2 text-fg-tertiary transition-colors hover:bg-surface-muted hover:text-fg-secondary"
-                  onClick={viewModel.closeRakutenConfig}
+                  onClick={viewModel.closePluginConfig}
                   title={messages.common.close}
                   type="button"
                 >
@@ -106,43 +108,41 @@ export function PluginSettingsPanel() {
                 className="space-y-6"
                 onSubmit={(event) => {
                   event.preventDefault();
-                  void viewModel.saveRakutenConfig();
+                  void viewModel.savePluginConfig();
                 }}
               >
-                <PluginConfigField
-                  label={messages.settings.pluginsForm.applicationId}
-                  onChange={(value) => viewModel.setRakutenConfigDraft((current) => ({
-                    ...current,
-                    applicationId: value,
-                  }))}
-                  value={viewModel.rakutenConfigDraft.applicationId}
-                />
-                <PluginConfigField
-                  label={messages.settings.pluginsForm.accessKey}
-                  onChange={(value) => viewModel.setRakutenConfigDraft((current) => ({
-                    ...current,
-                    accessKey: value,
-                  }))}
-                  value={viewModel.rakutenConfigDraft.accessKey}
-                />
+                {viewModel.configuringPlugin.config.fields.map((field) => (
+                  <div key={field.id}>
+                    <PluginConfigField
+	                      inputType={field.inputType}
+	                      label={field.label}
+	                      onChange={(value) => viewModel.setPluginConfigDraft((current) => ({
+	                        ...current,
+	                        [field.id]: value,
+	                      }))}
+                      placeholder={viewModel.pluginConfigPlaceholders[field.id] ?? ''}
+	                      value={viewModel.pluginConfigDraft[field.id] ?? ''}
+	                    />
+                  </div>
+                ))}
 
                 <div className="mt-10 flex justify-end gap-3">
                   <button
                     className={themeClasses.dialogActionSecondary}
-                    disabled={viewModel.isSavingRakutenConfig}
-                    onClick={viewModel.closeRakutenConfig}
+                    disabled={viewModel.isSavingPluginConfig}
+                    onClick={viewModel.closePluginConfig}
                     type="button"
                   >
                     {messages.common.cancel}
                   </button>
                   <button
                     className={themeClasses.dialogActionPrimary}
-                    disabled={viewModel.isSavingRakutenConfig}
-                    type="submit"
-                  >
-                    {viewModel.isSavingRakutenConfig
-                      ? messages.settings.pluginsForm.saving
-                      : messages.common.save}
+                    disabled={viewModel.isLoadingPluginConfig || viewModel.isSavingPluginConfig}
+	                    type="submit"
+	                  >
+                    {viewModel.isSavingPluginConfig || viewModel.isLoadingPluginConfig
+	                      ? messages.settings.pluginsForm.saving
+	                      : messages.common.save}
                   </button>
                 </div>
               </form>
@@ -155,23 +155,28 @@ export function PluginSettingsPanel() {
 }
 
 function PluginConfigField({
+  inputType,
   label,
   onChange,
+  placeholder,
   value,
 }: {
+  inputType: 'password' | 'text';
   label: string;
   onChange: (value: string) => void;
+  placeholder: string;
   value: string;
 }) {
   return (
     <div>
       <label className="mb-2 block text-sm font-medium text-fg-secondary">{label}</label>
       <input
-        className={themeClasses.formInput}
-        onChange={(event) => onChange(event.target.value)}
-        type="password"
-        value={value}
-      />
+	        className={themeClasses.formInput}
+	        onChange={(event) => onChange(event.target.value)}
+        placeholder={placeholder}
+	        type={inputType}
+	        value={value}
+	      />
     </div>
   );
 }

@@ -5,6 +5,8 @@ import type {
   MetadataScrapeCandidate,
   MetadataBookItem,
   MetadataBooksPayload,
+  MetadataScrapeJob,
+  MetadataScrapeJobItem,
   MetadataScrapeResult,
   MetadataScrapeSourceId,
 } from '@/features/library/models/types';
@@ -13,7 +15,7 @@ import {libraryGateway} from '@/services/library/libraryGateway';
 
 const metadataBooksFallback: MetadataBooksPayload = {
   books: [],
-  sources: [{id: 'file-metadata', name: 'File metadata'}],
+  sources: [{id: 'file-metadata', name: 'File metadata', supportsCandidates: false}],
 };
 const metadataColumnStorageKey = 'koyomi.metadataManager.selectedColumns';
 const metadataColumnWidthStorageKey = 'koyomi.metadataManager.columnWidths';
@@ -26,8 +28,8 @@ const defaultMetadataColumnWidths: Record<string, number> = {
   publisher: 224,
   publishedAt: 192,
   isbn: 192,
+  serialUrl: 280,
   language: 160,
-  subjects: 240,
   description: 320,
 };
 
@@ -37,8 +39,8 @@ export type MetadataColumnId =
   | 'publisher'
   | 'publishedAt'
   | 'isbn'
+  | 'serialUrl'
   | 'language'
-  | 'subjects'
   | 'description';
 
 export const metadataColumnDefinitions: Array<{id: MetadataColumnId; label: string}> = [
@@ -47,8 +49,8 @@ export const metadataColumnDefinitions: Array<{id: MetadataColumnId; label: stri
   {id: 'publisher', label: messages.settings.metadataForm.columnPublisher},
   {id: 'publishedAt', label: messages.settings.metadataForm.columnPublishedAt},
   {id: 'isbn', label: messages.settings.metadataForm.columnIsbn},
+  {id: 'serialUrl', label: messages.settings.metadataForm.columnSerialUrl},
   {id: 'language', label: messages.settings.metadataForm.columnLanguage},
-  {id: 'subjects', label: messages.settings.metadataForm.columnSubjects},
   {id: 'description', label: messages.settings.metadataForm.columnDescription},
 ];
 
@@ -56,6 +58,7 @@ export function useMetadataManagerViewModel() {
   const [payload, setPayload] = useState<MetadataBooksPayload>(metadataBooksFallback);
   const [selectedBookFileIds, setSelectedBookFileIds] = useState<Set<string>>(() => new Set());
   const [activeBookFileIds, setActiveBookFileIds] = useState<Set<string>>(() => new Set());
+  const [activeJobIds, setActiveJobIds] = useState<Set<string>>(() => new Set());
   const [resultsByBookFileId, setResultsByBookFileId] = useState<Record<string, MetadataScrapeResult>>({});
   const [query, setQuery] = useState('');
   const [selectedShelfId, setSelectedShelfId] = useState('');
@@ -91,6 +94,7 @@ export function useMetadataManagerViewModel() {
 
         setPayload(loadedPayload);
         setSourceId(loadedPayload.sources[0]?.id ?? 'file-metadata');
+        await loadRecentMetadataJobs();
         setErrorMessage(null);
       } catch (error) {
         if (isCancelled) {
@@ -112,6 +116,50 @@ export function useMetadataManagerViewModel() {
       isCancelled = true;
     };
   }, []);
+
+  useEffect(() => {
+    if (activeJobIds.size === 0) {
+      return;
+    }
+
+    let isCancelled = false;
+    const intervalId = window.setInterval(() => {
+      void pollMetadataJobs();
+    }, 2000);
+
+    void pollMetadataJobs();
+
+    async function pollMetadataJobs() {
+      const jobIds = [...activeJobIds];
+      let shouldRefreshBooks = false;
+
+      try {
+        const responses = await Promise.all(jobIds.map((jobId) => libraryGateway.getMetadataJob(jobId)));
+
+        if (isCancelled) {
+          return;
+        }
+
+        for (const response of responses) {
+          ingestMetadataJob(response.job);
+          shouldRefreshBooks ||= response.job.status === 'completed';
+        }
+
+        if (shouldRefreshBooks) {
+          setPayload(await libraryGateway.getMetadataBooks());
+        }
+      } catch (error) {
+        if (!isCancelled) {
+          setErrorMessage(error instanceof Error ? error.message : messages.settings.metadataForm.scrapeFailed);
+        }
+      }
+    }
+
+    return () => {
+      isCancelled = true;
+      window.clearInterval(intervalId);
+    };
+  }, [activeJobIds]);
 
   const filteredBooks = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
@@ -179,6 +227,8 @@ export function useMetadataManagerViewModel() {
     .filter((bookFileId) => selectedBookFileIds.has(bookFileId));
   const isAllVisibleSelected = filteredBooks.length > 0 && selectedVisibleBookFileIds.length === filteredBooks.length;
   const isScraping = activeBookFileIds.size > 0;
+  const activeSource = payload.sources.find((source) => source.id === sourceId) ?? payload.sources[0] ?? null;
+  const activeSourceSupportsCandidates = activeSource?.supportsCandidates === true;
 
   function toggleBookSelection(bookFileId: string, selected: boolean) {
     setSelectedBookFileIds((current) => {
@@ -216,15 +266,6 @@ export function useMetadataManagerViewModel() {
   }
 
   async function scrapeBook(bookFileId: string) {
-    if (sourceId !== 'file-metadata') {
-      const book = payload.books.find((candidate) => candidate.bookFileId === bookFileId);
-
-      if (book) {
-        openCandidateSearch(book);
-        return;
-      }
-    }
-
     await scrapeBooks([bookFileId]);
   }
 
@@ -237,35 +278,86 @@ export function useMetadataManagerViewModel() {
       return;
     }
 
-    setActiveBookFileIds(new Set(bookFileIds));
+    setActiveBookFileIds((current) => new Set([...current, ...bookFileIds]));
     setErrorMessage(null);
 
     try {
       const response = await libraryGateway.scrapeMetadata({bookFileIds, sourceId});
-      const nextResultsByBookFileId = Object.fromEntries(
-        response.results.map((result) => [result.bookFileId, result]),
-      );
-
-      setResultsByBookFileId((current) => ({...current, ...nextResultsByBookFileId}));
-
-      const refreshedPayload = await libraryGateway.getMetadataBooks();
-      setPayload(refreshedPayload);
-      setSelectedBookFileIds((current) => {
+      ingestMetadataJob(response.job);
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : messages.settings.metadataForm.scrapeFailed);
+      setActiveBookFileIds((current) => {
         const next = new Set(current);
 
-        for (const result of response.results) {
-          if (result.status === 'applied') {
-            next.delete(result.bookFileId);
-          }
+        for (const bookFileId of bookFileIds) {
+          next.delete(bookFileId);
         }
 
         return next;
       });
-    } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : messages.settings.metadataForm.scrapeFailed);
-    } finally {
-      setActiveBookFileIds(new Set());
     }
+  }
+
+  async function loadRecentMetadataJobs() {
+    const jobsPayload = await libraryGateway.getMetadataJobs();
+    const responses = await Promise.all(jobsPayload.jobs.map((job) => libraryGateway.getMetadataJob(job.id)));
+
+    for (const response of responses) {
+      ingestMetadataJob(response.job);
+    }
+  }
+
+  function ingestMetadataJob(job: MetadataScrapeJob) {
+    const finishedResults = job.items
+      .map(toMetadataScrapeResult)
+      .filter((result): result is MetadataScrapeResult => result !== null);
+
+    if (finishedResults.length > 0) {
+      setResultsByBookFileId((current) => ({
+        ...current,
+        ...Object.fromEntries(finishedResults.map((result) => [result.bookFileId, result])),
+      }));
+    }
+
+    setActiveBookFileIds((current) => {
+      const next = new Set(current);
+
+      for (const item of job.items) {
+        next.delete(item.bookFileId);
+      }
+
+      for (const item of job.items) {
+        if (item.status === 'pending' || item.status === 'running') {
+          next.add(item.bookFileId);
+        }
+      }
+
+      return areSetsEqual(current, next) ? current : next;
+    });
+
+    setActiveJobIds((current) => {
+      const next = new Set(current);
+
+      if (job.status === 'completed') {
+        next.delete(job.id);
+      } else {
+        next.add(job.id);
+      }
+
+      return areSetsEqual(current, next) ? current : next;
+    });
+
+    setSelectedBookFileIds((current) => {
+      const next = new Set(current);
+
+      for (const result of finishedResults) {
+        if (result.status === 'applied') {
+          next.delete(result.bookFileId);
+        }
+      }
+
+      return next;
+    });
   }
 
   function getResult(bookFileId: string) {
@@ -312,12 +404,12 @@ export function useMetadataManagerViewModel() {
     targetBook = candidateBook,
     targetDraft = candidateDraft,
   ) {
-    if (!targetBook || sourceId === 'file-metadata') {
+    if (!targetBook || !activeSourceSupportsCandidates) {
       return;
     }
 
     setIsSearchingCandidates(true);
-    setActiveBookFileIds(new Set([targetBook.bookFileId]));
+    setActiveBookFileIds((current) => new Set([...current, targetBook.bookFileId]));
     setCandidateErrorMessage(null);
 
     try {
@@ -337,17 +429,22 @@ export function useMetadataManagerViewModel() {
       setCandidateErrorMessage(error instanceof Error ? error.message : messages.settings.metadataForm.candidateSearchFailed);
     } finally {
       setIsSearchingCandidates(false);
-      setActiveBookFileIds(new Set());
+      setActiveBookFileIds((current) => {
+        const next = new Set(current);
+
+        next.delete(targetBook.bookFileId);
+        return next;
+      });
     }
   }
 
   async function applyCandidate(candidate: MetadataScrapeCandidate) {
-    if (!candidateBook || sourceId === 'file-metadata') {
+    if (!candidateBook || !activeSourceSupportsCandidates) {
       return;
     }
 
     setIsApplyingCandidate(true);
-    setActiveBookFileIds(new Set([candidateBook.bookFileId]));
+    setActiveBookFileIds((current) => new Set([...current, candidateBook.bookFileId]));
     setCandidateErrorMessage(null);
 
     try {
@@ -384,7 +481,12 @@ export function useMetadataManagerViewModel() {
       setCandidateErrorMessage(error instanceof Error ? error.message : messages.settings.metadataForm.applyCandidateFailed);
     } finally {
       setIsApplyingCandidate(false);
-      setActiveBookFileIds(new Set());
+      setActiveBookFileIds((current) => {
+        const next = new Set(current);
+
+        next.delete(candidateBook.bookFileId);
+        return next;
+      });
     }
   }
 
@@ -423,10 +525,7 @@ export function useMetadataManagerViewModel() {
 
   function openMetadataEditor(book: MetadataBookItem) {
     setEditingBook(book);
-    setMetadataDraft({
-      ...book.currentMetadata,
-      subjects: [...book.currentMetadata.subjects],
-    });
+    setMetadataDraft(book.currentMetadata);
     setEditErrorMessage(null);
   }
 
@@ -443,9 +542,7 @@ export function useMetadataManagerViewModel() {
   function updateMetadataDraftValue(key: keyof BookMetadataSnapshot, value: string) {
     setMetadataDraft((current) => ({
       ...current,
-      [key]: key === 'subjects'
-        ? value.split(',').map((subject) => subject.trim()).filter((subject) => subject.length > 0)
-        : value,
+      [key]: value,
     }));
     setEditErrorMessage(null);
   }
@@ -541,15 +638,40 @@ function getSeriesFilterValue(seriesName: string) {
   return seriesName || standaloneSeriesFilterValue;
 }
 
+function areSetsEqual<TValue>(left: Set<TValue>, right: Set<TValue>) {
+  if (left.size !== right.size) {
+    return false;
+  }
+
+  for (const value of left) {
+    if (!right.has(value)) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
 function stripFileExtension(fileName: string) {
   return fileName.replace(/\.[^.]+$/, '');
 }
 
-export function getMetadataColumnValue(metadata: BookMetadataSnapshot, columnId: MetadataColumnId) {
-  if (columnId === 'subjects') {
-    return metadata.subjects.join(', ');
+function toMetadataScrapeResult(item: MetadataScrapeJobItem): MetadataScrapeResult | null {
+  if (item.status === 'pending' || item.status === 'running') {
+    return null;
   }
 
+  return {
+    bookFileId: item.bookFileId,
+    bookId: item.bookId,
+    error: item.error || undefined,
+    previousMetadata: item.previousMetadata,
+    scrapedMetadata: item.scrapedMetadata ?? undefined,
+    status: item.status,
+  };
+}
+
+export function getMetadataColumnValue(metadata: BookMetadataSnapshot, columnId: MetadataColumnId) {
   return metadata[columnId] || '';
 }
 
@@ -655,10 +777,10 @@ function buildEmptyMetadataDraft(): BookMetadataSnapshot {
     coverThumbnail: '',
     description: '',
     isbn: '',
+    serialUrl: '',
     language: '',
     publishedAt: '',
     publisher: '',
-    subjects: [],
     title: '',
   };
 }

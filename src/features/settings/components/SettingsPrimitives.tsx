@@ -5,6 +5,7 @@ import {AnimatePresence, motion} from 'motion/react';
 import {ChevronDown} from 'lucide-react';
 
 import type {ShelfBookType} from '@/features/library/models/types';
+import {getShelfBookTypeLabel} from '@/features/settings/models/shelfManagement';
 import {messages} from '@/i18n';
 import {themeClasses} from '@/theme/tokens';
 
@@ -232,7 +233,7 @@ export function BookTypeDropdown({
         onClick={() => setIsOpen((current) => !current)}
         type="button"
       >
-        <span className="text-fg-secondary">{value}</span>
+        <span className="text-fg-secondary">{getShelfBookTypeLabel(value)}</span>
         <ChevronDown
           className={`h-4 w-4 text-fg-tertiary transition-transform ${isOpen ? 'rotate-180' : ''}`}
         />
@@ -256,7 +257,7 @@ export function BookTypeDropdown({
                 }}
                 type="button"
               >
-                {option}
+                {getShelfBookTypeLabel(option)}
               </button>
             ))}
           </motion.div>

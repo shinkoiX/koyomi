@@ -22,7 +22,7 @@ import type {BookFileSourceType, ShelfRecord, ShelfScanResult} from '../types.js
 
 export class UnsupportedShelfScanError extends Error {
   constructor() {
-    super('Scanning is only available for Novel shelves in v1.');
+    super('Scanning is only available for published and web novel shelves in this version.');
     this.name = 'UnsupportedShelfScanError';
   }
 }
@@ -36,7 +36,7 @@ const shelfScannerLogger = createLogger({component: 'shelfScanner'});
 const scanConcurrency = resolveScanConcurrency(process.env.SCAN_CONCURRENCY);
 
 export async function scanShelf(shelf: ShelfRecord): Promise<ShelfScanResult> {
-  if (shelf.bookType !== 'Novel') {
+  if (shelf.bookType !== 'NovelPublished' && shelf.bookType !== 'NovelWeb') {
     throw new UnsupportedShelfScanError();
   }
 

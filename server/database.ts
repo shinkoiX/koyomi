@@ -42,6 +42,7 @@ function initializeDatabase() {
         language TEXT NOT NULL DEFAULT '',
         published_at TEXT NOT NULL DEFAULT '',
         isbn TEXT NOT NULL DEFAULT '',
+        serial_url TEXT NOT NULL DEFAULT '',
         subjects_json TEXT NOT NULL DEFAULT '[]',
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL,
@@ -124,6 +125,49 @@ function initializeDatabase() {
       CREATE INDEX IF NOT EXISTS idx_book_metadata_identities_source_external
         ON book_metadata_identities (source_id, external_id);
 
+      CREATE TABLE IF NOT EXISTS metadata_scrape_jobs (
+        id TEXT PRIMARY KEY,
+        source_id TEXT NOT NULL,
+        status TEXT NOT NULL CHECK (status IN ('pending', 'running', 'completed')),
+        total_count INTEGER NOT NULL,
+        completed_count INTEGER NOT NULL DEFAULT 0,
+        applied_count INTEGER NOT NULL DEFAULT 0,
+        error_count INTEGER NOT NULL DEFAULT 0,
+        skipped_count INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        completed_at TEXT NOT NULL DEFAULT '',
+        expires_at TEXT NOT NULL
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_metadata_scrape_jobs_created_at
+        ON metadata_scrape_jobs (created_at);
+
+      CREATE INDEX IF NOT EXISTS idx_metadata_scrape_jobs_expires_at
+        ON metadata_scrape_jobs (expires_at);
+
+      CREATE TABLE IF NOT EXISTS metadata_scrape_job_items (
+        id TEXT PRIMARY KEY,
+        job_id TEXT NOT NULL,
+        book_file_id TEXT NOT NULL,
+        book_id TEXT NOT NULL,
+        file_name TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL CHECK (status IN ('pending', 'running', 'applied', 'error', 'skipped')),
+        error TEXT NOT NULL DEFAULT '',
+        previous_metadata_json TEXT NOT NULL,
+        scraped_metadata_json TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        completed_at TEXT NOT NULL DEFAULT '',
+        FOREIGN KEY (job_id) REFERENCES metadata_scrape_jobs(id) ON DELETE CASCADE
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_metadata_scrape_job_items_job_id
+        ON metadata_scrape_job_items (job_id);
+
+      CREATE INDEX IF NOT EXISTS idx_metadata_scrape_job_items_book_file_id
+        ON metadata_scrape_job_items (book_file_id);
+
       CREATE TABLE IF NOT EXISTS translation_cache (
         cache_key TEXT PRIMARY KEY,
         provider TEXT NOT NULL,
@@ -146,11 +190,13 @@ function initializeDatabase() {
       ...ensureBooksTableColumns(database).map((column) => `books.${column}`),
       ...ensureReadingProgressTableColumns(database).map((column) => `reading_progress.${column}`),
     ];
+    const migratedShelfBookTypes = migrateShelfBookTypes(database);
 
     databaseLogger.info(
       {
         addedColumns,
         databasePath,
+        migratedShelfBookTypes,
       },
       'Database initialized',
     );
@@ -205,6 +251,7 @@ function ensureBooksTableColumns(database: Database.Database) {
     {name: 'language', definition: "TEXT NOT NULL DEFAULT ''"},
     {name: 'published_at', definition: "TEXT NOT NULL DEFAULT ''"},
     {name: 'isbn', definition: "TEXT NOT NULL DEFAULT ''"},
+    {name: 'serial_url', definition: "TEXT NOT NULL DEFAULT ''"},
     {name: 'subjects_json', definition: "TEXT NOT NULL DEFAULT '[]'"},
   ] as const;
   const addedColumns: string[] = [];
@@ -219,4 +266,23 @@ function ensureBooksTableColumns(database: Database.Database) {
   }
 
   return addedColumns;
+}
+
+function migrateShelfBookTypes(database: Database.Database) {
+  const novelResult = database
+    .prepare(`
+      UPDATE shelves
+      SET book_type = 'NovelPublished'
+      WHERE book_type = 'Novel'
+    `)
+    .run();
+  const comicResult = database
+    .prepare(`
+      UPDATE shelves
+      SET book_type = 'Manga'
+      WHERE book_type = 'Comic'
+    `)
+    .run();
+
+  return novelResult.changes + comicResult.changes;
 }

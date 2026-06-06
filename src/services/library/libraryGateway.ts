@@ -11,14 +11,15 @@ import type {
   MetadataCandidateSearchPayload,
   MetadataCandidateSearchRequest,
   MetadataScrapeCandidate,
-  MetadataScrapePayload,
+  MetadataScrapeJobPayload,
+  MetadataScrapeJobsPayload,
   MetadataScrapeSourceId,
   ReaderBookPayload,
   ReaderCacheSettings,
   ReaderSelectionTranslationRequest,
   ReaderSelectionMenuSettings,
+  PluginConfigStatus,
   PluginSettings,
-  RakutenBooksPluginConfig,
   ReadingProgress,
   ScanShelfResult,
   ShelfCollectionDetail,
@@ -26,7 +27,7 @@ import type {
   ShelfDto,
   UpdateReadingProgressRequest,
   UpdateBookMetadataRequest,
-  UpdateRakutenBooksPluginConfigRequest,
+  UpdatePluginConfigRequest,
   UpdateTranslationSettingsRequest,
   UploadedShelfFile,
   UpdateShelfRequest,
@@ -54,7 +55,7 @@ export interface LibraryGateway {
   getReaderBook(bookId: string, options?: {chapterId?: string}): Promise<ReaderBookPayload>;
   getReaderCacheSettings(): Promise<ReaderCacheSettings>;
   getPluginSettings(): Promise<PluginSettings>;
-  getRakutenBooksPluginConfig(): Promise<RakutenBooksPluginConfig>;
+  getPluginConfig(pluginId: string): Promise<PluginConfigStatus>;
   getTranslationSettings(): Promise<TranslationSettings>;
   getMetadataBooks(): Promise<MetadataBooksPayload>;
   getReadingProgress(bookId: string): Promise<ReadingProgress | null>;
@@ -75,7 +76,7 @@ export interface LibraryGateway {
   updateShelf(shelfId: string, input: UpdateShelfRequest): Promise<Shelf>;
   updateReaderCacheSettings(input: ReaderCacheSettings): Promise<ReaderCacheSettings>;
   updatePluginSettings(input: {enabledPluginIds: string[]}): Promise<PluginSettings>;
-  updateRakutenBooksPluginConfig(input: UpdateRakutenBooksPluginConfigRequest): Promise<RakutenBooksPluginConfig>;
+  updatePluginConfig(pluginId: string, input: UpdatePluginConfigRequest): Promise<PluginConfigStatus>;
   updateTranslationSettings(input: UpdateTranslationSettingsRequest): Promise<TranslationSettings>;
   translateReaderSelection(
     input: ReaderSelectionTranslationRequest,
@@ -85,7 +86,9 @@ export interface LibraryGateway {
       onText: (text: string) => void;
     },
   ): Promise<void>;
-  scrapeMetadata(input: {sourceId: MetadataScrapeSourceId; bookFileIds: string[]}): Promise<MetadataScrapePayload>;
+  scrapeMetadata(input: {sourceId: MetadataScrapeSourceId; bookFileIds: string[]}): Promise<MetadataScrapeJobPayload>;
+  getMetadataJob(jobId: string): Promise<MetadataScrapeJobPayload>;
+  getMetadataJobs(): Promise<MetadataScrapeJobsPayload>;
   searchMetadataCandidates(input: MetadataCandidateSearchRequest): Promise<MetadataCandidateSearchPayload>;
   applyMetadataCandidate(
     bookFileId: string,
@@ -165,8 +168,8 @@ class ApiLibraryGateway implements LibraryGateway {
     return apiRequest<PluginSettings>('/api/settings/plugins');
   }
 
-  async getRakutenBooksPluginConfig(): Promise<RakutenBooksPluginConfig> {
-    return apiRequest<RakutenBooksPluginConfig>('/api/settings/plugins/rakuten-books/config');
+  async getPluginConfig(pluginId: string): Promise<PluginConfigStatus> {
+    return apiRequest<PluginConfigStatus>(`/api/settings/plugins/${pluginId}/config`);
   }
 
   async getTranslationSettings(): Promise<TranslationSettings> {
@@ -279,8 +282,8 @@ class ApiLibraryGateway implements LibraryGateway {
     });
   }
 
-  async updateRakutenBooksPluginConfig(input: UpdateRakutenBooksPluginConfigRequest): Promise<RakutenBooksPluginConfig> {
-    return apiRequest<RakutenBooksPluginConfig>('/api/settings/plugins/rakuten-books/config', {
+  async updatePluginConfig(pluginId: string, input: UpdatePluginConfigRequest): Promise<PluginConfigStatus> {
+    return apiRequest<PluginConfigStatus>(`/api/settings/plugins/${pluginId}/config`, {
       body: JSON.stringify(input),
       method: 'PUT',
     });
@@ -343,11 +346,19 @@ class ApiLibraryGateway implements LibraryGateway {
     }
   }
 
-  async scrapeMetadata(input: {sourceId: MetadataScrapeSourceId; bookFileIds: string[]}): Promise<MetadataScrapePayload> {
-    return apiRequest<MetadataScrapePayload>('/api/metadata/scrape', {
+  async scrapeMetadata(input: {sourceId: MetadataScrapeSourceId; bookFileIds: string[]}): Promise<MetadataScrapeJobPayload> {
+    return apiRequest<MetadataScrapeJobPayload>('/api/metadata/scrape', {
       body: JSON.stringify(input),
       method: 'POST',
     });
+  }
+
+  async getMetadataJob(jobId: string): Promise<MetadataScrapeJobPayload> {
+    return apiRequest<MetadataScrapeJobPayload>(`/api/metadata/jobs/${jobId}`);
+  }
+
+  async getMetadataJobs(): Promise<MetadataScrapeJobsPayload> {
+    return apiRequest<MetadataScrapeJobsPayload>('/api/metadata/jobs');
   }
 
   async searchMetadataCandidates(input: MetadataCandidateSearchRequest): Promise<MetadataCandidateSearchPayload> {

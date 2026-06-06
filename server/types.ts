@@ -1,4 +1,4 @@
-export const shelfBookTypes = ['Novel', 'Manga', 'Comic'] as const;
+export const shelfBookTypes = ['NovelPublished', 'NovelWeb', 'Manga'] as const;
 
 export type ShelfBookType = (typeof shelfBookTypes)[number];
 
@@ -36,6 +36,7 @@ export interface BookRecord {
   language: string;
   publishedAt: string;
   isbn: string;
+  serialUrl: string;
   subjects: string[];
   createdAt: string;
   updatedAt: string;
@@ -85,6 +86,7 @@ export interface CatalogLibraryBookRecord {
   language?: string;
   publishedAt?: string;
   isbn?: string;
+  serialUrl?: string;
   subjects?: string[];
   progress?: number;
   chapter?: string;
@@ -106,6 +108,7 @@ export interface CatalogBookRecord {
   language?: string;
   publishedAt?: string;
   isbn?: string;
+  serialUrl?: string;
   subjects?: string[];
   updatedAt: string;
 }
@@ -201,12 +204,31 @@ export interface TranslationSettingsInputRecord {
 }
 
 export type PluginCategory = 'file' | 'metadata' | 'reader';
+export type PluginCapability = 'configuration' | 'metadata-candidates' | 'metadata-scrape';
+
+export interface PluginConfigFieldDescriptor {
+  id: string;
+  label: string;
+  inputType: 'password' | 'text';
+}
+
+export interface PluginConfigDescriptor {
+  title: string;
+  fields: PluginConfigFieldDescriptor[];
+}
+
+export interface PluginConfigStatusRecord {
+  configured: boolean;
+  [key: string]: boolean | number | string;
+}
 
 export interface PluginDescriptor {
   id: string;
   name: string;
   description: string;
   category: PluginCategory;
+  capabilities: PluginCapability[];
+  config?: PluginConfigDescriptor;
   configured?: boolean;
   enabled: boolean;
   locked: boolean;
@@ -217,12 +239,19 @@ export interface PluginSettingsRecord {
   enabledPluginIds: string[];
 }
 
-export type MetadataScrapeSourceId = 'file-metadata' | 'rakuten-books';
+export type MetadataScrapeSourceId = string;
+
+export interface MetadataScrapeSourceRecord {
+  id: MetadataScrapeSourceId;
+  name: string;
+  supportsCandidates: boolean;
+}
 
 export interface MetadataBookItemRecord {
   bookFileId: string;
   bookId: string;
   shelfId: string;
+  shelfBookType: ShelfBookType;
   shelfName: string;
   seriesName: string;
   fileName: string;
@@ -237,7 +266,7 @@ export interface MetadataBookItemRecord {
     language: string;
     publishedAt: string;
     isbn: string;
-    subjects: string[];
+    serialUrl: string;
   };
 }
 
@@ -248,6 +277,59 @@ export interface MetadataScrapeResultRecord {
   error?: string;
   previousMetadata: MetadataBookItemRecord['currentMetadata'];
   scrapedMetadata?: MetadataBookItemRecord['currentMetadata'];
+}
+
+export type MetadataScrapeJobStatus = 'pending' | 'running' | 'completed';
+export type MetadataScrapeJobItemStatus = 'pending' | 'running' | 'applied' | 'error' | 'skipped';
+
+export interface MetadataScrapeJobItemRecord {
+  id: string;
+  jobId: string;
+  bookFileId: string;
+  bookId: string;
+  fileName: string;
+  status: MetadataScrapeJobItemStatus;
+  error: string;
+  previousMetadata: MetadataBookItemRecord['currentMetadata'];
+  scrapedMetadata: MetadataBookItemRecord['currentMetadata'] | null;
+  createdAt: string;
+  updatedAt: string;
+  completedAt: string;
+}
+
+export interface MetadataScrapeJobRecord {
+  id: string;
+  sourceId: MetadataScrapeSourceId;
+  status: MetadataScrapeJobStatus;
+  totalCount: number;
+  completedCount: number;
+  appliedCount: number;
+  errorCount: number;
+  skippedCount: number;
+  createdAt: string;
+  updatedAt: string;
+  completedAt: string;
+  expiresAt: string;
+  items: MetadataScrapeJobItemRecord[];
+}
+
+export interface MetadataScrapeJobSummaryRecord {
+  id: string;
+  sourceId: MetadataScrapeSourceId;
+  status: MetadataScrapeJobStatus;
+  totalCount: number;
+  completedCount: number;
+  appliedCount: number;
+  errorCount: number;
+  skippedCount: number;
+  createdAt: string;
+  updatedAt: string;
+  completedAt: string;
+  expiresAt: string;
+}
+
+export interface MetadataScrapeJobCreatedRecord {
+  job: MetadataScrapeJobRecord;
 }
 
 export type EditableBookMetadata = MetadataBookItemRecord['currentMetadata'];
@@ -309,6 +391,7 @@ export interface LibraryCatalogPayload {
     language?: string;
     publishedAt?: string;
     isbn?: string;
+    serialUrl?: string;
     subjects?: string[];
     added: string;
   }>;

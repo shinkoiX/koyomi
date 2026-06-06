@@ -1,6 +1,6 @@
-import {createLogger} from '../logger.js';
-import {getRakutenBooksConfig, rakutenBooksPluginId} from '../settings/pluginConfigRepository.js';
-import {getDurationMs} from './metadataScrapeResults.js';
+import {createLogger} from '../../logger.js';
+import {getDurationMs} from '../../metadata/metadataScrapeResults.js';
+import {getRakutenBooksConfig} from './rakutenBooksConfigRepository.js';
 import {
   buildRakutenSearchAttempts,
   rankRakutenBookItems,
@@ -167,8 +167,4 @@ export async function searchRakutenBooksCandidates(input: RakutenBooksSearchInpu
   );
 
   return candidates;
-}
-
-export function getRakutenBooksSourceId() {
-  return rakutenBooksPluginId;
 }

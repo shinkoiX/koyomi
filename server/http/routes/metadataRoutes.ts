@@ -3,10 +3,12 @@ import type {Express} from 'express';
 import {getRequestLogger} from '../../logger.js';
 import {
   applyMetadataScrapeCandidate,
+  createMetadataScrapeJob,
+  getMetadataJob,
+  listMetadataJobs,
   listMetadataBooks,
   listMetadataScrapeSources,
   MetadataBookNotFoundError,
-  scrapeMetadata,
   searchMetadataScrapeCandidates,
   UnsupportedMetadataScrapeSourceError,
   updateMetadataBook,
@@ -36,9 +38,7 @@ export function registerMetadataRoutes(app: Express) {
     }
 
     try {
-      response.json({
-        results: await scrapeMetadata(parsedInput.data),
-      });
+      response.json(createMetadataScrapeJob(parsedInput.data));
     } catch (error) {
       if (error instanceof UnsupportedMetadataScrapeSourceError) {
         requestLogger.warn({sourceId: parsedInput.data.sourceId}, 'Rejected unsupported metadata source');
@@ -49,6 +49,21 @@ export function registerMetadataRoutes(app: Express) {
       requestLogger.error({err: error, sourceId: parsedInput.data.sourceId}, 'Failed to scrape metadata');
       response.status(500).json({error: 'Failed to scrape metadata.'});
     }
+  });
+
+  app.get('/api/metadata/jobs', (_request, response) => {
+    response.json({jobs: listMetadataJobs()});
+  });
+
+  app.get('/api/metadata/jobs/:jobId', (request, response) => {
+    const job = getMetadataJob(request.params.jobId);
+
+    if (!job) {
+      response.status(404).json({error: 'Metadata scrape job was not found.'});
+      return;
+    }
+
+    response.json({job});
   });
 
   app.post('/api/metadata/candidates', async (request, response) => {
