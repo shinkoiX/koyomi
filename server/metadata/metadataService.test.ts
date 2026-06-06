@@ -133,6 +133,8 @@ test('lists active metadata books and refreshes metadata from EPUB files', async
         language: 'en',
         publishedAt: '2026',
         publisher: 'Manual Press',
+        serialStartedAt: '',
+        serialUpdatedAt: '',
         serialUrl: 'https://example.test/serial/manual',
         title: 'Manual Title',
       });
@@ -304,6 +306,8 @@ test('lists active metadata books and refreshes metadata from EPUB files', async
         language: 'en',
         publishedAt: '2026',
         publisher: 'Manual Press',
+        serialStartedAt: '',
+        serialUpdatedAt: '',
         serialUrl: 'https://example.test/serial/manual',
         title: 'Manual Title',
       });

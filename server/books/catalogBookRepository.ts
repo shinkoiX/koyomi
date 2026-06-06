@@ -26,6 +26,8 @@ export function listCatalogBooks() {
         b.published_at,
         b.isbn,
         b.serial_url,
+        b.serial_started_at,
+        b.serial_updated_at,
         b.subjects_json,
         b.updated_at
       FROM books b
@@ -58,6 +60,8 @@ export function getCatalogBookById(bookId: string) {
         b.published_at,
         b.isbn,
         b.serial_url,
+        b.serial_started_at,
+        b.serial_updated_at,
         b.subjects_json,
         b.updated_at
       FROM books b
@@ -101,6 +105,8 @@ export function searchCatalogBooks(query: string, limit: number) {
         b.published_at,
         b.isbn,
         b.serial_url,
+        b.serial_started_at,
+        b.serial_updated_at,
         b.subjects_json,
         b.updated_at
       FROM books b
@@ -160,6 +166,8 @@ export function toCatalogLibraryBookRecord(book: CatalogBookRecord): CatalogLibr
     publishedAt: book.publishedAt,
     isbn: book.isbn,
     serialUrl: book.serialUrl,
+    serialStartedAt: book.serialStartedAt,
+    serialUpdatedAt: book.serialUpdatedAt,
     subjects: book.subjects,
   };
 }

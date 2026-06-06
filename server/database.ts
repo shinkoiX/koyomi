@@ -43,6 +43,8 @@ function initializeDatabase() {
         published_at TEXT NOT NULL DEFAULT '',
         isbn TEXT NOT NULL DEFAULT '',
         serial_url TEXT NOT NULL DEFAULT '',
+        serial_started_at TEXT NOT NULL DEFAULT '',
+        serial_updated_at TEXT NOT NULL DEFAULT '',
         subjects_json TEXT NOT NULL DEFAULT '[]',
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL,
@@ -252,6 +254,8 @@ function ensureBooksTableColumns(database: Database.Database) {
     {name: 'published_at', definition: "TEXT NOT NULL DEFAULT ''"},
     {name: 'isbn', definition: "TEXT NOT NULL DEFAULT ''"},
     {name: 'serial_url', definition: "TEXT NOT NULL DEFAULT ''"},
+    {name: 'serial_started_at', definition: "TEXT NOT NULL DEFAULT ''"},
+    {name: 'serial_updated_at', definition: "TEXT NOT NULL DEFAULT ''"},
     {name: 'subjects_json', definition: "TEXT NOT NULL DEFAULT '[]'"},
   ] as const;
   const addedColumns: string[] = [];

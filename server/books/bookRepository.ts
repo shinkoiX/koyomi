@@ -21,6 +21,8 @@ export function getBookByFingerprint(shelfId: string, contentFingerprint: string
         published_at,
         isbn,
         serial_url,
+        serial_started_at,
+        serial_updated_at,
         subjects_json,
         created_at,
         updated_at
@@ -49,6 +51,8 @@ export function listBooksByShelfId(shelfId: string) {
         published_at,
         isbn,
         serial_url,
+        serial_started_at,
+        serial_updated_at,
         subjects_json,
         created_at,
         updated_at
@@ -73,6 +77,8 @@ export function createBook(input: {
   publishedAt: string;
   isbn: string;
   serialUrl: string;
+  serialStartedAt: string;
+  serialUpdatedAt: string;
   subjects: string[];
 }) {
   const timestamp = new Date().toISOString();
@@ -90,6 +96,8 @@ export function createBook(input: {
     publishedAt: input.publishedAt,
     isbn: input.isbn,
     serialUrl: input.serialUrl,
+    serialStartedAt: input.serialStartedAt,
+    serialUpdatedAt: input.serialUpdatedAt,
     subjects: input.subjects,
     createdAt: timestamp,
     updatedAt: timestamp,
@@ -111,6 +119,8 @@ export function createBook(input: {
         published_at,
         isbn,
         serial_url,
+        serial_started_at,
+        serial_updated_at,
         subjects_json,
         created_at,
         updated_at
@@ -129,6 +139,8 @@ export function createBook(input: {
         @published_at,
         @isbn,
         @serial_url,
+        @serial_started_at,
+        @serial_updated_at,
         @subjects_json,
         @created_at,
         @updated_at
@@ -148,6 +160,8 @@ export function createBook(input: {
       published_at: book.publishedAt,
       isbn: book.isbn,
       serial_url: book.serialUrl,
+      serial_started_at: book.serialStartedAt,
+      serial_updated_at: book.serialUpdatedAt,
       subjects_json: JSON.stringify(book.subjects),
       created_at: book.createdAt,
       updated_at: book.updatedAt,
@@ -169,6 +183,8 @@ export function updateBookFromScan(
     publishedAt: string;
     isbn: string;
     serialUrl: string;
+    serialStartedAt: string;
+    serialUpdatedAt: string;
     subjects: string[];
   },
 ) {
@@ -187,6 +203,8 @@ export function updateBookFromScan(
           published_at = @published_at,
           isbn = @isbn,
           serial_url = @serial_url,
+          serial_started_at = @serial_started_at,
+          serial_updated_at = @serial_updated_at,
           subjects_json = @subjects_json,
           updated_at = @updated_at
       WHERE id = @id
@@ -203,6 +221,8 @@ export function updateBookFromScan(
       published_at: input.publishedAt,
       isbn: input.isbn,
       serial_url: input.serialUrl,
+      serial_started_at: input.serialStartedAt,
+      serial_updated_at: input.serialUpdatedAt,
       subjects_json: JSON.stringify(input.subjects),
       updated_at: updatedAt,
     });

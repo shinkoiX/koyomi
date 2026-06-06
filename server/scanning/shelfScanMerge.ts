@@ -56,7 +56,9 @@ export function applyPreparedScanResult(input: {
       language: preparedScanResult.metadata.language,
       publishedAt: preparedScanResult.metadata.publishedAt,
       isbn: preparedScanResult.metadata.isbn,
-      serialUrl: '',
+      serialStartedAt: preparedScanResult.metadata.serialStartedAt,
+      serialUpdatedAt: preparedScanResult.metadata.serialUpdatedAt,
+      serialUrl: preparedScanResult.metadata.serialUrl,
       subjects: preparedScanResult.metadata.subjects,
       shelfId: input.shelf.id,
       title: preparedScanResult.metadata.title,
@@ -66,7 +68,9 @@ export function applyPreparedScanResult(input: {
   } else {
     updateBookFromScan(book.id, {
       ...preparedScanResult.metadata,
-      serialUrl: book.serialUrl,
+      serialStartedAt: preparedScanResult.metadata.serialStartedAt || book.serialStartedAt,
+      serialUpdatedAt: preparedScanResult.metadata.serialUpdatedAt || book.serialUpdatedAt,
+      serialUrl: preparedScanResult.metadata.serialUrl || book.serialUrl,
     });
   }
 

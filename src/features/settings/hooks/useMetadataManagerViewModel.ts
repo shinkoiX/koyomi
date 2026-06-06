@@ -29,6 +29,8 @@ const defaultMetadataColumnWidths: Record<string, number> = {
   publishedAt: 192,
   isbn: 192,
   serialUrl: 280,
+  serialStartedAt: 176,
+  serialUpdatedAt: 176,
   language: 160,
   description: 320,
 };
@@ -40,6 +42,8 @@ export type MetadataColumnId =
   | 'publishedAt'
   | 'isbn'
   | 'serialUrl'
+  | 'serialStartedAt'
+  | 'serialUpdatedAt'
   | 'language'
   | 'description';
 
@@ -50,6 +54,8 @@ export const metadataColumnDefinitions: Array<{id: MetadataColumnId; label: stri
   {id: 'publishedAt', label: messages.settings.metadataForm.columnPublishedAt},
   {id: 'isbn', label: messages.settings.metadataForm.columnIsbn},
   {id: 'serialUrl', label: messages.settings.metadataForm.columnSerialUrl},
+  {id: 'serialStartedAt', label: messages.settings.metadataForm.columnSerialStartedAt},
+  {id: 'serialUpdatedAt', label: messages.settings.metadataForm.columnSerialUpdatedAt},
   {id: 'language', label: messages.settings.metadataForm.columnLanguage},
   {id: 'description', label: messages.settings.metadataForm.columnDescription},
 ];
@@ -778,6 +784,8 @@ function buildEmptyMetadataDraft(): BookMetadataSnapshot {
     description: '',
     isbn: '',
     serialUrl: '',
+    serialStartedAt: '',
+    serialUpdatedAt: '',
     language: '',
     publishedAt: '',
     publisher: '',

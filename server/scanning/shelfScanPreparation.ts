@@ -226,6 +226,9 @@ function buildFallbackBookMetadata(fileStem: string) {
     language: '',
     publishedAt: '',
     isbn: '',
+    serialStartedAt: '',
+    serialUpdatedAt: '',
+    serialUrl: '',
     subjects: [],
     title: fileStem,
   };

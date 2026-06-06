@@ -102,6 +102,8 @@ export function parseMetadataCandidateApplyInput(body: unknown):
           publishedAt: parseMetadataTextInput(candidate.metadata.publishedAt),
           publisher: parseMetadataTextInput(candidate.metadata.publisher),
           serialUrl: parseMetadataTextInput(candidate.metadata.serialUrl),
+          serialStartedAt: parseMetadataTextInput(candidate.metadata.serialStartedAt),
+          serialUpdatedAt: parseMetadataTextInput(candidate.metadata.serialUpdatedAt),
           title: parseMetadataTextInput(candidate.metadata.title),
         },
         sourceId: candidateSourceId,
@@ -130,6 +132,8 @@ export function parseEditableBookMetadataInput(body: unknown):
       publishedAt: parseMetadataTextInput(body.publishedAt),
       publisher: parseMetadataTextInput(body.publisher),
       serialUrl: parseMetadataTextInput(body.serialUrl),
+      serialStartedAt: parseMetadataTextInput(body.serialStartedAt),
+      serialUpdatedAt: parseMetadataTextInput(body.serialUpdatedAt),
       title: parseMetadataTextInput(body.title),
     },
   };

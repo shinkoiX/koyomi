@@ -19,6 +19,9 @@ export interface EpubBookMetadata {
   language: string;
   publishedAt: string;
   isbn: string;
+  serialUrl: string;
+  serialStartedAt: string;
+  serialUpdatedAt: string;
   subjects: string[];
 }
 
@@ -74,6 +77,9 @@ export async function scanEpubMetadata(input: ScanEpubMetadataInput): Promise<Ep
     language: readFirstMetadataText(metadata['dc:language']),
     publishedAt: readFirstMetadataText(metadata['dc:date']),
     publisher: readFirstMetadataText(metadata['dc:publisher']),
+    serialStartedAt: '',
+    serialUpdatedAt: '',
+    serialUrl: readFirstMetadataText(metadata['dc:source']),
     subjects: readMetadataList(metadata['dc:subject']),
     title: readFirstMetadataText(metadata['dc:title']) || input.fallbackTitle,
   };

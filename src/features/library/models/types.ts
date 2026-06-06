@@ -72,6 +72,8 @@ export interface BookBase {
   publishedAt?: string;
   isbn?: string;
   serialUrl?: string;
+  serialStartedAt?: string;
+  serialUpdatedAt?: string;
   subjects?: string[];
 }
 
@@ -266,6 +268,8 @@ export interface BookMetadataSnapshot {
   publishedAt: string;
   isbn: string;
   serialUrl: string;
+  serialStartedAt: string;
+  serialUpdatedAt: string;
 }
 
 export interface MetadataScrapeSource {

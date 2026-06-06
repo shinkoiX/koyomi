@@ -59,6 +59,8 @@ export function toRakutenBooksMatch(
       language: currentMetadata.language,
       publishedAt: normalizeRakutenSalesDate(rankedItem.item.salesDate),
       publisher: normalizeText(rankedItem.item.publisherName),
+      serialStartedAt: currentMetadata.serialStartedAt,
+      serialUpdatedAt: currentMetadata.serialUpdatedAt,
       serialUrl: currentMetadata.serialUrl,
       title: normalizeText(rankedItem.item.title) || currentMetadata.title,
     },

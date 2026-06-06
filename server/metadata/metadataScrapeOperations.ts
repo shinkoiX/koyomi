@@ -42,7 +42,9 @@ export async function scrapeFileMetadata(bookFileId: string): Promise<MetadataSc
 
     updateBookFromScan(book.id, {
       ...nextMetadata,
-      serialUrl: book.serialUrl ?? '',
+      serialStartedAt: nextMetadata.serialStartedAt || (book.serialStartedAt ?? ''),
+      serialUpdatedAt: nextMetadata.serialUpdatedAt || (book.serialUpdatedAt ?? ''),
+      serialUrl: nextMetadata.serialUrl || (book.serialUrl ?? ''),
       subjects: book.subjects ?? [],
     });
 
@@ -130,6 +132,8 @@ export async function scrapePluginMetadata(
 
     updateBookFromScan(book.id, {
       ...nextMetadata,
+      serialStartedAt: book.serialStartedAt ?? '',
+      serialUpdatedAt: book.serialUpdatedAt ?? '',
       serialUrl: book.serialUrl ?? '',
       subjects: book.subjects ?? [],
     });
