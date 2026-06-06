@@ -10,11 +10,14 @@ import {
   updateBookFromScan,
 } from './books/bookRepository.js';
 import {getPluginSettings} from './settings/pluginSettingsRepository.js';
+import {
+  getEnabledMetadataSourcePlugin,
+  listEnabledMetadataSourcePlugins,
+} from './pluginRegistry.js';
 import {listShelves} from './library/shelfRepository.js';
 import {createLogger} from './logger.js';
 import {
   normalizeEditableMetadata,
-  preserveFileMetadataFields,
   toMetadataRecord,
 } from './metadata/metadataRecords.js';
 import {
@@ -23,39 +26,51 @@ import {
   toMetadataBookItemRecord,
 } from './metadata/metadataBookContext.js';
 import {upsertBookMetadataIdentity} from './metadata/bookMetadataIdentityRepository.js';
-import {getDurationMs} from './metadata/metadataScrapeResults.js';
-import {scrapeFileMetadata, scrapeRakutenMetadata} from './metadata/metadataScrapeOperations.js';
-import {getRakutenBooksConfigStatus, rakutenBooksPluginId} from './settings/pluginConfigRepository.js';
+import {scrapeFileMetadata, scrapePluginMetadata} from './metadata/metadataScrapeOperations.js';
 import {
-  getRakutenBooksSourceId,
-  searchRakutenBooksCandidates,
-} from './metadata/rakutenBooksMetadataSource.js';
+  completeMetadataScrapeJobItem,
+  createMetadataScrapeJob as createStoredMetadataScrapeJob,
+  getMetadataScrapeJob,
+  listMetadataScrapeJobItems,
+  listMetadataScrapeJobs,
+  listRunnableMetadataScrapeJobs,
+  markMetadataScrapeJobItemRunning,
+  markMetadataScrapeJobRunning,
+} from './metadata/metadataScrapeJobRepository.js';
 import type {
   EditableBookMetadata,
+  MetadataScrapeJobCreatedRecord,
+  MetadataScrapeJobRecord,
+  MetadataScrapeJobSummaryRecord,
   MetadataBookItemRecord,
   MetadataScrapeCandidateRecord,
-  MetadataScrapeResultRecord,
+  MetadataScrapeSourceRecord,
   MetadataScrapeSourceId,
 } from './types.js';
 
 const metadataServiceLogger = createLogger({component: 'metadataService'});
+const fileMetadataSourceId = 'file-metadata';
+const runningJobIds = new Set<string>();
 
 export {MetadataBookNotFoundError} from './metadata/metadataBookContext.js';
 
-export function listMetadataScrapeSources(): Array<{id: MetadataScrapeSourceId; name: string}> {
-  const sources: Array<{id: MetadataScrapeSourceId; name: string}> = [
-    {id: 'file-metadata', name: 'File metadata'},
-  ];
+export function listMetadataScrapeSources(): MetadataScrapeSourceRecord[] {
   const pluginSettings = getPluginSettings();
 
-  if (
-    pluginSettings.enabledPluginIds.includes(rakutenBooksPluginId)
-    && getRakutenBooksConfigStatus().configured
-  ) {
-    sources.push({id: rakutenBooksPluginId, name: 'Rakuten Books'});
-  }
+  return [
+    {id: fileMetadataSourceId, name: 'File metadata', supportsCandidates: false},
+    ...listEnabledMetadataSourcePlugins(pluginSettings).flatMap((plugin) => {
+      const source = plugin.metadataSource;
 
-  return sources;
+      return source
+        ? [{
+            id: source.id,
+            name: source.name,
+            supportsCandidates: typeof source.searchCandidates === 'function',
+          }]
+        : [];
+    }),
+  ];
 }
 
 export function listMetadataBooks(): MetadataBookItemRecord[] {
@@ -74,49 +89,55 @@ export function listMetadataBooks(): MetadataBookItemRecord[] {
   });
 }
 
-export async function scrapeMetadata(input: {
+export function listMetadataJobs(): MetadataScrapeJobSummaryRecord[] {
+  return listMetadataScrapeJobs();
+}
+
+export function getMetadataJob(jobId: string): MetadataScrapeJobRecord | null {
+  return getMetadataScrapeJob(jobId);
+}
+
+export function createMetadataScrapeJob(input: {
   bookFileIds: string[];
   sourceId: MetadataScrapeSourceId;
-}): Promise<MetadataScrapeResultRecord[]> {
+}): MetadataScrapeJobCreatedRecord {
   if (!listMetadataScrapeSources().some((source) => source.id === input.sourceId)) {
     throw new UnsupportedMetadataScrapeSourceError(input.sourceId);
   }
 
-  const results: MetadataScrapeResultRecord[] = [];
-  const startedAt = process.hrtime.bigint();
+  const items = input.bookFileIds.map((bookFileId) => {
+    const {book, bookFile, previousMetadata} = getMetadataBookContext(bookFileId);
 
-  metadataServiceLogger.info(
-    {
-      bookFileCount: input.bookFileIds.length,
-      sourceId: input.sourceId,
-    },
-    'Started metadata scrape batch',
-  );
+    return {
+      bookFileId,
+      bookId: book.id,
+      fileName: bookFile.fileName,
+      previousMetadata,
+    };
+  });
+  const job = createStoredMetadataScrapeJob({
+    items,
+    sourceId: input.sourceId,
+  });
 
-  for (const bookFileId of input.bookFileIds) {
-    results.push(input.sourceId === rakutenBooksPluginId
-      ? await scrapeRakutenMetadata(bookFileId)
-      : await scrapeFileMetadata(bookFileId));
+  startMetadataScrapeJob(job.id);
+
+  return {job};
+}
+
+export function resumeMetadataScrapeJobs() {
+  for (const job of listRunnableMetadataScrapeJobs()) {
+    startMetadataScrapeJob(job.id);
   }
-
-  metadataServiceLogger.info(
-    {
-      appliedCount: results.filter((result) => result.status === 'applied').length,
-      durationMs: getDurationMs(startedAt),
-      errorCount: results.filter((result) => result.status === 'error').length,
-      skippedCount: results.filter((result) => result.status === 'skipped').length,
-      sourceId: input.sourceId,
-    },
-    'Finished metadata scrape batch',
-  );
-
-  return results;
 }
 
 export function updateMetadataBook(bookFileId: string, metadata: EditableBookMetadata): MetadataBookItemRecord {
   const {book, bookFile, shelf} = getMetadataBookContext(bookFileId);
 
-  updateBookFromScan(book.id, normalizeEditableMetadata(metadata));
+  updateBookFromScan(book.id, {
+    ...normalizeEditableMetadata(metadata),
+    subjects: book.subjects ?? [],
+  });
 
   const updatedBook = getCatalogBookById(book.id);
 
@@ -134,20 +155,23 @@ export async function searchMetadataScrapeCandidates(input: {
   sourceId: MetadataScrapeSourceId;
   title: string;
 }): Promise<MetadataScrapeCandidateRecord[]> {
-  if (input.sourceId === 'file-metadata') {
+  const source = getMetadataSourcePluginOrThrow(input.sourceId);
+
+  const {book, bookFile, previousMetadata, shelf} = getMetadataBookContext(input.bookFileId);
+  const searchCandidates = source.searchCandidates;
+
+  if (!searchCandidates) {
     throw new UnsupportedMetadataScrapeSourceError(input.sourceId);
   }
 
-  if (!listMetadataScrapeSources().some((source) => source.id === input.sourceId)) {
-    throw new UnsupportedMetadataScrapeSourceError(input.sourceId);
-  }
-
-  const {book, bookFile, previousMetadata} = getMetadataBookContext(input.bookFileId);
-  const candidates = await searchRakutenBooksCandidates({
+  const candidates = await searchCandidates({
     author: input.author,
-    currentMetadata: previousMetadata,
+    book,
+    bookFile,
     fallbackTitle: path.parse(bookFile.fileName).name,
     isbn: input.isbn,
+    previousMetadata,
+    shelf,
     title: input.title,
   });
 
@@ -156,15 +180,14 @@ export async function searchMetadataScrapeCandidates(input: {
       bookFileId: bookFile.id,
       bookId: book.id,
       candidateCount: candidates.length,
-      sourceId: getRakutenBooksSourceId(),
+      sourceId: source.id,
     },
     'Found metadata scrape candidates',
   );
 
   return candidates.map((candidate) => ({
     ...candidate,
-    metadata: preserveFileMetadataFields(candidate.metadata, previousMetadata),
-    sourceId: getRakutenBooksSourceId() as MetadataScrapeSourceId,
+    sourceId: source.id,
   }));
 }
 
@@ -173,14 +196,23 @@ export function applyMetadataScrapeCandidate(input: {
   candidate: MetadataScrapeCandidateRecord;
   sourceId: MetadataScrapeSourceId;
 }): MetadataBookItemRecord {
-  if (input.sourceId !== rakutenBooksPluginId || input.candidate.sourceId !== rakutenBooksPluginId) {
+  const source = getMetadataSourcePluginOrThrow(input.sourceId);
+
+  if (!source.searchCandidates || input.candidate.sourceId !== source.id) {
     throw new UnsupportedMetadataScrapeSourceError(input.sourceId);
   }
 
   const {book, bookFile, previousMetadata, shelf} = getMetadataBookContext(input.bookFileId);
-  const metadata = normalizeEditableMetadata(preserveFileMetadataFields(input.candidate.metadata, previousMetadata));
+  const metadata = normalizeEditableMetadata(
+    source.prepareCandidateMetadata
+      ? source.prepareCandidateMetadata({candidate: input.candidate, previousMetadata})
+      : input.candidate.metadata,
+  );
 
-  updateBookFromScan(book.id, metadata);
+  updateBookFromScan(book.id, {
+    ...metadata,
+    subjects: book.subjects ?? [],
+  });
   upsertBookMetadataIdentity({
     bookId: book.id,
     confidence: input.candidate.confidence,
@@ -189,7 +221,7 @@ export function applyMetadataScrapeCandidate(input: {
     isbn: metadata.isbn,
     matchedAuthor: metadata.author,
     matchedTitle: metadata.title,
-    sourceId: getRakutenBooksSourceId(),
+    sourceId: source.id,
   });
 
   metadataServiceLogger.info(
@@ -199,7 +231,7 @@ export function applyMetadataScrapeCandidate(input: {
       confidence: input.candidate.confidence,
       externalId: input.candidate.externalId,
       isbn: metadata.isbn,
-      sourceId: getRakutenBooksSourceId(),
+      sourceId: source.id,
       title: metadata.title,
     },
     'Applied selected metadata scrape candidate',
@@ -219,4 +251,76 @@ export class UnsupportedMetadataScrapeSourceError extends Error {
     super(`Metadata source is not supported: ${sourceId}`);
     this.name = 'UnsupportedMetadataScrapeSourceError';
   }
+}
+
+function getMetadataSourcePluginOrThrow(sourceId: MetadataScrapeSourceId) {
+  const source = getEnabledMetadataSourcePlugin(sourceId, getPluginSettings());
+
+  if (!source) {
+    throw new UnsupportedMetadataScrapeSourceError(sourceId);
+  }
+
+  return source;
+}
+
+function startMetadataScrapeJob(jobId: string) {
+  if (runningJobIds.has(jobId)) {
+    return;
+  }
+
+  runningJobIds.add(jobId);
+
+  setTimeout(() => {
+    void runMetadataScrapeJob(jobId).finally(() => {
+      runningJobIds.delete(jobId);
+    });
+  }, 0);
+}
+
+async function runMetadataScrapeJob(jobId: string) {
+  const job = getMetadataScrapeJob(jobId);
+
+  if (!job) {
+    return;
+  }
+
+  markMetadataScrapeJobRunning(jobId);
+  const pluginSource = job.sourceId === fileMetadataSourceId
+    ? null
+    : getMetadataSourcePluginOrThrow(job.sourceId);
+  const concurrency = pluginSource ? pluginSource.getScrapeConcurrency?.() ?? 1 : 1;
+  const runnableItems = listMetadataScrapeJobItems(jobId)
+    .filter((item) => item.status === 'pending' || item.status === 'running');
+
+  await mapWithConcurrency(runnableItems, concurrency, async (item) => {
+    markMetadataScrapeJobItemRunning(item.id);
+
+    const result = pluginSource
+      ? await scrapePluginMetadata(item.bookFileId, pluginSource)
+      : await scrapeFileMetadata(item.bookFileId);
+
+    completeMetadataScrapeJobItem(item.id, result);
+  });
+}
+
+resumeMetadataScrapeJobs();
+
+async function mapWithConcurrency<TInput, TOutput>(
+  items: TInput[],
+  concurrency: number,
+  worker: (item: TInput) => Promise<TOutput>,
+) {
+  const results = new Array<TOutput>(items.length);
+  let nextIndex = 0;
+  const workerCount = Math.max(1, Math.min(Math.floor(concurrency), items.length));
+
+  await Promise.all(Array.from({length: workerCount}, async () => {
+    while (nextIndex < items.length) {
+      const currentIndex = nextIndex;
+      nextIndex += 1;
+      results[currentIndex] = await worker(items[currentIndex]);
+    }
+  }));
+
+  return results;
 }

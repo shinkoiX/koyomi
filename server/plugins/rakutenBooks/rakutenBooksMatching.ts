@@ -1,4 +1,4 @@
-import type {CatalogBookRecord, MetadataBookItemRecord} from '../types.js';
+import type {CatalogBookRecord, MetadataBookItemRecord} from '../../types.js';
 import type {RakutenBookItem, RakutenBooksMatch, RakutenSearchAttempt} from './rakutenBooksTypes.js';
 
 export function buildRakutenSearchAttempts(input: {
@@ -59,7 +59,7 @@ export function toRakutenBooksMatch(
       language: currentMetadata.language,
       publishedAt: normalizeRakutenSalesDate(rankedItem.item.salesDate),
       publisher: normalizeText(rankedItem.item.publisherName),
-      subjects: currentMetadata.subjects,
+      serialUrl: currentMetadata.serialUrl,
       title: normalizeText(rankedItem.item.title) || currentMetadata.title,
     },
   };

@@ -1,5 +1,5 @@
-import {createLogger} from '../logger.js';
-import {getDurationMs} from './metadataScrapeResults.js';
+import {createLogger} from '../../logger.js';
+import {getDurationMs} from '../../metadata/metadataScrapeResults.js';
 import {RakutenBooksMetadataError} from './rakutenBooksTypes.js';
 import type {RakutenBooksConfig, RakutenSearchAttempt} from './rakutenBooksTypes.js';
 

@@ -113,7 +113,9 @@ server/
     bookMetadataIdentityRepository.ts # external metadata source identity persistence
     *Records.ts             # metadata normalization and presentation helpers
     *Results.ts             # scrape result helpers
-    rakutenBooks*.ts        # Rakuten Books source, request, matching, and type helpers
+  plugins/
+    *Plugin.ts              # plugin manifests, capabilities, and host integration contracts
+    */                      # plugin-specific implementation folders such as rakutenBooks/
   scanning/
     shelfScanner.ts         # shelf scan orchestration and missing-file detection
     shelfScanPreparation.ts # file discovery, hashing, metadata scan preparation, concurrency helpers
@@ -121,7 +123,6 @@ server/
   settings/
     appSettingsStore.ts     # shared app_settings JSON persistence helpers
     secretCrypto.ts         # encrypted secret helpers and encrypted record validation
-    pluginConfigRepository.ts # encrypted per-plugin configuration persistence
     *SettingsRepository.ts  # setting-area defaults, normalization, and read/write APIs
   translation/
     *Providers.ts           # provider-specific translation request execution
@@ -142,10 +143,25 @@ Rules for backend structure:
 - Put domain orchestration in services. Services may call repositories, filesystem helpers, plugin integrations, and mappers.
 - Put SQLite reads/writes in repositories. Avoid raw SQL in route handlers and services unless a module is already a repository.
 - Prefer domain folders for large areas such as `library/`, `books/`, `catalog/`, `metadata/`, `settings/`, `translation/`, `epub/`, and `scanning/`; root-level files may stay as compatibility barrels during incremental moves.
+- New metadata source and scraping development must use plugin boundaries. Keep provider-specific metadata scraping out of the main application trunk; core metadata code may define plugin contracts, dispatch, shared persistence, and UI wiring only.
+- Do not subdivide `server/plugins/` by capability category such as `metadata/`; each plugin gets its own direct implementation folder such as `server/plugins/rakutenBooks/`.
 - Keep service files as public orchestration APIs. Move reusable context lookup, record mapping, provider calls, request throttling, ranking, and render helpers into domain submodules when they grow.
 - Keep filesystem path normalization in path-focused helpers such as `pathUtils.ts`, upload handling in `uploadService.ts`, and HTTP directory browsing in `server/http/directoryBrowser.ts`.
 - Prefer explicit error classes for expected failures that routes need to map to `4xx` responses.
 - Log unexpected backend failures with the request logger before returning `500`.
+
+## Plugin Development Rules
+
+- Put each plugin in one direct child folder under `server/plugins/`, such as `server/plugins/rakutenBooks/`. Do not create capability buckets like `server/plugins/metadata/` or `server/plugins/readers/`.
+- Each plugin must expose one manifest file named `*Plugin.ts`. The manifest is the only file the host registry should import from that plugin folder.
+- Plugin manifests must declare `id`, `name`, `description`, `category`, `builtIn`, `locked`, `capabilities`, and the capability handlers they implement.
+- Use `server/plugins/pluginContracts.ts` for host-facing contracts. If a new plugin needs a new host capability, extend the shared contract first and document what the capability is used for in that contract file.
+- Keep provider-specific code inside the plugin folder: external API requests, scraping, matching, ranking, rate limiting, provider data types, provider request parsing, and provider config repositories.
+- Keep the main application trunk provider-agnostic. Core code may register plugins, dispatch by plugin/source id, render plugin-declared configuration fields, persist shared identity records, and expose generic routes; it must not import provider internals or branch on provider ids.
+- Plugin configuration must be declared by the plugin manifest and handled by the plugin config handler. Store plugin secrets through `settings/secretCrypto.ts` and shared app settings helpers; do not add provider-specific config repositories under `server/settings/`.
+- Frontend plugin UI should render from plugin descriptors and config field descriptors. Do not hard-code provider-specific forms or source ids in React components or view models.
+- Metadata source plugins must implement the metadata source contract and return normalized host metadata records. Preserve local-only fields, such as file covers, in the plugin adapter when the external provider should not own them.
+- Tests for provider behavior should import plugin public APIs or exercise host dispatch with the plugin enabled. Do not test provider internals through trunk-only hard-coded branches.
 
 ## Component Rules
 

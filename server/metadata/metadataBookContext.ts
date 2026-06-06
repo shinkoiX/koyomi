@@ -55,6 +55,7 @@ export function toMetadataBookItemRecord(input: {
     currentMetadata: toMetadataRecord(input.book),
     fileName: input.bookFile.fileName,
     seriesName: resolveSeriesName(input.shelf, input.bookFile),
+    shelfBookType: input.shelf.bookType,
     shelfId: input.shelf.id,
     shelfName: input.shelf.name,
     storedPath: input.bookFile.storedPath,

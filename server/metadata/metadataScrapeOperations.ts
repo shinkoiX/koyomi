@@ -5,16 +5,14 @@ import {
 } from '../books/bookFileRepository.js';
 import {updateBookFromScan} from '../books/bookRepository.js';
 import {getCatalogBookById} from '../books/catalogBookRepository.js';
+import {listShelves} from '../library/shelfRepository.js';
 import {upsertBookMetadataIdentity} from './bookMetadataIdentityRepository.js';
 import {scanEpubMetadata} from '../epub/epubMetadataScanner.js';
 import {createLogger} from '../logger.js';
 import {resolveStoredShelfPath} from '../pathUtils.js';
 import type {MetadataScrapeResultRecord} from '../types.js';
-import {
-  getRakutenBooksSourceId,
-  scrapeRakutenBooksMetadata,
-} from './rakutenBooksMetadataSource.js';
-import {normalizeEpubMetadata, toMetadataRecord} from './metadataRecords.js';
+import type {MetadataSourcePlugin} from '../plugins/pluginContracts.js';
+import {normalizeEditableMetadata, normalizeEpubMetadata, toMetadataRecord} from './metadataRecords.js';
 import {buildSkippedResult} from './metadataScrapeResults.js';
 
 const metadataServiceLogger = createLogger({component: 'metadataService'});
@@ -42,7 +40,11 @@ export async function scrapeFileMetadata(bookFileId: string): Promise<MetadataSc
     });
     const nextMetadata = normalizeEpubMetadata(scrapedMetadata);
 
-    updateBookFromScan(book.id, nextMetadata);
+    updateBookFromScan(book.id, {
+      ...nextMetadata,
+      serialUrl: book.serialUrl ?? '',
+      subjects: book.subjects ?? [],
+    });
 
     metadataServiceLogger.info(
       {
@@ -82,7 +84,10 @@ export async function scrapeFileMetadata(bookFileId: string): Promise<MetadataSc
   }
 }
 
-export async function scrapeRakutenMetadata(bookFileId: string): Promise<MetadataScrapeResultRecord> {
+export async function scrapePluginMetadata(
+  bookFileId: string,
+  source: MetadataSourcePlugin,
+): Promise<MetadataScrapeResultRecord> {
   const bookFile = getBookFileById(bookFileId);
 
   if (!bookFile || bookFile.isMissing) {
@@ -96,33 +101,47 @@ export async function scrapeRakutenMetadata(bookFileId: string): Promise<Metadat
   }
 
   const previousMetadata = toMetadataRecord(book);
+  const shelf = listShelves().find((candidate) => candidate.id === bookFile.shelfId) ?? null;
+
+  if (!shelf) {
+    return buildSkippedResult(bookFileId, 'Shelf is not available.');
+  }
 
   try {
-    const match = await scrapeRakutenBooksMetadata({
-      currentMetadata: previousMetadata,
+    const match = await source.scrape({
+      book,
+      bookFile,
       fallbackTitle: path.parse(bookFile.fileName).name,
+      previousMetadata,
+      shelf,
     });
 
     if (!match) {
       return {
         bookFileId,
         bookId: book.id,
-        error: 'No Rakuten Books match found.',
+        error: `No ${source.name} match found.`,
         previousMetadata,
         status: 'skipped',
       };
     }
 
-    updateBookFromScan(book.id, match.metadata);
+    const nextMetadata = normalizeEditableMetadata(match.metadata);
+
+    updateBookFromScan(book.id, {
+      ...nextMetadata,
+      serialUrl: book.serialUrl ?? '',
+      subjects: book.subjects ?? [],
+    });
     upsertBookMetadataIdentity({
       bookId: book.id,
       confidence: match.confidence,
       externalId: match.externalId,
       externalUrl: match.externalUrl,
-      isbn: match.metadata.isbn,
-      matchedAuthor: match.metadata.author,
-      matchedTitle: match.metadata.title,
-      sourceId: getRakutenBooksSourceId(),
+      isbn: nextMetadata.isbn,
+      matchedAuthor: nextMetadata.author,
+      matchedTitle: nextMetadata.title,
+      sourceId: source.id,
     });
 
     metadataServiceLogger.info(
@@ -131,18 +150,18 @@ export async function scrapeRakutenMetadata(bookFileId: string): Promise<Metadat
         bookId: book.id,
         confidence: match.confidence,
         externalId: match.externalId,
-        isbn: match.metadata.isbn,
-        sourceId: getRakutenBooksSourceId(),
-        title: match.metadata.title,
+        isbn: nextMetadata.isbn,
+        sourceId: source.id,
+        title: nextMetadata.title,
       },
-      'Applied Rakuten Books metadata scrape result',
+      'Applied plugin metadata scrape result',
     );
 
     return {
       bookFileId,
       bookId: book.id,
       previousMetadata,
-      scrapedMetadata: match.metadata,
+      scrapedMetadata: nextMetadata,
       status: 'applied',
     };
   } catch (error) {
@@ -151,15 +170,15 @@ export async function scrapeRakutenMetadata(bookFileId: string): Promise<Metadat
         bookFileId,
         bookId: book.id,
         err: error,
-        sourceId: getRakutenBooksSourceId(),
+        sourceId: source.id,
       },
-      'Failed to apply Rakuten Books metadata scrape result',
+      'Failed to apply plugin metadata scrape result',
     );
 
     return {
       bookFileId,
       bookId: book.id,
-      error: error instanceof Error ? error.message : 'Failed to refresh Rakuten Books metadata.',
+      error: error instanceof Error ? error.message : `Failed to refresh ${source.name} metadata.`,
       previousMetadata,
       status: 'error',
     };

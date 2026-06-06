@@ -1,4 +1,3 @@
-import {rakutenBooksPluginId} from '../settings/pluginConfigRepository.js';
 import type {
   EditableBookMetadata,
   MetadataScrapeCandidateRecord,
@@ -12,7 +11,9 @@ export function parseMetadataScrapeInput(body: unknown):
     return {success: false, error: 'Invalid request body.'};
   }
 
-  if (body.sourceId !== 'file-metadata' && body.sourceId !== rakutenBooksPluginId) {
+  const sourceId = parseMetadataTextInput(body.sourceId);
+
+  if (!sourceId) {
     return {success: false, error: 'Metadata source is invalid.'};
   }
 
@@ -28,7 +29,7 @@ export function parseMetadataScrapeInput(body: unknown):
     success: true,
     data: {
       bookFileIds: [...new Set(body.bookFileIds.map((bookFileId) => bookFileId.trim()))],
-      sourceId: body.sourceId,
+      sourceId,
     },
   };
 }
@@ -40,7 +41,9 @@ export function parseMetadataCandidateSearchInput(body: unknown):
     return {success: false, error: 'Invalid request body.'};
   }
 
-  if (body.sourceId !== rakutenBooksPluginId) {
+  const sourceId = parseMetadataTextInput(body.sourceId);
+
+  if (!sourceId) {
     return {success: false, error: 'Metadata candidate source is invalid.'};
   }
 
@@ -56,7 +59,7 @@ export function parseMetadataCandidateSearchInput(body: unknown):
       author: parseMetadataTextInput(body.author),
       bookFileId,
       isbn: parseMetadataTextInput(body.isbn),
-      sourceId: body.sourceId,
+      sourceId,
       title: parseMetadataTextInput(body.title),
     },
   };
@@ -69,13 +72,16 @@ export function parseMetadataCandidateApplyInput(body: unknown):
     return {success: false, error: 'Invalid request body.'};
   }
 
-  if (body.sourceId !== rakutenBooksPluginId || !isRecord(body.candidate)) {
+  const sourceId = parseMetadataTextInput(body.sourceId);
+
+  if (!sourceId || !isRecord(body.candidate)) {
     return {success: false, error: 'Metadata candidate is invalid.'};
   }
 
   const candidate = body.candidate;
+  const candidateSourceId = parseMetadataTextInput(candidate.sourceId);
 
-  if (candidate.sourceId !== rakutenBooksPluginId || !isRecord(candidate.metadata)) {
+  if (!candidateSourceId || candidateSourceId !== sourceId || !isRecord(candidate.metadata)) {
     return {success: false, error: 'Metadata candidate is invalid.'};
   }
 
@@ -95,14 +101,12 @@ export function parseMetadataCandidateApplyInput(body: unknown):
           language: parseMetadataTextInput(candidate.metadata.language),
           publishedAt: parseMetadataTextInput(candidate.metadata.publishedAt),
           publisher: parseMetadataTextInput(candidate.metadata.publisher),
-          subjects: Array.isArray(candidate.metadata.subjects)
-            ? candidate.metadata.subjects.filter((subject): subject is string => typeof subject === 'string')
-            : [],
+          serialUrl: parseMetadataTextInput(candidate.metadata.serialUrl),
           title: parseMetadataTextInput(candidate.metadata.title),
         },
-        sourceId: candidate.sourceId,
+        sourceId: candidateSourceId,
       },
-      sourceId: body.sourceId,
+      sourceId,
     },
   };
 }
@@ -112,12 +116,6 @@ export function parseEditableBookMetadataInput(body: unknown):
   | {success: false; error: string} {
   if (!isRecord(body)) {
     return {success: false, error: 'Invalid request body.'};
-  }
-
-  const subjectsValue = body.subjects;
-
-  if (subjectsValue !== undefined && (!Array.isArray(subjectsValue) || subjectsValue.some((subject) => typeof subject !== 'string'))) {
-    return {success: false, error: 'Subjects must be an array of strings.'};
   }
 
   return {
@@ -131,7 +129,7 @@ export function parseEditableBookMetadataInput(body: unknown):
       language: parseMetadataTextInput(body.language),
       publishedAt: parseMetadataTextInput(body.publishedAt),
       publisher: parseMetadataTextInput(body.publisher),
-      subjects: Array.isArray(subjectsValue) ? subjectsValue : [],
+      serialUrl: parseMetadataTextInput(body.serialUrl),
       title: parseMetadataTextInput(body.title),
     },
   };

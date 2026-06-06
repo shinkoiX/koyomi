@@ -14,13 +14,10 @@ import {
 } from '../../settings/pluginSettingsRepository.js';
 import {getRequestLogger} from '../../logger.js';
 import {
-  getRakutenBooksConfigStatus,
   InvalidPluginConfigError,
-  MissingSecretKeyError,
-  rakutenBooksPluginId,
-  updateRakutenBooksConfig,
-} from '../../settings/pluginConfigRepository.js';
-import {listPluginDescriptors} from '../../pluginRegistry.js';
+} from '../../plugins/pluginContracts.js';
+import {MissingSecretKeyError} from '../../settings/secretCrypto.js';
+import {getPluginById, listPluginDescriptors} from '../../pluginRegistry.js';
 import {
   getTranslationSettingsStatus,
   InvalidTranslationSettingsError,
@@ -29,7 +26,6 @@ import {
 } from '../../settings/translationSettingsRepository.js';
 import {
   parsePluginSettingsInput,
-  parseRakutenBooksConfigInput,
   parseReaderCacheSettingsInput,
   parseReaderSelectionMenuSettingsInput,
 } from '../settingsRequestParsers.js';
@@ -118,23 +114,27 @@ export function registerSettingsRoutes(app: Express) {
   });
 
   app.get('/api/settings/plugins/:pluginId/config', (request, response) => {
-    if (request.params.pluginId !== rakutenBooksPluginId) {
+    const plugin = getPluginById(request.params.pluginId);
+
+    if (!plugin?.config) {
       response.status(404).json({error: 'Plugin config not found.'});
       return;
     }
 
-    response.json(getRakutenBooksConfigStatus());
+    response.json(plugin.config.getStatus());
   });
 
   app.put('/api/settings/plugins/:pluginId/config', (request, response) => {
     const requestLogger = getRequestLogger(response).child({pluginId: request.params.pluginId});
 
-    if (request.params.pluginId !== rakutenBooksPluginId) {
+    const plugin = getPluginById(request.params.pluginId);
+
+    if (!plugin?.config) {
       response.status(404).json({error: 'Plugin config not found.'});
       return;
     }
 
-    const parsedInput = parseRakutenBooksConfigInput(request.body);
+    const parsedInput = plugin.config.parseInput(request.body);
 
     if (parsedInput.success === false) {
       response.status(400).json({error: parsedInput.error});
@@ -142,7 +142,7 @@ export function registerSettingsRoutes(app: Express) {
     }
 
     try {
-      response.json(updateRakutenBooksConfig(parsedInput.data));
+      response.json(plugin.config.update(parsedInput.data));
     } catch (error) {
       if (error instanceof InvalidPluginConfigError || error instanceof MissingSecretKeyError) {
         response.status(400).json({error: error.message});

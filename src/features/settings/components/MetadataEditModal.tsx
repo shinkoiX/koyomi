@@ -85,20 +85,22 @@ export function MetadataEditModal({
                 onChange={(value) => onChange('publishedAt', value)}
                 value={draft.publishedAt}
               />
+              {book.shelfBookType === 'NovelWeb' ? null : (
+                <MetadataTextField
+                  label={messages.settings.metadataForm.columnIsbn}
+                  onChange={(value) => onChange('isbn', value)}
+                  value={draft.isbn}
+                />
+              )}
               <MetadataTextField
-                label={messages.settings.metadataForm.columnIsbn}
-                onChange={(value) => onChange('isbn', value)}
-                value={draft.isbn}
+                label={messages.settings.metadataForm.columnSerialUrl}
+                onChange={(value) => onChange('serialUrl', value)}
+                value={draft.serialUrl}
               />
               <MetadataTextField
                 label={messages.settings.metadataForm.columnLanguage}
                 onChange={(value) => onChange('language', value)}
                 value={draft.language}
-              />
-              <MetadataTextField
-                label={messages.settings.metadataForm.columnSubjects}
-                onChange={(value) => onChange('subjects', value)}
-                value={draft.subjects.join(', ')}
               />
               <MetadataTextField
                 label={messages.settings.metadataForm.cover}

@@ -16,7 +16,7 @@ test('searches active catalog books by metadata and ignores missing files', asyn
       const {searchCatalogBooks} = await import('./catalogBookRepository.js');
       const {createShelf} = await import('../library/shelfRepository.js');
       const shelf = createShelf({
-        bookType: 'Novel',
+        bookType: 'NovelPublished',
         name: 'Search Shelf',
         uploadsPath: './library/uploads',
         watchedPath: './library/watched',
@@ -162,6 +162,7 @@ function createIndexedBook(input: {
     language: 'en',
     publishedAt: '',
     publisher: '',
+    serialUrl: '',
     shelfId: input.shelfId,
     subjects: input.subjects,
     title: input.title,

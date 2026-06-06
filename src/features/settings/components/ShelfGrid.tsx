@@ -2,7 +2,7 @@ import {Settings, Upload} from 'lucide-react';
 
 import {ShelfCoverCollage} from '@/features/library/components/ShelfCoverCollage';
 import {messages} from '@/i18n';
-import type {ShelfListItem} from '@/features/settings/models/shelfManagement';
+import {getShelfBookTypeLabel, type ShelfListItem} from '@/features/settings/models/shelfManagement';
 import {themeClasses} from '@/theme/tokens';
 
 import {IconOverlayButton} from './SettingsPrimitives';
@@ -48,7 +48,7 @@ export function ShelfGrid({shelves, onOpenSettings, onOpenUpload}: ShelfGridProp
           <div className="w-full text-center">
             <h5 className="text-base font-medium text-fg-primary">{shelf.name}</h5>
             <p className={`mt-0.5 text-sm ${themeClasses.textSecondary}`}>
-              {shelf.bookType} · {shelf.count} {messages.home.booksLabel}
+              {getShelfBookTypeLabel(shelf.bookType)} · {shelf.count} {messages.home.booksLabel}
             </p>
           </div>
         </div>

@@ -1,4 +1,4 @@
-export const shelfBookTypes = ['Novel', 'Manga', 'Comic'] as const;
+export const shelfBookTypes = ['NovelPublished', 'NovelWeb', 'Manga'] as const;
 
 export type ShelfBookType = (typeof shelfBookTypes)[number];
 
@@ -71,6 +71,7 @@ export interface BookBase {
   language?: string;
   publishedAt?: string;
   isbn?: string;
+  serialUrl?: string;
   subjects?: string[];
 }
 
@@ -214,12 +215,26 @@ export interface ReaderSelectionTranslationRequest {
 }
 
 export type PluginCategory = 'file' | 'metadata' | 'reader';
+export type PluginCapability = 'configuration' | 'metadata-candidates' | 'metadata-scrape';
+
+export interface PluginConfigFieldDescriptor {
+  id: string;
+  label: string;
+  inputType: 'password' | 'text';
+}
+
+export interface PluginConfigDescriptor {
+  title: string;
+  fields: PluginConfigFieldDescriptor[];
+}
 
 export interface PluginDescriptor {
   id: string;
   name: string;
   description: string;
   category: PluginCategory;
+  capabilities: PluginCapability[];
+  config?: PluginConfigDescriptor;
   configured?: boolean;
   enabled: boolean;
   locked: boolean;
@@ -231,18 +246,14 @@ export interface PluginSettings {
   plugins: PluginDescriptor[];
 }
 
-export interface RakutenBooksPluginConfig {
-  accessKeyMasked: string;
-  applicationIdMasked: string;
+export interface PluginConfigStatus {
   configured: boolean;
+  [key: string]: boolean | number | string;
 }
 
-export interface UpdateRakutenBooksPluginConfigRequest {
-  accessKey: string;
-  applicationId: string;
-}
+export type UpdatePluginConfigRequest = Record<string, string>;
 
-export type MetadataScrapeSourceId = 'file-metadata' | 'rakuten-books';
+export type MetadataScrapeSourceId = string;
 
 export interface BookMetadataSnapshot {
   title: string;
@@ -254,18 +265,20 @@ export interface BookMetadataSnapshot {
   language: string;
   publishedAt: string;
   isbn: string;
-  subjects: string[];
+  serialUrl: string;
 }
 
 export interface MetadataScrapeSource {
   id: MetadataScrapeSourceId;
   name: string;
+  supportsCandidates: boolean;
 }
 
 export interface MetadataBookItem {
   bookFileId: string;
   bookId: string;
   shelfId: string;
+  shelfBookType: ShelfBookType;
   shelfName: string;
   seriesName: string;
   fileName: string;
@@ -289,8 +302,61 @@ export interface MetadataScrapeResult {
   scrapedMetadata?: BookMetadataSnapshot;
 }
 
-export interface MetadataScrapePayload {
-  results: MetadataScrapeResult[];
+export type MetadataScrapeJobStatus = 'pending' | 'running' | 'completed';
+export type MetadataScrapeJobItemStatus = 'pending' | 'running' | 'applied' | 'error' | 'skipped';
+
+export interface MetadataScrapeJobItem {
+  id: string;
+  jobId: string;
+  bookFileId: string;
+  bookId: string;
+  fileName: string;
+  status: MetadataScrapeJobItemStatus;
+  error: string;
+  previousMetadata: BookMetadataSnapshot;
+  scrapedMetadata: BookMetadataSnapshot | null;
+  createdAt: string;
+  updatedAt: string;
+  completedAt: string;
+}
+
+export interface MetadataScrapeJob {
+  id: string;
+  sourceId: MetadataScrapeSourceId;
+  status: MetadataScrapeJobStatus;
+  totalCount: number;
+  completedCount: number;
+  appliedCount: number;
+  errorCount: number;
+  skippedCount: number;
+  createdAt: string;
+  updatedAt: string;
+  completedAt: string;
+  expiresAt: string;
+  items: MetadataScrapeJobItem[];
+}
+
+export interface MetadataScrapeJobSummary {
+  id: string;
+  sourceId: MetadataScrapeSourceId;
+  status: MetadataScrapeJobStatus;
+  totalCount: number;
+  completedCount: number;
+  appliedCount: number;
+  errorCount: number;
+  skippedCount: number;
+  createdAt: string;
+  updatedAt: string;
+  completedAt: string;
+  expiresAt: string;
+}
+
+export interface MetadataScrapeJobPayload {
+  job: MetadataScrapeJob;
+}
+
+export interface MetadataScrapeJobsPayload {
+  jobs: MetadataScrapeJobSummary[];
 }
 
 export interface MetadataScrapeCandidate {

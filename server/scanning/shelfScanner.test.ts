@@ -14,7 +14,7 @@ test('skips unchanged EPUB files on subsequent scans', async () => {
       process.chdir(tempDirectoryPath);
 
       const {createShelf} = await import('../library/shelfRepository.js');
-      const {scanShelf} = await import('./shelfScanner.js');
+      const {scanShelf, UnsupportedShelfScanError} = await import('./shelfScanner.js');
 
       const uploadsDirectoryPath = path.join(tempDirectoryPath, 'uploads');
       const epubPath = path.join(uploadsDirectoryPath, 'book.epub');
@@ -33,7 +33,7 @@ test('skips unchanged EPUB files on subsequent scans', async () => {
       });
 
       const shelf = createShelf({
-        bookType: 'Novel',
+        bookType: 'NovelPublished',
         name: `Incremental Scan ${Date.now()}`,
         uploadsPath: './uploads',
         watchedPath: '',
@@ -52,6 +52,15 @@ test('skips unchanged EPUB files on subsequent scans', async () => {
       assert.equal(secondResult.updatedFileCount, 0);
       assert.equal(secondResult.unchangedFileCount, 1);
       assert.deepEqual(secondResult.errors, []);
+
+      const mangaShelf = createShelf({
+        bookType: 'Manga',
+        name: `Manga Scan ${Date.now()}`,
+        uploadsPath: './manga-uploads',
+        watchedPath: '',
+      });
+
+      await assert.rejects(() => scanShelf(mangaShelf), UnsupportedShelfScanError);
     } finally {
       process.chdir(originalCwd);
     }

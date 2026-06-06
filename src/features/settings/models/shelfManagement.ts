@@ -1,6 +1,7 @@
 import type {ScanShelfResult, ShelfBookType} from '@/features/library/models/types';
+import {messages} from '@/i18n';
 
-export const shelfBookTypeOptions: ShelfBookType[] = ['Novel', 'Manga', 'Comic'];
+export const shelfBookTypeOptions: ShelfBookType[] = ['NovelPublished', 'NovelWeb', 'Manga'];
 
 export interface ShelfListItem {
   id: string;
@@ -22,7 +23,7 @@ export interface CreateShelfFormValues {
 
 export const defaultCreateShelfFormValues: CreateShelfFormValues = {
   name: '',
-  bookType: 'Novel',
+  bookType: 'NovelPublished',
   watchedPath: '',
   uploadsPath: './library/uploads',
 };
@@ -54,7 +55,19 @@ export function buildShelfUploadsPath(name: string) {
 }
 
 export function isShelfScanSupported(bookType: ShelfBookType) {
-  return bookType === 'Novel';
+  return bookType === 'NovelPublished' || bookType === 'NovelWeb';
+}
+
+export function getShelfBookTypeLabel(bookType: ShelfBookType) {
+  if (bookType === 'NovelPublished') {
+    return messages.settings.shelfForm.bookTypeNovelPublished;
+  }
+
+  if (bookType === 'NovelWeb') {
+    return messages.settings.shelfForm.bookTypeNovelWeb;
+  }
+
+  return messages.settings.shelfForm.bookTypeManga;
 }
 
 export function summarizeScanResults(results: ScanShelfResult[]) {

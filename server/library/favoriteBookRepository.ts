@@ -14,6 +14,7 @@ interface FavoriteBookRow {
   language: string;
   published_at: string;
   isbn: string;
+  serial_url: string;
   subjects_json: string;
   updated_at: string;
   favorite_created_at: string;
@@ -36,6 +37,7 @@ const favoriteBookColumns = `
   b.language,
   b.published_at,
   b.isbn,
+  b.serial_url,
   b.subjects_json,
   b.updated_at,
   fb.created_at AS favorite_created_at
@@ -89,6 +91,7 @@ function mapFavoriteBookRow(row: FavoriteBookRow): FavoriteBookRecord {
       language: row.language || undefined,
       publishedAt: row.published_at || undefined,
       publisher: row.publisher || undefined,
+      serialUrl: row.serial_url || undefined,
       shelfId: row.shelf_id,
       subjects: parseSubjectsJson(row.subjects_json),
       title: row.title,

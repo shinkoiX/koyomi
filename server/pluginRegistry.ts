@@ -1,33 +1,59 @@
 import type {PluginDescriptor, PluginSettingsRecord} from './types.js';
-import {getRakutenBooksConfigStatus, rakutenBooksPluginId} from './settings/pluginConfigRepository.js';
+import {aiIsbnPlugin} from './plugins/aiIsbn/aiIsbnPlugin.js';
+import {rakutenBooksPlugin} from './plugins/rakutenBooks/rakutenBooksPlugin.js';
+import type {KoyomiPlugin} from './plugins/pluginContracts.js';
 
-const pluginCatalog = [
+const pluginCatalog: KoyomiPlugin[] = [
   {
     builtIn: true,
+    capabilities: [],
     category: 'file',
     description: 'Reads local EPUB files and extracts book metadata and chapters.',
     id: 'local-epub',
     locked: true,
     name: 'Local EPUB',
   },
-  {
-    builtIn: false,
-    category: 'metadata',
-    description: 'Searches Rakuten Books and applies matched book metadata.',
-    id: rakutenBooksPluginId,
-    locked: false,
-    name: 'Rakuten Books',
-  },
-] as const;
+  aiIsbnPlugin,
+  rakutenBooksPlugin,
+];
 
 export function listPluginDescriptors(settings: PluginSettingsRecord): PluginDescriptor[] {
   const enabledPluginIds = normalizeEnabledPluginIds(settings.enabledPluginIds);
 
   return pluginCatalog.map((plugin) => ({
-    ...plugin,
-    configured: plugin.id === rakutenBooksPluginId ? getRakutenBooksConfigStatus().configured : undefined,
+    builtIn: plugin.builtIn,
+    capabilities: plugin.capabilities,
+    category: plugin.category,
+    config: plugin.config?.descriptor,
+    configured: plugin.config?.getStatus().configured,
+    description: plugin.description,
     enabled: enabledPluginIds.includes(plugin.id),
+    id: plugin.id,
+    locked: plugin.locked,
+    name: plugin.name,
   }));
+}
+
+export function getPluginById(pluginId: string) {
+  return pluginCatalog.find((plugin) => plugin.id === pluginId) ?? null;
+}
+
+export function listEnabledMetadataSourcePlugins(settings: PluginSettingsRecord) {
+  const enabledPluginIds = normalizeEnabledPluginIds(settings.enabledPluginIds);
+
+  return pluginCatalog.filter((plugin) => {
+    return Boolean(
+      plugin.metadataSource
+      && enabledPluginIds.includes(plugin.id)
+      && (!plugin.config || plugin.config.getStatus().configured),
+    );
+  });
+}
+
+export function getEnabledMetadataSourcePlugin(sourceId: string, settings: PluginSettingsRecord) {
+  return listEnabledMetadataSourcePlugins(settings)
+    .find((plugin) => plugin.metadataSource?.id === sourceId)
+    ?.metadataSource ?? null;
 }
 
 export function normalizePluginSettings(settings: PluginSettingsRecord): PluginSettingsRecord {

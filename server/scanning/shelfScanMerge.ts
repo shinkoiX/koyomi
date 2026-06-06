@@ -56,6 +56,7 @@ export function applyPreparedScanResult(input: {
       language: preparedScanResult.metadata.language,
       publishedAt: preparedScanResult.metadata.publishedAt,
       isbn: preparedScanResult.metadata.isbn,
+      serialUrl: '',
       subjects: preparedScanResult.metadata.subjects,
       shelfId: input.shelf.id,
       title: preparedScanResult.metadata.title,
@@ -63,7 +64,10 @@ export function applyPreparedScanResult(input: {
     input.booksByFingerprint.set(preparedScanResult.contentFingerprint, book);
     input.result.importedBookCount += 1;
   } else {
-    updateBookFromScan(book.id, preparedScanResult.metadata);
+    updateBookFromScan(book.id, {
+      ...preparedScanResult.metadata,
+      serialUrl: book.serialUrl,
+    });
   }
 
   if (preparedScanResult.existingBookFile) {

@@ -70,7 +70,7 @@ test('preserves ruby markup in reader paragraphs', async () => {
       });
 
       const shelf = createShelf({
-        bookType: 'Novel',
+        bookType: 'NovelPublished',
         name: `Reader Ruby ${Date.now()}`,
         uploadsPath: './uploads',
         watchedPath: '',
@@ -149,7 +149,7 @@ test('preserves ruby markup in reader paragraphs', async () => {
       });
 
       const mergedShelf = createShelf({
-        bookType: 'Novel',
+        bookType: 'NovelPublished',
         name: `Reader Merge ${Date.now()}`,
         uploadsPath: './uploads',
         watchedPath: '',
@@ -227,7 +227,7 @@ test('preserves ruby markup in reader paragraphs', async () => {
       });
 
       const frontMatterShelf = createShelf({
-        bookType: 'Novel',
+        bookType: 'NovelPublished',
         name: `Reader Front Matter ${Date.now()}`,
         uploadsPath: './uploads',
         watchedPath: '',
@@ -329,7 +329,7 @@ test('preserves ruby markup in reader paragraphs', async () => {
       });
 
       const linkedNotesShelf = createShelf({
-        bookType: 'Novel',
+        bookType: 'NovelPublished',
         name: `Reader Links ${Date.now()}`,
         uploadsPath: './uploads',
         watchedPath: '',
@@ -434,7 +434,7 @@ test('preserves ruby markup in reader paragraphs', async () => {
       });
 
       const fullPageImageShelf = createShelf({
-        bookType: 'Novel',
+        bookType: 'NovelPublished',
         name: `Reader Image ${Date.now()}`,
         uploadsPath: './uploads',
         watchedPath: '',
@@ -508,7 +508,7 @@ test('preserves ruby markup in reader paragraphs', async () => {
       });
 
       const svgWrappedImageShelf = createShelf({
-        bookType: 'Novel',
+        bookType: 'NovelPublished',
         name: `Reader SVG ${Date.now()}`,
         uploadsPath: './uploads',
         watchedPath: '',

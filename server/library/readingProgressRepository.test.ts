@@ -16,7 +16,7 @@ test('persists and lists reading progress for active books', async () => {
       const {getReadingProgress, listRecentReadingProgress, upsertReadingProgress} = await import('./readingProgressRepository.js');
       const {createShelf} = await import('./shelfRepository.js');
       const shelf = createShelf({
-        bookType: 'Novel',
+        bookType: 'NovelPublished',
         name: 'Progress Shelf',
         uploadsPath: './library/uploads',
         watchedPath: './library/watched',
@@ -31,6 +31,7 @@ test('persists and lists reading progress for active books', async () => {
         language: 'en',
         publishedAt: '',
         publisher: '',
+        serialUrl: '',
         shelfId: shelf.id,
         subjects: [],
         title: 'Active Book',
@@ -56,6 +57,7 @@ test('persists and lists reading progress for active books', async () => {
         language: 'en',
         publishedAt: '',
         publisher: '',
+        serialUrl: '',
         shelfId: shelf.id,
         subjects: [],
         title: 'Missing Book',

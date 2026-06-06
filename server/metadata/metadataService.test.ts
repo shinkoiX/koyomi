@@ -19,8 +19,15 @@ test('lists active metadata books and refreshes metadata from EPUB files', async
       const {database} = await import('../database.js');
       const {updatePluginSettings} = await import('../settings/pluginSettingsRepository.js');
       const {getCatalogBookById} = await import('../books/catalogBookRepository.js');
-      const {listMetadataBooks, listMetadataScrapeSources, scrapeMetadata, updateMetadataBook} = await import('../metadataService.js');
-      const {updateRakutenBooksConfig} = await import('../settings/pluginConfigRepository.js');
+      const {
+        createMetadataScrapeJob,
+        getMetadataJob,
+        listMetadataBooks,
+        listMetadataScrapeSources,
+        updateMetadataBook,
+      } = await import('../metadataService.js');
+      const {updateAiIsbnConfig} = await import('../plugins/aiIsbn/aiIsbnConfigRepository.js');
+      const {updateRakutenBooksConfig} = await import('../plugins/rakutenBooks/rakutenBooksConfigRepository.js');
       const {createShelf} = await import('../library/shelfRepository.js');
       const {scanShelf} = await import('../scanning/shelfScanner.js');
 
@@ -54,7 +61,7 @@ test('lists active metadata books and refreshes metadata from EPUB files', async
       });
 
       const shelf = createShelf({
-        bookType: 'Novel',
+        bookType: 'NovelPublished',
         name: `Metadata ${Date.now()}`,
         uploadsPath: './uploads',
         watchedPath: '',
@@ -70,6 +77,7 @@ test('lists active metadata books and refreshes metadata from EPUB files', async
 
       assert.ok(firstBook);
       assert.ok(secondBook);
+      assert.equal(firstBook.shelfBookType, 'NovelPublished');
       assert.equal(firstBook.currentMetadata.title, 'Original Title');
       assert.equal(firstBook.currentMetadata.author, 'Original Author');
 
@@ -93,7 +101,7 @@ test('lists active metadata books and refreshes metadata from EPUB files', async
       });
       await fs.promises.rm(secondEpubPath);
 
-      const results = await scrapeMetadata({
+      const results = await scrapeMetadataViaJob({createMetadataScrapeJob, getMetadataJob}, {
         bookFileIds: [firstBook.bookFileId, secondBook.bookFileId],
         sourceId: 'file-metadata',
       });
@@ -114,7 +122,7 @@ test('lists active metadata books and refreshes metadata from EPUB files', async
       assert.equal(updatedBook?.language, 'ja');
       assert.equal(updatedBook?.publishedAt, '2026-04-30');
       assert.equal(updatedBook?.isbn, '9781402894626');
-      assert.deepEqual(updatedBook?.subjects, ['Light Novel']);
+      assert.deepEqual(updatedBook?.subjects, []);
 
       const manuallyUpdatedBook = updateMetadataBook(firstBook.bookFileId, {
         author: 'Manual Author',
@@ -125,13 +133,180 @@ test('lists active metadata books and refreshes metadata from EPUB files', async
         language: 'en',
         publishedAt: '2026',
         publisher: 'Manual Press',
-        subjects: ['Manual', 'Edited'],
+        serialUrl: 'https://example.test/serial/manual',
         title: 'Manual Title',
       });
 
       assert.equal(manuallyUpdatedBook.currentMetadata.title, 'Manual Title');
       assert.equal(manuallyUpdatedBook.currentMetadata.author, 'Manual Author');
-      assert.deepEqual(manuallyUpdatedBook.currentMetadata.subjects, ['Manual', 'Edited']);
+      assert.equal(manuallyUpdatedBook.currentMetadata.serialUrl, 'https://example.test/serial/manual');
+
+      updateAiIsbnConfig({
+        apiKey: 'ai-isbn-api-key',
+        baseUrl: 'https://openai-compatible.example.test/v1/',
+        concurrency: 3,
+        model: 'gpt-isbn',
+        timeoutMinutes: 5,
+      });
+      updateAiIsbnConfig({
+        baseUrl: 'https://openai-compatible.example.test/v2/',
+        concurrency: 3,
+        model: 'gpt-isbn-updated',
+        timeoutMinutes: 5,
+      });
+      updatePluginSettings({enabledPluginIds: ['ai-isbn']});
+
+      assert.ok(listMetadataScrapeSources().some((source) => source.id === 'ai-isbn'));
+      const storedAiIsbnConfigRow = database
+        .prepare('SELECT value_json FROM app_settings WHERE key = ?')
+        .get('plugin_config:ai-isbn') as {value_json: string};
+
+      assert.ok(!storedAiIsbnConfigRow.value_json.includes('ai-isbn-api-key'));
+      assert.ok(storedAiIsbnConfigRow.value_json.includes('https://openai-compatible.example.test/v2'));
+
+      const originalAiFetch = globalThis.fetch;
+      let aiFetchCallCount = 0;
+      globalThis.fetch = async (request, init) => {
+        const requestUrl = request instanceof Request ? request.url : String(request);
+
+        aiFetchCallCount += 1;
+
+        assert.equal(requestUrl, 'https://openai-compatible.example.test/v2/responses');
+        assert.equal(init?.method, 'POST');
+        assert.equal((init?.headers as Record<string, string>).Authorization, 'Bearer ai-isbn-api-key');
+
+	        const body = JSON.parse(String(init?.body)) as {
+	          input: string;
+	          model: string;
+	          stream: boolean;
+	          tool_choice: string;
+	          tools: Array<{type: string}>;
+	        };
+
+	        assert.equal(body.model, 'gpt-isbn-updated');
+	        assert.equal(body.stream, true);
+	        assert.equal(body.tool_choice, 'auto');
+	        assert.deepEqual(body.tools, [{type: 'web_search'}]);
+	        assert.ok(body.input.includes('Title: Manual Title'));
+        assert.ok(body.input.includes('Author: Manual Author'));
+        assert.ok(body.input.includes('Shelf type: Novel (Published)'));
+
+        return new Response([
+          'data: ',
+	          JSON.stringify({
+	            delta: JSON.stringify({
+                author: 'AI Author',
+	              confidence: 0.91,
+                description: 'AI description.',
+	              isbn: '978-1-4028-9462-6',
+                language: 'ja',
+                publishedAt: '2024-01',
+                publisher: 'AI Publisher',
+                title: 'AI Title',
+	            }),
+	            type: 'response.output_text.delta',
+          }),
+          '\n\n',
+          'data: ',
+          JSON.stringify({
+            output_text: JSON.stringify({
+              author: 'AI Author',
+              confidence: 0.91,
+              description: 'AI description.',
+              isbn: '978-1-4028-9462-6',
+              language: 'ja',
+              publishedAt: '2024-01',
+              publisher: 'AI Publisher',
+              title: 'AI Title',
+            }),
+            type: 'response.output_text.done',
+          }),
+          '\n\n',
+        ].join(''), {
+          headers: {'Content-Type': 'text/event-stream'},
+          status: 200,
+        });
+      };
+
+      try {
+        const aiResults = await scrapeMetadataViaJob({createMetadataScrapeJob, getMetadataJob}, {
+          bookFileIds: [firstBook.bookFileId],
+          sourceId: 'ai-isbn',
+        });
+
+        assert.equal(aiFetchCallCount, 1);
+        assert.equal(aiResults[0]?.status, 'applied');
+        assert.equal(aiResults[0]?.scrapedMetadata?.isbn, '9781402894626');
+        assert.equal(aiResults[0]?.scrapedMetadata?.title, 'AI Title');
+        assert.equal(aiResults[0]?.scrapedMetadata?.author, 'AI Author');
+        assert.equal(aiResults[0]?.scrapedMetadata?.publisher, 'AI Publisher');
+        assert.equal(aiResults[0]?.scrapedMetadata?.publishedAt, '2024-01');
+        assert.equal(aiResults[0]?.scrapedMetadata?.serialUrl, 'https://example.test/serial/manual');
+
+        const aiUpdatedBook = getCatalogBookById(firstBook.bookId);
+
+        assert.equal(aiUpdatedBook?.isbn, '9781402894626');
+        assert.equal(aiUpdatedBook?.title, 'AI Title');
+        assert.equal(aiUpdatedBook?.author, 'AI Author');
+      } finally {
+        globalThis.fetch = originalAiFetch;
+      }
+
+      const webUploadsDirectoryPath = path.join(tempDirectoryPath, 'web-uploads');
+      const webEpubPath = path.join(webUploadsDirectoryPath, 'web.epub');
+      await fs.promises.mkdir(webUploadsDirectoryPath, {recursive: true});
+      await writeEpub(webEpubPath, {
+        opf: `
+          <package xmlns:dc="http://purl.org/dc/elements/1.1/">
+            <metadata>
+              <dc:title>Web Novel Title</dc:title>
+              <dc:creator>Web Author</dc:creator>
+            </metadata>
+            <manifest></manifest>
+          </package>
+        `,
+        opfPath: 'content.opf',
+      });
+      const webShelf = createShelf({
+        bookType: 'NovelWeb',
+        name: `Web Metadata ${Date.now()}`,
+        uploadsPath: './web-uploads',
+        watchedPath: '',
+      });
+      const webScanResult = await scanShelf(webShelf);
+      const webBook = listMetadataBooks().find((book) => book.shelfId === webShelf.id);
+
+      assert.equal(webScanResult.importedBookCount, 1);
+      assert.ok(webBook);
+      assert.equal(webBook.shelfBookType, 'NovelWeb');
+
+      globalThis.fetch = async () => {
+        throw new Error('AI fetch should not run for web novel shelves.');
+      };
+
+      try {
+        const webAiResults = await scrapeMetadataViaJob({createMetadataScrapeJob, getMetadataJob}, {
+          bookFileIds: [webBook.bookFileId],
+          sourceId: 'ai-isbn',
+        });
+
+        assert.equal(webAiResults[0]?.status, 'skipped');
+      } finally {
+        globalThis.fetch = originalAiFetch;
+      }
+
+      updateMetadataBook(firstBook.bookFileId, {
+        author: 'Manual Author',
+        cover: '/api/assets/covers/file-cover.jpg',
+        coverThumbnail: '/api/assets/covers/file-cover.thumb.webp',
+        description: 'Manual description.',
+        isbn: 'manual-isbn',
+        language: 'en',
+        publishedAt: '2026',
+        publisher: 'Manual Press',
+        serialUrl: 'https://example.test/serial/manual',
+        title: 'Manual Title',
+      });
 
       updateRakutenBooksConfig({
         accessKey: 'rakuten-access-key',
@@ -197,7 +372,7 @@ test('lists active metadata books and refreshes metadata from EPUB files', async
       };
 
       try {
-        const rakutenResults = await scrapeMetadata({
+        const rakutenResults = await scrapeMetadataViaJob({createMetadataScrapeJob, getMetadataJob}, {
           bookFileIds: [firstBook.bookFileId],
           sourceId: 'rakuten-books',
         });
@@ -206,7 +381,7 @@ test('lists active metadata books and refreshes metadata from EPUB files', async
         assert.equal(fetchCallCount, 2);
         assert.equal(rakutenResults[0]?.scrapedMetadata?.title, 'Manual Title Special Edition');
         assert.equal(rakutenResults[0]?.scrapedMetadata?.publishedAt, '2026年06月10日');
-        assert.deepEqual(rakutenResults[0]?.scrapedMetadata?.subjects, ['Manual', 'Edited']);
+        assert.equal(rakutenResults[0]?.scrapedMetadata?.serialUrl, 'https://example.test/serial/manual');
 
         const rakutenUpdatedBook = getCatalogBookById(firstBook.bookId);
 
@@ -216,15 +391,16 @@ test('lists active metadata books and refreshes metadata from EPUB files', async
         assert.equal(rakutenUpdatedBook?.description, 'Rakuten description.');
         assert.equal(rakutenUpdatedBook?.publisher, 'KADOKAWA');
         assert.equal(rakutenUpdatedBook?.isbn, '9784040764382');
-        assert.deepEqual(rakutenUpdatedBook?.subjects, ['Manual', 'Edited']);
+        assert.equal(rakutenUpdatedBook?.serialUrl, 'https://example.test/serial/manual');
+        assert.deepEqual(rakutenUpdatedBook?.subjects, []);
 
         const identityRow = database
           .prepare(`
             SELECT source_id, external_id, external_url, isbn, matched_title, matched_author
             FROM book_metadata_identities
-            WHERE book_id = ?
+            WHERE book_id = ? AND source_id = ?
           `)
-          .get(firstBook.bookId) as {
+          .get(firstBook.bookId, 'rakuten-books') as {
             external_id: string;
             external_url: string;
             isbn: string;
@@ -247,6 +423,47 @@ test('lists active metadata books and refreshes metadata from EPUB files', async
     }
   });
 });
+
+type MetadataServiceModule = typeof import('../metadataService.js');
+
+async function scrapeMetadataViaJob(
+  service: Pick<MetadataServiceModule, 'createMetadataScrapeJob' | 'getMetadataJob'>,
+  input: {
+    bookFileIds: string[];
+    sourceId: string;
+  },
+) {
+  const {job} = service.createMetadataScrapeJob(input);
+  const completedJob = await waitForMetadataJob(service, job.id);
+
+  return completedJob.items.map((item) => ({
+    bookFileId: item.bookFileId,
+    bookId: item.bookId,
+    error: item.error || undefined,
+    previousMetadata: item.previousMetadata,
+    scrapedMetadata: item.scrapedMetadata ?? undefined,
+    status: item.status,
+  }));
+}
+
+async function waitForMetadataJob(
+  service: Pick<MetadataServiceModule, 'getMetadataJob'>,
+  jobId: string,
+) {
+  for (let attempt = 0; attempt < 100; attempt += 1) {
+    const job = service.getMetadataJob(jobId);
+
+    if (job?.status === 'completed') {
+      return job;
+    }
+
+    await new Promise((resolve) => {
+      setTimeout(resolve, 10);
+    });
+  }
+
+  throw new Error(`Metadata scrape job did not complete: ${jobId}`);
+}
 
 async function withTempDirectory(callback: (tempDirectoryPath: string) => Promise<void>) {
   const tempDirectoryPath = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'koyomi-metadata-test-'));

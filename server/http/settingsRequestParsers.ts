@@ -1,4 +1,3 @@
-import {rakutenBooksPluginId} from '../settings/pluginConfigRepository.js';
 import type {
   PluginSettingsRecord,
   ReaderCacheSettingsRecord,
@@ -118,29 +117,6 @@ export function parsePluginSettingsInput(body: unknown):
     success: true,
     data: {
       enabledPluginIds: body.enabledPluginIds,
-    },
-  };
-}
-
-export function parseRakutenBooksConfigInput(body: unknown):
-  | {success: true; data: {accessKey: string; applicationId: string}}
-  | {success: false; error: string} {
-  if (!isRecord(body)) {
-    return {success: false, error: 'Invalid request body.'};
-  }
-
-  const applicationId = typeof body.applicationId === 'string' ? body.applicationId.trim() : '';
-  const accessKey = typeof body.accessKey === 'string' ? body.accessKey.trim() : '';
-
-  if (!applicationId || !accessKey) {
-    return {success: false, error: 'Application ID and access key are required.'};
-  }
-
-  return {
-    success: true,
-    data: {
-      accessKey,
-      applicationId,
     },
   };
 }
