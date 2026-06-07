@@ -180,6 +180,163 @@ test('preserves ruby markup in reader paragraphs', async () => {
       assert.equal(imageResource.contentType, 'image/jpeg');
       assert.deepEqual(imageResource.buffer, Buffer.from([0xff, 0xd8, 0xff, 0xd9]));
 
+      const nestedNavEpubPath = path.join(mergedUploadsDirectoryPath, 'nested-nav.epub');
+
+      await writeEpub(nestedNavEpubPath, {
+        files: {
+          'nav.xhtml': `
+            <html xmlns="http://www.w3.org/1999/xhtml">
+              <body>
+                <nav epub:type="toc">
+                  <ol>
+                    <li>
+                      <a href="part-1.xhtml">Part One</a>
+                      <ol>
+                        <li><a href="chapter-1.xhtml">Chapter One</a></li>
+                        <li><a href="chapter-2.xhtml">Chapter Two</a></li>
+                      </ol>
+                    </li>
+                    <li>
+                      <a href="part-2.xhtml">Part Two</a>
+                      <ol>
+                        <li><a href="chapter-3.xhtml">Chapter Three</a></li>
+                      </ol>
+                    </li>
+                  </ol>
+                </nav>
+              </body>
+            </html>
+          `,
+          'chapter-1.xhtml': '<html><body><p>First nested nav chapter.</p></body></html>',
+          'chapter-2.xhtml': '<html><body><p>Second nested nav chapter.</p></body></html>',
+          'chapter-3.xhtml': '<html><body><p>Third nested nav chapter.</p></body></html>',
+          'part-1.xhtml': '<html><body><p>Part one opening.</p></body></html>',
+          'part-2.xhtml': '<html><body><p>Part two opening.</p></body></html>',
+        },
+        opf: `
+          <package xmlns:dc="http://purl.org/dc/elements/1.1/" version="3.0">
+            <metadata>
+              <dc:title>Nested Nav Book</dc:title>
+            </metadata>
+            <manifest>
+              <item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>
+              <item id="part-1" href="part-1.xhtml" media-type="application/xhtml+xml"/>
+              <item id="chapter-1" href="chapter-1.xhtml" media-type="application/xhtml+xml"/>
+              <item id="chapter-2" href="chapter-2.xhtml" media-type="application/xhtml+xml"/>
+              <item id="part-2" href="part-2.xhtml" media-type="application/xhtml+xml"/>
+              <item id="chapter-3" href="chapter-3.xhtml" media-type="application/xhtml+xml"/>
+            </manifest>
+            <spine>
+              <itemref idref="part-1"/>
+              <itemref idref="chapter-1"/>
+              <itemref idref="chapter-2"/>
+              <itemref idref="part-2"/>
+              <itemref idref="chapter-3"/>
+            </spine>
+          </package>
+        `,
+        opfPath: 'content.opf',
+      });
+
+      const nestedNavShelf = createShelf({
+        bookType: 'NovelPublished',
+        name: `Reader Nested Nav ${Date.now()}`,
+        uploadsPath: './uploads',
+        watchedPath: '',
+      });
+
+      await scanShelf(nestedNavShelf);
+
+      const nestedNavBook = listCatalogBooks().find((entry) => entry.title === 'Nested Nav Book');
+      assert.ok(nestedNavBook);
+
+      const nestedNavReaderBook = await getReaderBook(nestedNavBook.id);
+      assert.ok(nestedNavReaderBook);
+      assert.deepEqual(
+        nestedNavReaderBook.chapters.map((chapter) => ({
+          majorTitle: chapter.majorTitle,
+          title: chapter.title,
+        })),
+        [
+          {majorTitle: 'Part One', title: 'Chapter One'},
+          {majorTitle: 'Part One', title: 'Chapter Two'},
+          {majorTitle: 'Part Two', title: 'Chapter Three'},
+        ],
+      );
+
+      const nestedNavBookChapters = await getBookChapters(nestedNavBook.id);
+      assert.ok(nestedNavBookChapters);
+      assert.deepEqual(nestedNavBookChapters.chapters, nestedNavReaderBook.chapters);
+
+      const nestedNcxEpubPath = path.join(mergedUploadsDirectoryPath, 'nested-ncx.epub');
+
+      await writeEpub(nestedNcxEpubPath, {
+        files: {
+          'chapter-1.xhtml': '<html><body><p>First nested ncx chapter.</p></body></html>',
+          'chapter-2.xhtml': '<html><body><p>Second nested ncx chapter.</p></body></html>',
+          'toc.ncx': `
+            <ncx xmlns="http://www.daisy.org/z3986/2005/ncx/">
+              <navMap>
+                <navPoint id="part-1">
+                  <navLabel><text>Volume One</text></navLabel>
+                  <content src="part-1.xhtml"/>
+                  <navPoint id="chapter-1">
+                    <navLabel><text>Chapter One</text></navLabel>
+                    <content src="chapter-1.xhtml"/>
+                  </navPoint>
+                  <navPoint id="chapter-2">
+                    <navLabel><text>Chapter Two</text></navLabel>
+                    <content src="chapter-2.xhtml"/>
+                  </navPoint>
+                </navPoint>
+              </navMap>
+            </ncx>
+          `,
+        },
+        opf: `
+          <package xmlns:dc="http://purl.org/dc/elements/1.1/" version="2.0">
+            <metadata>
+              <dc:title>Nested NCX Book</dc:title>
+            </metadata>
+            <manifest>
+              <item id="chapter-1" href="chapter-1.xhtml" media-type="application/xhtml+xml"/>
+              <item id="chapter-2" href="chapter-2.xhtml" media-type="application/xhtml+xml"/>
+              <item id="toc" href="toc.ncx" media-type="application/x-dtbncx+xml"/>
+            </manifest>
+            <spine toc="toc">
+              <itemref idref="chapter-1"/>
+              <itemref idref="chapter-2"/>
+            </spine>
+          </package>
+        `,
+        opfPath: 'content.opf',
+      });
+
+      const nestedNcxShelf = createShelf({
+        bookType: 'NovelPublished',
+        name: `Reader Nested NCX ${Date.now()}`,
+        uploadsPath: './uploads',
+        watchedPath: '',
+      });
+
+      await scanShelf(nestedNcxShelf);
+
+      const nestedNcxBook = listCatalogBooks().find((entry) => entry.title === 'Nested NCX Book');
+      assert.ok(nestedNcxBook);
+
+      const nestedNcxReaderBook = await getReaderBook(nestedNcxBook.id);
+      assert.ok(nestedNcxReaderBook);
+      assert.deepEqual(
+        nestedNcxReaderBook.chapters.map((chapter) => ({
+          majorTitle: chapter.majorTitle,
+          title: chapter.title,
+        })),
+        [
+          {majorTitle: 'Volume One', title: 'Chapter One'},
+          {majorTitle: 'Volume One', title: 'Chapter Two'},
+        ],
+      );
+
       const frontMatterEpubPath = path.join(mergedUploadsDirectoryPath, 'front-matter.epub');
 
       await writeEpub(frontMatterEpubPath, {

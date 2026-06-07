@@ -9,11 +9,11 @@ import {messages} from '@/i18n';
 import {
   findBookById,
   getAllCollections,
+  getAllFavoriteBooks,
   getAllStandaloneBooks,
   findShelfById,
   getShelfBookCount,
   getShelfCollections,
-  getShelfFavoriteBooks,
   getShelfStandaloneBooks,
   isFavoriteBook,
 } from '@/features/library/models/catalogSelectors';
@@ -188,18 +188,12 @@ function LibraryRoute({catalog}: CatalogRouteProps) {
 function FavoriteRoute({catalog}: CatalogRouteProps) {
   const location = useLocation();
   const navigate = useNavigate();
-  const sections = catalog.shelves
-    .map((shelf) => ({
-      books: getShelfFavoriteBooks(catalog, shelf.id),
-      shelf,
-    }))
-    .filter((section) => section.books.length > 0);
 
   return (
     <FavoriteView
+      books={getAllFavoriteBooks(catalog)}
       onOpenBook={(bookId) => navigateToBook(navigate, bookId, location)}
       onOpenLibrary={() => navigate(appRoutes.library)}
-      sections={sections}
     />
   );
 }

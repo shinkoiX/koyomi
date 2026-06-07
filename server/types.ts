@@ -142,6 +142,7 @@ export interface RecentCatalogBookRecord extends CatalogBookRecord {
 
 export interface ReaderChapterRecord {
   id: string;
+  majorTitle?: string;
   title: string;
   order: number;
 }

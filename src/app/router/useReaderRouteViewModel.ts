@@ -144,6 +144,7 @@ export function useReaderRouteViewModel({
   const chapters = reader.readerData?.chapters.map((chapter) => ({
     id: chapter.id,
     isActive: chapter.id === reader.readerData.selectedChapterId,
+    majorTitle: chapter.majorTitle,
     title: chapter.title,
   })) ?? [];
   const activeChapterIndex = reader.readerData
