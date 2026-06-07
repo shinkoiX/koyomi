@@ -69,6 +69,7 @@ export const en = {
     chapters: 'Chapters',
     chaptersLoading: 'Loading chapters...',
     chaptersUnavailable: 'Chapters are unavailable.',
+    collapseDescription: 'Show less',
     startReading: 'Start Reading',
     continueReading: 'Continue Reading',
     addToFavorite: 'Add to Favorite',
@@ -79,9 +80,9 @@ export const en = {
     deleteDialogTitle: 'Delete this book?',
     deleteDialogDescription: 'This removes the book from your library and clears related reading data.',
     deleteSourceFilesLabel: 'Delete source files from disk',
-    deleteSourceFilesDescription: 'Also remove every stored file linked to this book.',
     deleteFailed: 'Failed to delete book.',
     defaultDescription: 'No description available.',
+    expandDescription: 'Show more',
   },
   reader: {
     chapterTitleFallback: 'Untitled Chapter',
