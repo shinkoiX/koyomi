@@ -46,9 +46,11 @@ interface AppRoutesProps {
   onCreateShelf: (input: CreateShelfRequest) => Promise<void>;
   onDeleteShelf: (shelfId: string) => Promise<void>;
   onAddFavoriteBook: (bookId: string) => Promise<void>;
+  onRemoveFavoriteBook: (bookId: string) => Promise<void>;
   onScanShelf: (shelfId: string) => Promise<ScanShelfResult>;
   onScanShelves: (shelfIds: string[]) => Promise<ScanShelfResult[]>;
   onUpdateShelf: (shelfId: string, input: UpdateShelfRequest) => Promise<void>;
+  pendingFavoriteBookIds: ReadonlySet<string>;
 }
 
 interface CatalogRouteProps {
@@ -57,6 +59,8 @@ interface CatalogRouteProps {
 
 interface BookRouteProps extends CatalogRouteProps {
   onAddFavoriteBook: (bookId: string) => Promise<void>;
+  onRemoveFavoriteBook: (bookId: string) => Promise<void>;
+  pendingFavoriteBookIds: ReadonlySet<string>;
 }
 
 export function AppRoutes({
@@ -69,9 +73,11 @@ export function AppRoutes({
   onCreateShelf,
   onDeleteShelf,
   onAddFavoriteBook,
+  onRemoveFavoriteBook,
   onScanShelf,
   onScanShelves,
   onUpdateShelf,
+  pendingFavoriteBookIds,
 }: AppRoutesProps) {
   return (
     <Routes>
@@ -102,7 +108,17 @@ export function AppRoutes({
       />
       <Route element={<ShelfRoute catalog={catalog} />} path="/shelf/:shelfId" />
       <Route element={<ShelfCollectionRoute catalog={catalog} />} path="/shelf/:shelfId/collection/:collectionId" />
-      <Route element={<BookRoute catalog={catalog} onAddFavoriteBook={onAddFavoriteBook} />} path="/book/:bookId" />
+      <Route
+        element={(
+          <BookRoute
+            catalog={catalog}
+            onAddFavoriteBook={onAddFavoriteBook}
+            onRemoveFavoriteBook={onRemoveFavoriteBook}
+            pendingFavoriteBookIds={pendingFavoriteBookIds}
+          />
+        )}
+        path="/book/:bookId"
+      />
       <Route element={<ReaderRoute catalog={catalog} />} path="/read/:bookId" />
       <Route element={<NotFoundRoute />} path="*" />
     </Routes>
@@ -274,7 +290,7 @@ function ShelfCollectionRoute({catalog}: CatalogRouteProps) {
   );
 }
 
-function BookRoute({catalog, onAddFavoriteBook}: BookRouteProps) {
+function BookRoute({catalog, onAddFavoriteBook, onRemoveFavoriteBook, pendingFavoriteBookIds}: BookRouteProps) {
   const location = useLocation();
   const navigate = useNavigate();
   const {bookId = ''} = useParams();
@@ -289,15 +305,20 @@ function BookRoute({catalog, onAddFavoriteBook}: BookRouteProps) {
     return <NotFoundRoute />;
   }
 
+  const isFavorite = isFavoriteBook(catalog, book.id);
+  const handleToggleFavorite = () => {
+    void (isFavorite ? onRemoveFavoriteBook(book.id) : onAddFavoriteBook(book.id));
+  };
+
   return (
     <BookDetailView
       book={book}
       chapterError={bookChapters.error}
       chapters={bookChapters.chapters}
       isChapterLoading={bookChapters.isLoading}
-      isFavorite={isFavoriteBook(catalog, book.id)}
-      onAddToFavorite={() => void onAddFavoriteBook(book.id)}
+      isFavoritePending={pendingFavoriteBookIds.has(book.id)}
       onBack={() => navigate(backTo, {replace: true})}
+      isFavorite={isFavorite}
       onRetryChapters={bookChapters.retry}
       onSelectChapter={(chapterId) =>
         navigate(appRoutes.reader(book.id), {
@@ -313,6 +334,7 @@ function BookRoute({catalog, onAddFavoriteBook}: BookRouteProps) {
             restoreProgress: hasReadingProgress(book),
           } satisfies BookRouteState,
         })}
+      onToggleFavorite={handleToggleFavorite}
     />
   );
 }

@@ -186,6 +186,32 @@ function initializeDatabase() {
 
       CREATE INDEX IF NOT EXISTS idx_translation_cache_expires_at
         ON translation_cache (expires_at);
+
+      CREATE TABLE IF NOT EXISTS notifications (
+        id TEXT PRIMARY KEY,
+        type TEXT NOT NULL CHECK (type IN ('shelf-scan', 'metadata-scrape', 'shelf-upload')),
+        severity TEXT NOT NULL CHECK (severity IN ('success', 'warning', 'error', 'info')),
+        title TEXT NOT NULL,
+        message TEXT NOT NULL,
+        data_json TEXT NOT NULL DEFAULT '{}',
+        related_id TEXT,
+        read_at TEXT NOT NULL DEFAULT '',
+        created_at TEXT NOT NULL,
+        expires_at TEXT NOT NULL
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_notifications_created_at
+        ON notifications (created_at);
+
+      CREATE INDEX IF NOT EXISTS idx_notifications_read_at
+        ON notifications (read_at);
+
+      CREATE INDEX IF NOT EXISTS idx_notifications_expires_at
+        ON notifications (expires_at);
+
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_notifications_type_related
+        ON notifications (type, related_id)
+        WHERE related_id IS NOT NULL;
     `);
 
     const addedColumns = [

@@ -81,7 +81,7 @@ export function requestLoggingMiddleware(request: Request, response: Response, n
       return;
     }
 
-    if (loggedSuccessMethods.has(request.method.toUpperCase())) {
+    if (shouldLogSuccessfulRequest(request)) {
       requestLogger.info({durationMs, status}, 'HTTP request completed');
     }
   });
@@ -102,6 +102,21 @@ export function getRequestId(response: Response) {
 function getRequestHeaderValue(request: Request, headerName: string) {
   const value = request.header(headerName);
   return typeof value === 'string' ? value.trim() : '';
+}
+
+function shouldLogSuccessfulRequest(request: Request) {
+  if (!loggedSuccessMethods.has(request.method.toUpperCase())) {
+    return false;
+  }
+
+  return !isReadingProgressUpdateRequest(request);
+}
+
+function isReadingProgressUpdateRequest(request: Request) {
+  return (
+    request.method.toUpperCase() === 'PUT' &&
+    /^\/api\/books\/[^/]+\/progress(?:[?#]|$)/.test(request.originalUrl)
+  );
 }
 
 function parseBooleanEnv(value: string | undefined, fallback: boolean) {

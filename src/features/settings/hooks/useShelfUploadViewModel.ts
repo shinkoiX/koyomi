@@ -17,12 +17,16 @@ const uploadSuccessDismissDelayMs = 1600;
 
 interface UseShelfUploadViewModelOptions {
   isOpen: boolean;
+  onNotificationCreated?: () => void;
   shelfId: string | null;
+  shelfName: string | null;
 }
 
 export function useShelfUploadViewModel({
   isOpen,
+  onNotificationCreated,
   shelfId,
+  shelfName,
 }: UseShelfUploadViewModelOptions) {
   const collectionInputRef = useRef<HTMLInputElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -98,6 +102,18 @@ export function useShelfUploadViewModel({
       }
 
       setIsUploading(false);
+      if (uploadResult && shelfName) {
+        void createUploadBatchNotification({
+          failedCount: uploadResult.failedCount,
+          onNotificationCreated,
+          shelfId,
+          shelfName,
+          successCount: candidates.length - uploadResult.failedCount,
+          target,
+          totalCount: candidates.length,
+        });
+      }
+
       if (uploadResult?.failedCount === 0) {
         successDismissTimeoutRef.current = setTimeout(() => {
           if (uploadRunIdRef.current !== runId) {
@@ -265,6 +281,23 @@ async function runConcurrentUploads({
   await Promise.all(Array.from({length: workerCount}, () => worker()));
 
   return {failedCount};
+}
+
+async function createUploadBatchNotification(input: {
+  failedCount: number;
+  onNotificationCreated?: () => void;
+  shelfId: string;
+  shelfName: string;
+  successCount: number;
+  target: ShelfUploadTarget;
+  totalCount: number;
+}) {
+  try {
+    await libraryGateway.createUploadNotification(input);
+    input.onNotificationCreated?.();
+  } catch {
+    // Upload completion remains authoritative even if the notification inbox update fails.
+  }
 }
 
 function updateUploadBatchItem(

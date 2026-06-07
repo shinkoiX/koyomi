@@ -1,3 +1,4 @@
+import {createLogger} from '../logger.js';
 import type {
   ReaderSelectionMenuActionId,
   ReaderSelectionMenuSettingsRecord,
@@ -6,6 +7,7 @@ import {getAppSettingJson, upsertAppSettingJson} from './appSettingsStore.js';
 
 const readerSelectionMenuSettingsKey = 'reader_selection_menu_settings';
 const readerSelectionMenuActionIds = ['copy', 'search', 'chatgpt', 'share', 'translate'] as const satisfies readonly ReaderSelectionMenuActionId[];
+const readerSelectionMenuSettingsLogger = createLogger({component: 'readerSelectionMenuSettingsRepository'});
 
 const readerSelectionMenuSettingsDefaults: ReaderSelectionMenuSettingsRecord = {
   actions: readerSelectionMenuActionIds.map((id) => ({
@@ -27,6 +29,15 @@ export function updateReaderSelectionMenuSettings(settings: ReaderSelectionMenuS
   const normalizedSettings = normalizeReaderSelectionMenuSettings(settings);
 
   upsertAppSettingJson(readerSelectionMenuSettingsKey, normalizedSettings);
+
+  readerSelectionMenuSettingsLogger.info(
+    {
+      chatGptPromptLength: normalizedSettings.chatGptPrompt.length,
+      disabledActionIds: normalizedSettings.actions.filter((action) => !action.enabled).map((action) => action.id),
+      enabledActionIds: normalizedSettings.actions.filter((action) => action.enabled).map((action) => action.id),
+    },
+    'Updated reader selection menu settings',
+  );
 
   return normalizedSettings;
 }

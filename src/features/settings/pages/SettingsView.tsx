@@ -17,6 +17,7 @@ import {settingsTabs, isSettingsTabId} from '@/features/settings/models/settings
 import {CreateShelfModal} from '../components/CreateShelfModal';
 import {MetadataManagerPanel} from '../components/MetadataManagerPanel';
 import {MenuSettingsPanel} from '../components/MenuSettingsPanel';
+import {NotificationsPanel} from '../components/NotificationsPanel';
 import {PluginSettingsPanel} from '../components/PluginSettingsPanel';
 import {ReaderCacheSettingsPanel} from '../components/ReaderCacheSettingsPanel';
 import {ReadingSettingsPanel} from '../components/ReadingSettingsPanel';
@@ -25,6 +26,7 @@ import {ShelfSettingsModal} from '../components/ShelfSettingsModal';
 import {ShelfUploadModal} from '../components/ShelfUploadModal';
 import {ThemeSettingsPanel} from '../components/ThemeSettingsPanel';
 import {UserSettingsPanel} from '../components/UserSettingsPanel';
+import {useNotificationsViewModel} from '../hooks/useNotificationsViewModel';
 import {useShelfManagementViewModel} from '../hooks/useShelfManagementViewModel';
 
 interface SettingsViewProps {
@@ -64,6 +66,7 @@ export function SettingsView({
   const tab = searchParams.get('tab');
   const shouldOpenCreateShelf = searchParams.get('create') === '1';
   const activeTab = isSettingsTabId(tab) ? tab : 'theme';
+  const notifications = useNotificationsViewModel();
   const shelfManagement = useShelfManagementViewModel({
     activeScanShelfId,
     shelves,
@@ -116,6 +119,10 @@ export function SettingsView({
     content = <MetadataManagerPanel />;
   }
 
+  if (activeTab === 'notifications') {
+    content = <NotificationsPanel viewModel={notifications} />;
+  }
+
   if (activeTab === 'shelves') {
     content = (
       <ShelfManagementPanel
@@ -160,6 +167,11 @@ export function SettingsView({
                 >
                   <Icon className="h-5 w-5" />
                   {label}
+                  {id === 'notifications' && notifications.unreadCount > 0 ? (
+                    <span className="ml-auto rounded-full bg-accent px-2 py-0.5 text-xs font-semibold text-surface">
+                      {notifications.unreadCount}
+                    </span>
+                  ) : null}
                 </button>
               );
             })}
@@ -188,6 +200,7 @@ export function SettingsView({
       <ShelfUploadModal
         isOpen={shelfManagement.activeUploadShelf !== null}
         onClose={shelfManagement.closeUploadModal}
+        onNotificationCreated={notifications.loadNotifications}
         shelf={shelfManagement.activeUploadShelf}
       />
 

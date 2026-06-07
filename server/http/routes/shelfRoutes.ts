@@ -1,6 +1,7 @@
 import type {Express} from 'express';
 
 import {getRequestLogger} from '../../logger.js';
+import {createNotificationRecord} from '../../notificationService.js';
 import {
   createShelf,
   deleteShelf,
@@ -17,6 +18,10 @@ import {
   saveUploadedShelfFile,
   UploadPathError,
 } from '../../library/uploadService.js';
+import {
+  createShelfScanFailedNotificationInput,
+  createShelfScanNotificationInput,
+} from '../../notifications/notificationFormatters.js';
 import {parseCreateShelfInput} from '../shelfRequestParsers.js';
 
 export function registerShelfRoutes(app: Express) {
@@ -172,7 +177,10 @@ export function registerShelfRoutes(app: Express) {
 
     try {
       requestLogger.info({bookType: shelf.bookType}, 'Started scan request');
-      response.json(await scanShelf(shelf));
+      const scanResult = await scanShelf(shelf);
+
+      createNotificationRecord(createShelfScanNotificationInput(shelf, scanResult));
+      response.json(scanResult);
     } catch (error) {
       if (error instanceof UnsupportedShelfScanError) {
         requestLogger.warn({bookType: shelf.bookType}, 'Rejected scan request for unsupported shelf type');
@@ -181,6 +189,7 @@ export function registerShelfRoutes(app: Express) {
       }
 
       requestLogger.error({bookType: shelf.bookType, err: error}, 'Failed to scan shelf');
+      createNotificationRecord(createShelfScanFailedNotificationInput(shelf, 'Failed to scan shelf.'));
       response.status(500).json({error: 'Failed to scan shelf.'});
     }
   });
