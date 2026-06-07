@@ -1,4 +1,4 @@
-import {useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
 import {ArrowLeft, BookOpen, Clock, Gauge, Heart, HeartOff, Trash2} from 'lucide-react';
 import {AnimatePresence, motion} from 'motion/react';
 
@@ -50,6 +50,42 @@ export function BookDetailView({
   const FavoriteActionIcon = isFavorite ? HeartOff : Heart;
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [deleteSourceFiles, setDeleteSourceFiles] = useState(false);
+  const [isDescriptionExpanded, setIsDescriptionExpanded] = useState(false);
+  const [isDescriptionFoldable, setIsDescriptionFoldable] = useState(false);
+  const descriptionContentRef = useRef<HTMLParagraphElement | null>(null);
+  const descriptionMeasureRef = useRef<HTMLParagraphElement | null>(null);
+  const descriptionText = book.description ?? messages.book.defaultDescription;
+  const descriptionClassName = [
+    'max-w-2xl leading-relaxed',
+    themeClasses.textSecondary,
+    isDescriptionFoldable && !isDescriptionExpanded
+      ? 'line-clamp-4'
+      : '',
+  ].filter(Boolean).join(' ');
+
+  useEffect(() => {
+    setIsDescriptionExpanded(false);
+    setIsDescriptionFoldable(false);
+  }, [descriptionText]);
+
+  useEffect(() => {
+    function updateDescriptionOverflow() {
+      const measureElement = descriptionMeasureRef.current;
+
+      if (!measureElement) {
+        return;
+      }
+
+      const lineHeight = Number.parseFloat(window.getComputedStyle(measureElement).lineHeight);
+
+      setIsDescriptionFoldable(measureElement.scrollHeight > lineHeight * 5 + 1);
+    }
+
+    updateDescriptionOverflow();
+    window.addEventListener('resize', updateDescriptionOverflow);
+
+    return () => window.removeEventListener('resize', updateDescriptionOverflow);
+  }, [descriptionText]);
 
   function openDeleteDialog() {
     setDeleteSourceFiles(false);
@@ -110,10 +146,27 @@ export function BookDetailView({
                 </span>
               </div>
 
-              <p className={`max-w-2xl leading-relaxed ${themeClasses.textSecondary}`}>
-                {book.description ??
-                  messages.book.defaultDescription}
-              </p>
+              <div className="relative max-w-2xl">
+                <p ref={descriptionContentRef} className={descriptionClassName}>
+                  {descriptionText}
+                </p>
+                <p
+                  ref={descriptionMeasureRef}
+                  aria-hidden="true"
+                  className={`invisible pointer-events-none absolute left-0 top-0 w-full leading-relaxed ${themeClasses.textSecondary}`}
+                >
+                  {descriptionText}
+                </p>
+                {isDescriptionFoldable ? (
+                  <button
+                    className="mt-2 text-xs font-semibold text-accent transition-colors hover:text-accent-strong"
+                    onClick={() => setIsDescriptionExpanded((current) => !current)}
+                    type="button"
+                  >
+                    {isDescriptionExpanded ? messages.book.collapseDescription : messages.book.expandDescription}
+                  </button>
+                ) : null}
+              </div>
 
               <div className="flex flex-wrap gap-3 pt-2">
                 <button
@@ -210,7 +263,7 @@ export function BookDetailView({
                 </div>
               </div>
 
-              <label className="mt-6 flex cursor-pointer items-start gap-3 rounded-2xl border border-border-subtle p-4">
+              <label className="mt-6 flex cursor-pointer items-center gap-3 px-1">
                 <input
                   checked={deleteSourceFiles}
                   className="mt-1 h-4 w-4 accent-current"
@@ -218,13 +271,8 @@ export function BookDetailView({
                   onChange={(event) => setDeleteSourceFiles(event.target.checked)}
                   type="checkbox"
                 />
-                <span>
-                  <span className="block text-xs font-medium text-fg-secondary">
-                    {messages.book.deleteSourceFilesLabel}
-                  </span>
-                  <span className={`mt-1 block text-xs leading-5 ${themeClasses.textTertiary}`}>
-                    {messages.book.deleteSourceFilesDescription}
-                  </span>
+                <span className="text-xs font-medium text-fg-secondary">
+                  {messages.book.deleteSourceFilesLabel}
                 </span>
               </label>
 
