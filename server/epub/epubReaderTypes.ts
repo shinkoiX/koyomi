@@ -23,6 +23,8 @@ export interface SpineItemRef {
 }
 
 export interface TocEntry {
+  isMajorTitle?: boolean;
+  majorTitle?: string;
   path: string;
   title: string;
 }

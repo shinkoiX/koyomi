@@ -135,6 +135,7 @@ export type SelectableBook = ReadingBook | LibraryBook | RecentBook;
 export interface TocChapter {
   id: string;
   title: string;
+  majorTitle?: string;
   isActive: boolean;
 }
 
@@ -144,6 +145,7 @@ export interface ReaderBookPayload {
   author: string;
   chapters: Array<{
     id: string;
+    majorTitle?: string;
     title: string;
     order: number;
   }>;
@@ -154,6 +156,7 @@ export interface ReaderBookPayload {
 
 export interface BookChapter {
   id: string;
+  majorTitle?: string;
   title: string;
   order: number;
 }

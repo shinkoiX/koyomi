@@ -63,6 +63,14 @@ export function getAllStandaloneBooks(catalog: LibraryCatalog) {
     .sort((left, right) => compareNaturalText(left.title, right.title));
 }
 
+export function getAllFavoriteBooks(catalog: LibraryCatalog) {
+  const favoriteBooks = Object.values(catalog.favoriteBooksByShelfId).flat();
+
+  return favoriteBooks
+    .filter((book, index, books) => books.findIndex((candidate) => candidate.id === book.id) === index)
+    .sort((left, right) => compareNaturalText(left.title, right.title));
+}
+
 export function isFavoriteBook(catalog: LibraryCatalog, bookId: string) {
   return Object.values(catalog.favoriteBooksByShelfId).some((books) => books.some((book) => book.id === bookId));
 }

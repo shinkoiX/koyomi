@@ -1,32 +1,39 @@
+import {useMemo} from 'react';
+
 import {Heart} from 'lucide-react';
 import {motion} from 'motion/react';
 
 import {EmptyActionCard} from '@/components/shared/EmptyActionCard';
-import {HorizontalScroller} from '@/components/shared/HorizontalScroller';
 import {LibraryBookCard} from '@/features/library/components/LibraryBookCard';
+import {useIncrementalVisibleItems} from '@/features/library/hooks/useIncrementalVisibleItems';
 import {messages} from '@/i18n';
-import {themeClasses} from '@/theme/tokens';
 
-import type {LibraryBook, Shelf} from '../models/types';
-
-interface FavoriteShelfSection {
-  books: LibraryBook[];
-  shelf: Shelf;
-}
+import type {LibraryBook} from '../models/types';
 
 interface FavoriteViewProps {
-  sections: FavoriteShelfSection[];
+  books: LibraryBook[];
   onOpenBook: (bookId: string) => void;
   onOpenLibrary: () => void;
 }
 
-export function FavoriteView({sections, onOpenBook, onOpenLibrary}: FavoriteViewProps) {
-  const hasContent = sections.some((section) => section.books.length > 0);
+export function FavoriteView({books, onOpenBook, onOpenLibrary}: FavoriteViewProps) {
+  const hasContent = books.length > 0;
+  const gridResetKey = useMemo(() => books.map((book) => book.id).join('|'), [books]);
+  const {
+    hasMore,
+    sentinelRef,
+    visibleItems: visibleBooks,
+  } = useIncrementalVisibleItems({
+    incrementCount: 60,
+    initialCount: 30,
+    items: books,
+    resetKey: gridResetKey,
+  });
 
   return (
     <motion.div
       animate={{opacity: 1, y: 0}}
-      className="space-y-12"
+      className="space-y-8"
       exit={{opacity: 0, y: -12}}
       initial={{opacity: 0, y: 12}}
       transition={{duration: 0.3, ease: 'easeOut'}}
@@ -36,40 +43,25 @@ export function FavoriteView({sections, onOpenBook, onOpenLibrary}: FavoriteView
       </div>
 
       {hasContent ? (
-        <div className="space-y-14">
-          {sections.map((section) => (
-            <section key={section.shelf.id}>
-              <div className="mb-6 flex items-end justify-between gap-4">
-                <h2 className="text-sm font-bold text-fg-primary">{section.shelf.name}</h2>
-                <span className={`text-xs font-semibold ${themeClasses.textTertiary}`}>
-                  {section.books.length} {messages.home.booksLabel}
-                </span>
-              </div>
-
-              <HorizontalScroller
-                ariaLabelPrefix={`${section.shelf.name} favorite books`}
-                itemSelector="[data-favorite-book-card='true']"
+        <>
+          <div className="grid grid-cols-2 gap-6 md:grid-cols-3 lg:grid-cols-5">
+            {visibleBooks.map((book, index) => (
+              <motion.div
+                key={book.id}
+                animate={{opacity: 1, y: 0}}
+                initial={{opacity: 0, y: 10}}
+                transition={{duration: 0.25, delay: index * 0.03}}
               >
-                {section.books.map((book, index) => (
-                  <motion.div
-                    data-favorite-book-card="true"
-                    key={book.id}
-                    animate={{opacity: 1, y: 0}}
-                    className="w-32 shrink-0 snap-start md:w-40 lg:w-48"
-                    initial={{opacity: 0, y: 10}}
-                    transition={{duration: 0.25, delay: Math.min(index, 12) * 0.03}}
-                  >
-                    <LibraryBookCard
-                      book={book}
-                      index={index}
-                      onOpenBook={(nextBook) => onOpenBook(nextBook.id)}
-                    />
-                  </motion.div>
-                ))}
-              </HorizontalScroller>
-            </section>
-          ))}
-        </div>
+                <LibraryBookCard
+                  book={book}
+                  index={index}
+                  onOpenBook={(nextBook) => onOpenBook(nextBook.id)}
+                />
+              </motion.div>
+            ))}
+          </div>
+          {hasMore ? <div ref={sentinelRef} aria-hidden="true" className="h-1" /> : null}
+        </>
       ) : (
         <EmptyActionCard
           actionLabel={messages.header.nav.library}

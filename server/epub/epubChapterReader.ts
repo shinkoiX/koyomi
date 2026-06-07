@@ -128,6 +128,10 @@ async function readTocGroupedChapters(input: {
       continue;
     }
 
+    if (tocEntry?.isMajorTitle) {
+      continue;
+    }
+
     if (tocEntry) {
       if (frontMatterParagraphs.length > 0) {
         chapters.push({
@@ -145,6 +149,7 @@ async function readTocGroupedChapters(input: {
 
       currentChapter = {
         id: manifestItem.id || `chapter-${index + 1}`,
+        majorTitle: tocEntry.majorTitle,
         order: chapters.length + 1,
         paragraphs: markLeadingChapterTitleParagraph(paragraphs, tocEntry.title),
         title: tocEntry.title,
@@ -234,6 +239,10 @@ function buildTocChapterIdByPath(
     const tocEntry = tocEntryByPath.get(chapterPath);
 
     if (tocEntry) {
+      if (tocEntry.isMajorTitle) {
+        continue;
+      }
+
       currentChapterId = manifestItem.id || `chapter-${index + 1}`;
       chapterIdByPath.set(chapterPath, currentChapterId);
       continue;

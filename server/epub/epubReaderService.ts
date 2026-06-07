@@ -24,7 +24,7 @@ export async function getReaderBook(bookId: string, chapterId?: string): Promise
     author: readerDocument.author,
     bookId,
     chapterParagraphs: selectedChapter.paragraphs,
-    chapters: readerDocument.chapters.map(({id, order, title}) => ({id, order, title})),
+    chapters: readerDocument.chapters.map(({id, majorTitle, order, title}) => ({id, majorTitle, order, title})),
     selectedChapterId: selectedChapter.id,
     selectedChapterTitle: selectedChapter.title,
     title: readerDocument.title,
@@ -40,7 +40,7 @@ export async function getBookChapters(bookId: string): Promise<BookChaptersPaylo
 
   return {
     bookId,
-    chapters: readerDocument.chapters.map(({id, order, title}) => ({id, order, title})),
+    chapters: readerDocument.chapters.map(({id, majorTitle, order, title}) => ({id, majorTitle, order, title})),
   };
 }
 

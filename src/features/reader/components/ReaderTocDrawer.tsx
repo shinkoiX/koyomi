@@ -1,6 +1,7 @@
 import {X} from 'lucide-react';
 import {AnimatePresence, motion} from 'motion/react';
 
+import {ChapterDirectoryList} from '@/features/library/components/ChapterDirectoryList';
 import {messages} from '@/i18n';
 import type {TocChapter} from '@/features/library/models/types';
 
@@ -48,20 +49,12 @@ export function ReaderTocDrawer({
             </div>
 
             <div className="flex-1 space-y-1 overflow-y-auto bg-surface p-4">
-              {chapters.map((chapter) => (
-                <button
-                  key={chapter.id}
-                  className={`w-full rounded-xl px-4 py-3 text-left text-sm transition-colors ${
-                    chapter.isActive
-                      ? 'bg-accent-soft font-semibold text-accent'
-                      : 'text-fg-secondary hover:bg-surface-muted hover:text-fg-primary'
-                  }`}
-                  onClick={() => onSelectChapter(chapter.id)}
-                  type="button"
-                >
-                  {chapter.title}
-                </button>
-              ))}
+              <ChapterDirectoryList
+                chapters={chapters}
+                defaultExpandedGroups="active"
+                onSelectChapter={onSelectChapter}
+                variant="drawer"
+              />
             </div>
           </motion.div>
         </>

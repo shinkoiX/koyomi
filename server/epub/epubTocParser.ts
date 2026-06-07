@@ -74,28 +74,91 @@ export function isReadableDocument(mediaType: string) {
 
 function parseNavEntries(markup: string, navPath: string) {
   const entries: TocEntry[] = [];
-  const tocSections = [...markup.matchAll(/<nav\b[^>]*(?:epub:type|type)\s*=\s*(['"])toc\1[^>]*>([\s\S]*?)<\/nav>/gi)];
-  const anchorPattern = /<a\b[^>]*href\s*=\s*(['"])(.*?)\1[^>]*>([\s\S]*?)<\/a>/gi;
+  const document = parseXmlRecord(markup);
+  const navSections = collectTocNavSections(document);
 
-  for (const section of tocSections) {
-    const tocMarkup = section[2] ?? '';
-
-    for (const match of tocMarkup.matchAll(anchorPattern)) {
-      const href = match[2]?.trim();
-      const title = stripMarkupToText(match[3] ?? '');
-
-      if (!href || !title) {
-        continue;
-      }
-
-      entries.push({
-        path: stripFragment(resolveZipHref(path.posix.dirname(navPath), href)),
-        title,
-      });
-    }
+  for (const section of navSections) {
+    collectNavListEntries(asArray(section.ol), path.posix.dirname(navPath), null, entries);
   }
 
   return dedupeTocEntries(entries);
+}
+
+function collectTocNavSections(value: unknown): XmlRecord[] {
+  const record = getRecord(value);
+
+  if (!record) {
+    return [];
+  }
+
+  const matches: XmlRecord[] = [];
+  const navType = typeof record['epub:type'] === 'string' ? record['epub:type'] : record.type;
+
+  if (typeof navType === 'string' && navType.split(/\s+/).includes('toc')) {
+    matches.push(record);
+  }
+
+  for (const child of Object.values(record)) {
+    if (typeof child === 'string' || typeof child === 'number') {
+      continue;
+    }
+
+    for (const childValue of asArray(child)) {
+      matches.push(...collectTocNavSections(childValue));
+    }
+  }
+
+  return matches;
+}
+
+function collectNavListEntries(
+  lists: unknown[],
+  basePath: string,
+  majorTitle: string | null,
+  entries: TocEntry[],
+) {
+  for (const list of lists) {
+    const listRecord = getRecord(list);
+
+    if (!listRecord) {
+      continue;
+    }
+
+    for (const listItem of asArray(listRecord.li)) {
+      collectNavListItemEntries(listItem, basePath, majorTitle, entries);
+    }
+  }
+}
+
+function collectNavListItemEntries(
+  value: unknown,
+  basePath: string,
+  majorTitle: string | null,
+  entries: TocEntry[],
+) {
+  const listItem = getRecord(value);
+
+  if (!listItem) {
+    return;
+  }
+
+  const anchor = asArray(listItem.a).map(getRecord).find((entry) => entry !== null) ?? null;
+  const title = readHtmlNodeText(anchor);
+  const href = typeof anchor?.href === 'string' ? anchor.href.trim() : '';
+  const childLists = asArray(listItem.ol);
+  const isMajorTitle = childLists.length > 0;
+  const childMajorTitle = childLists.length > 0 && title ? title : majorTitle;
+
+  if (href && title) {
+    entries.push({
+      isMajorTitle: isMajorTitle || undefined,
+      majorTitle: majorTitle ?? undefined,
+      path: stripFragment(resolveZipHref(basePath, href)),
+      title,
+    });
+  }
+
+  collectNavListEntries(childLists, basePath, childMajorTitle, entries);
 }
 
 function parseNcxEntries(markup: string, ncxPath: string) {
@@ -110,37 +173,79 @@ function parseNcxEntries(markup: string, ncxPath: string) {
 
 function collectNcxEntries(points: unknown[], basePath: string, entries: TocEntry[]) {
   for (const point of points) {
-    const navPoint = getRecord(point);
-
-    if (!navPoint) {
-      continue;
-    }
-
-    const content = getRecord(navPoint.content);
-    const title = readNavLabelText(navPoint.navLabel);
-
-    if (typeof content?.src === 'string' && title) {
-      entries.push({
-        path: stripFragment(resolveZipHref(basePath, content.src)),
-        title,
-      });
-    }
-
-    collectNcxEntries(asArray(navPoint.navPoint), basePath, entries);
+    collectNcxEntry(point, basePath, null, entries);
   }
 }
 
-function dedupeTocEntries(entries: TocEntry[]) {
-  const seenPaths = new Set<string>();
+function collectNcxEntry(point: unknown, basePath: string, majorTitle: string | null, entries: TocEntry[]) {
+  const navPoint = getRecord(point);
 
-  return entries.filter((entry) => {
-    if (seenPaths.has(entry.path)) {
-      return false;
+  if (!navPoint) {
+    return;
+  }
+
+  const content = getRecord(navPoint.content);
+  const title = readNavLabelText(navPoint.navLabel);
+  const childPoints = asArray(navPoint.navPoint);
+  const isMajorTitle = childPoints.length > 0;
+  const childMajorTitle = childPoints.length > 0 && title ? title : majorTitle;
+
+  if (typeof content?.src === 'string' && title) {
+    entries.push({
+      isMajorTitle: isMajorTitle || undefined,
+      majorTitle: majorTitle ?? undefined,
+      path: stripFragment(resolveZipHref(basePath, content.src)),
+      title,
+    });
+  }
+
+  for (const childPoint of childPoints) {
+    collectNcxEntry(childPoint, basePath, childMajorTitle, entries);
+  }
+}
+
+function readHtmlNodeText(value: unknown): string {
+  if (typeof value === 'string' || typeof value === 'number') {
+    return String(value).trim();
+  }
+
+  const record = getRecord(value);
+
+  if (!record) {
+    return '';
+  }
+
+  const parts: string[] = [];
+
+  for (const [key, child] of Object.entries(record)) {
+    if (key === 'href' || key === 'id' || key === 'class' || key === 'epub:type' || key === 'type') {
+      continue;
     }
 
-    seenPaths.add(entry.path);
-    return true;
-  });
+    for (const childValue of asArray(child)) {
+      const childText = readHtmlNodeText(childValue);
+
+      if (childText) {
+        parts.push(childText);
+      }
+    }
+  }
+
+  return stripMarkupToText(parts.join(' '));
+}
+
+function dedupeTocEntries(entries: TocEntry[]) {
+  const entryByPath = new Map<string, TocEntry>();
+
+  for (const entry of entries) {
+    const existingEntry = entryByPath.get(entry.path);
+
+    if (!existingEntry || existingEntry.isMajorTitle && !entry.isMajorTitle) {
+      entryByPath.set(entry.path, entry);
+    }
+  }
+
+  return Array.from(entryByPath.values());
 }
 
 function readNavLabelText(value: unknown): string {

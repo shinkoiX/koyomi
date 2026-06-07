@@ -2,6 +2,7 @@ import {ArrowLeft, BookOpen, Clock, Gauge, Heart, HeartOff} from 'lucide-react';
 import {motion} from 'motion/react';
 
 import {CoverImage} from '@/components/shared/CoverImage';
+import {ChapterDirectoryList} from '@/features/library/components/ChapterDirectoryList';
 import {messages} from '@/i18n';
 import {themeClasses} from '@/theme/tokens';
 
@@ -136,26 +137,12 @@ export function BookDetailView({
         ) : isChapterLoading ? (
           <p className={`text-sm ${themeClasses.textSecondary}`}>{messages.book.chaptersLoading}</p>
         ) : (
-          <div className="grid grid-cols-1 gap-x-8 md:grid-cols-2">
-            {chapters.map((chapter, index) => (
-              <motion.button
-                key={chapter.id}
-                animate={{opacity: 1, y: 0}}
-                className="group -mx-4 mb-1 flex w-[calc(100%+2rem)] flex-col items-start rounded-xl border-b border-border-subtle px-4 py-4 text-left transition-colors hover:bg-surface-muted md:mx-0 md:w-full"
-                initial={{opacity: 0, y: 10}}
-                onClick={() => onSelectChapter(chapter.id)}
-                transition={{duration: 0.25, delay: Math.min(index, 12) * 0.025}}
-                type="button"
-              >
-                <span className={`text-sm font-medium ${themeClasses.textSecondary}`}>
-                  {messages.book.chapterLabel} {String(chapter.order).padStart(2, '0')}
-                </span>
-                <span className="mt-1 line-clamp-2 font-semibold leading-snug text-fg-primary transition-colors group-hover:text-accent">
-                  {chapter.title}
-                </span>
-              </motion.button>
-            ))}
-          </div>
+          <ChapterDirectoryList
+            chapters={chapters}
+            defaultExpandedGroups="none"
+            onSelectChapter={onSelectChapter}
+            variant="detail"
+          />
         )}
       </div>
     </motion.div>
