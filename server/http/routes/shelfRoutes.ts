@@ -179,7 +179,9 @@ export function registerShelfRoutes(app: Express) {
       requestLogger.info({bookType: shelf.bookType}, 'Started scan request');
       const scanResult = await scanShelf(shelf);
 
-      createNotificationRecord(createShelfScanNotificationInput(shelf, scanResult));
+      if (request.query.notify !== 'false') {
+        createNotificationRecord(createShelfScanNotificationInput(shelf, scanResult));
+      }
       response.json(scanResult);
     } catch (error) {
       if (error instanceof UnsupportedShelfScanError) {

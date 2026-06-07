@@ -15,13 +15,29 @@ export function useNotificationsViewModel() {
     void loadNotifications();
   }, []);
 
+  useEffect(() => {
+    const eventSource = new EventSource('/api/notifications/events');
+    const handleNotificationsChanged = () => {
+      void loadNotifications({silent: true});
+    };
+
+    eventSource.addEventListener('notifications-changed', handleNotificationsChanged);
+
+    return () => {
+      eventSource.removeEventListener('notifications-changed', handleNotificationsChanged);
+      eventSource.close();
+    };
+  }, []);
+
   const readCount = useMemo(
     () => notifications.filter((notification) => notification.readAt !== '').length,
     [notifications],
   );
 
-  async function loadNotifications() {
-    setIsLoading(true);
+  async function loadNotifications(options: {silent?: boolean} = {}) {
+    if (!options.silent) {
+      setIsLoading(true);
+    }
 
     try {
       const payload = await libraryGateway.getNotifications();
@@ -32,7 +48,9 @@ export function useNotificationsViewModel() {
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : messages.settings.notificationsForm.loadFailed);
     } finally {
-      setIsLoading(false);
+      if (!options.silent) {
+        setIsLoading(false);
+      }
     }
   }
 

@@ -49,6 +49,7 @@ test('persists and manages notifications', async () => {
         new Set(notifications.map((notification) => notification.id)),
         new Set([firstNotification.id, secondNotification.id]),
       );
+      assert.notEqual(notifications.find((notification) => notification.id === firstNotification.id)?.readAt, '');
       assert.equal(notifications.find((notification) => notification.id === secondNotification.id)?.readAt, '');
 
       const readNotification = markNotificationRead(secondNotification.id);

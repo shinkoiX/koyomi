@@ -227,3 +227,23 @@ export function updateBookFromScan(
       updated_at: updatedAt,
     });
 }
+
+export function deleteBook(id: string) {
+  const result = database
+    .prepare(`
+      DELETE FROM books
+      WHERE id = ?
+    `)
+    .run(id);
+
+  if (result.changes === 0) {
+    throw new BookNotFoundError();
+  }
+}
+
+export class BookNotFoundError extends Error {
+  constructor() {
+    super('Book not found.');
+    this.name = 'BookNotFoundError';
+  }
+}

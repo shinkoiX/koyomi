@@ -5,6 +5,7 @@ import {
   markAllNotificationsRead,
   markNotificationRead,
 } from './notifications/notificationRepository.js';
+import {broadcastNotificationsChanged} from './notifications/notificationEvents.js';
 import type {CreateNotificationInput} from './types.js';
 
 export function listNotificationRecords() {
@@ -12,17 +13,28 @@ export function listNotificationRecords() {
 }
 
 export function createNotificationRecord(input: CreateNotificationInput) {
-  return createNotification(input);
+  const notification = createNotification(input);
+
+  broadcastNotificationsChanged();
+  return notification;
 }
 
 export function markNotificationRecordRead(notificationId: string) {
-  return markNotificationRead(notificationId);
+  const notification = markNotificationRead(notificationId);
+
+  if (notification) {
+    broadcastNotificationsChanged();
+  }
+
+  return notification;
 }
 
 export function markAllNotificationRecordsRead() {
   markAllNotificationsRead();
+  broadcastNotificationsChanged();
 }
 
 export function deleteReadNotificationRecords() {
   deleteReadNotifications();
+  broadcastNotificationsChanged();
 }

@@ -19,7 +19,9 @@ export default function App() {
     addFavoriteBook,
     catalog,
     createShelf,
+    deleteBook,
     deleteShelf,
+    deletingBookId,
     error,
     isCreatingShelf,
     isDeletingShelf,
@@ -87,11 +89,13 @@ export default function App() {
         <AppRoutes
           activeScanShelfId={activeScanShelfId}
           catalog={catalog}
+          deletingBookId={deletingBookId}
           isCreatingShelf={isCreatingShelf}
           isDeletingShelf={isDeletingShelf}
           isScanningShelves={isScanningShelves}
           isUpdatingShelf={isUpdatingShelf}
           onCreateShelf={createShelf}
+          onDeleteBook={deleteBook}
           onDeleteShelf={deleteShelf}
           onAddFavoriteBook={addFavoriteBook}
           onRemoveFavoriteBook={removeFavoriteBook}

@@ -11,6 +11,7 @@ export function useLibraryCatalogViewModel() {
   const [isDeletingShelf, setIsDeletingShelf] = useState(false);
   const [isScanningShelves, setIsScanningShelves] = useState(false);
   const [isUpdatingShelf, setIsUpdatingShelf] = useState(false);
+  const [deletingBookId, setDeletingBookId] = useState<string | null>(null);
   const [pendingFavoriteBookIds, setPendingFavoriteBookIds] = useState<ReadonlySet<string>>(() => new Set());
   const [activeScanShelfId, setActiveScanShelfId] = useState<string | null>(null);
   const pendingFavoriteBookIdsRef = useRef(new Set<string>());
@@ -120,6 +121,19 @@ export function useLibraryCatalogViewModel() {
     }
   }
 
+  async function deleteBook(bookId: string, options: {deleteSourceFiles: boolean}) {
+    setDeletingBookId(bookId);
+
+    try {
+      await libraryGateway.deleteBook(bookId, options);
+      const nextCatalog = await libraryGateway.getCatalog();
+      setCatalog(nextCatalog);
+      setError(null);
+    } finally {
+      setDeletingBookId(null);
+    }
+  }
+
   async function scanShelf(shelfId: string): Promise<ScanShelfResult> {
     const results = await scanShelves([shelfId]);
     return results[0];
@@ -132,11 +146,16 @@ export function useLibraryCatalogViewModel() {
 
     setIsScanningShelves(true);
     const results: ScanShelfResult[] = [];
+    let failedShelfCount = 0;
 
     try {
       for (const shelfId of shelfIds) {
         setActiveScanShelfId(shelfId);
-        results.push(await libraryGateway.scanShelf(shelfId));
+        results.push(await libraryGateway.scanShelf(shelfId, {notify: shelfIds.length === 1}));
+      }
+
+      if (shelfIds.length > 1) {
+        void createShelfScanSummaryNotification(shelfIds.length, results, failedShelfCount);
       }
 
       const nextCatalog = await libraryGateway.getCatalog();
@@ -144,6 +163,11 @@ export function useLibraryCatalogViewModel() {
       setError(null);
       return results;
     } catch (scanError) {
+      if (shelfIds.length > 1) {
+        failedShelfCount = shelfIds.length - results.length;
+        void createShelfScanSummaryNotification(shelfIds.length, results, failedShelfCount);
+      }
+
       const nextCatalog = await libraryGateway.getCatalog();
       setCatalog(nextCatalog);
       setError(null);
@@ -159,7 +183,9 @@ export function useLibraryCatalogViewModel() {
     addFavoriteBook,
     catalog,
     createShelf,
+    deleteBook,
     deleteShelf,
+    deletingBookId,
     error,
     isCreatingShelf,
     isDeletingShelf,
@@ -173,6 +199,48 @@ export function useLibraryCatalogViewModel() {
     scanShelves,
     updateShelf,
   };
+}
+
+async function createShelfScanSummaryNotification(
+  shelfCount: number,
+  results: ScanShelfResult[],
+  failedShelfCount: number,
+) {
+  try {
+    await libraryGateway.createShelfScanSummaryNotification({
+      ...summarizeScanResults(results),
+      failedShelfCount,
+      kind: 'shelf-scan-summary',
+      shelfCount,
+    });
+  } catch {
+    // Scan results remain authoritative even if the notification inbox update fails.
+  }
+}
+
+function summarizeScanResults(results: ScanShelfResult[]) {
+  return results.reduce(
+    (summary, result) => ({
+      duplicateFileCount: summary.duplicateFileCount + result.duplicateFileCount,
+      errorCount: summary.errorCount + result.errors.length,
+      importedBookCount: summary.importedBookCount + result.importedBookCount,
+      missingFileCount: summary.missingFileCount + result.missingFileCount,
+      scannedFileCount: summary.scannedFileCount + result.scannedFileCount,
+      skippedFileCount: summary.skippedFileCount + result.skippedFileCount,
+      unchangedFileCount: summary.unchangedFileCount + result.unchangedFileCount,
+      updatedFileCount: summary.updatedFileCount + result.updatedFileCount,
+    }),
+    {
+      duplicateFileCount: 0,
+      errorCount: 0,
+      importedBookCount: 0,
+      missingFileCount: 0,
+      scannedFileCount: 0,
+      skippedFileCount: 0,
+      unchangedFileCount: 0,
+      updatedFileCount: 0,
+    },
+  );
 }
 
 function applyFavoriteBookUpdate(catalog: LibraryCatalog, bookId: string, isFavorite: boolean): LibraryCatalog {

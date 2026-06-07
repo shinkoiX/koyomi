@@ -108,6 +108,31 @@ export function getActiveBookFileByBookId(bookId: string) {
   return row ? mapBookFileRow(row) : null;
 }
 
+export function listBookFilesByBookId(bookId: string) {
+  const rows = database
+    .prepare(`
+      SELECT
+        id,
+        book_id,
+        shelf_id,
+        stored_path,
+        source_type,
+        file_name,
+        file_size,
+        file_mtime,
+        content_fingerprint,
+        is_missing,
+        last_scanned_at,
+        created_at,
+        updated_at
+      FROM book_files
+      WHERE book_id = ?
+    `)
+    .all(bookId) as BookFileRow[];
+
+  return rows.map(mapBookFileRow);
+}
+
 export function createBookFile(input: {
   bookId: string;
   shelfId: string;

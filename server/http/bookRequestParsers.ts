@@ -27,6 +27,28 @@ export function parseReaderChapterBatchInput(body: unknown):
   };
 }
 
+export function parseDeleteBookInput(body: unknown):
+  | {success: true; data: {deleteSourceFiles: boolean}}
+  | {success: false; error: string} {
+  if (body === undefined || body === null) {
+    return {success: true, data: {deleteSourceFiles: false}};
+  }
+
+  if (!isRecord(body)) {
+    return {success: false, error: 'Delete book input must be an object.'};
+  }
+
+  if (body.deleteSourceFiles === undefined) {
+    return {success: true, data: {deleteSourceFiles: false}};
+  }
+
+  if (typeof body.deleteSourceFiles !== 'boolean') {
+    return {success: false, error: 'Delete source files must be true or false.'};
+  }
+
+  return {success: true, data: {deleteSourceFiles: body.deleteSourceFiles}};
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
 }

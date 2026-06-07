@@ -56,6 +56,36 @@ export function createShelfScanFailedNotificationInput(
   };
 }
 
+export function createShelfScanSummaryNotificationInput(input: {
+  duplicateFileCount: number;
+  errorCount: number;
+  failedShelfCount: number;
+  importedBookCount: number;
+  missingFileCount: number;
+  scannedFileCount: number;
+  shelfCount: number;
+  skippedFileCount: number;
+  unchangedFileCount: number;
+  updatedFileCount: number;
+}): CreateNotificationInput {
+  const severity: NotificationSeverity = input.failedShelfCount > 0 || input.errorCount > 0 ? 'warning' : 'success';
+
+  return {
+    data: input,
+    message: [
+      `${input.shelfCount} shelves scanned`,
+      `${input.scannedFileCount} files checked`,
+      `${input.importedBookCount} imported`,
+      `${input.updatedFileCount} updated`,
+      `${input.skippedFileCount} skipped`,
+      `${input.errorCount} errors`,
+    ].join(', '),
+    severity,
+    title: 'Scan completed: all shelves',
+    type: 'shelf-scan',
+  };
+}
+
 export function createMetadataScrapeNotificationInput(job: MetadataScrapeJobRecord): CreateNotificationInput {
   const severity: NotificationSeverity = job.errorCount > 0 ? 'warning' : 'success';
 
