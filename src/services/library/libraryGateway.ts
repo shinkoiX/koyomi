@@ -17,6 +17,7 @@ import type {
   MetadataScrapeSourceId,
   NotificationPayload,
   NotificationsPayload,
+  ReaderBookChaptersPayload,
   ReaderBookPayload,
   ReaderCacheSettings,
   ReaderSelectionTranslationRequest,
@@ -57,6 +58,7 @@ export interface LibraryGateway {
   ): Promise<CoverPreviewBatch>;
   getBookChapters(bookId: string): Promise<BookChaptersPayload>;
   getReaderBook(bookId: string, options?: {chapterId?: string}): Promise<ReaderBookPayload>;
+  getReaderBookChapters(bookId: string, input: {chapterIds: string[]}): Promise<ReaderBookChaptersPayload>;
   getReaderCacheSettings(): Promise<ReaderCacheSettings>;
   getPluginSettings(): Promise<PluginSettings>;
   getPluginConfig(pluginId: string): Promise<PluginConfigStatus>;
@@ -173,6 +175,13 @@ class ApiLibraryGateway implements LibraryGateway {
 
     const query = searchParams.size > 0 ? `?${searchParams.toString()}` : '';
     return apiRequest<ReaderBookPayload>(`/api/books/${bookId}/reader${query}`);
+  }
+
+  async getReaderBookChapters(bookId: string, input: {chapterIds: string[]}): Promise<ReaderBookChaptersPayload> {
+    return apiRequest<ReaderBookChaptersPayload>(`/api/books/${bookId}/reader/chapters`, {
+      body: JSON.stringify(input),
+      method: 'POST',
+    });
   }
 
   async getReaderCacheSettings(): Promise<ReaderCacheSettings> {

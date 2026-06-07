@@ -154,6 +154,20 @@ export interface ReaderBookPayload {
   chapterParagraphs: string[];
 }
 
+export interface ReaderChapterContent {
+  chapterId: string;
+  chapterParagraphs: string[];
+  chapterTitle: string;
+}
+
+export interface ReaderBookChaptersPayload {
+  bookId: string;
+  title: string;
+  author: string;
+  chapters: ReaderBookPayload['chapters'];
+  chapterContents: ReaderChapterContent[];
+}
+
 export interface BookChapter {
   id: string;
   majorTitle?: string;

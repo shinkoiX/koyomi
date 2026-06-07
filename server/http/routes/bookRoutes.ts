@@ -4,10 +4,12 @@ import {getCatalogBookById, searchCatalogBooks} from '../../books/catalogBookRep
 import {
   getBookChapters,
   getReaderBook,
+  getReaderBookChapters,
   getReaderResource,
   ReaderBookUnavailableError,
   ReaderResourceUnavailableError,
 } from '../../epub/epubReaderService.js';
+import {parseReaderChapterBatchInput} from '../bookRequestParsers.js';
 import {addFavoriteBook, removeFavoriteBook} from '../../library/favoriteBookRepository.js';
 import {getRequestLogger} from '../../logger.js';
 import {getReadingProgress, upsertReadingProgress} from '../../library/readingProgressRepository.js';
@@ -64,6 +66,37 @@ export function registerBookRoutes(app: Express) {
 
       requestLogger.error({err: error}, 'Failed to read book chapters');
       response.status(500).json({error: 'Failed to read book chapters.'});
+    }
+  });
+
+  app.post('/api/books/:bookId/reader/chapters', async (request, response) => {
+    const requestLogger = getRequestLogger(response).child({bookId: request.params.bookId});
+    const parsedInput = parseReaderChapterBatchInput(request.body);
+
+    if (parsedInput.success === false) {
+      response.status(400).json({error: parsedInput.error});
+      return;
+    }
+
+    try {
+      const readerBookChapters = await getReaderBookChapters(request.params.bookId, parsedInput.data.chapterIds);
+
+      if (!readerBookChapters) {
+        requestLogger.warn('Reader book not found');
+        response.status(404).json({error: 'Book not found.'});
+        return;
+      }
+
+      response.json(readerBookChapters);
+    } catch (error) {
+      if (error instanceof ReaderBookUnavailableError) {
+        requestLogger.warn({err: error}, 'Reader book is unavailable');
+        response.status(422).json({error: error.message});
+        return;
+      }
+
+      requestLogger.error({err: error}, 'Failed to read reader chapters');
+      response.status(500).json({error: 'Failed to read reader chapters.'});
     }
   });
 

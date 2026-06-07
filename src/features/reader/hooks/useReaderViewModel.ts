@@ -1,6 +1,6 @@
 import {useCallback, useEffect, useRef, useState, type MutableRefObject} from 'react';
 
-import type {ReaderBookPayload, ReaderCacheSettings} from '@/features/library/models/types';
+import type {ReaderBookChaptersPayload, ReaderBookPayload, ReaderCacheSettings} from '@/features/library/models/types';
 import {readerCacheSettingsDefaults} from '@/features/reader/config/cacheSettings';
 import {estimateDecodedImageBytes, estimateReaderTextBytes, extractReaderImageUrls} from '@/features/reader/models/cacheMetrics';
 import {
@@ -10,6 +10,9 @@ import {
 } from '@/features/reader/models/preloadScheduler';
 import {messages} from '@/i18n';
 import {libraryGateway} from '@/services/library/libraryGateway';
+
+const readerTextPreloadBatchLimit = 50;
+const readerImageWarmChapterBatchLimit = 50;
 
 interface UseReaderViewModelOptions {
   bookId: string;
@@ -56,6 +59,7 @@ export function useReaderViewModel({bookId, enabled, initialChapterId}: UseReade
   const [readerError, setReaderError] = useState<string | null>(null);
   const [retryKey, setRetryKey] = useState(0);
   const chapterCacheRef = useRef(new Map<string, CachedChapterEntry>());
+  const inflightBatchChapterIdsRef = useRef(new Set<string>());
   const inflightChapterRequestsRef = useRef(new Map<string, Promise<CachedChapterEntry>>());
   const preloadGenerationRef = useRef(0);
   const warmedImagesRef = useRef(new Map<string, WarmedChapterEntry>());
@@ -63,6 +67,7 @@ export function useReaderViewModel({bookId, enabled, initialChapterId}: UseReade
   useEffect(() => {
     preloadGenerationRef.current += 1;
     chapterCacheRef.current.clear();
+    inflightBatchChapterIdsRef.current.clear();
     inflightChapterRequestsRef.current.clear();
     releaseAllWarmedImages(warmedImagesRef.current);
     warmedImagesRef.current.clear();
@@ -219,28 +224,31 @@ export function useReaderViewModel({bookId, enabled, initialChapterId}: UseReade
       currentChapterId: readerData.selectedChapterId,
       currentChapterIndex,
       generation,
-      inflightRequests: inflightChapterRequestsRef.current,
+      inflightBatchChapterIds: inflightBatchChapterIdsRef.current,
       maxTextBytes: toBudgetBytes(readerCacheSettings.textCacheLimitMb),
       orderedIndexes: textPreloadIndexes,
       retainedAheadCount: readerCacheSettings.preloadAheadChapterCount,
       retainedBehindCount: readerCacheSettings.preloadBehindChapterCount,
       staleGenerationRef: preloadGenerationRef,
-    });
-    void preloadChapterImages({
-      bookId,
-      cache: warmedImagesRef.current,
-      chapterCache: chapterCacheRef.current,
-      chapters: readerData.chapters,
-      currentChapterId: readerData.selectedChapterId,
-      currentChapterIndex,
-      generation,
-      inflightRequests: inflightChapterRequestsRef.current,
-      maxImageBytes: toBudgetBytes(readerCacheSettings.imageCacheLimitMb),
-      orderedIndexes: imagePreloadIndexes,
-      retainedAheadCount: readerCacheSettings.imageWarmAheadChapterCount,
-      retainedBehindCount: readerCacheSettings.imageKeepBehindChapterCount,
-      staleGenerationRef: preloadGenerationRef,
-    });
+    }).then(() => {
+      if (preloadGenerationRef.current !== generation) {
+        return undefined;
+      }
+
+      return preloadChapterImages({
+        cache: warmedImagesRef.current,
+        chapterCache: chapterCacheRef.current,
+        chapters: readerData.chapters,
+        currentChapterId: readerData.selectedChapterId,
+        currentChapterIndex,
+        generation,
+        maxImageBytes: toBudgetBytes(readerCacheSettings.imageCacheLimitMb),
+        orderedIndexes: imagePreloadIndexes,
+        retainedAheadCount: readerCacheSettings.imageWarmAheadChapterCount,
+        retainedBehindCount: readerCacheSettings.imageKeepBehindChapterCount,
+        staleGenerationRef: preloadGenerationRef,
+      });
+    }).catch(() => undefined);
   }, [bookId, enabled, isReaderCacheSettingsReady, readerCacheSettings, readerData]);
 
   useEffect(() => () => {
@@ -248,6 +256,7 @@ export function useReaderViewModel({bookId, enabled, initialChapterId}: UseReade
     releaseAllWarmedImages(warmedImagesRef.current);
     warmedImagesRef.current.clear();
     chapterCacheRef.current.clear();
+    inflightBatchChapterIdsRef.current.clear();
     inflightChapterRequestsRef.current.clear();
   }, []);
 
@@ -285,128 +294,173 @@ async function preloadChapterTextCache(input: {
   currentChapterId: string;
   currentChapterIndex: number;
   generation: number;
-  inflightRequests: Map<string, Promise<CachedChapterEntry>>;
+  inflightBatchChapterIds: Set<string>;
   maxTextBytes: number | null;
   orderedIndexes: number[];
   retainedAheadCount: number;
   retainedBehindCount: number;
   staleGenerationRef: MutableRefObject<number>;
 }) {
-  for (const chapterIndex of input.orderedIndexes) {
-    if (input.staleGenerationRef.current !== input.generation) {
+  while (
+    input.staleGenerationRef.current === input.generation &&
+    !isBudgetReached(sumChapterCacheBytes(input.cache), input.maxTextBytes)
+  ) {
+    const chapterIds = input.orderedIndexes
+      .map((chapterIndex) => input.chapters[chapterIndex]?.id)
+      .filter((chapterId): chapterId is string => Boolean(chapterId))
+      .filter((chapterId) => !input.cache.has(chapterId))
+      .filter((chapterId) => !input.inflightBatchChapterIds.has(chapterId))
+      .slice(0, readerTextPreloadBatchLimit);
+
+    if (chapterIds.length === 0) {
       return;
     }
 
-    const chapterId = input.chapters[chapterIndex]?.id;
-
-    if (!chapterId) {
-      continue;
+    for (const chapterId of chapterIds) {
+      input.inflightBatchChapterIds.add(chapterId);
     }
 
-    if (input.cache.has(chapterId)) {
-      if (isBudgetReached(sumChapterCacheBytes(input.cache), input.maxTextBytes)) {
+    try {
+      const batchPayload = await libraryGateway.getReaderBookChapters(input.bookId, {chapterIds});
+
+      if (input.staleGenerationRef.current !== input.generation) {
         return;
       }
 
-      continue;
-    }
+      for (const chapterContent of batchPayload.chapterContents) {
+        if (input.staleGenerationRef.current !== input.generation) {
+          return;
+        }
 
-    if (isBudgetReached(sumChapterCacheBytes(input.cache), input.maxTextBytes)) {
-      return;
-    }
+        if (input.cache.has(chapterContent.chapterId)) {
+          continue;
+        }
 
-    const nextEntry = await getChapterEntry(input.bookId, chapterId, input.inflightRequests);
+        if (isBudgetReached(sumChapterCacheBytes(input.cache), input.maxTextBytes)) {
+          return;
+        }
 
-    if (input.staleGenerationRef.current !== input.generation) {
-      return;
-    }
+        const nextEntry = createCachedChapterEntryFromContent(batchPayload, chapterContent);
 
-    if (!canRetainTextEntry(input.cache, nextEntry, input.currentChapterId, input.maxTextBytes)) {
-      return;
-    }
+        if (!canRetainTextEntry(input.cache, nextEntry, input.currentChapterId, input.maxTextBytes)) {
+          return;
+        }
 
-    input.cache.set(nextEntry.chapterId, nextEntry);
-    trimChapterCache({
-      cache: input.cache,
-      chapters: input.chapters,
-      currentChapterId: input.currentChapterId,
-      currentChapterIndex: input.currentChapterIndex,
-      maxTextBytes: input.maxTextBytes,
-      retainedAheadCount: input.retainedAheadCount,
-      retainedBehindCount: input.retainedBehindCount,
-    });
-
-    if (isBudgetReached(sumChapterCacheBytes(input.cache), input.maxTextBytes)) {
-      return;
+        input.cache.set(nextEntry.chapterId, nextEntry);
+        trimChapterCache({
+          cache: input.cache,
+          chapters: input.chapters,
+          currentChapterId: input.currentChapterId,
+          currentChapterIndex: input.currentChapterIndex,
+          maxTextBytes: input.maxTextBytes,
+          retainedAheadCount: input.retainedAheadCount,
+          retainedBehindCount: input.retainedBehindCount,
+        });
+      }
+    } finally {
+      for (const chapterId of chapterIds) {
+        input.inflightBatchChapterIds.delete(chapterId);
+      }
     }
   }
 }
 
 async function preloadChapterImages(input: {
-  bookId: string;
   cache: Map<string, WarmedChapterEntry>;
   chapterCache: Map<string, CachedChapterEntry>;
   chapters: ReaderBookPayload['chapters'];
   currentChapterId: string;
   currentChapterIndex: number;
   generation: number;
-  inflightRequests: Map<string, Promise<CachedChapterEntry>>;
   maxImageBytes: number | null;
   orderedIndexes: number[];
   retainedAheadCount: number;
   retainedBehindCount: number;
   staleGenerationRef: MutableRefObject<number>;
 }) {
-  for (const chapterIndex of input.orderedIndexes) {
+  const chapterIds = input.orderedIndexes
+    .map((chapterIndex) => input.chapters[chapterIndex]?.id)
+    .filter((chapterId): chapterId is string => Boolean(chapterId))
+    .filter((chapterId) => chapterId !== input.currentChapterId)
+    .filter((chapterId) => !input.cache.has(chapterId))
+    .filter((chapterId) => input.chapterCache.has(chapterId));
+
+  for (let startIndex = 0; startIndex < chapterIds.length; startIndex += readerImageWarmChapterBatchLimit) {
     if (input.staleGenerationRef.current !== input.generation) {
       return;
-    }
-
-    const chapterId = input.chapters[chapterIndex]?.id;
-
-    if (!chapterId || chapterId === input.currentChapterId || input.cache.has(chapterId)) {
-      continue;
     }
 
     if (isBudgetReached(sumWarmedImageBytes(input.cache), input.maxImageBytes)) {
       return;
     }
 
-    const nextEntry = input.chapterCache.get(chapterId) ?? await getChapterEntry(input.bookId, chapterId, input.inflightRequests);
+    const batchChapterIds = chapterIds.slice(startIndex, startIndex + readerImageWarmChapterBatchLimit);
+    const warmedChapterEntries = await Promise.all(
+      batchChapterIds.map((chapterId) => {
+        const nextEntry = input.chapterCache.get(chapterId);
+
+        return nextEntry
+          ? warmChapterImages(nextEntry, input.maxImageBytes, input.cache, input.staleGenerationRef, input.generation)
+          : Promise.resolve(null);
+      }),
+    );
 
     if (input.staleGenerationRef.current !== input.generation) {
-      return;
-    }
-
-    const warmedChapterEntry = await warmChapterImages(nextEntry, input.maxImageBytes, input.cache, input.staleGenerationRef, input.generation);
-
-    if (input.staleGenerationRef.current !== input.generation) {
-      if (warmedChapterEntry) {
-        releaseWarmedChapter(warmedChapterEntry);
+      for (const warmedChapterEntry of warmedChapterEntries) {
+        if (warmedChapterEntry) {
+          releaseWarmedChapter(warmedChapterEntry);
+        }
       }
 
       return;
     }
 
-    if (!warmedChapterEntry) {
-      return;
-    }
+    for (const warmedChapterEntry of warmedChapterEntries) {
+      if (!warmedChapterEntry) {
+        continue;
+      }
 
-    input.cache.set(chapterId, warmedChapterEntry);
-    trimWarmedImageCache({
-      cache: input.cache,
-      chapters: input.chapters,
-      currentChapterId: input.currentChapterId,
-      currentChapterIndex: input.currentChapterIndex,
-      maxImageBytes: input.maxImageBytes,
-      retainedAheadCount: input.retainedAheadCount,
-      retainedBehindCount: input.retainedBehindCount,
-    });
+      if (input.cache.has(warmedChapterEntry.chapterId)) {
+        releaseWarmedChapter(warmedChapterEntry);
+        continue;
+      }
 
-    if (isBudgetReached(sumWarmedImageBytes(input.cache), input.maxImageBytes)) {
-      return;
+      if (!canRetainWarmedEntry(input.cache, warmedChapterEntry, input.currentChapterId, input.maxImageBytes)) {
+        releaseWarmedChapter(warmedChapterEntry);
+        releaseWarmedChapters(warmedChapterEntries.slice(warmedChapterEntries.indexOf(warmedChapterEntry) + 1));
+        return;
+      }
+
+      input.cache.set(warmedChapterEntry.chapterId, warmedChapterEntry);
+      trimWarmedImageCache({
+        cache: input.cache,
+        chapters: input.chapters,
+        currentChapterId: input.currentChapterId,
+        currentChapterIndex: input.currentChapterIndex,
+        maxImageBytes: input.maxImageBytes,
+        retainedAheadCount: input.retainedAheadCount,
+        retainedBehindCount: input.retainedBehindCount,
+      });
+
+      if (isBudgetReached(sumWarmedImageBytes(input.cache), input.maxImageBytes)) {
+        releaseWarmedChapters(warmedChapterEntries.slice(warmedChapterEntries.indexOf(warmedChapterEntry) + 1));
+        return;
+      }
     }
   }
+}
+
+function canRetainWarmedEntry(
+  cache: Map<string, WarmedChapterEntry>,
+  nextEntry: WarmedChapterEntry,
+  currentChapterId: string,
+  maxImageBytes: number | null,
+) {
+  if (nextEntry.chapterId === currentChapterId || maxImageBytes === null) {
+    return true;
+  }
+
+  return sumWarmedImageBytes(cache) + nextEntry.totalBytes <= maxImageBytes;
 }
 
 function trimChapterCache(input: {
@@ -521,6 +575,23 @@ function createCachedChapterEntry(readerBook: ReaderBookPayload): CachedChapterE
     payload: readerBook,
     textBytes: estimateReaderTextBytes(readerBook),
   };
+}
+
+function createCachedChapterEntryFromContent(
+  readerBook: ReaderBookChaptersPayload,
+  chapterContent: ReaderBookChaptersPayload['chapterContents'][number],
+): CachedChapterEntry {
+  const payload: ReaderBookPayload = {
+    author: readerBook.author,
+    bookId: readerBook.bookId,
+    chapterParagraphs: chapterContent.chapterParagraphs,
+    chapters: readerBook.chapters,
+    selectedChapterId: chapterContent.chapterId,
+    selectedChapterTitle: chapterContent.chapterTitle,
+    title: readerBook.title,
+  };
+
+  return createCachedChapterEntry(payload);
 }
 
 function canRetainTextEntry(
@@ -691,6 +762,14 @@ function releaseAllWarmedImages(cache: Map<string, WarmedChapterEntry>) {
 function releaseWarmedChapter(warmedChapterEntry: WarmedChapterEntry) {
   for (const warmedImage of warmedChapterEntry.images) {
     releaseWarmedImage(warmedImage);
+  }
+}
+
+function releaseWarmedChapters(warmedChapterEntries: Array<WarmedChapterEntry | null>) {
+  for (const warmedChapterEntry of warmedChapterEntries) {
+    if (warmedChapterEntry) {
+      releaseWarmedChapter(warmedChapterEntry);
+    }
   }
 }
 

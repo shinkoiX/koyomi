@@ -14,7 +14,7 @@ test('preserves ruby markup in reader paragraphs', async () => {
       process.chdir(tempDirectoryPath);
 
       const {listCatalogBooks} = await import('../books/catalogBookRepository.js');
-      const {getBookChapters, getReaderBook, getReaderResource} = await import('./epubReaderService.js');
+      const {getBookChapters, getReaderBook, getReaderBookChapters, getReaderResource} = await import('./epubReaderService.js');
       const {createShelf} = await import('../library/shelfRepository.js');
       const {scanShelf} = await import('../scanning/shelfScanner.js');
 
@@ -548,6 +548,19 @@ test('preserves ruby markup in reader paragraphs', async () => {
         linkedNotesFourthChapter.chapterParagraphs[0],
         /<ruby>ruby<rt>annotation<\/rt><\/ruby> title\./,
       );
+
+      const linkedNotesBatch = await getReaderBookChapters(linkedNotesBook.id, [
+        'chapter-2',
+        'missing-chapter',
+        'chapter-4',
+      ]);
+      assert.ok(linkedNotesBatch);
+      assert.deepEqual(
+        linkedNotesBatch.chapterContents.map((chapter) => chapter.chapterId),
+        ['chapter-2', 'chapter-4'],
+      );
+      assert.equal(linkedNotesBatch.chapterContents[0]?.chapterTitle, 'Chapter Two');
+      assert.equal(linkedNotesBatch.chapterContents[1]?.chapterTitle, 'A ruby title――');
 
       const fullPageImageEpubPath = path.join(mergedUploadsDirectoryPath, 'full-page-images.epub');
 
