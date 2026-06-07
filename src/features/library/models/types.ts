@@ -401,12 +401,27 @@ export interface NotificationPayload {
 }
 
 export interface CreateUploadNotificationRequest {
+  kind: 'shelf-upload';
   failedCount: number;
   shelfId: string;
   shelfName: string;
   successCount: number;
   target: 'files' | 'collection';
   totalCount: number;
+}
+
+export interface CreateShelfScanSummaryNotificationRequest {
+  kind: 'shelf-scan-summary';
+  duplicateFileCount: number;
+  errorCount: number;
+  failedShelfCount: number;
+  importedBookCount: number;
+  missingFileCount: number;
+  scannedFileCount: number;
+  shelfCount: number;
+  skippedFileCount: number;
+  unchangedFileCount: number;
+  updatedFileCount: number;
 }
 
 export interface MetadataScrapeJobsPayload {

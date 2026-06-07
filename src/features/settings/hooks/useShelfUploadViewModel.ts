@@ -293,7 +293,10 @@ async function createUploadBatchNotification(input: {
   totalCount: number;
 }) {
   try {
-    await libraryGateway.createUploadNotification(input);
+    await libraryGateway.createUploadNotification({
+      ...input,
+      kind: 'shelf-upload',
+    });
     input.onNotificationCreated?.();
   } catch {
     // Upload completion remains authoritative even if the notification inbox update fails.

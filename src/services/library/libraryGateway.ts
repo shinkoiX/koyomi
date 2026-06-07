@@ -1,5 +1,6 @@
 import type {
   CreateShelfRequest,
+  CreateShelfScanSummaryNotificationRequest,
   CreateUploadNotificationRequest,
   DirectoryBrowseResult,
   BookChaptersPayload,
@@ -43,6 +44,7 @@ import {apiRequest} from '@/services/http/apiClient';
 export interface LibraryGateway {
   browseDirectories(path: string): Promise<DirectoryBrowseResult>;
   createShelf(input: CreateShelfRequest): Promise<Shelf>;
+  deleteBook(bookId: string, options: {deleteSourceFiles: boolean}): Promise<void>;
   deleteShelf(shelfId: string): Promise<void>;
   addFavoriteBook(bookId: string): Promise<void>;
   removeFavoriteBook(bookId: string): Promise<void>;
@@ -72,7 +74,7 @@ export interface LibraryGateway {
     options?: {force?: boolean},
   ): Promise<ShelfCollectionDetail>;
   peekShelfCollectionDetail(shelfId: string, collectionId: string): ShelfCollectionDetail | null;
-  scanShelf(shelfId: string): Promise<ScanShelfResult>;
+  scanShelf(shelfId: string, options?: {notify?: boolean}): Promise<ScanShelfResult>;
   searchBooks(query: string, options?: {limit?: number}): Promise<BookSearchResult[]>;
   uploadShelfFile(
     shelfId: string,
@@ -80,6 +82,7 @@ export interface LibraryGateway {
     options?: {relativePath?: string},
   ): Promise<UploadedShelfFile>;
   createUploadNotification(input: CreateUploadNotificationRequest): Promise<NotificationPayload>;
+  createShelfScanSummaryNotification(input: CreateShelfScanSummaryNotificationRequest): Promise<NotificationPayload>;
   getNotifications(): Promise<NotificationsPayload>;
   markNotificationRead(notificationId: string): Promise<NotificationPayload>;
   markAllNotificationsRead(): Promise<void>;
@@ -164,6 +167,15 @@ class ApiLibraryGateway implements LibraryGateway {
     await apiRequest(`/api/books/${bookId}/favorite`, {
       method: 'DELETE',
     });
+  }
+
+  async deleteBook(bookId: string, options: {deleteSourceFiles: boolean}): Promise<void> {
+    await apiRequest(`/api/books/${bookId}`, {
+      body: JSON.stringify(options),
+      method: 'DELETE',
+    });
+
+    this.clearShelfCollectionDetailCache();
   }
 
   async getReaderBook(bookId: string, options?: {chapterId?: string}): Promise<ReaderBookPayload> {
@@ -279,13 +291,23 @@ class ApiLibraryGateway implements LibraryGateway {
     });
   }
 
-  async scanShelf(shelfId: string): Promise<ScanShelfResult> {
-    const result = await apiRequest<ScanShelfResult>(`/api/shelves/${shelfId}/scan`, {
+  async scanShelf(shelfId: string, options?: {notify?: boolean}): Promise<ScanShelfResult> {
+    const query = options?.notify === false ? '?notify=false' : '';
+    const result = await apiRequest<ScanShelfResult>(`/api/shelves/${shelfId}/scan${query}`, {
       method: 'POST',
     });
 
     this.clearShelfCollectionDetailCache();
     return result;
+  }
+
+  async createShelfScanSummaryNotification(
+    input: CreateShelfScanSummaryNotificationRequest,
+  ): Promise<NotificationPayload> {
+    return apiRequest<NotificationPayload>('/api/notifications', {
+      body: JSON.stringify(input),
+      method: 'POST',
+    });
   }
 
   async getShelfCollectionDetail(

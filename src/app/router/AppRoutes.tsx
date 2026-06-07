@@ -1,3 +1,4 @@
+import {useState} from 'react';
 import {Route, Routes, useLocation, useNavigate, useParams} from 'react-router-dom';
 
 import {appRoutes} from '@/app/router/paths';
@@ -39,11 +40,13 @@ import {themeClasses} from '@/theme/tokens';
 interface AppRoutesProps {
   activeScanShelfId: string | null;
   catalog: LibraryCatalog;
+  deletingBookId: string | null;
   isCreatingShelf: boolean;
   isDeletingShelf: boolean;
   isScanningShelves: boolean;
   isUpdatingShelf: boolean;
   onCreateShelf: (input: CreateShelfRequest) => Promise<void>;
+  onDeleteBook: (bookId: string, options: {deleteSourceFiles: boolean}) => Promise<void>;
   onDeleteShelf: (shelfId: string) => Promise<void>;
   onAddFavoriteBook: (bookId: string) => Promise<void>;
   onRemoveFavoriteBook: (bookId: string) => Promise<void>;
@@ -58,7 +61,9 @@ interface CatalogRouteProps {
 }
 
 interface BookRouteProps extends CatalogRouteProps {
+  deletingBookId: string | null;
   onAddFavoriteBook: (bookId: string) => Promise<void>;
+  onDeleteBook: (bookId: string, options: {deleteSourceFiles: boolean}) => Promise<void>;
   onRemoveFavoriteBook: (bookId: string) => Promise<void>;
   pendingFavoriteBookIds: ReadonlySet<string>;
 }
@@ -66,11 +71,13 @@ interface BookRouteProps extends CatalogRouteProps {
 export function AppRoutes({
   activeScanShelfId,
   catalog,
+  deletingBookId,
   isCreatingShelf,
   isDeletingShelf,
   isScanningShelves,
   isUpdatingShelf,
   onCreateShelf,
+  onDeleteBook,
   onDeleteShelf,
   onAddFavoriteBook,
   onRemoveFavoriteBook,
@@ -112,7 +119,9 @@ export function AppRoutes({
         element={(
           <BookRoute
             catalog={catalog}
+            deletingBookId={deletingBookId}
             onAddFavoriteBook={onAddFavoriteBook}
+            onDeleteBook={onDeleteBook}
             onRemoveFavoriteBook={onRemoveFavoriteBook}
             pendingFavoriteBookIds={pendingFavoriteBookIds}
           />
@@ -284,12 +293,20 @@ function ShelfCollectionRoute({catalog}: CatalogRouteProps) {
   );
 }
 
-function BookRoute({catalog, onAddFavoriteBook, onRemoveFavoriteBook, pendingFavoriteBookIds}: BookRouteProps) {
+function BookRoute({
+  catalog,
+  deletingBookId,
+  onAddFavoriteBook,
+  onDeleteBook,
+  onRemoveFavoriteBook,
+  pendingFavoriteBookIds,
+}: BookRouteProps) {
   const location = useLocation();
   const navigate = useNavigate();
   const {bookId = ''} = useParams();
   const book = findBookById(catalog, bookId);
   const backTo = getBackTarget(location.state, appRoutes.home);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const bookChapters = useBookChapters({
     bookId,
     enabled: Boolean(book),
@@ -303,16 +320,28 @@ function BookRoute({catalog, onAddFavoriteBook, onRemoveFavoriteBook, pendingFav
   const handleToggleFavorite = () => {
     void (isFavorite ? onRemoveFavoriteBook(book.id) : onAddFavoriteBook(book.id));
   };
+  const handleDeleteBook = async (options: {deleteSourceFiles: boolean}) => {
+    try {
+      setDeleteError(null);
+      await onDeleteBook(book.id, options);
+      navigate(backTo, {replace: true});
+    } catch (error) {
+      setDeleteError(getRouteErrorMessage(error, messages.book.deleteFailed));
+    }
+  };
 
   return (
     <BookDetailView
       book={book}
       chapterError={bookChapters.error}
       chapters={bookChapters.chapters}
+      deleteError={deleteError}
       isChapterLoading={bookChapters.isLoading}
+      isDeletingBook={deletingBookId === book.id}
       isFavoritePending={pendingFavoriteBookIds.has(book.id)}
       onBack={() => navigate(backTo, {replace: true})}
       isFavorite={isFavorite}
+      onDeleteBook={handleDeleteBook}
       onRetryChapters={bookChapters.retry}
       onSelectChapter={(chapterId) =>
         navigate(appRoutes.reader(book.id), {
@@ -395,6 +424,14 @@ function getCloseTarget(state: unknown) {
 
 function hasReadingProgress(book: SelectableBook) {
   return 'progress' in book && typeof book.progress === 'number' && book.progress > 0;
+}
+
+function getRouteErrorMessage(error: unknown, fallbackMessage: string) {
+  if (error instanceof Error && error.message) {
+    return error.message;
+  }
+
+  return fallbackMessage;
 }
 
 function NotFoundRoute() {

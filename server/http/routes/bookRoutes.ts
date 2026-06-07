@@ -1,5 +1,7 @@
 import type {Express} from 'express';
 
+import {deleteLibraryBook} from '../../books/bookDeletionService.js';
+import {BookNotFoundError} from '../../books/bookRepository.js';
 import {getCatalogBookById, searchCatalogBooks} from '../../books/catalogBookRepository.js';
 import {
   getBookChapters,
@@ -9,7 +11,7 @@ import {
   ReaderBookUnavailableError,
   ReaderResourceUnavailableError,
 } from '../../epub/epubReaderService.js';
-import {parseReaderChapterBatchInput} from '../bookRequestParsers.js';
+import {parseDeleteBookInput, parseReaderChapterBatchInput} from '../bookRequestParsers.js';
 import {addFavoriteBook, removeFavoriteBook} from '../../library/favoriteBookRepository.js';
 import {getRequestLogger} from '../../logger.js';
 import {getReadingProgress, upsertReadingProgress} from '../../library/readingProgressRepository.js';
@@ -22,6 +24,34 @@ export function registerBookRoutes(app: Express) {
     const limit = Number.isFinite(requestedLimit) ? requestedLimit : 8;
 
     response.json(searchCatalogBooks(query, limit));
+  });
+
+  app.delete('/api/books/:bookId', async (request, response) => {
+    const requestLogger = getRequestLogger(response).child({bookId: request.params.bookId});
+    const parsedInput = parseDeleteBookInput(request.body);
+
+    if (parsedInput.success === false) {
+      response.status(400).json({error: parsedInput.error});
+      return;
+    }
+
+    try {
+      await deleteLibraryBook({
+        bookId: request.params.bookId,
+        deleteSourceFiles: parsedInput.data.deleteSourceFiles,
+      });
+      requestLogger.info({deleteSourceFiles: parsedInput.data.deleteSourceFiles}, 'Deleted book');
+      response.status(204).end();
+    } catch (error) {
+      if (error instanceof BookNotFoundError) {
+        requestLogger.warn('Book delete target not found');
+        response.status(404).json({error: error.message});
+        return;
+      }
+
+      requestLogger.error({err: error}, 'Failed to delete book');
+      response.status(500).json({error: 'Failed to delete book.'});
+    }
   });
 
   app.put('/api/books/:bookId/favorite', (request, response) => {

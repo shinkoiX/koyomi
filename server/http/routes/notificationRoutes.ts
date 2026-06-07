@@ -1,5 +1,6 @@
 import type {Express} from 'express';
 
+import {streamNotificationEvents} from '../../notifications/notificationEvents.js';
 import {
   createNotificationRecord,
   deleteReadNotificationRecords,
@@ -7,9 +8,13 @@ import {
   markAllNotificationRecordsRead,
   markNotificationRecordRead,
 } from '../../notificationService.js';
-import {parseUploadNotificationInput} from '../notificationRequestParsers.js';
+import {parseNotificationCreateInput} from '../notificationRequestParsers.js';
 
 export function registerNotificationRoutes(app: Express) {
+  app.get('/api/notifications/events', (_request, response) => {
+    streamNotificationEvents(response);
+  });
+
   app.get('/api/notifications', (_request, response) => {
     const notifications = listNotificationRecords();
 
@@ -20,7 +25,7 @@ export function registerNotificationRoutes(app: Express) {
   });
 
   app.post('/api/notifications', (request, response) => {
-    const parsedInput = parseUploadNotificationInput(request.body);
+    const parsedInput = parseNotificationCreateInput(request.body);
 
     if (parsedInput.success === false) {
       response.status(400).json({error: parsedInput.error});

@@ -25,6 +25,7 @@ export function createNotification(input: CreateNotificationInput): Notification
   const now = new Date().toISOString();
   const expiresAt = new Date(Date.now() + retentionDays * 24 * 60 * 60 * 1000).toISOString();
   const id = randomUUID();
+  const readAt = input.severity === 'success' ? now : '';
 
   database
     .prepare(`
@@ -32,7 +33,7 @@ export function createNotification(input: CreateNotificationInput): Notification
         id, type, severity, title, message, data_json, related_id, read_at, created_at, expires_at
       )
       VALUES (
-        @id, @type, @severity, @title, @message, @data_json, @related_id, '', @created_at, @expires_at
+        @id, @type, @severity, @title, @message, @data_json, @related_id, @read_at, @created_at, @expires_at
       )
     `)
     .run({
@@ -41,6 +42,7 @@ export function createNotification(input: CreateNotificationInput): Notification
       expires_at: expiresAt,
       id,
       message: input.message,
+      read_at: readAt,
       related_id: input.relatedId ?? null,
       severity: input.severity,
       title: input.title,

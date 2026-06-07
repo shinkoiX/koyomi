@@ -11,8 +11,9 @@ test('searches active catalog books by metadata and ignores missing files', asyn
     try {
       process.chdir(tempDirectoryPath);
 
-      const {createBook} = await import('./bookRepository.js');
-      const {createBookFile, markBookFileMissing} = await import('./bookFileRepository.js');
+      const {BookNotFoundError, createBook, deleteBook} = await import('./bookRepository.js');
+      const {createBookFile, getBookFileById, markBookFileMissing} = await import('./bookFileRepository.js');
+      const {deleteLibraryBook} = await import('./bookDeletionService.js');
       const {searchCatalogBooks} = await import('./catalogBookRepository.js');
       const {createShelf} = await import('../library/shelfRepository.js');
       const shelf = createShelf({
@@ -131,6 +132,33 @@ test('searches active catalog books by metadata and ignores missing files', asyn
       assert.deepEqual(searchCatalogBooks('%_', 8).map((book) => book.title), ['100%_Literal']);
       assert.equal(searchCatalogBooks('limit', 99).length, 20);
       assert.equal(searchCatalogBooks('l', 8).length, 0);
+
+      deleteBook(titleMatch.bookId);
+
+      assert.deepEqual(searchCatalogBooks('moon', 8), []);
+      assert.equal(getBookFileById(titleMatch.fileId), null);
+      assert.throws(() => deleteBook(titleMatch.bookId), BookNotFoundError);
+
+      const sourceDeletePath = path.join(tempDirectoryPath, 'library/uploads/source-delete.epub');
+      await fs.promises.mkdir(path.dirname(sourceDeletePath), {recursive: true});
+      await fs.promises.writeFile(sourceDeletePath, 'source file');
+      const sourceDeleteBook = createIndexedBook({
+        author: 'Disk Author',
+        createBook,
+        createBookFile,
+        description: 'Removable source.',
+        fingerprint: 'fingerprint-source-delete',
+        isbn: '978-source-delete',
+        shelfId: shelf.id,
+        storedPath: './library/uploads/source-delete.epub',
+        subjects: ['Disk'],
+        title: 'Source Delete',
+      });
+
+      await deleteLibraryBook({bookId: sourceDeleteBook.bookId, deleteSourceFiles: true});
+
+      assert.equal(fs.existsSync(sourceDeletePath), false);
+      assert.equal(getBookFileById(sourceDeleteBook.fileId), null);
     } finally {
       process.chdir(originalCwd);
     }
