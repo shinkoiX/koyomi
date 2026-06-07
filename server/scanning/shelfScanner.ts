@@ -155,6 +155,7 @@ export async function scanShelf(shelf: ShelfRecord): Promise<ShelfScanResult> {
       applyPreparedScanResult({
         booksByFingerprint,
         existingBookFilesByStoredPath,
+        logger,
         preparedScanResult,
         result,
         shelf,

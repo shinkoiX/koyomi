@@ -1,5 +1,6 @@
 import type {
   CreateShelfRequest,
+  CreateUploadNotificationRequest,
   DirectoryBrowseResult,
   BookChaptersPayload,
   CoverPreviewBatch,
@@ -14,6 +15,8 @@ import type {
   MetadataScrapeJobPayload,
   MetadataScrapeJobsPayload,
   MetadataScrapeSourceId,
+  NotificationPayload,
+  NotificationsPayload,
   ReaderBookPayload,
   ReaderCacheSettings,
   ReaderSelectionTranslationRequest,
@@ -41,6 +44,7 @@ export interface LibraryGateway {
   createShelf(input: CreateShelfRequest): Promise<Shelf>;
   deleteShelf(shelfId: string): Promise<void>;
   addFavoriteBook(bookId: string): Promise<void>;
+  removeFavoriteBook(bookId: string): Promise<void>;
   getCatalog(): Promise<LibraryCatalog>;
   getShelfCoverPreviewBatch(
     shelfId: string,
@@ -73,6 +77,11 @@ export interface LibraryGateway {
     file: File,
     options?: {relativePath?: string},
   ): Promise<UploadedShelfFile>;
+  createUploadNotification(input: CreateUploadNotificationRequest): Promise<NotificationPayload>;
+  getNotifications(): Promise<NotificationsPayload>;
+  markNotificationRead(notificationId: string): Promise<NotificationPayload>;
+  markAllNotificationsRead(): Promise<void>;
+  deleteReadNotifications(): Promise<void>;
   updateShelf(shelfId: string, input: UpdateShelfRequest): Promise<Shelf>;
   updateReaderCacheSettings(input: ReaderCacheSettings): Promise<ReaderCacheSettings>;
   updatePluginSettings(input: {enabledPluginIds: string[]}): Promise<PluginSettings>;
@@ -146,6 +155,12 @@ class ApiLibraryGateway implements LibraryGateway {
   async addFavoriteBook(bookId: string): Promise<void> {
     await apiRequest(`/api/books/${bookId}/favorite`, {
       method: 'PUT',
+    });
+  }
+
+  async removeFavoriteBook(bookId: string): Promise<void> {
+    await apiRequest(`/api/books/${bookId}/favorite`, {
+      method: 'DELETE',
     });
   }
 
@@ -223,6 +238,35 @@ class ApiLibraryGateway implements LibraryGateway {
           : {}),
       },
       method: 'POST',
+    });
+  }
+
+  async createUploadNotification(input: CreateUploadNotificationRequest): Promise<NotificationPayload> {
+    return apiRequest<NotificationPayload>('/api/notifications', {
+      body: JSON.stringify(input),
+      method: 'POST',
+    });
+  }
+
+  async getNotifications(): Promise<NotificationsPayload> {
+    return apiRequest<NotificationsPayload>('/api/notifications');
+  }
+
+  async markNotificationRead(notificationId: string): Promise<NotificationPayload> {
+    return apiRequest<NotificationPayload>(`/api/notifications/${notificationId}/read`, {
+      method: 'PATCH',
+    });
+  }
+
+  async markAllNotificationsRead(): Promise<void> {
+    await apiRequest('/api/notifications/read-all', {
+      method: 'POST',
+    });
+  }
+
+  async deleteReadNotifications(): Promise<void> {
+    await apiRequest('/api/notifications/read', {
+      method: 'DELETE',
     });
   }
 

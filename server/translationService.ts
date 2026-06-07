@@ -72,7 +72,14 @@ export async function streamReaderSelectionTranslation(
   });
   const now = new Date();
 
-  deleteExpiredTranslationCacheEntries(now);
+  const deletedExpiredCacheEntryCount = deleteExpiredTranslationCacheEntries(now);
+
+  if (deletedExpiredCacheEntryCount > 0) {
+    translationLogger.info(
+      {deletedCount: deletedExpiredCacheEntryCount},
+      'Deleted expired translation cache entries',
+    );
+  }
 
   const cachedTranslation = getCachedTranslation(cacheKey, now);
 

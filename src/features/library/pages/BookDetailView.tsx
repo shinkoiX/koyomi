@@ -1,4 +1,4 @@
-import {ArrowLeft, BookOpen, Clock, Gauge} from 'lucide-react';
+import {ArrowLeft, BookOpen, Clock, Gauge, Heart, HeartOff} from 'lucide-react';
 import {motion} from 'motion/react';
 
 import {CoverImage} from '@/components/shared/CoverImage';
@@ -12,12 +12,13 @@ interface BookDetailViewProps {
   chapters: BookChapter[];
   chapterError: string | null;
   isChapterLoading: boolean;
+  isFavorite: boolean;
+  isFavoritePending: boolean;
   onBack: () => void;
-  onRetryChapters: () => void;
-  onAddToFavorite: () => void;
   onSelectChapter: (chapterId: string) => void;
   onStartReading: () => void;
-  isFavorite: boolean;
+  onRetryChapters: () => void;
+  onToggleFavorite: () => void;
 }
 
 export function BookDetailView({
@@ -25,18 +26,20 @@ export function BookDetailView({
   chapters,
   chapterError,
   isChapterLoading,
+  isFavorite,
+  isFavoritePending,
   onBack,
-  onAddToFavorite,
   onRetryChapters,
   onSelectChapter,
   onStartReading,
-  isFavorite,
+  onToggleFavorite,
 }: BookDetailViewProps) {
   const readingProgress = getReadingProgressLabel(book);
   const lastRead = getLastReadLabel(book);
   const primaryReadingActionLabel = hasReadingProgress(book)
     ? messages.book.continueReading
     : messages.book.startReading;
+  const FavoriteActionIcon = isFavorite ? HeartOff : Heart;
 
   return (
     <motion.div
@@ -100,12 +103,14 @@ export function BookDetailView({
                 {primaryReadingActionLabel}
               </button>
               <button
-                className={`rounded-full px-8 py-3 text-sm font-semibold ${themeClasses.secondaryButton}`}
-                disabled={isFavorite}
-                onClick={onAddToFavorite}
+                aria-busy={isFavoritePending}
+                className={`inline-flex items-center gap-2 rounded-full px-8 py-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60 ${themeClasses.secondaryButton}`}
+                disabled={isFavoritePending}
+                onClick={onToggleFavorite}
                 type="button"
               >
-                {isFavorite ? messages.book.addedToFavorite : messages.book.addToFavorite}
+                <FavoriteActionIcon className="h-4 w-4" />
+                {isFavorite ? messages.book.removeFromFavorite : messages.book.addToFavorite}
               </button>
             </div>
           </div>

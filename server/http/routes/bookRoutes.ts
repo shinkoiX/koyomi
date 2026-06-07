@@ -8,7 +8,7 @@ import {
   ReaderBookUnavailableError,
   ReaderResourceUnavailableError,
 } from '../../epub/epubReaderService.js';
-import {addFavoriteBook} from '../../library/favoriteBookRepository.js';
+import {addFavoriteBook, removeFavoriteBook} from '../../library/favoriteBookRepository.js';
 import {getRequestLogger} from '../../logger.js';
 import {getReadingProgress, upsertReadingProgress} from '../../library/readingProgressRepository.js';
 import {parseReadingProgressInput} from '../../library/readingProgressRequest.js';
@@ -29,6 +29,16 @@ export function registerBookRoutes(app: Express) {
     }
 
     addFavoriteBook(request.params.bookId);
+    response.status(204).end();
+  });
+
+  app.delete('/api/books/:bookId/favorite', (request, response) => {
+    if (!getCatalogBookById(request.params.bookId)) {
+      response.status(404).json({error: 'Book not found.'});
+      return;
+    }
+
+    removeFavoriteBook(request.params.bookId);
     response.status(204).end();
   });
 

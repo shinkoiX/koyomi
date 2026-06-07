@@ -1,5 +1,6 @@
 import {database} from '../database.js';
 import {toCatalogLibraryBookRecord} from '../books/catalogBookRepository.js';
+import {createLogger} from '../logger.js';
 import type {CatalogLibraryBookRecord} from '../types.js';
 
 interface FavoriteBookRow {
@@ -65,9 +66,26 @@ const upsertFavoriteBookStatement = database.prepare(`
   VALUES (?, ?)
   ON CONFLICT(book_id) DO NOTHING
 `);
+const deleteFavoriteBookStatement = database.prepare(`
+  DELETE FROM favorite_books
+  WHERE book_id = ?
+`);
+const favoriteBookLogger = createLogger({component: 'favoriteBookRepository'});
 
 export function addFavoriteBook(bookId: string) {
-  upsertFavoriteBookStatement.run(bookId, new Date().toISOString());
+  const result = upsertFavoriteBookStatement.run(bookId, new Date().toISOString());
+
+  if (result.changes > 0) {
+    favoriteBookLogger.info({bookId}, 'Added favorite book');
+  }
+}
+
+export function removeFavoriteBook(bookId: string) {
+  const result = deleteFavoriteBookStatement.run(bookId);
+
+  if (result.changes > 0) {
+    favoriteBookLogger.info({bookId}, 'Removed favorite book');
+  }
 }
 
 export function listFavoriteBooksByShelfId() {

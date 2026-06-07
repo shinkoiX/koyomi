@@ -13,12 +13,14 @@ import {ShelfUploadQueuePanel} from './ShelfUploadQueuePanel';
 interface ShelfUploadModalProps {
   isOpen: boolean;
   onClose: () => void;
+  onNotificationCreated?: () => void;
   shelf: Shelf | null;
 }
 
 export function ShelfUploadModal({
   isOpen,
   onClose,
+  onNotificationCreated,
   shelf,
 }: ShelfUploadModalProps) {
   const {
@@ -37,7 +39,9 @@ export function ShelfUploadModal({
     uploadBatch,
   } = useShelfUploadViewModel({
     isOpen,
+    onNotificationCreated,
     shelfId: shelf?.id ?? null,
+    shelfName: shelf?.name ?? null,
   });
 
   const isFileUploadActive = isUploading && uploadTarget === 'files';

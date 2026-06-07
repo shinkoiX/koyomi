@@ -1,3 +1,5 @@
+import type {Logger} from 'pino';
+
 import {
   createBook,
   updateBookFromScan,
@@ -12,6 +14,7 @@ import type {BookFileRecord, BookRecord, ShelfRecord, ShelfScanResult} from '../
 export function applyPreparedScanResult(input: {
   booksByFingerprint: Map<string, BookRecord>;
   existingBookFilesByStoredPath: Map<string, BookFileRecord>;
+  logger: Logger;
   preparedScanResult: Exclude<PreparedFileScanResult, {kind: 'error'} | {kind: 'unchanged'}>;
   result: ShelfScanResult;
   shelf: ShelfRecord;
@@ -39,6 +42,15 @@ export function applyPreparedScanResult(input: {
       updatedAt: preparedScanResult.scannedAt,
     });
     input.result.updatedFileCount += 1;
+    input.logger.info(
+      {
+        bookFileId: preparedScanResult.existingBookFile.id,
+        bookId: preparedScanResult.existingBookFile.bookId,
+        sourceType: preparedScanResult.sourceType,
+        storedPath: preparedScanResult.storedPath,
+      },
+      'Refreshed scanned book file',
+    );
     return;
   }
 
@@ -97,6 +109,16 @@ export function applyPreparedScanResult(input: {
       updatedAt: preparedScanResult.scannedAt,
     });
     input.result.updatedFileCount += 1;
+    input.logger.info(
+      {
+        bookFileId: preparedScanResult.existingBookFile.id,
+        bookId: book.id,
+        sourceType: preparedScanResult.sourceType,
+        storedPath: preparedScanResult.storedPath,
+        title: preparedScanResult.metadata.title,
+      },
+      'Updated scanned book file',
+    );
     return;
   }
 
@@ -115,5 +137,28 @@ export function applyPreparedScanResult(input: {
 
   if (bookExisted) {
     input.result.duplicateFileCount += 1;
+    input.logger.info(
+      {
+        bookFileId: createdBookFile.id,
+        bookId: book.id,
+        sourceType: preparedScanResult.sourceType,
+        storedPath: preparedScanResult.storedPath,
+        title: preparedScanResult.metadata.title,
+      },
+      'Linked duplicate scanned book file',
+    );
+    return;
   }
+
+  input.logger.info(
+    {
+      bookFileId: createdBookFile.id,
+      bookId: book.id,
+      shelfId: input.shelf.id,
+      sourceType: preparedScanResult.sourceType,
+      storedPath: preparedScanResult.storedPath,
+      title: preparedScanResult.metadata.title,
+    },
+    'Imported scanned book',
+  );
 }

@@ -359,6 +359,39 @@ export interface MetadataScrapeJobPayload {
   job: MetadataScrapeJob;
 }
 
+export type NotificationType = 'shelf-scan' | 'metadata-scrape' | 'shelf-upload';
+export type NotificationSeverity = 'success' | 'warning' | 'error' | 'info';
+
+export interface NotificationRecord {
+  id: string;
+  type: NotificationType;
+  severity: NotificationSeverity;
+  title: string;
+  message: string;
+  data: Record<string, unknown>;
+  readAt: string;
+  createdAt: string;
+  expiresAt: string;
+}
+
+export interface NotificationsPayload {
+  notifications: NotificationRecord[];
+  unreadCount: number;
+}
+
+export interface NotificationPayload {
+  notification: NotificationRecord;
+}
+
+export interface CreateUploadNotificationRequest {
+  failedCount: number;
+  shelfId: string;
+  shelfName: string;
+  successCount: number;
+  target: 'files' | 'collection';
+  totalCount: number;
+}
+
 export interface MetadataScrapeJobsPayload {
   jobs: MetadataScrapeJobSummary[];
 }

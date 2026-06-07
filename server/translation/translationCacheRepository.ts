@@ -73,7 +73,7 @@ export function markTranslationCacheHit(cacheKey: string, now: Date) {
 }
 
 export function deleteExpiredTranslationCacheEntries(now: Date) {
-  deleteExpiredTranslationCacheStatement.run(now.toISOString());
+  return deleteExpiredTranslationCacheStatement.run(now.toISOString()).changes;
 }
 
 export function upsertTranslationCache(input: {

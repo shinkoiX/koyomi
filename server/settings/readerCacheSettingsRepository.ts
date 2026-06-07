@@ -1,7 +1,9 @@
+import {createLogger} from '../logger.js';
 import type {ReaderCacheSettingsRecord} from '../types.js';
 import {getAppSettingJson, upsertAppSettingJson} from './appSettingsStore.js';
 
 const readerCacheSettingsKey = 'reader_cache_settings';
+const readerCacheSettingsLogger = createLogger({component: 'readerCacheSettingsRepository'});
 
 const readerCacheSettingsDefaults: ReaderCacheSettingsRecord = {
   imageCacheLimitMb: 50,
@@ -24,6 +26,8 @@ export function updateReaderCacheSettings(settings: ReaderCacheSettingsRecord) {
   const normalizedSettings = normalizeReaderCacheSettings(settings);
 
   upsertAppSettingJson(readerCacheSettingsKey, normalizedSettings);
+
+  readerCacheSettingsLogger.info(normalizedSettings, 'Updated reader cache settings');
 
   return normalizedSettings;
 }

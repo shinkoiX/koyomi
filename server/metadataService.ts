@@ -16,6 +16,7 @@ import {
 } from './pluginRegistry.js';
 import {listShelves} from './library/shelfRepository.js';
 import {createLogger} from './logger.js';
+import {createNotificationRecord} from './notificationService.js';
 import {
   normalizeEditableMetadata,
   toMetadataRecord,
@@ -27,6 +28,7 @@ import {
 } from './metadata/metadataBookContext.js';
 import {upsertBookMetadataIdentity} from './metadata/bookMetadataIdentityRepository.js';
 import {scrapeFileMetadata, scrapePluginMetadata} from './metadata/metadataScrapeOperations.js';
+import {getDurationMs} from './metadata/metadataScrapeResults.js';
 import {
   completeMetadataScrapeJobItem,
   createMetadataScrapeJob as createStoredMetadataScrapeJob,
@@ -37,6 +39,7 @@ import {
   markMetadataScrapeJobItemRunning,
   markMetadataScrapeJobRunning,
 } from './metadata/metadataScrapeJobRepository.js';
+import {createMetadataScrapeNotificationInput} from './notifications/notificationFormatters.js';
 import type {
   EditableBookMetadata,
   MetadataScrapeJobCreatedRecord,
@@ -119,6 +122,15 @@ export function createMetadataScrapeJob(input: {
     items,
     sourceId: input.sourceId,
   });
+
+  metadataServiceLogger.info(
+    {
+      bookFileCount: items.length,
+      jobId: job.id,
+      sourceId: input.sourceId,
+    },
+    'Created metadata scrape job',
+  );
 
   startMetadataScrapeJob(job.id);
 
@@ -284,6 +296,7 @@ async function runMetadataScrapeJob(jobId: string) {
     return;
   }
 
+  const startedAt = process.hrtime.bigint();
   markMetadataScrapeJobRunning(jobId);
   const pluginSource = job.sourceId === fileMetadataSourceId
     ? null
@@ -291,6 +304,17 @@ async function runMetadataScrapeJob(jobId: string) {
   const concurrency = pluginSource ? pluginSource.getScrapeConcurrency?.() ?? 1 : 1;
   const runnableItems = listMetadataScrapeJobItems(jobId)
     .filter((item) => item.status === 'pending' || item.status === 'running');
+
+  metadataServiceLogger.info(
+    {
+      concurrency,
+      jobId,
+      runnableCount: runnableItems.length,
+      sourceId: job.sourceId,
+      totalCount: job.totalCount,
+    },
+    'Started metadata scrape job',
+  );
 
   await mapWithConcurrency(runnableItems, concurrency, async (item) => {
     markMetadataScrapeJobItemRunning(item.id);
@@ -301,6 +325,29 @@ async function runMetadataScrapeJob(jobId: string) {
 
     completeMetadataScrapeJobItem(item.id, result);
   });
+
+  const completedJob = getMetadataScrapeJob(jobId);
+
+  if (completedJob) {
+    if (completedJob.status === 'completed') {
+      createNotificationRecord(createMetadataScrapeNotificationInput(completedJob));
+    }
+
+    metadataServiceLogger.info(
+      {
+        appliedCount: completedJob.appliedCount,
+        completedCount: completedJob.completedCount,
+        durationMs: getDurationMs(startedAt),
+        errorCount: completedJob.errorCount,
+        jobId,
+        skippedCount: completedJob.skippedCount,
+        sourceId: completedJob.sourceId,
+        status: completedJob.status,
+        totalCount: completedJob.totalCount,
+      },
+      'Finished metadata scrape job',
+    );
+  }
 }
 
 resumeMetadataScrapeJobs();

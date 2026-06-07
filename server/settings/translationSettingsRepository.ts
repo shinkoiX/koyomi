@@ -113,6 +113,13 @@ export function updateTranslationSettings(input: TranslationSettingsInputRecord)
     };
 
     saveTranslationSettings(storedSettings);
+    translationSettingsLogger.info(
+      {
+        fullTextLoggingEnabled: normalizedInput.fullTextLoggingEnabled,
+        provider: normalizedInput.provider,
+      },
+      'Updated encrypted translation settings',
+    );
     return getTranslationSettingsStatus();
   }
 
@@ -158,7 +165,13 @@ export function updateTranslationSettings(input: TranslationSettingsInputRecord)
 
   saveTranslationSettings(storedSettings);
 
-  translationSettingsLogger.info({provider: normalizedInput.provider}, 'Updated encrypted translation settings');
+  translationSettingsLogger.info(
+    {
+      fullTextLoggingEnabled: normalizedInput.fullTextLoggingEnabled,
+      provider: normalizedInput.provider,
+    },
+    'Updated encrypted translation settings',
+  );
 
   return getTranslationSettingsStatus();
 }
