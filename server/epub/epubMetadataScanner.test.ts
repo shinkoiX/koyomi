@@ -103,6 +103,36 @@ test('extracts an EPUB 2 cover image declared through metadata meta cover', asyn
   });
 });
 
+test('reads Syosetu serial URL from dc identifier', async () => {
+  await withTempDirectory(async (tempDirectoryPath) => {
+    const epubPath = path.join(tempDirectoryPath, 'syosetu.epub');
+    const coversPath = path.join(tempDirectoryPath, 'covers');
+
+    await writeEpub(epubPath, {
+      opf: `
+        <package xmlns:dc="http://purl.org/dc/elements/1.1/">
+          <metadata>
+            <dc:title>Syosetu Work</dc:title>
+            <dc:identifier>syosetu:N8810EU</dc:identifier>
+          </metadata>
+          <manifest></manifest>
+        </package>
+      `,
+      opfPath: 'OEBPS/content.opf',
+    });
+
+    const metadata = await scanEpubMetadata({
+      contentFingerprint: 'syosetu123',
+      coverDirectoryPath: coversPath,
+      coverPublicBasePath: '/covers',
+      fallbackTitle: 'Fallback Title',
+      filePath: epubPath,
+    });
+
+    assert.equal(metadata.serialUrl, 'https://ncode.syosetu.com/n8810eu/');
+  });
+});
+
 test('reads web serial metadata from OPF meta tags and Kakuyomu identifiers', async () => {
   await withTempDirectory(async (tempDirectoryPath) => {
     const epubPath = path.join(tempDirectoryPath, 'book.epub');

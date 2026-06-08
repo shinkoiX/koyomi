@@ -2,6 +2,7 @@ import type {PluginDescriptor, PluginSettingsRecord} from './types.js';
 import {aiIsbnPlugin} from './plugins/aiIsbn/aiIsbnPlugin.js';
 import {kakuyomuPlugin} from './plugins/kakuyomu/kakuyomuPlugin.js';
 import {rakutenBooksPlugin} from './plugins/rakutenBooks/rakutenBooksPlugin.js';
+import {syosetuPlugin} from './plugins/syosetu/syosetuPlugin.js';
 import type {KoyomiPlugin} from './plugins/pluginContracts.js';
 
 const pluginCatalog: KoyomiPlugin[] = [
@@ -17,6 +18,7 @@ const pluginCatalog: KoyomiPlugin[] = [
   aiIsbnPlugin,
   kakuyomuPlugin,
   rakutenBooksPlugin,
+  syosetuPlugin,
 ];
 
 export function listPluginDescriptors(settings: PluginSettingsRecord): PluginDescriptor[] {
@@ -33,6 +35,8 @@ export function listPluginDescriptors(settings: PluginSettingsRecord): PluginDes
     id: plugin.id,
     locked: plugin.locked,
     name: plugin.name,
+    trackingUrlLabel: plugin.subscriptionTracking?.urlLabel,
+    trackingUrlPlaceholder: plugin.subscriptionTracking?.urlPlaceholder,
   }));
 }
 

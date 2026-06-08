@@ -146,12 +146,12 @@ export function PluginTrackingPanel({
               >
                 <div>
                   <label className="mb-2 block text-sm font-medium text-fg-secondary">
-                    {messages.settings.trackingForm.url}
+                    {plugin.trackingUrlLabel ?? messages.settings.trackingForm.url}
                   </label>
                   <input
                     className={themeClasses.formInput}
                     onChange={(event) => viewModel.setDraftUrl(event.target.value)}
-                    placeholder={messages.settings.trackingForm.urlPlaceholder}
+                    placeholder={plugin.trackingUrlPlaceholder ?? messages.settings.trackingForm.urlPlaceholder}
                     type="url"
                     value={viewModel.draftUrl}
                   />
@@ -361,7 +361,7 @@ function TrackingSubscriptionRow({
                 {getDownloadJobStatusLabel(downloadJob)}
               </span>
             ) : null}
-            {shouldShowUpdateStatus(subscription) ? (
+            {shouldShowUpdateStatus(subscription, downloadJob) ? (
               <span className={subscription.lastUpdateStatus === 'error' ? themeClasses.errorText : themeClasses.textTertiary}>
                 {getUpdateStatusLabel(subscription)}
               </span>
@@ -435,7 +435,15 @@ function getDownloadJobStatusLabel(job: TrackingDownloadJob) {
   }
 
   if (job.status === 'running') {
-    return messages.settings.trackingForm.downloadStatusRunning;
+    return getRunningDownloadLabel(job);
+  }
+
+  return getRunningDownloadLabel(job);
+}
+
+function getRunningDownloadLabel(job: TrackingDownloadJob) {
+  if (job.totalEpisodeCount > 0) {
+    return `${messages.settings.trackingForm.downloadStatusRunning} ${job.downloadedEpisodeCount}/${job.totalEpisodeCount}`;
   }
 
   return messages.settings.trackingForm.downloadStatusRunning;
@@ -461,7 +469,11 @@ function getUpdateStatusLabel(subscription: TrackingSubscription) {
   return messages.settings.trackingForm.updateStatusNever;
 }
 
-function shouldShowUpdateStatus(subscription: TrackingSubscription) {
+function shouldShowUpdateStatus(subscription: TrackingSubscription, downloadJob?: TrackingDownloadJob) {
+  if (downloadJob) {
+    return false;
+  }
+
   return subscription.lastUpdateStatus !== 'checked' && subscription.lastUpdateStatus !== 'never';
 }
 

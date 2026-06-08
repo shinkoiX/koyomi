@@ -255,8 +255,8 @@ export const en = {
       updateStatusUpdateFound: 'Update found',
       updateFailed: 'Failed to update tracking subscription.',
       updateIntervalMinutes: 'Auto check interval (minutes)',
-      url: 'Kakuyomu URL',
-      urlPlaceholder: 'https://kakuyomu.jp/works/...',
+      url: 'Work URL',
+      urlPlaceholder: 'https://example.com/work',
     },
     metadataForm: {
       actionColumn: 'Action',

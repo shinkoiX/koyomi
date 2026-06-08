@@ -14,6 +14,7 @@ import {escapeXml, normalizeWhitespace} from './kakuyomuDownloaderXml.js';
 interface KakuyomuDownloadOptions {
   concurrency: number;
   delayMs: number;
+  onProgress?: (progress: {downloadedEpisodeCount: number; totalEpisodeCount: number}) => void;
 }
 
 interface ApolloRef {
@@ -189,6 +190,16 @@ export async function downloadKakuyomuChapters(
   chapters: KakuyomuChapterRef[],
   options: KakuyomuDownloadOptions,
 ): Promise<KakuyomuDownloadedChapter[]> {
+  let downloadedEpisodeCount = 0;
+  const reportProgress = () => {
+    options.onProgress?.({
+      downloadedEpisodeCount,
+      totalEpisodeCount: chapters.length,
+    });
+  };
+
+  reportProgress();
+
   if (options.concurrency === 1) {
     const downloaded: KakuyomuDownloadedChapter[] = [];
 
@@ -198,6 +209,8 @@ export async function downloadKakuyomuChapters(
       }
 
       downloaded.push(await downloadChapter(chapter));
+      downloadedEpisodeCount += 1;
+      reportProgress();
     }
 
     return downloaded;
@@ -208,7 +221,12 @@ export async function downloadKakuyomuChapters(
       await sleep(index * options.delayMs);
     }
 
-    return downloadChapter(chapter);
+    const downloadedChapter = await downloadChapter(chapter);
+
+    downloadedEpisodeCount += 1;
+    reportProgress();
+
+    return downloadedChapter;
   });
 }
 

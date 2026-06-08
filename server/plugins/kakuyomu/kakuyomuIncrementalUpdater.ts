@@ -69,6 +69,7 @@ export async function checkKakuyomuUpdate(input: {
 
 export async function updateKakuyomuSubscription(input: {
   book: BookRecord | null;
+  onProgress: (progress: {downloadedEpisodeCount: number; totalEpisodeCount: number}) => void;
   settings: TrackingSettingsRecord;
   shelf: ShelfRecord;
   subscription: TrackingSubscriptionRecord;
@@ -80,6 +81,7 @@ export async function updateKakuyomuSubscription(input: {
     const downloadedBook = await downloadKakuyomuWork(input.subscription.externalUrl, {
       concurrency: input.settings.downloadConcurrency,
       delayMs: input.settings.downloadIntervalMs,
+      onProgress: input.onProgress,
     });
     const outputPath = await writeKakuyomuEpub(downloadedBook, resolveStoredShelfPath(input.shelf.uploadsPath));
 
@@ -92,6 +94,7 @@ export async function updateKakuyomuSubscription(input: {
   const downloadedMissingChapters = await downloadKakuyomuChapters(missingChapters, {
     concurrency: input.settings.downloadConcurrency,
     delayMs: input.settings.downloadIntervalMs,
+    onProgress: input.onProgress,
   });
   const downloadedChaptersById = new Map(downloadedMissingChapters.map((chapter) => [chapter.id, chapter]));
   const chapters = remoteChapters.map((chapter) => {

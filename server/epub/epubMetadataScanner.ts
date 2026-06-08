@@ -264,7 +264,7 @@ function readSerialUrl(metadata: XmlRecord) {
   return (
     readFirstMetadataText(metadata['dc:source']) ||
     readNamedMetaContent(metadata, 'serialURL') ||
-    readKakuyomuIdentifierUrl(metadata['dc:identifier'])
+    readWebSerialIdentifierUrl(metadata['dc:identifier'])
   );
 }
 
@@ -277,13 +277,19 @@ function readNamedMetaContent(metadata: XmlRecord, name: string) {
   return typeof meta?.content === 'string' ? meta.content.trim() : '';
 }
 
-function readKakuyomuIdentifierUrl(value: unknown) {
+function readWebSerialIdentifierUrl(value: unknown) {
   for (const identifier of asArray(value)) {
     const text = readElementText(identifier);
-    const match = text.match(/^kakuyomu:(\d+)$/i);
+    const kakuyomuMatch = text.match(/^kakuyomu:(\d+)$/i);
 
-    if (match) {
-      return `https://kakuyomu.jp/works/${match[1]}`;
+    if (kakuyomuMatch) {
+      return `https://kakuyomu.jp/works/${kakuyomuMatch[1]}`;
+    }
+
+    const syosetuMatch = text.match(/^syosetu:([a-z]\d{4}[a-z]{2})$/i);
+
+    if (syosetuMatch) {
+      return `https://ncode.syosetu.com/${syosetuMatch[1].toLowerCase()}/`;
     }
   }
 

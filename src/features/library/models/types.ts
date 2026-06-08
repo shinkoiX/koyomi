@@ -258,6 +258,8 @@ export interface PluginDescriptor {
   enabled: boolean;
   locked: boolean;
   builtIn: boolean;
+  trackingUrlLabel?: string;
+  trackingUrlPlaceholder?: string;
 }
 
 export interface PluginSettings {
@@ -323,6 +325,8 @@ export interface TrackingDownloadJob {
   status: TrackingDownloadJobStatus;
   error: string;
   outputPath: string;
+  downloadedEpisodeCount: number;
+  totalEpisodeCount: number;
   createdAt: string;
   updatedAt: string;
   completedAt: string;
