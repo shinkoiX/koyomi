@@ -34,6 +34,36 @@ export function getBookByFingerprint(shelfId: string, contentFingerprint: string
   return row ? mapBookRow(row) : null;
 }
 
+export function getBookById(bookId: string) {
+  const row = database
+    .prepare(`
+      SELECT
+        id,
+        shelf_id,
+        content_fingerprint,
+        title,
+        author,
+        cover,
+        cover_thumbnail,
+        description,
+        publisher,
+        language,
+        published_at,
+        isbn,
+        serial_url,
+        serial_started_at,
+        serial_updated_at,
+        subjects_json,
+        created_at,
+        updated_at
+      FROM books
+      WHERE id = ?
+    `)
+    .get(bookId) as BookRow | undefined;
+
+  return row ? mapBookRow(row) : null;
+}
+
 export function listBooksByShelfId(shelfId: string) {
   const rows = database
     .prepare(`
@@ -173,6 +203,7 @@ export function createBook(input: {
 export function updateBookFromScan(
   id: string,
   input: {
+    contentFingerprint?: string;
     title: string;
     author: string;
     cover: string;
@@ -193,7 +224,8 @@ export function updateBookFromScan(
   database
     .prepare(`
       UPDATE books
-      SET title = @title,
+      SET content_fingerprint = COALESCE(@content_fingerprint, content_fingerprint),
+          title = @title,
           author = @author,
           cover = @cover,
           cover_thumbnail = @cover_thumbnail,
@@ -211,6 +243,7 @@ export function updateBookFromScan(
     `)
     .run({
       id,
+      content_fingerprint: input.contentFingerprint ?? null,
       title: input.title,
       author: input.author,
       cover: input.cover,

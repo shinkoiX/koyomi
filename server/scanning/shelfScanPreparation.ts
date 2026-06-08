@@ -12,6 +12,7 @@ import type {BookFileRecord, BookFileSourceType} from '../types.js';
 export interface FileScanCandidate {
   absolutePath: string;
   existingBookFile: BookFileRecord | null;
+  shouldRescanMetadata: boolean;
   sourceType: BookFileSourceType;
   storedPath: string;
 }
@@ -120,7 +121,7 @@ async function prepareFileScan(
     const fileName = path.basename(candidate.absolutePath);
     const fileSize = fileStat.size;
 
-    if (canSkipUnchangedBookFile(candidate.existingBookFile, {
+    if (!candidate.shouldRescanMetadata && canSkipUnchangedBookFile(candidate.existingBookFile, {
       fileMtime,
       fileSize,
       sourceType: candidate.sourceType,
@@ -128,7 +129,11 @@ async function prepareFileScan(
       return {kind: 'unchanged', errorMessages: [], storedPath: candidate.storedPath};
     }
 
-    if (candidate.existingBookFile && canRefreshBookFileWithoutRescan(candidate.existingBookFile, {fileMtime, fileSize})) {
+    if (
+      !candidate.shouldRescanMetadata &&
+      candidate.existingBookFile &&
+      canRefreshBookFileWithoutRescan(candidate.existingBookFile, {fileMtime, fileSize})
+    ) {
       return {
         kind: 'refresh',
         errorMessages: [],

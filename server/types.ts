@@ -225,7 +225,7 @@ export interface TranslationSettingsInputRecord {
 }
 
 export type PluginCategory = 'file' | 'metadata' | 'reader';
-export type PluginCapability = 'configuration' | 'metadata-candidates' | 'metadata-scrape';
+export type PluginCapability = 'configuration' | 'metadata-candidates' | 'metadata-scrape' | 'subscription-tracking';
 
 export interface PluginConfigFieldDescriptor {
   id: string;
@@ -258,6 +258,64 @@ export interface PluginDescriptor {
 
 export interface PluginSettingsRecord {
   enabledPluginIds: string[];
+}
+
+export interface TrackingSubscriptionRecord {
+  id: string;
+  pluginId: string;
+  externalId: string;
+  externalUrl: string;
+  title: string;
+  shelfId: string;
+  shelfName: string;
+  bookId: string | null;
+  bookTitle: string | null;
+  enabled: boolean;
+  lastCheckedAt: string;
+  lastDownloadJobId: string;
+  lastUpdateError: string;
+  lastUpdateStatus: TrackingUpdateStatus;
+  localUpdatedAt: string;
+  pendingEpisodeCount: number;
+  remoteUpdatedAt: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface TrackingSubscriptionsPayload {
+  subscriptions: TrackingSubscriptionRecord[];
+  shelves: ShelfRecord[];
+}
+
+export interface TrackingSettingsRecord {
+  downloadConcurrency: number;
+  downloadIntervalMs: number;
+  updateIntervalMinutes: number;
+}
+
+export interface CreateTrackingSubscriptionInput {
+  shelfId: string;
+  url: string;
+}
+
+export interface UpdateTrackingSubscriptionInput {
+  enabled: boolean;
+}
+
+export type TrackingUpdateStatus = 'never' | 'checked' | 'update-found' | 'download-started' | 'error';
+
+export type TrackingDownloadJobStatus = 'pending' | 'running' | 'completed' | 'error';
+
+export interface TrackingDownloadJobRecord {
+  id: string;
+  pluginId: string;
+  subscriptionId: string;
+  status: TrackingDownloadJobStatus;
+  error: string;
+  outputPath: string;
+  createdAt: string;
+  updatedAt: string;
+  completedAt: string;
 }
 
 export type MetadataScrapeSourceId = string;

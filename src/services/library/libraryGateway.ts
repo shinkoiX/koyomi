@@ -1,6 +1,7 @@
 import type {
   CreateShelfRequest,
   CreateShelfScanSummaryNotificationRequest,
+  CreateTrackingSubscriptionRequest,
   CreateUploadNotificationRequest,
   DirectoryBrowseResult,
   BookChaptersPayload,
@@ -37,6 +38,11 @@ import type {
   UploadedShelfFile,
   UpdateShelfRequest,
   TranslationSettings,
+  TrackingSubscription,
+  TrackingDownloadJobPayload,
+  TrackingSettings,
+  TrackingSubscriptionsPayload,
+  UpdateTrackingSubscriptionRequest,
 } from '@/features/library/models/types';
 import {mapLibraryCatalogPayload} from '@/features/library/models/catalogMapper';
 import {apiRequest} from '@/services/http/apiClient';
@@ -64,6 +70,9 @@ export interface LibraryGateway {
   getReaderCacheSettings(): Promise<ReaderCacheSettings>;
   getPluginSettings(): Promise<PluginSettings>;
   getPluginConfig(pluginId: string): Promise<PluginConfigStatus>;
+  getPluginTracking(pluginId: string): Promise<TrackingSubscriptionsPayload>;
+  getPluginTrackingSettings(pluginId: string): Promise<TrackingSettings>;
+  getTrackingDownloadJob(pluginId: string, jobId: string): Promise<TrackingDownloadJobPayload>;
   getTranslationSettings(): Promise<TranslationSettings>;
   getMetadataBooks(): Promise<MetadataBooksPayload>;
   getReadingProgress(bookId: string): Promise<ReadingProgress | null>;
@@ -91,6 +100,17 @@ export interface LibraryGateway {
   updateReaderCacheSettings(input: ReaderCacheSettings): Promise<ReaderCacheSettings>;
   updatePluginSettings(input: {enabledPluginIds: string[]}): Promise<PluginSettings>;
   updatePluginConfig(pluginId: string, input: UpdatePluginConfigRequest): Promise<PluginConfigStatus>;
+  createTrackingSubscription(
+    pluginId: string,
+    input: CreateTrackingSubscriptionRequest,
+  ): Promise<TrackingSubscription>;
+  updateTrackingSubscription(
+    pluginId: string,
+    subscriptionId: string,
+    input: UpdateTrackingSubscriptionRequest,
+  ): Promise<TrackingSubscription>;
+  updatePluginTrackingSettings(pluginId: string, input: TrackingSettings): Promise<TrackingSettings>;
+  startTrackingDownload(pluginId: string, subscriptionId: string): Promise<TrackingDownloadJobPayload>;
   updateTranslationSettings(input: UpdateTranslationSettingsRequest): Promise<TranslationSettings>;
   translateReaderSelection(
     input: ReaderSelectionTranslationRequest,
@@ -206,6 +226,18 @@ class ApiLibraryGateway implements LibraryGateway {
 
   async getPluginConfig(pluginId: string): Promise<PluginConfigStatus> {
     return apiRequest<PluginConfigStatus>(`/api/settings/plugins/${pluginId}/config`);
+  }
+
+  async getPluginTracking(pluginId: string): Promise<TrackingSubscriptionsPayload> {
+    return apiRequest<TrackingSubscriptionsPayload>(`/api/plugins/${pluginId}/tracking`);
+  }
+
+  async getPluginTrackingSettings(pluginId: string): Promise<TrackingSettings> {
+    return apiRequest<TrackingSettings>(`/api/plugins/${pluginId}/tracking/settings`);
+  }
+
+  async getTrackingDownloadJob(pluginId: string, jobId: string): Promise<TrackingDownloadJobPayload> {
+    return apiRequest<TrackingDownloadJobPayload>(`/api/plugins/${pluginId}/tracking/download-jobs/${jobId}`);
   }
 
   async getTranslationSettings(): Promise<TranslationSettings> {
@@ -362,6 +394,44 @@ class ApiLibraryGateway implements LibraryGateway {
       body: JSON.stringify(input),
       method: 'PUT',
     });
+  }
+
+  async createTrackingSubscription(
+    pluginId: string,
+    input: CreateTrackingSubscriptionRequest,
+  ): Promise<TrackingSubscription> {
+    return apiRequest<TrackingSubscription>(`/api/plugins/${pluginId}/tracking/subscriptions`, {
+      body: JSON.stringify(input),
+      method: 'POST',
+    });
+  }
+
+  async updateTrackingSubscription(
+    pluginId: string,
+    subscriptionId: string,
+    input: UpdateTrackingSubscriptionRequest,
+  ): Promise<TrackingSubscription> {
+    return apiRequest<TrackingSubscription>(
+      `/api/plugins/${pluginId}/tracking/subscriptions/${subscriptionId}`,
+      {
+        body: JSON.stringify(input),
+        method: 'PATCH',
+      },
+    );
+  }
+
+  async updatePluginTrackingSettings(pluginId: string, input: TrackingSettings): Promise<TrackingSettings> {
+    return apiRequest<TrackingSettings>(`/api/plugins/${pluginId}/tracking/settings`, {
+      body: JSON.stringify(input),
+      method: 'PUT',
+    });
+  }
+
+  async startTrackingDownload(pluginId: string, subscriptionId: string): Promise<TrackingDownloadJobPayload> {
+    return apiRequest<TrackingDownloadJobPayload>(
+      `/api/plugins/${pluginId}/tracking/subscriptions/${subscriptionId}/download`,
+      {method: 'POST'},
+    );
   }
 
   async updateTranslationSettings(input: UpdateTranslationSettingsRequest): Promise<TranslationSettings> {

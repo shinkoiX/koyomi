@@ -18,7 +18,7 @@ import {
   resolveScanConcurrency,
   type FileScanCandidate,
 } from './shelfScanPreparation.js';
-import type {BookFileSourceType, ShelfRecord, ShelfScanResult} from '../types.js';
+import type {BookFileRecord, BookFileSourceType, BookRecord, ShelfRecord, ShelfScanResult} from '../types.js';
 
 export class UnsupportedShelfScanError extends Error {
   constructor() {
@@ -51,8 +51,11 @@ export async function scanShelf(shelf: ShelfRecord): Promise<ShelfScanResult> {
   const existingBookFilesByStoredPath = new Map(
     existingBookFiles.map((bookFile) => [bookFile.storedPath, bookFile]),
   );
+  const existingBooksById = new Map(
+    listBooksByShelfId(shelf.id).map((book) => [book.id, book]),
+  );
   const booksByFingerprint = new Map(
-    listBooksByShelfId(shelf.id).map((book) => [book.contentFingerprint, book]),
+    Array.from(existingBooksById.values()).map((book) => [book.contentFingerprint, book]),
   );
   const startedAt = process.hrtime.bigint();
   const result: ShelfScanResult = {
@@ -119,6 +122,7 @@ export async function scanShelf(shelf: ShelfRecord): Promise<ShelfScanResult> {
         candidates.push({
           absolutePath,
           existingBookFile,
+          shouldRescanMetadata: shouldRescanExistingMetadata(shelf, existingBookFile, existingBooksById),
           sourceType,
           storedPath,
         });
@@ -227,6 +231,20 @@ function resolveSourceType(scanRoots: ScanRoot[], absolutePath: string): BookFil
   }
 
   return 'watch';
+}
+
+function shouldRescanExistingMetadata(
+  shelf: ShelfRecord,
+  existingBookFile: BookFileRecord | null,
+  existingBooksById: Map<string, BookRecord>,
+) {
+  if (shelf.bookType !== 'NovelWeb' || !existingBookFile) {
+    return false;
+  }
+
+  const existingBook = existingBooksById.get(existingBookFile.bookId);
+
+  return Boolean(existingBook && !existingBook.serialUrl);
 }
 
 function isManagedByScanRoots(scanRoots: ScanRoot[], storedPath: string) {
