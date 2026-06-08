@@ -7,7 +7,7 @@ import {useReaderSelectionMenuSettingsViewModel} from '@/features/settings/hooks
 import {messages} from '@/i18n';
 import {themeClasses} from '@/theme/tokens';
 
-import {SectionLabel, SectionTitle} from './SettingsPrimitives';
+import {SectionLabel, SectionTitle, SettingsSwitch} from './SettingsPrimitives';
 import {TranslationSettingsDialog} from './TranslationSettingsDialog';
 
 const menuActionPresentation: Record<ReaderSelectionMenuActionId, {
@@ -209,21 +209,12 @@ function MenuActionRow({
           <ChevronDown className="h-4 w-4" />
         </button>
       </div>
-      <button
-        aria-pressed={enabled}
-        className={`relative h-6 w-12 shrink-0 rounded-full shadow-inner transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
-          enabled ? 'bg-accent' : 'bg-surface-muted'
-        }`}
+      <SettingsSwitch
         disabled={disabled}
-        onClick={() => onToggle(!enabled)}
-        type="button"
-      >
-        <span
-          className={`absolute top-1 h-4 w-4 rounded-full bg-surface shadow-sm transition-all ${
-            enabled ? 'right-1' : 'left-1'
-          }`}
-        />
-      </button>
+        enabled={enabled}
+        label={label}
+        onToggle={onToggle}
+      />
     </div>
   );
 }

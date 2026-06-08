@@ -3,6 +3,8 @@ import {X} from 'lucide-react';
 import {messages} from '@/i18n';
 import {themeClasses} from '@/theme/tokens';
 
+import {SettingsSwitchTrack} from './SettingsPrimitives';
+
 import type {TranslationSettingsDraft} from '../models/translationSettingsDraft';
 
 interface TranslationSettingsDialogProps {
@@ -92,18 +94,8 @@ export function TranslationSettingsDialog({
             onClick={() => onChange({fullTextLoggingEnabled: !draft.fullTextLoggingEnabled})}
             type="button"
           >
-            <span className="text-sm font-medium text-fg-primary">{messages.settings.menuForm.fullTextLogging}</span>
-            <span
-              className={`relative h-6 w-12 rounded-full shadow-inner transition-colors ${
-                draft.fullTextLoggingEnabled ? 'bg-accent' : 'bg-surface-muted'
-              }`}
-            >
-              <span
-                className={`absolute top-1 h-4 w-4 rounded-full bg-surface shadow-sm transition-all ${
-                  draft.fullTextLoggingEnabled ? 'right-1' : 'left-1'
-                }`}
-              />
-            </span>
+            <span className="min-w-0 flex-1 text-sm font-medium text-fg-primary">{messages.settings.menuForm.fullTextLogging}</span>
+            <SettingsSwitchTrack enabled={draft.fullTextLoggingEnabled} />
           </button>
 
           {errorMessage ? <p className={`text-sm ${themeClasses.errorText}`}>{errorMessage}</p> : null}
