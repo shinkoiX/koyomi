@@ -1,6 +1,6 @@
 import {useEffect, useState} from 'react';
 
-import {BookOpen} from 'lucide-react';
+import {DefaultBookCover} from './DefaultBookCover';
 
 interface CoverImageProps {
   cover?: string;
@@ -35,15 +35,11 @@ export function CoverImage({
       ) : null}
 
       <div
-        aria-label={title}
-        className={`absolute inset-0 flex items-center justify-center bg-surface-muted text-fg-tertiary transition-opacity ${
+        className={`absolute inset-0 bg-surface-muted transition-opacity ${
           hasError ? 'opacity-100' : 'pointer-events-none opacity-0'
         } ${placeholderClassName}`.trim()}
-        role="img"
       >
-        <div className="rounded-full border border-border-subtle bg-surface/80 p-3 shadow-sm">
-          <BookOpen className="h-8 w-8" />
-        </div>
+        <DefaultBookCover title={title} />
       </div>
     </div>
   );
