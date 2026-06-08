@@ -81,6 +81,11 @@ export interface TrackingUpdateCheckResult {
   title: string;
 }
 
+export interface TrackingDownloadProgress {
+  downloadedEpisodeCount: number;
+  totalEpisodeCount: number;
+}
+
 export type TrackingNotificationInput =
   | {
       kind: 'auto-registered';
@@ -123,18 +128,22 @@ export interface TrackingNotificationDescriptor {
 export interface SubscriptionTrackingPlugin {
   id: string;
   name: string;
+  urlLabel?: string;
+  urlPlaceholder?: string;
   add: (input: {shelf: ShelfRecord; url: string}) => Promise<TrackingSubscriptionSource>;
   checkForUpdate?: (input: {
     book: BookRecord | null;
     subscription: TrackingSubscriptionRecord;
   }) => Promise<TrackingUpdateCheckResult>;
   download?: (input: {
+    onProgress: (progress: TrackingDownloadProgress) => void;
     settings: TrackingSettingsRecord;
     shelf: ShelfRecord;
     subscription: TrackingSubscriptionRecord;
   }) => Promise<{outputPath: string}>;
   update?: (input: {
     book: BookRecord | null;
+    onProgress: (progress: TrackingDownloadProgress) => void;
     settings: TrackingSettingsRecord;
     shelf: ShelfRecord;
     subscription: TrackingSubscriptionRecord;

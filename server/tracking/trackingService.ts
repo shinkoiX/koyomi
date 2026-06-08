@@ -31,6 +31,7 @@ import {
   markTrackingDownloadJobCompleted,
   markTrackingDownloadJobError,
   markTrackingDownloadJobRunning,
+  updateTrackingDownloadJobProgress,
 } from './trackingDownloadJobRepository.js';
 import {
   getTrackingUpdateCheckBySubscriptionId,
@@ -476,11 +477,13 @@ async function runTrackingDownloadJob(jobId: string, options: {incremental: bool
     const result = options.incremental && plugin.update
       ? await plugin.update({
           book,
+          onProgress: (progress) => updateTrackingDownloadJobProgress(jobId, progress),
           settings,
           shelf,
           subscription,
         })
       : await plugin.download({
+          onProgress: (progress) => updateTrackingDownloadJobProgress(jobId, progress),
           settings,
           shelf,
           subscription,

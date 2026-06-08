@@ -173,6 +173,8 @@ function initializeDatabase() {
         status TEXT NOT NULL CHECK (status IN ('pending', 'running', 'completed', 'error')),
         error TEXT NOT NULL DEFAULT '',
         output_path TEXT NOT NULL DEFAULT '',
+        downloaded_episode_count INTEGER NOT NULL DEFAULT 0,
+        total_episode_count INTEGER NOT NULL DEFAULT 0,
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL,
         completed_at TEXT NOT NULL DEFAULT '',
@@ -273,6 +275,7 @@ function initializeDatabase() {
       ...ensureBooksTableColumns(database).map((column) => `books.${column}`),
       ...ensureReadingProgressTableColumns(database).map((column) => `reading_progress.${column}`),
       ...ensureTrackingUpdateCheckColumns(database).map((column) => `tracking_update_checks.${column}`),
+      ...ensureTrackingDownloadJobColumns(database).map((column) => `tracking_download_jobs.${column}`),
     ];
     const migratedNotificationTypes = migrateNotificationTypes(database);
     const migratedShelfBookTypes = migrateShelfBookTypes(database);
@@ -340,6 +343,33 @@ function ensureTrackingUpdateCheckColumns(database: Database.Database) {
     }
 
     database.exec(`ALTER TABLE tracking_update_checks ADD COLUMN ${column.name} ${column.definition}`);
+    addedColumns.push(column.name);
+  }
+
+  return addedColumns;
+}
+
+function ensureTrackingDownloadJobColumns(database: Database.Database) {
+  const existingColumns = new Set(
+    (
+      database
+        .prepare('PRAGMA table_info(tracking_download_jobs)')
+        .all() as Array<{name: string}>
+    ).map((column) => column.name),
+  );
+
+  const requiredColumns = [
+    {name: 'downloaded_episode_count', definition: 'INTEGER NOT NULL DEFAULT 0'},
+    {name: 'total_episode_count', definition: 'INTEGER NOT NULL DEFAULT 0'},
+  ] as const;
+  const addedColumns: string[] = [];
+
+  for (const column of requiredColumns) {
+    if (existingColumns.has(column.name)) {
+      continue;
+    }
+
+    database.exec(`ALTER TABLE tracking_download_jobs ADD COLUMN ${column.name} ${column.definition}`);
     addedColumns.push(column.name);
   }
 

@@ -10,6 +10,8 @@ interface TrackingDownloadJobRow {
   status: TrackingDownloadJobRecord['status'];
   error: string;
   output_path: string;
+  downloaded_episode_count: number;
+  total_episode_count: number;
   created_at: string;
   updated_at: string;
   completed_at: string;
@@ -24,6 +26,8 @@ export function createTrackingDownloadJob(input: {pluginId: string; subscription
     status: 'pending',
     error: '',
     outputPath: '',
+    downloadedEpisodeCount: 0,
+    totalEpisodeCount: 0,
     createdAt: timestamp,
     updatedAt: timestamp,
     completedAt: '',
@@ -38,6 +42,8 @@ export function createTrackingDownloadJob(input: {pluginId: string; subscription
         status,
         error,
         output_path,
+        downloaded_episode_count,
+        total_episode_count,
         created_at,
         updated_at,
         completed_at
@@ -49,6 +55,8 @@ export function createTrackingDownloadJob(input: {pluginId: string; subscription
         @status,
         @error,
         @output_path,
+        @downloaded_episode_count,
+        @total_episode_count,
         @created_at,
         @updated_at,
         @completed_at
@@ -61,6 +69,8 @@ export function createTrackingDownloadJob(input: {pluginId: string; subscription
       status: job.status,
       error: job.error,
       output_path: job.outputPath,
+      downloaded_episode_count: job.downloadedEpisodeCount,
+      total_episode_count: job.totalEpisodeCount,
       created_at: job.createdAt,
       updated_at: job.updatedAt,
       completed_at: job.completedAt,
@@ -103,6 +113,23 @@ export function markTrackingDownloadJobRunning(jobId: string) {
     .run(timestamp, jobId);
 }
 
+export function updateTrackingDownloadJobProgress(
+  jobId: string,
+  progress: {downloadedEpisodeCount: number; totalEpisodeCount: number},
+) {
+  const timestamp = new Date().toISOString();
+
+  database
+    .prepare(`
+      UPDATE tracking_download_jobs
+      SET downloaded_episode_count = ?,
+          total_episode_count = ?,
+          updated_at = ?
+      WHERE id = ?
+    `)
+    .run(progress.downloadedEpisodeCount, progress.totalEpisodeCount, timestamp, jobId);
+}
+
 export function markTrackingDownloadJobCompleted(jobId: string, outputPath: string) {
   const timestamp = new Date().toISOString();
 
@@ -141,6 +168,8 @@ function mapTrackingDownloadJobRow(row: TrackingDownloadJobRow): TrackingDownloa
     status: row.status,
     error: row.error,
     outputPath: row.output_path,
+    downloadedEpisodeCount: row.downloaded_episode_count,
+    totalEpisodeCount: row.total_episode_count,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     completedAt: row.completed_at,

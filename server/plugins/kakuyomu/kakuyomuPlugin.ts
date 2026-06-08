@@ -56,10 +56,11 @@ export const kakuyomuPlugin: KoyomiPlugin = {
       };
     },
     checkForUpdate: checkKakuyomuUpdate,
-    download: async ({settings, shelf, subscription}) => {
+    download: async ({onProgress, settings, shelf, subscription}) => {
       const book = await downloadKakuyomuWork(subscription.externalUrl, {
         concurrency: settings.downloadConcurrency,
         delayMs: settings.downloadIntervalMs,
+        onProgress,
       });
       const outputPath = await writeKakuyomuEpub(book, resolveStoredShelfPath(shelf.uploadsPath));
 
@@ -71,6 +72,8 @@ export const kakuyomuPlugin: KoyomiPlugin = {
     name: 'Kakuyomu Tracking',
     parseSettingsInput: parseKakuyomuTrackingSettingsInput,
     resolveTarget: ({title, url}) => resolveKakuyomuSubscriptionSource({title, url}),
+    urlLabel: 'Kakuyomu URL',
+    urlPlaceholder: 'https://kakuyomu.jp/works/...',
     updateSettings: updateKakuyomuTrackingSettings,
     update: updateKakuyomuSubscription,
     updateEnabled: ({enabled, subscription}) => ({
