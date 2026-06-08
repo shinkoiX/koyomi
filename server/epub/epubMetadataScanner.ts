@@ -77,9 +77,9 @@ export async function scanEpubMetadata(input: ScanEpubMetadataInput): Promise<Ep
     language: readFirstMetadataText(metadata['dc:language']),
     publishedAt: readFirstMetadataText(metadata['dc:date']),
     publisher: readFirstMetadataText(metadata['dc:publisher']),
-    serialStartedAt: '',
-    serialUpdatedAt: '',
-    serialUrl: readFirstMetadataText(metadata['dc:source']),
+    serialStartedAt: readNamedMetaContent(metadata, 'StartedAt'),
+    serialUpdatedAt: readNamedMetaContent(metadata, 'UpdatedAt'),
+    serialUrl: readSerialUrl(metadata),
     subjects: readMetadataList(metadata['dc:subject']),
     title: readFirstMetadataText(metadata['dc:title']) || input.fallbackTitle,
   };
@@ -254,6 +254,36 @@ function readIsbn(value: unknown) {
 
     if (candidate) {
       return candidate;
+    }
+  }
+
+  return '';
+}
+
+function readSerialUrl(metadata: XmlRecord) {
+  return (
+    readFirstMetadataText(metadata['dc:source']) ||
+    readNamedMetaContent(metadata, 'serialURL') ||
+    readKakuyomuIdentifierUrl(metadata['dc:identifier'])
+  );
+}
+
+function readNamedMetaContent(metadata: XmlRecord, name: string) {
+  const targetName = name.toLowerCase();
+  const meta = asArray(metadata.meta).map(getRecord).find((entry) => {
+    return typeof entry?.name === 'string' && entry.name.trim().toLowerCase() === targetName;
+  });
+
+  return typeof meta?.content === 'string' ? meta.content.trim() : '';
+}
+
+function readKakuyomuIdentifierUrl(value: unknown) {
+  for (const identifier of asArray(value)) {
+    const text = readElementText(identifier);
+    const match = text.match(/^kakuyomu:(\d+)$/i);
+
+    if (match) {
+      return `https://kakuyomu.jp/works/${match[1]}`;
     }
   }
 

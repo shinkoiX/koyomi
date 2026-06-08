@@ -1,5 +1,6 @@
 import type {PluginDescriptor, PluginSettingsRecord} from './types.js';
 import {aiIsbnPlugin} from './plugins/aiIsbn/aiIsbnPlugin.js';
+import {kakuyomuPlugin} from './plugins/kakuyomu/kakuyomuPlugin.js';
 import {rakutenBooksPlugin} from './plugins/rakutenBooks/rakutenBooksPlugin.js';
 import type {KoyomiPlugin} from './plugins/pluginContracts.js';
 
@@ -14,6 +15,7 @@ const pluginCatalog: KoyomiPlugin[] = [
     name: 'Local EPUB',
   },
   aiIsbnPlugin,
+  kakuyomuPlugin,
   rakutenBooksPlugin,
 ];
 
@@ -54,6 +56,23 @@ export function getEnabledMetadataSourcePlugin(sourceId: string, settings: Plugi
   return listEnabledMetadataSourcePlugins(settings)
     .find((plugin) => plugin.metadataSource?.id === sourceId)
     ?.metadataSource ?? null;
+}
+
+export function getEnabledSubscriptionTrackingPlugin(pluginId: string, settings: PluginSettingsRecord) {
+  const enabledPluginIds = normalizeEnabledPluginIds(settings.enabledPluginIds);
+  const plugin = getPluginById(pluginId);
+
+  if (!plugin?.subscriptionTracking || !enabledPluginIds.includes(plugin.id)) {
+    return null;
+  }
+
+  return plugin.subscriptionTracking;
+}
+
+export function listSubscriptionTrackingPlugins(settings: PluginSettingsRecord) {
+  const enabledPluginIds = normalizeEnabledPluginIds(settings.enabledPluginIds);
+
+  return pluginCatalog.filter((plugin) => plugin.subscriptionTracking && enabledPluginIds.includes(plugin.id));
 }
 
 export function normalizePluginSettings(settings: PluginSettingsRecord): PluginSettingsRecord {

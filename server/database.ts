@@ -127,6 +127,60 @@ function initializeDatabase() {
       CREATE INDEX IF NOT EXISTS idx_book_metadata_identities_source_external
         ON book_metadata_identities (source_id, external_id);
 
+      CREATE TABLE IF NOT EXISTS tracking_subscriptions (
+        id TEXT PRIMARY KEY,
+        plugin_id TEXT NOT NULL,
+        external_id TEXT NOT NULL,
+        external_url TEXT NOT NULL,
+        title TEXT NOT NULL,
+        shelf_id TEXT NOT NULL,
+        book_id TEXT,
+        enabled INTEGER NOT NULL DEFAULT 1,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        UNIQUE (plugin_id, external_id),
+        FOREIGN KEY (shelf_id) REFERENCES shelves(id) ON DELETE CASCADE,
+        FOREIGN KEY (book_id) REFERENCES books(id) ON DELETE CASCADE
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_tracking_subscriptions_plugin
+        ON tracking_subscriptions (plugin_id, enabled);
+
+      CREATE INDEX IF NOT EXISTS idx_tracking_subscriptions_shelf
+        ON tracking_subscriptions (shelf_id);
+
+      CREATE TABLE IF NOT EXISTS tracking_update_checks (
+        subscription_id TEXT PRIMARY KEY,
+        last_checked_at TEXT NOT NULL DEFAULT '',
+        remote_updated_at TEXT NOT NULL DEFAULT '',
+        local_updated_at TEXT NOT NULL DEFAULT '',
+        pending_episode_count INTEGER NOT NULL DEFAULT 0,
+        status TEXT NOT NULL CHECK (status IN ('never', 'checked', 'update-found', 'download-started', 'error')),
+        error TEXT NOT NULL DEFAULT '',
+        last_download_job_id TEXT NOT NULL DEFAULT '',
+        updated_at TEXT NOT NULL,
+        FOREIGN KEY (subscription_id) REFERENCES tracking_subscriptions(id) ON DELETE CASCADE
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_tracking_update_checks_status
+        ON tracking_update_checks (status, updated_at);
+
+      CREATE TABLE IF NOT EXISTS tracking_download_jobs (
+        id TEXT PRIMARY KEY,
+        plugin_id TEXT NOT NULL,
+        subscription_id TEXT NOT NULL,
+        status TEXT NOT NULL CHECK (status IN ('pending', 'running', 'completed', 'error')),
+        error TEXT NOT NULL DEFAULT '',
+        output_path TEXT NOT NULL DEFAULT '',
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        completed_at TEXT NOT NULL DEFAULT '',
+        FOREIGN KEY (subscription_id) REFERENCES tracking_subscriptions(id) ON DELETE CASCADE
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_tracking_download_jobs_subscription
+        ON tracking_download_jobs (subscription_id, created_at);
+
       CREATE TABLE IF NOT EXISTS metadata_scrape_jobs (
         id TEXT PRIMARY KEY,
         source_id TEXT NOT NULL,

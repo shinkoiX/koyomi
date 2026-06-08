@@ -1,14 +1,19 @@
-import {AnimatePresence, motion} from 'motion/react';
-import {Puzzle, Settings, X} from 'lucide-react';
+import {useState} from 'react';
 
+import {AnimatePresence, motion} from 'motion/react';
+import {ListChecks, Puzzle, Settings, X} from 'lucide-react';
+
+import type {PluginDescriptor} from '@/features/library/models/types';
 import {usePluginSettingsViewModel} from '@/features/settings/hooks/usePluginSettingsViewModel';
 import {messages} from '@/i18n';
 import {themeClasses} from '@/theme/tokens';
 
+import {PluginTrackingPanel} from './PluginTrackingPanel';
 import {InlineNotice, SectionTitle, SettingsToggleRow} from './SettingsPrimitives';
 
 export function PluginSettingsPanel() {
   const viewModel = usePluginSettingsViewModel();
+  const [trackingPlugin, setTrackingPlugin] = useState<PluginDescriptor | null>(null);
 
   return (
     <div className="max-w-2xl space-y-8">
@@ -44,18 +49,31 @@ export function PluginSettingsPanel() {
                   </p>
                 </div>
               </div>
-              {plugin.config ? (
-                <button
-                  className={themeClasses.controlButtonCompact}
-                  onClick={() => {
-                    void viewModel.openPluginConfig(plugin);
-                  }}
-                  type="button"
-                >
-                  <Settings className="h-4 w-4" />
-                  {messages.settings.pluginsForm.configure}
-                </button>
-              ) : null}
+              <div className="flex shrink-0 flex-wrap justify-end gap-2">
+                {plugin.capabilities.includes('subscription-tracking') ? (
+                  <button
+                    className={themeClasses.controlButtonCompact}
+                    disabled={!plugin.enabled}
+                    onClick={() => setTrackingPlugin(plugin)}
+                    type="button"
+                  >
+                    <ListChecks className="h-4 w-4" />
+                    {messages.settings.pluginsForm.openTracking}
+                  </button>
+                ) : null}
+                {plugin.config ? (
+                  <button
+                    className={themeClasses.controlButtonCompact}
+                    onClick={() => {
+                      void viewModel.openPluginConfig(plugin);
+                    }}
+                    type="button"
+                  >
+                    <Settings className="h-4 w-4" />
+                    {messages.settings.pluginsForm.configure}
+                  </button>
+                ) : null}
+              </div>
             </div>
 
             <SettingsToggleRow
@@ -148,6 +166,15 @@ export function PluginSettingsPanel() {
               </form>
             </motion.div>
           </motion.div>
+        ) : null}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {trackingPlugin ? (
+          <PluginTrackingPanel
+            onClose={() => setTrackingPlugin(null)}
+            plugin={trackingPlugin}
+          />
         ) : null}
       </AnimatePresence>
     </div>

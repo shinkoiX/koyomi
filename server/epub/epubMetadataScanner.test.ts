@@ -103,6 +103,38 @@ test('extracts an EPUB 2 cover image declared through metadata meta cover', asyn
   });
 });
 
+test('reads web serial metadata from OPF meta tags and Kakuyomu identifiers', async () => {
+  await withTempDirectory(async (tempDirectoryPath) => {
+    const epubPath = path.join(tempDirectoryPath, 'book.epub');
+
+    await writeEpub(epubPath, {
+      opf: `
+        <package xmlns:dc="http://purl.org/dc/elements/1.1/">
+          <metadata>
+            <dc:identifier>kakuyomu:16817330662422093388</dc:identifier>
+            <dc:title>Kakuyomu Export</dc:title>
+            <meta name="serialURL" content="https://kakuyomu.jp/works/16817330662422093388"/>
+            <meta name="StartedAt" content="2023-09-30T13:33:03Z"/>
+            <meta name="UpdatedAt" content="2026-06-06T11:03:48Z"/>
+          </metadata>
+          <manifest></manifest>
+        </package>
+      `,
+      opfPath: 'content.opf',
+    });
+
+    const metadata = await scanEpubMetadata({
+      contentFingerprint: 'ghi789',
+      fallbackTitle: 'Fallback Title',
+      filePath: epubPath,
+    });
+
+    assert.equal(metadata.serialUrl, 'https://kakuyomu.jp/works/16817330662422093388');
+    assert.equal(metadata.serialStartedAt, '2023-09-30T13:33:03Z');
+    assert.equal(metadata.serialUpdatedAt, '2026-06-06T11:03:48Z');
+  });
+});
+
 test('falls back to caller defaults when optional metadata is absent', async () => {
   await withTempDirectory(async (tempDirectoryPath) => {
     const epubPath = path.join(tempDirectoryPath, 'book.epub');

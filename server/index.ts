@@ -8,9 +8,11 @@ import {registerBookRoutes} from './http/routes/bookRoutes.js';
 import {registerLibraryRoutes} from './http/routes/libraryRoutes.js';
 import {registerMetadataRoutes} from './http/routes/metadataRoutes.js';
 import {registerNotificationRoutes} from './http/routes/notificationRoutes.js';
+import {registerPluginRoutes} from './http/routes/pluginRoutes.js';
 import {registerReaderRoutes} from './http/routes/readerRoutes.js';
 import {registerSettingsRoutes} from './http/routes/settingsRoutes.js';
 import {logger, requestLoggingMiddleware} from './logger.js';
+import {startTrackingUpdateScheduler} from './tracking/trackingService.js';
 
 loadDotEnvFile();
 
@@ -39,6 +41,7 @@ registerReaderRoutes(app);
 registerMetadataRoutes(app);
 registerBookRoutes(app);
 registerNotificationRoutes(app);
+registerPluginRoutes(app);
 
 if (fs.existsSync(clientIndexPath)) {
   app.use(express.static(clientDistPath, {index: false}));
@@ -49,6 +52,7 @@ if (fs.existsSync(clientIndexPath)) {
 }
 
 app.listen(serverPort, serverHost, () => {
+  startTrackingUpdateScheduler();
   logger.info(
     {
       serverHost,

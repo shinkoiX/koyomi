@@ -1,6 +1,7 @@
 import type {
   BookFileRecord,
   CatalogBookRecord,
+  BookRecord,
   MetadataBookItemRecord,
   MetadataScrapeCandidateRecord,
   PluginCapability,
@@ -8,6 +9,8 @@ import type {
   PluginConfigDescriptor,
   PluginConfigStatusRecord,
   ShelfRecord,
+  TrackingSettingsRecord,
+  TrackingSubscriptionRecord,
 } from '../types.js';
 
 export type PluginParseResult<T> =
@@ -56,6 +59,53 @@ export interface MetadataSourcePlugin {
   ) => MetadataBookItemRecord['currentMetadata'];
 }
 
+export interface TrackingSubscriptionTarget {
+  book: BookRecord | null;
+  shelf: ShelfRecord;
+  title: string;
+  url: string;
+}
+
+export interface TrackingSubscriptionSource {
+  externalId: string;
+  externalUrl: string;
+  title: string;
+}
+
+export interface TrackingUpdateCheckResult {
+  localUpdatedAt: string;
+  pendingEpisodeCount: number;
+  remoteUpdatedAt: string;
+  shouldDownload: boolean;
+  title: string;
+}
+
+export interface SubscriptionTrackingPlugin {
+  id: string;
+  name: string;
+  add: (input: {shelf: ShelfRecord; url: string}) => Promise<TrackingSubscriptionSource>;
+  checkForUpdate?: (input: {
+    book: BookRecord | null;
+    subscription: TrackingSubscriptionRecord;
+  }) => Promise<TrackingUpdateCheckResult>;
+  download?: (input: {
+    settings: TrackingSettingsRecord;
+    shelf: ShelfRecord;
+    subscription: TrackingSubscriptionRecord;
+  }) => Promise<{outputPath: string}>;
+  update?: (input: {
+    book: BookRecord | null;
+    settings: TrackingSettingsRecord;
+    shelf: ShelfRecord;
+    subscription: TrackingSubscriptionRecord;
+  }) => Promise<{outputPath: string}>;
+  getSettings?: () => TrackingSettingsRecord;
+  parseSettingsInput?: (body: unknown) => PluginParseResult<TrackingSettingsRecord>;
+  resolveTarget: (input: TrackingSubscriptionTarget) => TrackingSubscriptionSource | null;
+  updateSettings?: (input: TrackingSettingsRecord) => TrackingSettingsRecord;
+  updateEnabled: (input: {enabled: boolean; subscription: TrackingSubscriptionRecord}) => TrackingSubscriptionRecord;
+}
+
 export interface KoyomiPlugin {
   id: string;
   name: string;
@@ -68,15 +118,24 @@ export interface KoyomiPlugin {
    * - configuration: expose /api/settings/plugins/:pluginId/config and render config fields.
    * - metadata-scrape: expose the plugin as a metadata source for batch refresh.
    * - metadata-candidates: enable candidate search and selected candidate apply.
+   * - subscription-tracking: expose plugin-owned web serial tracking subscriptions.
    */
   capabilities: PluginCapability[];
   config?: PluginConfigurationHandler<any>;
   metadataSource?: MetadataSourcePlugin;
+  subscriptionTracking?: SubscriptionTrackingPlugin;
 }
 
 export class InvalidPluginConfigError extends Error {
   constructor(message: string) {
     super(message);
     this.name = 'InvalidPluginConfigError';
+  }
+}
+
+export class InvalidSubscriptionTrackingError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'InvalidSubscriptionTrackingError';
   }
 }

@@ -8,6 +8,7 @@ import {
   createBookFile,
   updateBookFileFromScan,
 } from '../books/bookFileRepository.js';
+import {registerTrackingSubscriptionsForScannedBook} from '../tracking/trackingService.js';
 import type {PreparedFileScanResult} from './shelfScanPreparation.js';
 import type {BookFileRecord, BookRecord, ShelfRecord, ShelfScanResult} from '../types.js';
 
@@ -54,7 +55,10 @@ export function applyPreparedScanResult(input: {
     return;
   }
 
-  let book = input.booksByFingerprint.get(preparedScanResult.contentFingerprint) ?? null;
+  const existingPathBook = preparedScanResult.existingBookFile
+    ? input.booksByFingerprint.get(preparedScanResult.existingBookFile.contentFingerprint) ?? null
+    : null;
+  let book = existingPathBook ?? input.booksByFingerprint.get(preparedScanResult.contentFingerprint) ?? null;
   const bookExisted = book !== null;
 
   if (!book) {
@@ -78,13 +82,31 @@ export function applyPreparedScanResult(input: {
     input.booksByFingerprint.set(preparedScanResult.contentFingerprint, book);
     input.result.importedBookCount += 1;
   } else {
+    const updatedBook = {
+      ...book,
+      ...preparedScanResult.metadata,
+      contentFingerprint: preparedScanResult.contentFingerprint,
+      serialStartedAt: preparedScanResult.metadata.serialStartedAt || book.serialStartedAt,
+      serialUpdatedAt: preparedScanResult.metadata.serialUpdatedAt || book.serialUpdatedAt,
+      serialUrl: preparedScanResult.metadata.serialUrl || book.serialUrl,
+    };
+
     updateBookFromScan(book.id, {
       ...preparedScanResult.metadata,
+      contentFingerprint: preparedScanResult.contentFingerprint,
       serialStartedAt: preparedScanResult.metadata.serialStartedAt || book.serialStartedAt,
       serialUpdatedAt: preparedScanResult.metadata.serialUpdatedAt || book.serialUpdatedAt,
       serialUrl: preparedScanResult.metadata.serialUrl || book.serialUrl,
     });
+    input.booksByFingerprint.delete(book.contentFingerprint);
+    input.booksByFingerprint.set(preparedScanResult.contentFingerprint, updatedBook);
+    book = updatedBook;
   }
+
+  registerTrackingSubscriptionsForScannedBook({
+    book,
+    shelf: input.shelf,
+  });
 
   if (preparedScanResult.existingBookFile) {
     updateBookFileFromScan(preparedScanResult.existingBookFile.id, {
