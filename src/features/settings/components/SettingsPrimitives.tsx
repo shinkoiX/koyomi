@@ -196,22 +196,56 @@ export function SettingsToggleRow({
       onClick={() => onChange?.(!enabled)}
       type="button"
     >
-      <div>
+      <div className="min-w-0 flex-1">
         <p className="text-sm font-medium text-fg-primary">{title}</p>
         <p className={`mt-1 text-sm ${themeClasses.textSecondary}`}>{description}</p>
       </div>
-      <div
-        className={`relative h-6 w-12 rounded-full shadow-inner transition-colors ${
-          enabled ? 'bg-accent' : 'bg-surface-muted'
-        }`}
-      >
-        <span
-          className={`absolute top-1 h-4 w-4 rounded-full bg-surface shadow-sm transition-all ${
-            enabled ? 'right-1' : 'left-1'
-          }`}
-        />
-      </div>
+      <SettingsSwitchTrack enabled={enabled} />
     </button>
+  );
+}
+
+export function SettingsSwitch({
+  className = '',
+  disabled = false,
+  enabled,
+  label,
+  onToggle,
+}: {
+  className?: string;
+  disabled?: boolean;
+  enabled: boolean;
+  label: string;
+  onToggle: (enabled: boolean) => void;
+}) {
+  return (
+    <button
+      aria-label={label}
+      aria-pressed={enabled}
+      className={`inline-flex shrink-0 disabled:cursor-not-allowed disabled:opacity-60 ${className}`.trim()}
+      disabled={disabled}
+      onClick={() => onToggle(!enabled)}
+      title={label}
+      type="button"
+    >
+      <SettingsSwitchTrack enabled={enabled} />
+    </button>
+  );
+}
+
+export function SettingsSwitchTrack({enabled}: {enabled: boolean}) {
+  return (
+    <span
+      className={`relative block h-6 w-12 shrink-0 rounded-full shadow-inner transition-colors ${
+        enabled ? 'bg-accent' : 'bg-surface-muted'
+      }`}
+    >
+      <span
+        className={`absolute top-1 h-4 w-4 rounded-full bg-surface shadow-sm transition-all ${
+          enabled ? 'right-1' : 'left-1'
+        }`}
+      />
+    </span>
   );
 }
 

@@ -48,7 +48,7 @@ export function ReaderTocDrawer({
               </button>
             </div>
 
-            <div className="flex-1 space-y-1 overflow-y-auto bg-surface p-4">
+            <div className="flex-1 space-y-1 overflow-y-auto bg-surface p-4 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
               <ChapterDirectoryList
                 chapters={chapters}
                 defaultExpandedGroups="active"

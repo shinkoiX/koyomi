@@ -6,7 +6,7 @@ import {useTrackingSubscriptionsViewModel} from '@/features/settings/hooks/useTr
 import {messages} from '@/i18n';
 import {themeClasses} from '@/theme/tokens';
 
-import {InlineNotice} from './SettingsPrimitives';
+import {InlineNotice, SettingsSwitch} from './SettingsPrimitives';
 
 export function PluginTrackingPanel({
   onCatalogRefresh,
@@ -381,22 +381,12 @@ function TrackingSubscriptionToggle({
   onToggle: (enabled: boolean) => void;
 }) {
   return (
-    <button
-      aria-label={messages.settings.pluginsForm.enabled}
-      aria-pressed={enabled}
-      className={`relative mt-0.5 h-6 w-11 shrink-0 rounded-full shadow-inner transition-colors ${
-        enabled ? 'bg-accent' : 'bg-surface-muted'
-      }`}
-      onClick={() => onToggle(!enabled)}
-      title={messages.settings.pluginsForm.enabled}
-      type="button"
-    >
-      <span
-        className={`absolute top-1 h-4 w-4 rounded-full bg-surface shadow-sm transition-all ${
-          enabled ? 'right-1' : 'left-1'
-        }`}
-      />
-    </button>
+    <SettingsSwitch
+      className="mt-0.5"
+      enabled={enabled}
+      label={messages.settings.pluginsForm.enabled}
+      onToggle={onToggle}
+    />
   );
 }
 
