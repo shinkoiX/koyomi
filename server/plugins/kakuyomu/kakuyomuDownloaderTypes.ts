@@ -22,6 +22,7 @@ export interface KakuyomuChapterRef {
 
 export interface KakuyomuSection {
   chapters: KakuyomuChapterRef[];
+  hasParentChapter?: boolean;
   id: string;
   title: string;
 }

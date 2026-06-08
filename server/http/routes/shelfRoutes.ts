@@ -124,6 +124,7 @@ export function registerShelfRoutes(app: Express) {
           requestedRelativePath: uploadPath.relativePath,
           uploadsPath: shelf.uploadsPath,
         });
+        await scanShelf(shelf);
         requestLogger.info(
           {
             absolutePath: uploadedFile.absolutePath,

@@ -2,6 +2,7 @@ import fs from 'node:fs';
 
 import type {Logger} from 'pino';
 
+import {broadcastCatalogChanged} from '../catalog/catalogEvents.js';
 import {
   listBooksByShelfId,
 } from '../books/bookRepository.js';
@@ -196,6 +197,7 @@ export async function scanShelf(shelf: ShelfRecord): Promise<ShelfScanResult> {
       'Finished shelf scan',
     );
 
+    broadcastCatalogChanged({shelfId: shelf.id});
     return result;
   } catch (error) {
     logger.error(

@@ -18,6 +18,7 @@ import type {
 } from '../types.js';
 import {
   TrackingSubscriptionNotFoundError,
+  deleteTrackingSubscriptionById,
   getTrackingSubscriptionById,
   listTrackingSubscriptionsByPluginId,
   updateTrackingSubscriptionEnabled,
@@ -31,9 +32,20 @@ import {
   markTrackingDownloadJobError,
   markTrackingDownloadJobRunning,
 } from './trackingDownloadJobRepository.js';
-import {upsertTrackingUpdateCheck} from './trackingUpdateCheckRepository.js';
+import {
+  getTrackingUpdateCheckBySubscriptionId,
+  upsertTrackingUpdateCheck,
+} from './trackingUpdateCheckRepository.js';
+import {
+  notifyTrackingAutoRegistered,
+  notifyTrackingDownloadCompleted,
+  notifyTrackingDownloadFailed,
+  notifyTrackingUpdateCheckFailed,
+  notifyTrackingUpdateCompleted,
+} from './trackingNotifications.js';
 
 const trackingLogger = createLogger({component: 'trackingService'});
+const updateCheckFailureNotificationThreshold = 3;
 let trackingUpdateSchedulerTimer: NodeJS.Timeout | null = null;
 
 export class TrackingPluginNotFoundError extends Error {
@@ -104,7 +116,7 @@ export async function createTrackingSubscription(pluginId: string, input: Create
   const shelf = requireWebNovelShelf(input.shelfId);
   const source = await plugin.add({shelf, url: input.url});
 
-  return upsertTrackingSubscription({
+  const subscription = upsertTrackingSubscription({
     bookId: null,
     enabled: true,
     externalId: source.externalId,
@@ -113,13 +125,54 @@ export async function createTrackingSubscription(pluginId: string, input: Create
     shelfId: shelf.id,
     title: source.title,
   });
+
+  trackingLogger.info(
+    {
+      externalId: subscription.externalId,
+      pluginId: plugin.id,
+      shelfId: shelf.id,
+      subscriptionId: subscription.id,
+    },
+    'Created tracking subscription',
+  );
+
+  const job = createInitialTrackingDownloadJob(plugin, subscription);
+  const updatedSubscription = getTrackingSubscriptionById(plugin.id, subscription.id);
+
+  return updatedSubscription ?? {
+    ...subscription,
+    lastDownloadJobId: job?.id ?? subscription.lastDownloadJobId,
+    lastUpdateStatus: job ? 'download-started' : subscription.lastUpdateStatus,
+  };
 }
 
 export function updateTrackingSubscription(pluginId: string, subscriptionId: string, input: {enabled: boolean}) {
   const plugin = requireTrackingPlugin(pluginId);
   const subscription = updateTrackingSubscriptionEnabled(plugin.id, subscriptionId, input.enabled);
 
+  trackingLogger.info(
+    {
+      enabled: input.enabled,
+      pluginId: plugin.id,
+      subscriptionId: subscription.id,
+    },
+    'Updated tracking subscription enabled state',
+  );
+
   return plugin.updateEnabled({enabled: input.enabled, subscription});
+}
+
+export function deleteTrackingSubscription(pluginId: string, subscriptionId: string) {
+  const plugin = requireTrackingPlugin(pluginId);
+
+  deleteTrackingSubscriptionById(plugin.id, subscriptionId);
+  trackingLogger.info(
+    {
+      pluginId: plugin.id,
+      subscriptionId,
+    },
+    'Deleted tracking subscription',
+  );
 }
 
 export function createTrackingSubscriptionDownloadJob(pluginId: string, subscriptionId: string) {
@@ -135,14 +188,11 @@ export function createTrackingSubscriptionDownloadJob(pluginId: string, subscrip
     throw new TrackingSubscriptionNotFoundError();
   }
 
-  const job = createTrackingDownloadJob({
-    pluginId: plugin.id,
-    subscriptionId,
-  });
+  const job = createInitialTrackingDownloadJob(plugin, subscription);
 
-  setTimeout(() => {
-    void runTrackingDownloadJob(job.id, {incremental: false});
-  }, 0);
+  if (!job) {
+    throw new TrackingDownloadNotSupportedError();
+  }
 
   return {job};
 }
@@ -152,6 +202,52 @@ export function getTrackingSubscriptionDownloadJob(pluginId: string, jobId: stri
   const job = getTrackingDownloadJob(jobId);
 
   return job?.pluginId === plugin.id ? job : null;
+}
+
+function createInitialTrackingDownloadJob(
+  plugin: SubscriptionTrackingPlugin,
+  subscription: TrackingSubscriptionRecord,
+) {
+  if (!plugin.download || !plugin.getSettings) {
+    return null;
+  }
+
+  const activeJob = getActiveTrackingDownloadJobBySubscriptionId(subscription.id);
+
+  if (activeJob) {
+    return activeJob;
+  }
+
+  const job = createTrackingDownloadJob({
+    pluginId: plugin.id,
+    subscriptionId: subscription.id,
+  });
+  const timestamp = new Date().toISOString();
+
+  upsertTrackingUpdateCheck({
+    lastCheckedAt: timestamp,
+    lastDownloadJobId: job.id,
+    localUpdatedAt: subscription.localUpdatedAt,
+    pendingEpisodeCount: subscription.pendingEpisodeCount,
+    remoteUpdatedAt: subscription.remoteUpdatedAt,
+    status: 'download-started',
+    subscriptionId: subscription.id,
+  });
+
+  trackingLogger.info(
+    {
+      jobId: job.id,
+      pluginId: plugin.id,
+      subscriptionId: subscription.id,
+    },
+    'Created initial tracking download job',
+  );
+
+  setTimeout(() => {
+    void runTrackingDownloadJob(job.id, {incremental: false});
+  }, 0);
+
+  return job;
 }
 
 export function registerTrackingSubscriptionsForScannedBook(input: {
@@ -182,7 +278,7 @@ export function registerTrackingSubscriptionsForScannedBook(input: {
       continue;
     }
 
-    subscriptions.push(createScannedSubscription(plugin.subscriptionTracking.id, input.book, input.shelf, source));
+    subscriptions.push(createScannedSubscription(plugin.subscriptionTracking, input.book, input.shelf, source));
   }
 
   return subscriptions;
@@ -224,24 +320,63 @@ export function stopTrackingUpdateScheduler() {
 }
 
 export async function runTrackingUpdateScan() {
+  const startedAt = process.hrtime.bigint();
   const pluginSettings = getPluginSettings();
   const plugins = listSubscriptionTrackingPlugins(pluginSettings)
     .map((plugin) => plugin.subscriptionTracking)
     .filter((plugin): plugin is SubscriptionTrackingPlugin => Boolean(
       plugin?.checkForUpdate && plugin.update && plugin.download && plugin.getSettings,
     ));
+  const scanResult = {
+    checkedCount: 0,
+    disabledCount: 0,
+    errorCount: 0,
+    skippedActiveJobCount: 0,
+    startedDownloadCount: 0,
+    subscriptionCount: 0,
+  };
+
+  trackingLogger.info(
+    {
+      pluginCount: plugins.length,
+    },
+    'Started tracking update scan',
+  );
 
   for (const plugin of plugins) {
-    const subscriptions = listTrackingSubscriptionsByPluginId(plugin.id).filter((subscription) => subscription.enabled);
+    const subscriptions = listTrackingSubscriptionsByPluginId(plugin.id);
+
+    scanResult.subscriptionCount += subscriptions.length;
 
     for (const subscription of subscriptions) {
-      await runTrackingSubscriptionUpdateCheck(plugin.id, subscription.id);
+      const status = await runTrackingSubscriptionUpdateCheck(plugin.id, subscription.id);
+
+      if (status === 'checked') {
+        scanResult.checkedCount += 1;
+      } else if (status === 'disabled') {
+        scanResult.disabledCount += 1;
+      } else if (status === 'download-started') {
+        scanResult.startedDownloadCount += 1;
+      } else if (status === 'error') {
+        scanResult.errorCount += 1;
+      } else if (status === 'skipped-active-job') {
+        scanResult.skippedActiveJobCount += 1;
+      }
     }
   }
+
+  trackingLogger.info(
+    {
+      ...scanResult,
+      durationMs: Number(process.hrtime.bigint() - startedAt) / 1_000_000,
+      pluginCount: plugins.length,
+    },
+    'Finished tracking update scan',
+  );
 }
 
 function createScannedSubscription(
-  pluginId: string,
+  plugin: SubscriptionTrackingPlugin,
   book: BookRecord,
   shelf: ShelfRecord,
   source: TrackingSubscriptionSource,
@@ -251,20 +386,24 @@ function createScannedSubscription(
     enabled: true,
     externalId: source.externalId,
     externalUrl: source.externalUrl,
-    pluginId,
+    pluginId: plugin.id,
     shelfId: shelf.id,
     title: source.title || book.title,
   });
 
-  trackingLogger.info(
-    {
-      bookId: book.id,
-      externalId: source.externalId,
-      pluginId,
-      shelfId: shelf.id,
-    },
-    'Registered scanned tracking subscription',
-  );
+  if (subscription.createdAt === subscription.updatedAt) {
+    trackingLogger.info(
+      {
+        bookId: book.id,
+        externalId: source.externalId,
+        pluginId: plugin.id,
+        shelfId: shelf.id,
+        subscriptionId: subscription.id,
+      },
+      'Registered scanned tracking subscription',
+    );
+    notifyTrackingAutoRegistered(plugin, subscription);
+  }
 
   return subscription;
 }
@@ -302,8 +441,12 @@ async function runTrackingDownloadJob(jobId: string, options: {incremental: bool
     return;
   }
 
+  let pluginForFailure: SubscriptionTrackingPlugin | null = null;
+  let subscriptionForFailure: TrackingSubscriptionRecord | null = null;
+
   try {
     const plugin = requireTrackingPlugin(job.pluginId);
+    pluginForFailure = plugin;
 
     if (!plugin.download || !plugin.getSettings) {
       markTrackingDownloadJobError(jobId, 'Tracking plugin does not support downloads.');
@@ -316,6 +459,7 @@ async function runTrackingDownloadJob(jobId: string, options: {incremental: bool
       markTrackingDownloadJobError(jobId, 'Tracking subscription not found.');
       return;
     }
+    subscriptionForFailure = subscription;
 
     const shelf = getShelfById(subscription.shelfId);
 
@@ -328,6 +472,7 @@ async function runTrackingDownloadJob(jobId: string, options: {incremental: bool
 
     const book = subscription.bookId ? getBookById(subscription.bookId) : null;
     const settings = plugin.getSettings();
+    const downloadedEpisodeCount = options.incremental ? subscription.pendingEpisodeCount : 0;
     const result = options.incremental && plugin.update
       ? await plugin.update({
           book,
@@ -343,9 +488,37 @@ async function runTrackingDownloadJob(jobId: string, options: {incremental: bool
 
     await scanShelf(shelf);
     markTrackingDownloadJobCompleted(jobId, result.outputPath);
+    const completedSubscription = markTrackingDownloadUpdateCheckCompleted(job.pluginId, job.subscriptionId, jobId)
+      ?? subscription;
+    trackingLogger.info(
+      {
+        downloadedEpisodeCount,
+        incremental: options.incremental,
+        jobId,
+        outputPath: result.outputPath,
+        pluginId: job.pluginId,
+        subscriptionId: job.subscriptionId,
+      },
+      'Tracking download job completed',
+    );
 
-    if (options.incremental) {
-      markIncrementalUpdateCheckCompleted(job.pluginId, job.subscriptionId, jobId);
+    if (options.incremental && downloadedEpisodeCount > 0) {
+      notifyTrackingUpdateCompleted({
+        downloadedEpisodeCount,
+        jobId,
+        outputPath: result.outputPath,
+        plugin,
+        subscription: completedSubscription,
+      });
+    }
+
+    if (!options.incremental) {
+      notifyTrackingDownloadCompleted({
+        jobId,
+        outputPath: result.outputPath,
+        plugin,
+        subscription: completedSubscription,
+      });
     }
   } catch (error) {
     trackingLogger.error(
@@ -357,17 +530,34 @@ async function runTrackingDownloadJob(jobId: string, options: {incremental: bool
       },
       'Tracking download job failed',
     );
-    markTrackingDownloadJobError(jobId, getErrorMessage(error));
+    const errorMessage = getErrorMessage(error);
+
+    markTrackingDownloadJobError(jobId, errorMessage);
+
+    if (pluginForFailure && subscriptionForFailure) {
+      markTrackingDownloadUpdateCheckFailed({
+        error: errorMessage,
+        jobId,
+        pluginId: job.pluginId,
+        subscription: subscriptionForFailure,
+      });
+      notifyTrackingDownloadFailed({
+        error: errorMessage,
+        jobId,
+        plugin: pluginForFailure,
+        subscription: subscriptionForFailure,
+      });
+    }
   }
 }
 
-function markIncrementalUpdateCheckCompleted(pluginId: string, subscriptionId: string, jobId: string) {
+function markTrackingDownloadUpdateCheckCompleted(pluginId: string, subscriptionId: string, jobId: string) {
   const subscription = getTrackingSubscriptionById(pluginId, subscriptionId);
   const book = subscription?.bookId ? getBookById(subscription.bookId) : null;
   const timestamp = new Date().toISOString();
 
   if (!subscription) {
-    return;
+    return null;
   }
 
   upsertTrackingUpdateCheck({
@@ -378,6 +568,32 @@ function markIncrementalUpdateCheckCompleted(pluginId: string, subscriptionId: s
     remoteUpdatedAt: subscription.remoteUpdatedAt,
     status: 'checked',
     subscriptionId,
+  });
+
+  return getTrackingSubscriptionById(pluginId, subscriptionId);
+}
+
+function markTrackingDownloadUpdateCheckFailed(input: {
+  error: string;
+  jobId: string;
+  pluginId: string;
+  subscription: TrackingSubscriptionRecord;
+}) {
+  const timestamp = new Date().toISOString();
+
+  if (!input.subscription.bookId) {
+    updateTrackingSubscriptionEnabled(input.pluginId, input.subscription.id, false);
+  }
+
+  upsertTrackingUpdateCheck({
+    error: input.error,
+    lastCheckedAt: timestamp,
+    lastDownloadJobId: input.jobId,
+    localUpdatedAt: input.subscription.localUpdatedAt,
+    pendingEpisodeCount: input.subscription.pendingEpisodeCount,
+    remoteUpdatedAt: input.subscription.remoteUpdatedAt,
+    status: 'error',
+    subscriptionId: input.subscription.id,
   });
 }
 
@@ -393,13 +609,13 @@ async function runTrackingSubscriptionUpdateCheck(pluginId: string, subscription
   const plugin = requireTrackingPlugin(pluginId);
 
   if (!plugin.checkForUpdate || !plugin.update || !plugin.getSettings) {
-    return;
+    return 'disabled';
   }
 
   const subscription = getTrackingSubscriptionById(plugin.id, subscriptionId);
 
   if (!subscription?.enabled) {
-    return;
+    return 'disabled';
   }
 
   const activeJob = getActiveTrackingDownloadJobBySubscriptionId(subscription.id);
@@ -416,7 +632,7 @@ async function runTrackingSubscriptionUpdateCheck(pluginId: string, subscription
       status: 'download-started',
       subscriptionId: subscription.id,
     });
-    return;
+    return 'skipped-active-job';
   }
 
   try {
@@ -430,9 +646,20 @@ async function runTrackingSubscriptionUpdateCheck(pluginId: string, subscription
       status: check.shouldDownload ? 'update-found' : 'checked',
       subscriptionId: subscription.id,
     });
+    trackingLogger.info(
+      {
+        externalId: subscription.externalId,
+        pendingEpisodeCount: check.pendingEpisodeCount,
+        pluginId: plugin.id,
+        remoteUpdatedAt: check.remoteUpdatedAt,
+        shouldDownload: check.shouldDownload,
+        subscriptionId: subscription.id,
+      },
+      'Checked tracking subscription update',
+    );
 
     if (!check.shouldDownload) {
-      return;
+      return 'checked';
     }
 
     const job = createTrackingDownloadJob({
@@ -449,13 +676,28 @@ async function runTrackingSubscriptionUpdateCheck(pluginId: string, subscription
       status: 'download-started',
       subscriptionId: subscription.id,
     });
+    trackingLogger.info(
+      {
+        jobId: job.id,
+        pendingEpisodeCount: check.pendingEpisodeCount,
+        pluginId: plugin.id,
+        subscriptionId: subscription.id,
+      },
+      'Started tracking update download',
+    );
 
     setTimeout(() => {
       void runTrackingDownloadJob(job.id, {incremental: true});
     }, 0);
+    return 'download-started';
   } catch (error) {
+    const updateCheck = getTrackingUpdateCheckBySubscriptionId(subscription.id);
+    const failureCount = (updateCheck?.failureCount ?? 0) + 1;
+    const errorMessage = getErrorMessage(error);
+
     upsertTrackingUpdateCheck({
-      error: getErrorMessage(error),
+      error: errorMessage,
+      failureCount,
       lastCheckedAt,
       localUpdatedAt: book?.serialUpdatedAt ?? '',
       pendingEpisodeCount: 0,
@@ -463,14 +705,24 @@ async function runTrackingSubscriptionUpdateCheck(pluginId: string, subscription
       status: 'error',
       subscriptionId: subscription.id,
     });
+    if (failureCount === updateCheckFailureNotificationThreshold) {
+      notifyTrackingUpdateCheckFailed({
+        error: errorMessage,
+        failureCount,
+        plugin,
+        subscription,
+      });
+    }
     trackingLogger.warn(
       {
         err: error,
+        failureCount,
         pluginId: plugin.id,
         subscriptionId: subscription.id,
       },
       'Tracking update check failed',
     );
+    return 'error';
   }
 }
 

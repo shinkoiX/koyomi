@@ -29,6 +29,7 @@ export default function App() {
     isScanningShelves,
     isUpdatingShelf,
     pendingFavoriteBookIds,
+    refreshCatalog,
     removeFavoriteBook,
     retryLoad,
     scanShelf,
@@ -100,6 +101,7 @@ export default function App() {
           onAddFavoriteBook={addFavoriteBook}
           onRemoveFavoriteBook={removeFavoriteBook}
           pendingFavoriteBookIds={pendingFavoriteBookIds}
+          onCatalogRefresh={refreshCatalog}
           onScanShelf={scanShelf}
           onScanShelves={scanShelves}
           onUpdateShelf={updateShelf}

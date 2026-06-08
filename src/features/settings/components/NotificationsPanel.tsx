@@ -1,4 +1,4 @@
-import {Bell, Check, CheckCheck, RefreshCw, Trash2, Upload, Database, Library} from 'lucide-react';
+import {Bell, Check, CheckCheck, RefreshCw, Rss, Trash2, Upload, Database, Library} from 'lucide-react';
 
 import type {NotificationRecord, NotificationSeverity, NotificationType} from '@/features/library/models/types';
 import {useNotificationsViewModel} from '@/features/settings/hooks/useNotificationsViewModel';
@@ -153,6 +153,10 @@ function getNotificationTypeIcon(type: NotificationType) {
 
   if (type === 'shelf-upload') {
     return Upload;
+  }
+
+  if (type === 'tracking-update') {
+    return Rss;
   }
 
   return Library;

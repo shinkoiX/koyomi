@@ -13,6 +13,7 @@ import {ShelfUploadQueuePanel} from './ShelfUploadQueuePanel';
 interface ShelfUploadModalProps {
   isOpen: boolean;
   onClose: () => void;
+  onCatalogRefresh: () => Promise<void>;
   onNotificationCreated?: () => void;
   shelf: Shelf | null;
 }
@@ -20,6 +21,7 @@ interface ShelfUploadModalProps {
 export function ShelfUploadModal({
   isOpen,
   onClose,
+  onCatalogRefresh,
   onNotificationCreated,
   shelf,
 }: ShelfUploadModalProps) {
@@ -39,6 +41,7 @@ export function ShelfUploadModal({
     uploadBatch,
   } = useShelfUploadViewModel({
     isOpen,
+    onCatalogRefresh,
     onNotificationCreated,
     shelfId: shelf?.id ?? null,
     shelfName: shelf?.name ?? null,

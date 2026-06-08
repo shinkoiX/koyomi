@@ -1,5 +1,5 @@
 import {AnimatePresence, motion} from 'motion/react';
-import {Download, Link, Plus, Settings, X} from 'lucide-react';
+import {Download, Link, Plus, RotateCcw, Settings, Trash2, X} from 'lucide-react';
 
 import type {PluginDescriptor, TrackingDownloadJob, TrackingSubscription} from '@/features/library/models/types';
 import {useTrackingSubscriptionsViewModel} from '@/features/settings/hooks/useTrackingSubscriptionsViewModel';
@@ -9,13 +9,15 @@ import {themeClasses} from '@/theme/tokens';
 import {InlineNotice} from './SettingsPrimitives';
 
 export function PluginTrackingPanel({
+  onCatalogRefresh,
   onClose,
   plugin,
 }: {
+  onCatalogRefresh: () => Promise<void>;
   onClose: () => void;
   plugin: PluginDescriptor;
 }) {
-  const viewModel = useTrackingSubscriptionsViewModel(plugin);
+  const viewModel = useTrackingSubscriptionsViewModel({onCatalogRefresh, plugin});
 
   return (
     <>
@@ -65,6 +67,9 @@ export function PluginTrackingPanel({
                   downloadJob={viewModel.downloadJobsBySubscriptionId[subscription.id]}
                   onDownload={() => {
                     void viewModel.startDownload(subscription);
+                  }}
+                  onDelete={() => {
+                    void viewModel.deleteSubscription(subscription);
                   }}
                   onToggle={(enabled) => {
                     void viewModel.toggleSubscription(subscription, enabled);
@@ -281,16 +286,23 @@ export function PluginTrackingPanel({
 
 function TrackingSubscriptionRow({
   downloadJob,
+  onDelete,
   onDownload,
   onToggle,
   subscription,
 }: {
   downloadJob?: TrackingDownloadJob;
+  onDelete: () => void;
   onDownload: () => void;
   onToggle: (enabled: boolean) => void;
   subscription: TrackingSubscription;
 }) {
   const isDownloading = downloadJob?.status === 'pending' || downloadJob?.status === 'running';
+  const isRetryableInitialDownload = isInitialDownloadFailure(subscription, downloadJob);
+  const DownloadActionIcon = isRetryableInitialDownload ? RotateCcw : Download;
+  const downloadActionLabel = isRetryableInitialDownload
+    ? messages.common.retry
+    : messages.settings.trackingForm.download;
 
   return (
     <div className="rounded-lg border border-border-subtle bg-surface px-3 py-2.5">
@@ -319,15 +331,26 @@ function TrackingSubscriptionRow({
                 </a>
               </div>
             </div>
-            <button
-              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border-subtle text-fg-secondary transition-colors hover:border-fg-primary hover:text-fg-primary disabled:cursor-not-allowed disabled:opacity-60"
-              disabled={isDownloading}
-              onClick={onDownload}
-              title={messages.settings.trackingForm.download}
-              type="button"
-            >
-              <Download className="h-4 w-4" />
-            </button>
+            <div className="flex shrink-0 items-center gap-1">
+              <button
+                className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-border-subtle text-fg-secondary transition-colors hover:border-fg-primary hover:text-fg-primary disabled:cursor-not-allowed disabled:opacity-60"
+                disabled={isDownloading}
+                onClick={onDownload}
+                title={downloadActionLabel}
+                type="button"
+              >
+                <DownloadActionIcon className="h-4 w-4" />
+              </button>
+              <button
+                className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-border-subtle text-fg-secondary transition-colors hover:border-danger hover:text-danger disabled:cursor-not-allowed disabled:opacity-60"
+                disabled={isDownloading}
+                onClick={onDelete}
+                title={messages.settings.trackingForm.deleteAction}
+                type="button"
+              >
+                <Trash2 className="h-4 w-4" />
+              </button>
+            </div>
           </div>
 
           <div className={`mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs ${themeClasses.textTertiary}`}>
@@ -415,7 +438,7 @@ function getDownloadJobStatusLabel(job: TrackingDownloadJob) {
     return messages.settings.trackingForm.downloadStatusRunning;
   }
 
-  return messages.settings.trackingForm.downloadStatusPending;
+  return messages.settings.trackingForm.downloadStatusRunning;
 }
 
 function getUpdateStatusLabel(subscription: TrackingSubscription) {
@@ -440,6 +463,14 @@ function getUpdateStatusLabel(subscription: TrackingSubscription) {
 
 function shouldShowUpdateStatus(subscription: TrackingSubscription) {
   return subscription.lastUpdateStatus !== 'checked' && subscription.lastUpdateStatus !== 'never';
+}
+
+function isInitialDownloadFailure(subscription: TrackingSubscription, downloadJob?: TrackingDownloadJob) {
+  if (subscription.enabled || subscription.bookId) {
+    return false;
+  }
+
+  return downloadJob?.status === 'error' || subscription.lastUpdateStatus === 'error';
 }
 
 function getLastUpdateDate(subscription: TrackingSubscription) {

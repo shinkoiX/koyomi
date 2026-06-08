@@ -41,15 +41,24 @@ test('persists and manages notifications', async () => {
         title: 'Duplicate',
         type: 'metadata-scrape',
       });
+      const trackingNotification = createNotification({
+        data: {subscriptionId: 'subscription-1'},
+        message: '3 new episodes downloaded.',
+        relatedId: 'tracking-job-1',
+        severity: 'success',
+        title: 'Tracking updated: Book A',
+        type: 'tracking-update',
+      });
 
       assert.equal(duplicateSecondNotification.id, secondNotification.id);
 
       const notifications = listNotifications();
       assert.deepEqual(
         new Set(notifications.map((notification) => notification.id)),
-        new Set([firstNotification.id, secondNotification.id]),
+        new Set([firstNotification.id, secondNotification.id, trackingNotification.id]),
       );
       assert.notEqual(notifications.find((notification) => notification.id === firstNotification.id)?.readAt, '');
+      assert.notEqual(notifications.find((notification) => notification.id === trackingNotification.id)?.readAt, '');
       assert.equal(notifications.find((notification) => notification.id === secondNotification.id)?.readAt, '');
 
       const readNotification = markNotificationRead(secondNotification.id);

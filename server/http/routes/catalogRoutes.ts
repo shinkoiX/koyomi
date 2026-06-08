@@ -1,5 +1,6 @@
 import type {Express} from 'express';
 
+import {streamCatalogEvents} from '../../catalog/catalogEvents.js';
 import {
   getLibraryCatalog,
   getShelfCollectionCoverPreviewBatch,
@@ -22,6 +23,10 @@ export function registerCatalogRoutes(app: Express) {
 
   app.get('/api/catalog', (_request, response) => {
     response.json(getLibraryCatalog());
+  });
+
+  app.get('/api/catalog/events', (_request, response) => {
+    streamCatalogEvents(response);
   });
 
   app.get('/api/directories', (request, response) => {

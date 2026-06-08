@@ -17,6 +17,7 @@ const uploadSuccessDismissDelayMs = 1600;
 
 interface UseShelfUploadViewModelOptions {
   isOpen: boolean;
+  onCatalogRefresh: () => Promise<void>;
   onNotificationCreated?: () => void;
   shelfId: string | null;
   shelfName: string | null;
@@ -24,6 +25,7 @@ interface UseShelfUploadViewModelOptions {
 
 export function useShelfUploadViewModel({
   isOpen,
+  onCatalogRefresh,
   onNotificationCreated,
   shelfId,
   shelfName,
@@ -115,6 +117,7 @@ export function useShelfUploadViewModel({
       }
 
       if (uploadResult?.failedCount === 0) {
+        await onCatalogRefresh();
         successDismissTimeoutRef.current = setTimeout(() => {
           if (uploadRunIdRef.current !== runId) {
             return;
