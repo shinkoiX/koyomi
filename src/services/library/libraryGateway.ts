@@ -104,6 +104,7 @@ export interface LibraryGateway {
     pluginId: string,
     input: CreateTrackingSubscriptionRequest,
   ): Promise<TrackingSubscription>;
+  deleteTrackingSubscription(pluginId: string, subscriptionId: string): Promise<void>;
   updateTrackingSubscription(
     pluginId: string,
     subscriptionId: string,
@@ -281,7 +282,7 @@ class ApiLibraryGateway implements LibraryGateway {
     file: File,
     options?: {relativePath?: string},
   ): Promise<UploadedShelfFile> {
-    return apiRequest<UploadedShelfFile>(`/api/shelves/${shelfId}/upload`, {
+    const uploadedFile = await apiRequest<UploadedShelfFile>(`/api/shelves/${shelfId}/upload`, {
       body: file,
       headers: {
         'Content-Type': 'application/octet-stream',
@@ -292,6 +293,9 @@ class ApiLibraryGateway implements LibraryGateway {
       },
       method: 'POST',
     });
+
+    this.clearShelfCollectionDetailCache();
+    return uploadedFile;
   }
 
   async createUploadNotification(input: CreateUploadNotificationRequest): Promise<NotificationPayload> {
@@ -403,6 +407,12 @@ class ApiLibraryGateway implements LibraryGateway {
     return apiRequest<TrackingSubscription>(`/api/plugins/${pluginId}/tracking/subscriptions`, {
       body: JSON.stringify(input),
       method: 'POST',
+    });
+  }
+
+  async deleteTrackingSubscription(pluginId: string, subscriptionId: string): Promise<void> {
+    await apiRequest(`/api/plugins/${pluginId}/tracking/subscriptions/${subscriptionId}`, {
+      method: 'DELETE',
     });
   }
 

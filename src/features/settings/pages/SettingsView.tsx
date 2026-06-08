@@ -36,6 +36,7 @@ interface SettingsViewProps {
   isScanningShelves: boolean;
   isUpdatingShelf: boolean;
   onCreateShelf: (input: CreateShelfRequest) => Promise<void>;
+  onCatalogRefresh: () => Promise<void>;
   onDeleteShelf: (shelfId: string) => Promise<void>;
   onScanShelf: (shelfId: string) => Promise<ScanShelfResult>;
   onScanShelves: (shelfIds: string[]) => Promise<ScanShelfResult[]>;
@@ -53,6 +54,7 @@ export function SettingsView({
   isScanningShelves,
   isUpdatingShelf,
   onCreateShelf,
+  onCatalogRefresh,
   onDeleteShelf,
   onScanShelf,
   onScanShelves,
@@ -112,7 +114,7 @@ export function SettingsView({
   }
 
   if (activeTab === 'plugins') {
-    content = <PluginSettingsPanel />;
+    content = <PluginSettingsPanel onCatalogRefresh={onCatalogRefresh} />;
   }
 
   if (activeTab === 'metadata') {
@@ -200,6 +202,7 @@ export function SettingsView({
       <ShelfUploadModal
         isOpen={shelfManagement.activeUploadShelf !== null}
         onClose={shelfManagement.closeUploadModal}
+        onCatalogRefresh={onCatalogRefresh}
         onNotificationCreated={notifications.loadNotifications}
         shelf={shelfManagement.activeUploadShelf}
       />

@@ -49,6 +49,7 @@ interface AppRoutesProps {
   onDeleteBook: (bookId: string, options: {deleteSourceFiles: boolean}) => Promise<void>;
   onDeleteShelf: (shelfId: string) => Promise<void>;
   onAddFavoriteBook: (bookId: string) => Promise<void>;
+  onCatalogRefresh: () => Promise<void>;
   onRemoveFavoriteBook: (bookId: string) => Promise<void>;
   onScanShelf: (shelfId: string) => Promise<ScanShelfResult>;
   onScanShelves: (shelfIds: string[]) => Promise<ScanShelfResult[]>;
@@ -80,6 +81,7 @@ export function AppRoutes({
   onDeleteBook,
   onDeleteShelf,
   onAddFavoriteBook,
+  onCatalogRefresh,
   onRemoveFavoriteBook,
   onScanShelf,
   onScanShelves,
@@ -102,6 +104,7 @@ export function AppRoutes({
             isUpdatingShelf={isUpdatingShelf}
             onCreateShelf={onCreateShelf}
             onDeleteShelf={onDeleteShelf}
+            onCatalogRefresh={onCatalogRefresh}
             onScanShelf={onScanShelf}
             onScanShelves={onScanShelves}
             onUpdateShelf={onUpdateShelf}

@@ -1,6 +1,5 @@
 import {load} from 'cheerio';
 import type {AnyNode, Element, Text} from 'domhandler';
-import pLimit from 'p-limit';
 
 import type {
   KakuyomuBookData,
@@ -104,13 +103,46 @@ function readAuthor(state: ApolloState, work: any): string {
 
 function readSections(state: ApolloState, work: any, workId: string): KakuyomuSection[] {
   let chapterIndex = 0;
+  let sectionIndex = 0;
 
-  return (work.tableOfContentsV2 as ApolloRef[]).map((sectionRef, sectionOffset) => {
+  return (work.tableOfContentsV2 as ApolloRef[]).flatMap((sectionRef) => {
     const tocSection = state[sectionRef.__ref];
     const chapterRef = tocSection.chapter as ApolloRef | null;
     const chapter = chapterRef ? state[chapterRef.__ref] : null;
-    const sectionTitle = (chapter?.title ?? tocSection.title ?? work.title) as string;
-    const chapters = (tocSection.episodeUnions as ApolloRef[]).map((episodeRef, chapterOffset) => {
+    const episodeRefs = tocSection.episodeUnions as ApolloRef[];
+
+    if (!chapter) {
+      return chunkEpisodeRefs(episodeRefs, 50).map((chunk) => {
+        sectionIndex += 1;
+        const sectionTitle = toChapterRangeTitle(chapterIndex + 1, chapterIndex + chunk.length);
+        const chapters = chunk.map((episodeRef, chapterOffset) => {
+          const episode = state[episodeRef.__ref];
+          chapterIndex += 1;
+
+          return {
+            id: episode.id,
+            index: chapterIndex,
+            publishedAt: episode.publishedAt ?? '',
+            sectionChapterIndex: chapterOffset + 1,
+            sectionIndex,
+            sectionTitle,
+            title: episode.title,
+            url: `https://kakuyomu.jp/works/${workId}/episodes/${episode.id}`,
+          };
+        });
+
+        return {
+          chapters,
+          hasParentChapter: true,
+          id: `${tocSection.id || 'section'}-${sectionIndex}`,
+          title: sectionTitle,
+        };
+      });
+    }
+
+    sectionIndex += 1;
+    const sectionTitle = chapter.title as string;
+    const chapters = episodeRefs.map((episodeRef, chapterOffset) => {
       const episode = state[episodeRef.__ref];
       chapterIndex += 1;
 
@@ -119,7 +151,7 @@ function readSections(state: ApolloState, work: any, workId: string): KakuyomuSe
         index: chapterIndex,
         publishedAt: episode.publishedAt ?? '',
         sectionChapterIndex: chapterOffset + 1,
-        sectionIndex: sectionOffset + 1,
+        sectionIndex,
         sectionTitle,
         title: episode.title,
         url: `https://kakuyomu.jp/works/${workId}/episodes/${episode.id}`,
@@ -128,10 +160,25 @@ function readSections(state: ApolloState, work: any, workId: string): KakuyomuSe
 
     return {
       chapters,
-      id: tocSection.id || `section-${sectionOffset + 1}`,
+      hasParentChapter: true,
+      id: tocSection.id || `section-${sectionIndex}`,
       title: sectionTitle,
     };
   });
+}
+
+function chunkEpisodeRefs(episodeRefs: ApolloRef[], chunkSize: number) {
+  const chunks: ApolloRef[][] = [];
+
+  for (let index = 0; index < episodeRefs.length; index += chunkSize) {
+    chunks.push(episodeRefs.slice(index, index + chunkSize));
+  }
+
+  return chunks;
+}
+
+function toChapterRangeTitle(startIndex: number, endIndex: number) {
+  return `${startIndex}~${endIndex}`;
 }
 
 function flattenChapters(sections: KakuyomuSection[]): KakuyomuChapterRef[] {
@@ -156,16 +203,13 @@ export async function downloadKakuyomuChapters(
     return downloaded;
   }
 
-  const limit = pLimit(options.concurrency);
-  const tasks = chapters.map((chapter, index) => limit(async () => {
+  return mapWithConcurrency(chapters, options.concurrency, async (chapter, index) => {
     if (options.delayMs > 0) {
       await sleep(index * options.delayMs);
     }
 
     return downloadChapter(chapter);
-  }));
-
-  return Promise.all(tasks);
+  });
 }
 
 async function downloadChapter(chapter: KakuyomuChapterRef): Promise<KakuyomuDownloadedChapter> {
@@ -175,7 +219,9 @@ async function downloadChapter(chapter: KakuyomuChapterRef): Promise<KakuyomuDow
   const body = $('.widget-episodeBody').first();
 
   if (!body.length) {
-    throw new Error(`Kakuyomu chapter page did not contain .widget-episodeBody: ${chapter.url}`);
+    throw new Error(
+      `Kakuyomu did not expose downloadable text for this episode. It may be a paid, member-only, deleted, or otherwise restricted episode. Open the episode in Kakuyomu to confirm access: ${chapter.url}`,
+    );
   }
 
   return {
@@ -222,4 +268,35 @@ function renderNode(node: AnyNode): string {
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function mapWithConcurrency<TInput, TOutput>(
+  items: TInput[],
+  concurrency: number,
+  worker: (item: TInput, index: number) => Promise<TOutput>,
+) {
+  if (items.length === 0) {
+    return [] as TOutput[];
+  }
+
+  const results = new Array<TOutput>(items.length);
+  let nextIndex = 0;
+  const workerCount = Math.max(1, Math.min(concurrency, items.length));
+
+  await Promise.all(
+    Array.from({length: workerCount}, async () => {
+      while (true) {
+        const currentIndex = nextIndex;
+        nextIndex += 1;
+
+        if (currentIndex >= items.length) {
+          return;
+        }
+
+        results[currentIndex] = await worker(items[currentIndex], currentIndex);
+      }
+    }),
+  );
+
+  return results;
 }

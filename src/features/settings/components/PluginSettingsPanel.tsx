@@ -11,7 +11,11 @@ import {themeClasses} from '@/theme/tokens';
 import {PluginTrackingPanel} from './PluginTrackingPanel';
 import {InlineNotice, SectionTitle, SettingsToggleRow} from './SettingsPrimitives';
 
-export function PluginSettingsPanel() {
+interface PluginSettingsPanelProps {
+  onCatalogRefresh: () => Promise<void>;
+}
+
+export function PluginSettingsPanel({onCatalogRefresh}: PluginSettingsPanelProps) {
   const viewModel = usePluginSettingsViewModel();
   const [trackingPlugin, setTrackingPlugin] = useState<PluginDescriptor | null>(null);
 
@@ -172,6 +176,7 @@ export function PluginSettingsPanel() {
       <AnimatePresence>
         {trackingPlugin ? (
           <PluginTrackingPanel
+            onCatalogRefresh={onCatalogRefresh}
             onClose={() => setTrackingPlugin(null)}
             plugin={trackingPlugin}
           />

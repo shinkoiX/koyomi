@@ -169,6 +169,18 @@ function tocNcx(book: KakuyomuDownloadedBook, chapterFiles: ChapterFile[]): stri
     <content src="text/toc.xhtml"/>
   </navPoint>`;
   const navPoints = book.sections.map((section, sectionOffset) => {
+    if (!sectionHasParentChapter(section)) {
+      return section.chapters.map((chapter) => {
+        const chapterOrder = playOrder++;
+        const href = hrefByChapterId.get(chapter.id) as string;
+
+        return `  <navPoint id="nav-chapter-${chapter.index}" playOrder="${chapterOrder}">
+    <navLabel><text>${escapeXml(chapter.title)}</text></navLabel>
+    <content src="${href}"/>
+  </navPoint>`;
+      }).join('\n');
+    }
+
     const firstChapter = section.chapters[0];
     const sectionOrder = playOrder++;
     const sectionHref = hrefByChapterId.get(firstChapter.id) as string;
@@ -236,6 +248,14 @@ function infoXhtml(book: KakuyomuDownloadedBook): string {
 function tableOfContentsXhtml(book: KakuyomuDownloadedBook, chapterFiles: ChapterFile[]): string {
   const hrefByChapterId = new Map(chapterFiles.map((file) => [file.chapter.id, file.href.split('/').pop() as string]));
   const sections = book.sections.map((section) => {
+    if (!sectionHasParentChapter(section)) {
+      return section.chapters.map((chapter) => {
+        const href = hrefByChapterId.get(chapter.id) as string;
+
+        return `    <p class="toc-chapter"><a href="${escapeXml(href)}">${escapeXml(chapter.title)}</a></p>`;
+      }).join('\n');
+    }
+
     const firstChapterHref = hrefByChapterId.get(section.chapters[0].id) as string;
     const chapters = section.chapters.map((chapter) => {
       const href = hrefByChapterId.get(chapter.id) as string;
@@ -263,6 +283,10 @@ ${sections}
 </body>
 </html>
 `;
+}
+
+function sectionHasParentChapter(section: KakuyomuDownloadedBook['sections'][number]) {
+  return section.hasParentChapter !== false;
 }
 
 function chapterXhtml(book: KakuyomuDownloadedBook, chapter: KakuyomuDownloadedChapter): string {

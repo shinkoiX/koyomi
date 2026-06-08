@@ -436,7 +436,7 @@ export interface MetadataScrapeJobPayload {
   job: MetadataScrapeJob;
 }
 
-export type NotificationType = 'shelf-scan' | 'metadata-scrape' | 'shelf-upload';
+export type NotificationType = 'shelf-scan' | 'metadata-scrape' | 'shelf-upload' | 'tracking-update';
 export type NotificationSeverity = 'success' | 'warning' | 'error' | 'info';
 
 export interface NotificationRecord {

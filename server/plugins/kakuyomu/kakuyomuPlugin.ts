@@ -1,4 +1,9 @@
-import {InvalidSubscriptionTrackingError, type KoyomiPlugin} from '../pluginContracts.js';
+import {
+  InvalidSubscriptionTrackingError,
+  type KoyomiPlugin,
+  type TrackingNotificationInput,
+} from '../pluginContracts.js';
+import type {TrackingSubscriptionRecord} from '../../types.js';
 import {resolveStoredShelfPath} from '../../pathUtils.js';
 import {downloadKakuyomuWork} from './kakuyomuDownloader.js';
 import {writeKakuyomuEpub} from './kakuyomuEpubWriter.js';
@@ -60,6 +65,7 @@ export const kakuyomuPlugin: KoyomiPlugin = {
 
       return {outputPath};
     },
+    formatNotification: formatKakuyomuTrackingNotification,
     getSettings: getKakuyomuTrackingSettings,
     id: kakuyomuPluginId,
     name: 'Kakuyomu Tracking',
@@ -73,3 +79,83 @@ export const kakuyomuPlugin: KoyomiPlugin = {
     }),
   },
 };
+
+function formatKakuyomuTrackingNotification(input: TrackingNotificationInput) {
+  if (input.kind === 'auto-registered') {
+    return {
+      data: createKakuyomuTrackingNotificationData(input.subscription),
+      message: `Tracking was enabled for ${input.subscription.shelfName}.`,
+      relatedId: `registered:${input.subscription.id}`,
+      severity: 'info' as const,
+      title: `Kakuyomu tracking registered: ${input.subscription.title}`,
+    };
+  }
+
+  if (input.kind === 'update-completed') {
+    return {
+      data: {
+        ...createKakuyomuTrackingNotificationData(input.subscription),
+        downloadedEpisodeCount: input.downloadedEpisodeCount,
+        jobId: input.jobId,
+        outputPath: input.outputPath,
+      },
+      message: `${input.downloadedEpisodeCount} new episodes downloaded.`,
+      relatedId: input.jobId,
+      severity: 'success' as const,
+      title: `Kakuyomu updated: ${input.subscription.title}`,
+    };
+  }
+
+  if (input.kind === 'download-completed') {
+    return {
+      data: {
+        ...createKakuyomuTrackingNotificationData(input.subscription),
+        jobId: input.jobId,
+        outputPath: input.outputPath,
+      },
+      message: 'Full book download completed.',
+      relatedId: input.jobId,
+      severity: 'success' as const,
+      title: `Kakuyomu downloaded: ${input.subscription.title}`,
+    };
+  }
+
+  if (input.kind === 'download-failed') {
+    return {
+      data: {
+        ...createKakuyomuTrackingNotificationData(input.subscription),
+        error: input.error,
+        jobId: input.jobId,
+      },
+      message: input.error,
+      relatedId: input.jobId,
+      severity: 'error' as const,
+      title: `Kakuyomu download failed: ${input.subscription.title}`,
+    };
+  }
+
+  return {
+    data: {
+      ...createKakuyomuTrackingNotificationData(input.subscription),
+      error: input.error,
+      failureCount: input.failureCount,
+    },
+    message: `${input.failureCount} consecutive update checks failed. Last error: ${input.error}`,
+    relatedId: `check-failed:${input.subscription.id}`,
+    severity: 'warning' as const,
+    title: `Kakuyomu check failed: ${input.subscription.title}`,
+  };
+}
+
+function createKakuyomuTrackingNotificationData(subscription: TrackingSubscriptionRecord) {
+  return {
+    bookId: subscription.bookId,
+    externalId: subscription.externalId,
+    externalUrl: subscription.externalUrl,
+    pluginId: subscription.pluginId,
+    shelfId: subscription.shelfId,
+    shelfName: subscription.shelfName,
+    subscriptionId: subscription.id,
+    title: subscription.title,
+  };
+}

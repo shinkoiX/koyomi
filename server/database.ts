@@ -157,6 +157,7 @@ function initializeDatabase() {
         pending_episode_count INTEGER NOT NULL DEFAULT 0,
         status TEXT NOT NULL CHECK (status IN ('never', 'checked', 'update-found', 'download-started', 'error')),
         error TEXT NOT NULL DEFAULT '',
+        failure_count INTEGER NOT NULL DEFAULT 0,
         last_download_job_id TEXT NOT NULL DEFAULT '',
         updated_at TEXT NOT NULL,
         FOREIGN KEY (subscription_id) REFERENCES tracking_subscriptions(id) ON DELETE CASCADE
@@ -243,7 +244,7 @@ function initializeDatabase() {
 
       CREATE TABLE IF NOT EXISTS notifications (
         id TEXT PRIMARY KEY,
-        type TEXT NOT NULL CHECK (type IN ('shelf-scan', 'metadata-scrape', 'shelf-upload')),
+        type TEXT NOT NULL CHECK (type IN ('shelf-scan', 'metadata-scrape', 'shelf-upload', 'tracking-update')),
         severity TEXT NOT NULL CHECK (severity IN ('success', 'warning', 'error', 'info')),
         title TEXT NOT NULL,
         message TEXT NOT NULL,
@@ -271,13 +272,16 @@ function initializeDatabase() {
     const addedColumns = [
       ...ensureBooksTableColumns(database).map((column) => `books.${column}`),
       ...ensureReadingProgressTableColumns(database).map((column) => `reading_progress.${column}`),
+      ...ensureTrackingUpdateCheckColumns(database).map((column) => `tracking_update_checks.${column}`),
     ];
+    const migratedNotificationTypes = migrateNotificationTypes(database);
     const migratedShelfBookTypes = migrateShelfBookTypes(database);
 
     databaseLogger.info(
       {
         addedColumns,
         databasePath,
+        migratedNotificationTypes,
         migratedShelfBookTypes,
       },
       'Database initialized',
@@ -316,7 +320,89 @@ function ensureReadingProgressTableColumns(database: Database.Database) {
   return addedColumns;
 }
 
+function ensureTrackingUpdateCheckColumns(database: Database.Database) {
+  const existingColumns = new Set(
+    (
+      database
+        .prepare('PRAGMA table_info(tracking_update_checks)')
+        .all() as Array<{name: string}>
+    ).map((column) => column.name),
+  );
+
+  const requiredColumns = [
+    {name: 'failure_count', definition: 'INTEGER NOT NULL DEFAULT 0'},
+  ] as const;
+  const addedColumns: string[] = [];
+
+  for (const column of requiredColumns) {
+    if (existingColumns.has(column.name)) {
+      continue;
+    }
+
+    database.exec(`ALTER TABLE tracking_update_checks ADD COLUMN ${column.name} ${column.definition}`);
+    addedColumns.push(column.name);
+  }
+
+  return addedColumns;
+}
+
 export const database = initializeDatabase();
+
+function migrateNotificationTypes(database: Database.Database) {
+  const row = database
+    .prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'notifications'")
+    .get() as {sql: string} | undefined;
+
+  if (!row || row.sql.includes('tracking-update')) {
+    return false;
+  }
+
+  database.exec(`
+    DROP INDEX IF EXISTS idx_notifications_created_at;
+    DROP INDEX IF EXISTS idx_notifications_read_at;
+    DROP INDEX IF EXISTS idx_notifications_expires_at;
+    DROP INDEX IF EXISTS idx_notifications_type_related;
+
+    ALTER TABLE notifications RENAME TO notifications_legacy;
+
+    CREATE TABLE notifications (
+      id TEXT PRIMARY KEY,
+      type TEXT NOT NULL CHECK (type IN ('shelf-scan', 'metadata-scrape', 'shelf-upload', 'tracking-update')),
+      severity TEXT NOT NULL CHECK (severity IN ('success', 'warning', 'error', 'info')),
+      title TEXT NOT NULL,
+      message TEXT NOT NULL,
+      data_json TEXT NOT NULL DEFAULT '{}',
+      related_id TEXT,
+      read_at TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL,
+      expires_at TEXT NOT NULL
+    );
+
+    INSERT INTO notifications (
+      id, type, severity, title, message, data_json, related_id, read_at, created_at, expires_at
+    )
+    SELECT
+      id, type, severity, title, message, data_json, related_id, read_at, created_at, expires_at
+    FROM notifications_legacy;
+
+    DROP TABLE notifications_legacy;
+
+    CREATE INDEX IF NOT EXISTS idx_notifications_created_at
+      ON notifications (created_at);
+
+    CREATE INDEX IF NOT EXISTS idx_notifications_read_at
+      ON notifications (read_at);
+
+    CREATE INDEX IF NOT EXISTS idx_notifications_expires_at
+      ON notifications (expires_at);
+
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_notifications_type_related
+      ON notifications (type, related_id)
+      WHERE related_id IS NOT NULL;
+  `);
+
+  return true;
+}
 
 function ensureBooksTableColumns(database: Database.Database) {
   const existingColumns = new Set(

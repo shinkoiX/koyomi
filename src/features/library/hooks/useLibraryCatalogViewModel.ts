@@ -14,6 +14,7 @@ export function useLibraryCatalogViewModel() {
   const [deletingBookId, setDeletingBookId] = useState<string | null>(null);
   const [pendingFavoriteBookIds, setPendingFavoriteBookIds] = useState<ReadonlySet<string>>(() => new Set());
   const [activeScanShelfId, setActiveScanShelfId] = useState<string | null>(null);
+  const catalogRefreshTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pendingFavoriteBookIdsRef = useRef(new Set<string>());
 
   const loadCatalog = useCallback(async () => {
@@ -28,6 +29,31 @@ export function useLibraryCatalogViewModel() {
 
   useEffect(() => {
     void loadCatalog();
+  }, [loadCatalog]);
+
+  useEffect(() => {
+    const eventSource = new EventSource('/api/catalog/events');
+    const handleCatalogChanged = () => {
+      if (catalogRefreshTimeoutRef.current) {
+        clearTimeout(catalogRefreshTimeoutRef.current);
+      }
+
+      catalogRefreshTimeoutRef.current = setTimeout(() => {
+        catalogRefreshTimeoutRef.current = null;
+        void loadCatalog();
+      }, 150);
+    };
+
+    eventSource.addEventListener('catalog-changed', handleCatalogChanged);
+
+    return () => {
+      if (catalogRefreshTimeoutRef.current) {
+        clearTimeout(catalogRefreshTimeoutRef.current);
+      }
+
+      eventSource.removeEventListener('catalog-changed', handleCatalogChanged);
+      eventSource.close();
+    };
   }, [loadCatalog]);
 
   async function createShelf(input: CreateShelfRequest) {
@@ -193,6 +219,7 @@ export function useLibraryCatalogViewModel() {
     isScanningShelves,
     isUpdatingShelf,
     pendingFavoriteBookIds,
+    refreshCatalog: loadCatalog,
     retryLoad: loadCatalog,
     removeFavoriteBook,
     scanShelf,

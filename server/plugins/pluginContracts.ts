@@ -4,6 +4,7 @@ import type {
   BookRecord,
   MetadataBookItemRecord,
   MetadataScrapeCandidateRecord,
+  NotificationSeverity,
   PluginCapability,
   PluginCategory,
   PluginConfigDescriptor,
@@ -80,6 +81,45 @@ export interface TrackingUpdateCheckResult {
   title: string;
 }
 
+export type TrackingNotificationInput =
+  | {
+      kind: 'auto-registered';
+      subscription: TrackingSubscriptionRecord;
+    }
+  | {
+      jobId: string;
+      kind: 'download-completed';
+      outputPath: string;
+      subscription: TrackingSubscriptionRecord;
+    }
+  | {
+      downloadedEpisodeCount: number;
+      jobId: string;
+      kind: 'update-completed';
+      outputPath: string;
+      subscription: TrackingSubscriptionRecord;
+    }
+  | {
+      error: string;
+      jobId: string;
+      kind: 'download-failed';
+      subscription: TrackingSubscriptionRecord;
+    }
+  | {
+      error: string;
+      failureCount: number;
+      kind: 'check-failed';
+      subscription: TrackingSubscriptionRecord;
+    };
+
+export interface TrackingNotificationDescriptor {
+  data?: Record<string, unknown>;
+  message: string;
+  relatedId?: string;
+  severity: NotificationSeverity;
+  title: string;
+}
+
 export interface SubscriptionTrackingPlugin {
   id: string;
   name: string;
@@ -100,6 +140,7 @@ export interface SubscriptionTrackingPlugin {
     subscription: TrackingSubscriptionRecord;
   }) => Promise<{outputPath: string}>;
   getSettings?: () => TrackingSettingsRecord;
+  formatNotification?: (input: TrackingNotificationInput) => TrackingNotificationDescriptor | null;
   parseSettingsInput?: (body: unknown) => PluginParseResult<TrackingSettingsRecord>;
   resolveTarget: (input: TrackingSubscriptionTarget) => TrackingSubscriptionSource | null;
   updateSettings?: (input: TrackingSettingsRecord) => TrackingSettingsRecord;

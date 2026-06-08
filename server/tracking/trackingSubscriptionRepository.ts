@@ -222,6 +222,16 @@ export function updateTrackingSubscriptionEnabled(pluginId: string, subscription
   return subscription;
 }
 
+export function deleteTrackingSubscriptionById(pluginId: string, subscriptionId: string) {
+  const result = database
+    .prepare('DELETE FROM tracking_subscriptions WHERE plugin_id = ? AND id = ?')
+    .run(pluginId, subscriptionId);
+
+  if (result.changes === 0) {
+    throw new TrackingSubscriptionNotFoundError();
+  }
+}
+
 function getTrackingSubscriptionByExternalId(pluginId: string, externalId: string) {
   const row = database
     .prepare(`

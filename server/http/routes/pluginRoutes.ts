@@ -10,6 +10,7 @@ import {
   UnsupportedTrackingShelfError,
   createTrackingSubscriptionDownloadJob,
   createTrackingSubscription,
+  deleteTrackingSubscription,
   getTrackingSettings,
   getTrackingSubscriptionDownloadJob,
   listTrackingSubscriptions,
@@ -138,6 +139,27 @@ export function registerPluginRoutes(app: Express) {
 
       requestLogger.error({err: error}, 'Failed to update tracking subscription');
       response.status(500).json({error: 'Failed to update tracking subscription.'});
+    }
+  });
+
+  app.delete('/api/plugins/:pluginId/tracking/subscriptions/:subscriptionId', (request, response) => {
+    const requestLogger = getRequestLogger(response).child({
+      pluginId: request.params.pluginId,
+      subscriptionId: request.params.subscriptionId,
+    });
+
+    try {
+      deleteTrackingSubscription(request.params.pluginId, request.params.subscriptionId);
+      response.status(204).send();
+    } catch (error) {
+      if (error instanceof TrackingPluginNotFoundError || error instanceof TrackingSubscriptionNotFoundError) {
+        requestLogger.warn('Tracking subscription delete target not found');
+        response.status(404).json({error: error.message});
+        return;
+      }
+
+      requestLogger.error({err: error}, 'Failed to delete tracking subscription');
+      response.status(500).json({error: 'Failed to delete tracking subscription.'});
     }
   });
 
