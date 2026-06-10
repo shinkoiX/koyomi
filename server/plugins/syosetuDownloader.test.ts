@@ -66,6 +66,7 @@ test('fetches a multi-page Syosetu catalog and groups chapters by fifty', async 
     ]);
     assert.equal(book.meta.title, 'Syosetu Work');
     assert.equal(book.meta.author, 'Syosetu Author');
+    assert.equal(book.meta.updatedAt, '2026-06-08T12:00:00');
     assert.equal(book.sections.length, 2);
     assert.equal(book.sections[0]?.title, '1~50');
     assert.equal(book.sections[1]?.title, '51~51');
@@ -123,7 +124,7 @@ test('explains Syosetu episode pages without downloadable text', async () => {
         {
           id: '1189',
           index: 1,
-          publishedAt: '2026-06-08T12:00:00+09:00',
+          publishedAt: '2026-06-08T12:00:00',
           sectionChapterIndex: 1,
           sectionIndex: 1,
           sectionTitle: '1~1',

@@ -72,7 +72,7 @@ function parseWorkPages(htmlPages: string[], ncode: string, serialURL: string): 
       serialURL,
       startedAt: readDateText($('.p-novel__date-published').first().text()),
       title: normalizeWhitespace($('.p-novel__title').first().text() || $('meta[property="og:title"]').attr('content') || ''),
-      updatedAt: readDateText($('.p-novel__date-published').first().text()) || readMetaUpdatedAt(htmlPages[0]),
+      updatedAt: readMetaUpdatedAt(htmlPages[0]) || readDateText($('.p-novel__date-published').first().text()),
     },
     sections,
   };
@@ -149,7 +149,7 @@ function readDateText(value: string) {
 
   const [, year, month, day, hour = '00', minute = '00'] = match;
 
-  return `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}T${hour.padStart(2, '0')}:${minute}:00+09:00`;
+  return `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}T${hour.padStart(2, '0')}:${minute}:00`;
 }
 
 function readMetaUpdatedAt(html: string) {

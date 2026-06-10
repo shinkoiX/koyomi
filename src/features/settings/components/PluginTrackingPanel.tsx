@@ -486,6 +486,7 @@ function formatTrackingDate(value: string) {
 
   return new Intl.DateTimeFormat(undefined, {
     dateStyle: 'medium',
+    hour12: false,
     timeStyle: 'short',
   }).format(new Date(value));
 }

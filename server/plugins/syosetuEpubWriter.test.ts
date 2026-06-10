@@ -20,7 +20,7 @@ test('writes Syosetu manifest, serial metadata, and grouped TOC entries', async 
           bodyXhtml: '<p>First body.</p>',
           id: '1',
           index: 1,
-          publishedAt: '2026-06-08T12:00:00+09:00',
+          publishedAt: '2026-06-08T12:00:00',
           sectionChapterIndex: 1,
           sectionIndex: 1,
           sectionTitle: '1~2',
@@ -31,7 +31,7 @@ test('writes Syosetu manifest, serial metadata, and grouped TOC entries', async 
           bodyXhtml: '<p>Second body.</p>',
           id: '2',
           index: 2,
-          publishedAt: '2026-06-09T12:00:00+09:00',
+          publishedAt: '2026-06-09T12:00:00',
           sectionChapterIndex: 2,
           sectionIndex: 1,
           sectionTitle: '1~2',
@@ -45,9 +45,9 @@ test('writes Syosetu manifest, serial metadata, and grouped TOC entries', async 
         language: 'ja',
         ncode: 'n8810eu',
         serialURL: 'https://ncode.syosetu.com/n8810eu/',
-        startedAt: '2026-06-08T00:00:00+09:00',
+        startedAt: '2026-06-08T00:00:00',
         title: 'Work Title',
-        updatedAt: '2026-06-09T12:00:00+09:00',
+        updatedAt: '2026-06-09T12:00:00',
       },
       sections: [
         {
@@ -55,7 +55,7 @@ test('writes Syosetu manifest, serial metadata, and grouped TOC entries', async 
             {
               id: '1',
               index: 1,
-              publishedAt: '2026-06-08T12:00:00+09:00',
+              publishedAt: '2026-06-08T12:00:00',
               sectionChapterIndex: 1,
               sectionIndex: 1,
               sectionTitle: '1~2',
@@ -65,7 +65,7 @@ test('writes Syosetu manifest, serial metadata, and grouped TOC entries', async 
             {
               id: '2',
               index: 2,
-              publishedAt: '2026-06-09T12:00:00+09:00',
+              publishedAt: '2026-06-09T12:00:00',
               sectionChapterIndex: 2,
               sectionIndex: 1,
               sectionTitle: '1~2',
