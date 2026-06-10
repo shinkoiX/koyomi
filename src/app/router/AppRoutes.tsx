@@ -27,6 +27,7 @@ import {LibraryView} from '@/features/library/pages/LibraryView';
 import {ShelfCollectionDetailView} from '@/features/library/pages/ShelfCollectionDetailView';
 import {ShelfDetailView} from '@/features/library/pages/ShelfDetailView';
 import {SettingsView} from '@/features/settings/pages/SettingsView';
+import type {AuthSession} from '@/features/auth/models/authSession';
 import type {
   CreateShelfRequest,
   LibraryCatalog,
@@ -39,6 +40,7 @@ import {themeClasses} from '@/theme/tokens';
 
 interface AppRoutesProps {
   activeScanShelfId: string | null;
+  authSession: AuthSession;
   catalog: LibraryCatalog;
   deletingBookId: string | null;
   isCreatingShelf: boolean;
@@ -53,6 +55,7 @@ interface AppRoutesProps {
   onRemoveFavoriteBook: (bookId: string) => Promise<void>;
   onScanShelf: (shelfId: string) => Promise<ScanShelfResult>;
   onScanShelves: (shelfIds: string[]) => Promise<ScanShelfResult[]>;
+  onSignOut: () => void;
   onUpdateShelf: (shelfId: string, input: UpdateShelfRequest) => Promise<void>;
   pendingFavoriteBookIds: ReadonlySet<string>;
 }
@@ -71,6 +74,7 @@ interface BookRouteProps extends CatalogRouteProps {
 
 export function AppRoutes({
   activeScanShelfId,
+  authSession,
   catalog,
   deletingBookId,
   isCreatingShelf,
@@ -85,6 +89,7 @@ export function AppRoutes({
   onRemoveFavoriteBook,
   onScanShelf,
   onScanShelves,
+  onSignOut,
   onUpdateShelf,
   pendingFavoriteBookIds,
 }: AppRoutesProps) {
@@ -98,6 +103,7 @@ export function AppRoutes({
         element={
           <SettingsView
             activeScanShelfId={activeScanShelfId}
+            authSession={authSession}
             isCreatingShelf={isCreatingShelf}
             isDeletingShelf={isDeletingShelf}
             isScanningShelves={isScanningShelves}
@@ -107,6 +113,7 @@ export function AppRoutes({
             onCatalogRefresh={onCatalogRefresh}
             onScanShelf={onScanShelf}
             onScanShelves={onScanShelves}
+            onSignOut={onSignOut}
             onUpdateShelf={onUpdateShelf}
             shelfBooksByShelfId={catalog.shelfBooksByShelfId}
             shelfCollectionsByShelfId={catalog.shelfCollectionsByShelfId}
