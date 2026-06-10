@@ -3,6 +3,7 @@ import {useEffect} from 'react';
 import {motion} from 'motion/react';
 import {useSearchParams} from 'react-router-dom';
 
+import type {AuthSession} from '@/features/auth/models/authSession';
 import type {
   CreateShelfRequest,
   ScanShelfResult,
@@ -31,6 +32,7 @@ import {useShelfManagementViewModel} from '../hooks/useShelfManagementViewModel'
 
 interface SettingsViewProps {
   activeScanShelfId: string | null;
+  authSession: AuthSession;
   isCreatingShelf: boolean;
   isDeletingShelf: boolean;
   isScanningShelves: boolean;
@@ -40,6 +42,7 @@ interface SettingsViewProps {
   onDeleteShelf: (shelfId: string) => Promise<void>;
   onScanShelf: (shelfId: string) => Promise<ScanShelfResult>;
   onScanShelves: (shelfIds: string[]) => Promise<ScanShelfResult[]>;
+  onSignOut: () => void;
   onUpdateShelf: (shelfId: string, input: UpdateShelfRequest) => Promise<void>;
   shelfBooksByShelfId: ShelfBooksByShelfId;
   shelfCollectionsByShelfId: ShelfCollectionsByShelfId;
@@ -49,6 +52,7 @@ interface SettingsViewProps {
 
 export function SettingsView({
   activeScanShelfId,
+  authSession,
   isCreatingShelf,
   isDeletingShelf,
   isScanningShelves,
@@ -58,6 +62,7 @@ export function SettingsView({
   onDeleteShelf,
   onScanShelf,
   onScanShelves,
+  onSignOut,
   onUpdateShelf,
   shelfBooksByShelfId,
   shelfCollectionsByShelfId,
@@ -98,7 +103,7 @@ export function SettingsView({
   let content = <ThemeSettingsPanel />;
 
   if (activeTab === 'user') {
-    content = <UserSettingsPanel />;
+    content = <UserSettingsPanel authSession={authSession} onSignOut={onSignOut} />;
   }
 
   if (activeTab === 'reading') {

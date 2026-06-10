@@ -19,20 +19,21 @@ export function SectionLabel({children}: {children: ReactNode}) {
 
 export function FormField({
   label,
-  defaultValue,
   type,
+  value,
 }: {
   label: string;
-  defaultValue: string;
   type: 'text' | 'email';
+  value: string;
 }) {
   return (
     <div>
       <SectionLabel>{label}</SectionLabel>
       <input
         className="mt-2 w-full border-b border-fg-tertiary/30 bg-transparent px-1 py-3 text-base text-fg-primary outline-none transition-colors focus:border-accent"
-        defaultValue={defaultValue}
+        readOnly
         type={type}
+        value={value}
       />
     </div>
   );

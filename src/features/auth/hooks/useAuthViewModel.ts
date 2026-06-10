@@ -25,7 +25,6 @@ export function useAuthViewModel() {
   const [isInitializing, setIsInitializing] = useState(true);
   const [isPasswordVisible, setIsPasswordVisible] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const isAuthenticated = session !== null;
 
   useEffect(() => {
     let isActive = true;
@@ -94,7 +93,6 @@ export function useAuthViewModel() {
   return {
     errors,
     formError,
-    isAuthenticated,
     isInitializing,
     isPasswordVisible,
     isSubmitting,
