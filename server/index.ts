@@ -4,6 +4,7 @@ import path from 'node:path';
 
 import {coverAssetsDirectoryPath, coverAssetsPublicPath} from './dataPaths.js';
 import {loadDotEnvFile} from './env.js';
+import {registerAuthRoutes} from './http/routes/authRoutes.js';
 import {registerBookRoutes} from './http/routes/bookRoutes.js';
 import {registerLibraryRoutes} from './http/routes/libraryRoutes.js';
 import {registerMetadataRoutes} from './http/routes/metadataRoutes.js';
@@ -35,6 +36,7 @@ app.use(
   }),
 );
 
+registerAuthRoutes(app);
 registerLibraryRoutes(app);
 registerSettingsRoutes(app);
 registerReaderRoutes(app);

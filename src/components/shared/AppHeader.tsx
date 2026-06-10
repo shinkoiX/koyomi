@@ -1,6 +1,6 @@
 import {useState} from 'react';
 
-import {Search, Settings, User} from 'lucide-react';
+import {LogOut, Search, Settings, User} from 'lucide-react';
 import {Link, NavLink} from 'react-router-dom';
 
 import {appRoutes} from '@/app/router/paths';
@@ -13,9 +13,10 @@ import {themeClasses} from '@/theme/tokens';
 interface AppHeaderProps {
   onHomeClick: () => void;
   onOpenBook?: (bookId: string) => void;
+  onSignOut?: () => void;
 }
 
-export function AppHeader({onHomeClick, onOpenBook}: AppHeaderProps) {
+export function AppHeader({onHomeClick, onOpenBook, onSignOut}: AppHeaderProps) {
   const [isMobileSearchOpen, setIsMobileSearchOpen] = useState(false);
   const isSearchAvailable = onOpenBook !== undefined;
   const getNavClassName = ({isActive}: {isActive: boolean}) =>
@@ -76,6 +77,17 @@ export function AppHeader({onHomeClick, onOpenBook}: AppHeaderProps) {
           >
             <User className="h-5 w-5" />
           </Link>
+          {onSignOut ? (
+            <button
+              aria-label={messages.header.signOut}
+              className="rounded-full p-2.5 text-fg-secondary transition-colors hover:bg-accent-soft hover:text-accent"
+              onClick={onSignOut}
+              title={messages.header.signOut}
+              type="button"
+            >
+              <LogOut className="h-5 w-5" />
+            </button>
+          ) : null}
         </div>
       </div>
 

@@ -27,6 +27,11 @@ export default defineConfig(({mode}) => {
     },
     preview: {
       allowedHosts,
+      proxy: {
+        '/api': {
+          target: `http://127.0.0.1:${serverPort}`,
+        },
+      },
     },
   };
 });
