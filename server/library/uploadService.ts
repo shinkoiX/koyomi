@@ -1,3 +1,4 @@
+import {createHash, randomUUID} from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import {pipeline} from 'node:stream/promises';
@@ -5,7 +6,7 @@ import {pipeline} from 'node:stream/promises';
 import type {Logger} from 'pino';
 
 import {isPathWithinDirectory, resolveStoredShelfPath, toClientPath} from '../pathUtils.js';
-import type {UploadedShelfFile} from '../types.js';
+import type {UploadedShelfFile, UploadPreviewCandidate, UploadPreviewPayload} from '../types.js';
 
 export function parseUploadRelativePath(
   uploadPathValue: string | undefined,
@@ -56,32 +57,121 @@ export async function saveUploadedShelfFile(input: {
   logger: Logger;
 }): Promise<SavedUploadedShelfFile> {
   const targetDirectoryPath = resolveStoredShelfPath(input.uploadsPath);
-  const uploadTarget = getAvailableUploadPath(targetDirectoryPath, input.requestedRelativePath);
-  const targetFilePath = uploadTarget.absolutePath;
+  const requestedTarget = getRequestedUploadPath(targetDirectoryPath, input.requestedRelativePath);
+  const targetFilePath = requestedTarget.absolutePath;
+  const tempFilePath = path.join(
+    path.dirname(targetFilePath),
+    `.${path.basename(targetFilePath)}.${process.pid}.${Date.now()}.${randomUUID()}.uploading`,
+  );
 
-  fs.mkdirSync(path.dirname(targetFilePath), {recursive: true});
+  fs.mkdirSync(path.dirname(tempFilePath), {recursive: true});
 
   try {
-    await pipeline(input.inputStream, fs.createWriteStream(targetFilePath));
-    const fileStat = await fs.promises.stat(targetFilePath);
+    await pipeline(input.inputStream, fs.createWriteStream(tempFilePath));
+    const fileStat = await fs.promises.stat(tempFilePath);
 
     if (fileStat.size === 0) {
-      await fs.promises.rm(targetFilePath, {force: true});
-      input.logger.warn({absolutePath: targetFilePath}, 'Removed empty uploaded file');
+      await fs.promises.rm(tempFilePath, {force: true});
+      input.logger.warn({absolutePath: tempFilePath}, 'Removed empty uploaded file');
       throw new EmptyUploadBodyError();
     }
 
+    if (fs.existsSync(targetFilePath)) {
+      const existingFileStat = await fs.promises.stat(targetFilePath);
+
+      if (
+        existingFileStat.isFile() &&
+        existingFileStat.size === fileStat.size &&
+        await haveSameFileHash(targetFilePath, tempFilePath)
+      ) {
+        await fs.promises.rm(tempFilePath, {force: true});
+
+        return {
+          absolutePath: targetFilePath,
+          fileName: path.basename(targetFilePath),
+          size: existingFileStat.size,
+          status: 'skipped',
+          storedPath: toClientPath(targetFilePath),
+          wasRenamed: false,
+        };
+      }
+    }
+
+    const uploadTarget = getAvailableUploadPath(targetDirectoryPath, input.requestedRelativePath);
+    await fs.promises.rename(tempFilePath, uploadTarget.absolutePath);
+
     return {
-      absolutePath: targetFilePath,
-      fileName: path.basename(targetFilePath),
+      absolutePath: uploadTarget.absolutePath,
+      fileName: path.basename(uploadTarget.absolutePath),
       size: fileStat.size,
-      storedPath: toClientPath(targetFilePath),
+      status: 'uploaded',
+      storedPath: toClientPath(uploadTarget.absolutePath),
       wasRenamed: uploadTarget.candidateIndex > 0,
     };
   } catch (error) {
-    await fs.promises.rm(targetFilePath, {force: true});
+    await fs.promises.rm(tempFilePath, {force: true});
     throw error;
   }
+}
+
+export async function previewShelfUploads(input: {
+  uploadsPath: string;
+  candidates: UploadPreviewCandidate[];
+}): Promise<UploadPreviewPayload> {
+  const targetDirectoryPath = resolveStoredShelfPath(input.uploadsPath);
+  const items = await Promise.all(input.candidates.map(async (candidate) => {
+    const requestedTarget = getRequestedUploadPath(targetDirectoryPath, candidate.relativePath);
+
+    if (!fs.existsSync(requestedTarget.absolutePath)) {
+      return {
+        relativePath: candidate.relativePath,
+        size: candidate.size,
+        status: 'upload' as const,
+        storedPath: toClientPath(requestedTarget.absolutePath),
+      };
+    }
+
+    const existingFileStat = await fs.promises.stat(requestedTarget.absolutePath);
+
+    if (
+      existingFileStat.isFile() &&
+      existingFileStat.size === candidate.size &&
+      await hasFileHash(requestedTarget.absolutePath, candidate.contentHash)
+    ) {
+      return {
+        relativePath: candidate.relativePath,
+        size: existingFileStat.size,
+        status: 'skip' as const,
+        storedPath: toClientPath(requestedTarget.absolutePath),
+      };
+    }
+
+    return {
+      relativePath: candidate.relativePath,
+      size: candidate.size,
+      status: 'upload' as const,
+      storedPath: toClientPath(requestedTarget.absolutePath),
+    };
+  }));
+
+  return {items};
+}
+
+function getRequestedUploadPath(directoryPath: string, relativePath: string) {
+  const parsedRelativePath = path.posix.parse(relativePath);
+  const targetSubdirectoryPath = path.resolve(directoryPath, parsedRelativePath.dir || '.');
+
+  if (!isPathWithinDirectory(directoryPath, targetSubdirectoryPath)) {
+    throw new UploadPathError();
+  }
+
+  const parsedFile = path.parse(parsedRelativePath.base);
+  const normalizedBaseName = parsedFile.name || 'upload';
+  const normalizedExtension = parsedFile.ext;
+
+  return {
+    absolutePath: path.join(targetSubdirectoryPath, `${normalizedBaseName}${normalizedExtension}`),
+  };
 }
 
 function getAvailableUploadPath(directoryPath: string, relativePath: string) {
@@ -110,6 +200,30 @@ function getAvailableUploadPath(directoryPath: string, relativePath: string) {
 
     candidateIndex += 1;
   }
+}
+
+async function haveSameFileHash(leftFilePath: string, rightFilePath: string) {
+  const [leftHash, rightHash] = await Promise.all([
+    hashFile(leftFilePath),
+    hashFile(rightFilePath),
+  ]);
+
+  return leftHash === rightHash;
+}
+
+async function hasFileHash(filePath: string, expectedHash: string) {
+  return await hashFile(filePath) === expectedHash;
+}
+
+export function hashFile(filePath: string) {
+  return new Promise<string>((resolve, reject) => {
+    const hash = createHash('sha256');
+    const stream = fs.createReadStream(filePath);
+
+    stream.on('data', (chunk) => hash.update(chunk));
+    stream.on('end', () => resolve(hash.digest('hex')));
+    stream.on('error', reject);
+  });
 }
 
 export class UploadPathError extends Error {

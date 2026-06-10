@@ -15,6 +15,7 @@ import {scanShelf, UnsupportedShelfScanError} from '../../scanning/shelfScanner.
 import {
   EmptyUploadBodyError,
   parseUploadRelativePath,
+  previewShelfUploads,
   saveUploadedShelfFile,
   UploadPathError,
 } from '../../library/uploadService.js';
@@ -22,7 +23,7 @@ import {
   createShelfScanFailedNotificationInput,
   createShelfScanNotificationInput,
 } from '../../notifications/notificationFormatters.js';
-import {parseCreateShelfInput} from '../shelfRequestParsers.js';
+import {parseCreateShelfInput, parseUploadPreviewInput} from '../shelfRequestParsers.js';
 
 export function registerShelfRoutes(app: Express) {
   app.get('/api/shelves', (_request, response) => {
@@ -82,6 +83,51 @@ export function registerShelfRoutes(app: Express) {
   });
 
   app.post(
+    '/api/shelves/:shelfId/upload/preview',
+    async (request, response) => {
+      const requestLogger = getRequestLogger(response).child({shelfId: request.params.shelfId});
+      const shelf = getShelfById(request.params.shelfId);
+
+      if (!shelf) {
+        requestLogger.warn('Upload preview target shelf not found');
+        response.status(404).json({error: 'Shelf not found.'});
+        return;
+      }
+
+      const parsedInput = parseUploadPreviewInput(request.body);
+
+      if (parsedInput.success === false) {
+        response.status(400).json({error: parsedInput.error});
+        return;
+      }
+
+      try {
+        const preview = await previewShelfUploads({
+          candidates: parsedInput.data,
+          uploadsPath: shelf.uploadsPath,
+        });
+
+        requestLogger.info(
+          {
+            itemCount: preview.items.length,
+            skippedCount: preview.items.filter((item) => item.status === 'skip').length,
+            uploadsPath: shelf.uploadsPath,
+          },
+          'Completed shelf upload preview',
+        );
+        response.json(preview);
+      } catch (error) {
+        if (error instanceof UploadPathError) {
+          requestLogger.warn({err: error, uploadsPath: shelf.uploadsPath}, 'Rejected shelf upload preview');
+        } else {
+          requestLogger.error({err: error, uploadsPath: shelf.uploadsPath}, 'Failed shelf upload preview');
+        }
+        response.status(500).json({error: 'Failed to preview uploads.'});
+      }
+    },
+  );
+
+  app.post(
     '/api/shelves/:shelfId/upload',
     async (request, response) => {
       const requestLogger = getRequestLogger(response).child({shelfId: request.params.shelfId});
@@ -124,21 +170,25 @@ export function registerShelfRoutes(app: Express) {
           requestedRelativePath: uploadPath.relativePath,
           uploadsPath: shelf.uploadsPath,
         });
-        await scanShelf(shelf);
+        if (request.header('x-defer-scan') !== 'true') {
+          await scanShelf(shelf);
+        }
         requestLogger.info(
           {
             absolutePath: uploadedFile.absolutePath,
             fileName: uploadedFile.fileName,
             requestedRelativePath: uploadPath.relativePath,
             size: uploadedFile.size,
+            status: uploadedFile.status,
             storedPath: uploadedFile.storedPath,
             wasRenamed: uploadedFile.wasRenamed,
           },
           'Completed shelf upload',
         );
-        response.status(201).json({
+        response.status(uploadedFile.status === 'skipped' ? 200 : 201).json({
           fileName: uploadedFile.fileName,
           size: uploadedFile.size,
+          status: uploadedFile.status,
           storedPath: uploadedFile.storedPath,
         });
       } catch (error) {

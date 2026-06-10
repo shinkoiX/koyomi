@@ -32,7 +32,8 @@ export function ShelfUploadQueuePanel({
                 : messages.settings.shelfUpload.completeTitle}
           </div>
           <div className="mt-2 text-sm">
-            {summary.successCount} {messages.settings.shelfUpload.successCountLabel} · {summary.failedCount}{' '}
+            {summary.successCount} {messages.settings.shelfUpload.successCountLabel} · {summary.skippedCount}{' '}
+            {messages.settings.shelfUpload.skippedCountLabel} · {summary.failedCount}{' '}
             {messages.settings.shelfUpload.failedCountLabel} · {summary.remainingCount}{' '}
             {messages.settings.shelfUpload.remainingCountLabel}
           </div>
@@ -64,7 +65,9 @@ export function ShelfUploadQueuePanel({
                 </div>
                 {item.storedPath ? (
                   <div className="mt-1 truncate text-xs text-fg-secondary" title={item.storedPath}>
-                    {messages.settings.shelfUpload.savedToLabel}: {item.storedPath}
+                    {item.status === 'skipped'
+                      ? messages.settings.shelfUpload.existingAtLabel
+                      : messages.settings.shelfUpload.savedToLabel}: {item.storedPath}
                   </div>
                 ) : null}
                 {item.error ? <div className={`mt-1 text-xs ${themeClasses.errorText}`}>{item.error}</div> : null}
@@ -73,6 +76,7 @@ export function ShelfUploadQueuePanel({
               <div className="shrink-0 text-xs font-medium text-fg-secondary">
                 {item.status === 'uploading' ? messages.settings.shelfUpload.uploadingStatus : null}
                 {item.status === 'success' ? messages.settings.shelfUpload.successStatus : null}
+                {item.status === 'skipped' ? messages.settings.shelfUpload.skippedStatus : null}
                 {item.status === 'failed' ? messages.settings.shelfUpload.failedStatus : null}
               </div>
             </div>

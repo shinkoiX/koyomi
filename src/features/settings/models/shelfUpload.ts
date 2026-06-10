@@ -1,7 +1,7 @@
 export const defaultShelfUploadConcurrency = 5;
 
 export type ShelfUploadTarget = 'files' | 'collection';
-export type UploadBatchStatus = 'pending' | 'uploading' | 'success' | 'failed';
+export type UploadBatchStatus = 'pending' | 'uploading' | 'success' | 'skipped' | 'failed';
 
 export interface UploadCandidate {
   file: File;
@@ -20,6 +20,7 @@ export interface UploadBatchSummary {
   completedCount: number;
   failedCount: number;
   remainingCount: number;
+  skippedCount: number;
   successCount: number;
   tone: 'muted' | 'success';
 }
@@ -39,16 +40,18 @@ export function getUploadBatchSummary(
   isUploading: boolean,
 ): UploadBatchSummary {
   const completedCount = uploadBatch.filter(
-    (item) => item.status === 'success' || item.status === 'failed',
+    (item) => item.status === 'success' || item.status === 'skipped' || item.status === 'failed',
   ).length;
   const failedCount = uploadBatch.filter((item) => item.status === 'failed').length;
   const remainingCount = uploadBatch.length - completedCount;
+  const skippedCount = uploadBatch.filter((item) => item.status === 'skipped').length;
   const successCount = uploadBatch.filter((item) => item.status === 'success').length;
 
   return {
     completedCount,
     failedCount,
     remainingCount,
+    skippedCount,
     successCount,
     tone: isUploading || failedCount > 0 ? 'muted' : 'success',
   };

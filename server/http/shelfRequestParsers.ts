@@ -9,6 +9,7 @@ import type {
   CreateShelfInput,
   ShelfBookType,
   UpdateShelfInput,
+  UploadPreviewCandidate,
 } from '../types.js';
 import {shelfBookTypes} from '../types.js';
 
@@ -81,8 +82,71 @@ export function getPathQueryValue(value: unknown) {
   return typeof value === 'string' ? value : '';
 }
 
+export function parseUploadPreviewInput(body: unknown):
+  | {success: true; data: UploadPreviewCandidate[]}
+  | {success: false; error: string} {
+  if (!isRecord(body) || !Array.isArray(body.items)) {
+    return {success: false, error: 'Invalid request body.'};
+  }
+
+  const items: UploadPreviewCandidate[] = [];
+
+  for (const item of body.items) {
+    if (!isRecord(item)) {
+      return {success: false, error: 'Invalid upload preview item.'};
+    }
+
+    const relativePath = parsePreviewRelativePath(item.relativePath);
+    const size = typeof item.size === 'number' && Number.isSafeInteger(item.size) && item.size >= 0
+      ? item.size
+      : null;
+    const contentHash = typeof item.contentHash === 'string' && /^[a-f0-9]{64}$/i.test(item.contentHash)
+      ? item.contentHash.toLowerCase()
+      : '';
+
+    if (!relativePath || size === null || !contentHash) {
+      return {success: false, error: 'Invalid upload preview item.'};
+    }
+
+    items.push({
+      contentHash,
+      relativePath,
+      size,
+    });
+  }
+
+  return {success: true, data: items};
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
+}
+
+function parsePreviewRelativePath(value: unknown) {
+  if (typeof value !== 'string') {
+    return '';
+  }
+
+  const normalizedPath = value.trim().replace(/\\/g, '/').replace(/\/+/g, '/');
+
+  if (
+    !normalizedPath ||
+    normalizedPath.includes('\0') ||
+    normalizedPath.startsWith('/') ||
+    normalizedPath.startsWith('./') ||
+    normalizedPath.startsWith('../') ||
+    /^[A-Za-z]:\//.test(normalizedPath)
+  ) {
+    return '';
+  }
+
+  const segments = normalizedPath.split('/');
+
+  if (segments.some((segment) => !segment || segment === '.' || segment === '..')) {
+    return '';
+  }
+
+  return segments.join('/');
 }
 
 function isShelfBookType(value: unknown): value is ShelfBookType {

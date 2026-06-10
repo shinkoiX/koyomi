@@ -74,7 +74,25 @@ export interface DirectoryBrowseResult {
 export interface UploadedShelfFile {
   fileName: string;
   size: number;
+  status: 'uploaded' | 'skipped';
   storedPath: string;
+}
+
+export interface UploadPreviewCandidate {
+  contentHash: string;
+  relativePath: string;
+  size: number;
+}
+
+export interface UploadPreviewItem {
+  relativePath: string;
+  size: number;
+  status: 'upload' | 'skip';
+  storedPath: string;
+}
+
+export interface UploadPreviewPayload {
+  items: UploadPreviewItem[];
 }
 
 export interface CatalogLibraryBookRecord {
