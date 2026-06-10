@@ -14,6 +14,7 @@ import {
 } from '../../auth/authSessionRepository.js';
 import {getRequestLogger} from '../../logger.js';
 import {parseAuthLoginInput} from '../authRequestParsers.js';
+import {getBearerToken} from '../authTokens.js';
 
 export function registerAuthRoutes(app: Express) {
   app.get('/api/auth/session', (request, response) => {
@@ -77,12 +78,4 @@ export function registerAuthRoutes(app: Express) {
 
     response.status(204).send();
   });
-}
-
-function getBearerToken(authorizationHeader: string | undefined) {
-  if (!authorizationHeader?.startsWith('Bearer ')) {
-    return '';
-  }
-
-  return authorizationHeader.slice('Bearer '.length).trim();
 }

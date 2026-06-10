@@ -1,5 +1,5 @@
 import {messages} from '@/i18n';
-import {readAuthSession} from '@/features/auth/models/authSession';
+import {getAuthHeader} from '@/features/auth/models/authSession';
 
 export class ApiError extends Error {
   constructor(
@@ -15,10 +15,10 @@ export async function apiRequest<T>(input: RequestInfo | URL, init?: RequestInit
   const headers = new Headers(init?.headers);
   headers.set('Accept', 'application/json');
 
-  const session = readAuthSession();
+  const authHeader = getAuthHeader();
 
-  if (session && !headers.has('Authorization')) {
-    headers.set('Authorization', `Bearer ${session.token}`);
+  if (authHeader && !headers.has('Authorization')) {
+    headers.set('Authorization', authHeader.Authorization);
   }
 
   if (init?.body && !headers.has('Content-Type')) {

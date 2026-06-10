@@ -46,6 +46,7 @@ import type {
 } from '@/features/library/models/types';
 import {mapLibraryCatalogPayload} from '@/features/library/models/catalogMapper';
 import {apiRequest} from '@/services/http/apiClient';
+import {getAuthHeader, toAuthenticatedReaderResourceHtml} from '@/features/auth/models/authSession';
 
 export interface LibraryGateway {
   browseDirectories(path: string): Promise<DirectoryBrowseResult>;
@@ -207,14 +208,14 @@ class ApiLibraryGateway implements LibraryGateway {
     }
 
     const query = searchParams.size > 0 ? `?${searchParams.toString()}` : '';
-    return apiRequest<ReaderBookPayload>(`/api/books/${bookId}/reader${query}`);
+    return toAuthenticatedReaderBookPayload(await apiRequest<ReaderBookPayload>(`/api/books/${bookId}/reader${query}`));
   }
 
   async getReaderBookChapters(bookId: string, input: {chapterIds: string[]}): Promise<ReaderBookChaptersPayload> {
-    return apiRequest<ReaderBookChaptersPayload>(`/api/books/${bookId}/reader/chapters`, {
+    return toAuthenticatedReaderBookChaptersPayload(await apiRequest<ReaderBookChaptersPayload>(`/api/books/${bookId}/reader/chapters`, {
       body: JSON.stringify(input),
       method: 'POST',
-    });
+    }));
   }
 
   async getReaderCacheSettings(): Promise<ReaderCacheSettings> {
@@ -464,6 +465,7 @@ class ApiLibraryGateway implements LibraryGateway {
       headers: {
         'Accept': 'text/event-stream',
         'Content-Type': 'application/json',
+        ...getAuthHeader(),
       },
       method: 'POST',
     });
@@ -593,6 +595,23 @@ function toCoverBatchQuery(options: {count?: number; excludedCovers?: string[]} 
   }
 
   return `?${searchParams.toString()}`;
+}
+
+function toAuthenticatedReaderBookPayload(payload: ReaderBookPayload): ReaderBookPayload {
+  return {
+    ...payload,
+    chapterParagraphs: payload.chapterParagraphs.map(toAuthenticatedReaderResourceHtml),
+  };
+}
+
+function toAuthenticatedReaderBookChaptersPayload(payload: ReaderBookChaptersPayload): ReaderBookChaptersPayload {
+  return {
+    ...payload,
+    chapterContents: payload.chapterContents.map((chapterContent) => ({
+      ...chapterContent,
+      chapterParagraphs: chapterContent.chapterParagraphs.map(toAuthenticatedReaderResourceHtml),
+    })),
+  };
 }
 
 async function* parseSseStream(stream: ReadableStream<Uint8Array>) {

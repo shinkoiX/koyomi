@@ -59,7 +59,7 @@ export function requestLoggingMiddleware(request: Request, response: Response, n
   const requestId = getRequestHeaderValue(request, 'x-request-id') || randomUUID();
   const requestLogger = logger.child({
     method: request.method,
-    path: request.originalUrl,
+    path: sanitizeRequestPath(request.originalUrl),
     requestId,
   });
   const startedAt = process.hrtime.bigint();
@@ -87,6 +87,20 @@ export function requestLoggingMiddleware(request: Request, response: Response, n
   });
 
   next();
+}
+
+function sanitizeRequestPath(originalUrl: string) {
+  if (!originalUrl.includes('authToken=')) {
+    return originalUrl;
+  }
+
+  try {
+    const url = new URL(originalUrl, 'http://localhost');
+    url.searchParams.set('authToken', 'redacted');
+    return `${url.pathname}${url.search}`;
+  } catch {
+    return originalUrl.replace(/([?&]authToken=)[^&]*/g, '$1redacted');
+  }
 }
 
 export function getRequestLogger(response: Response): Logger {

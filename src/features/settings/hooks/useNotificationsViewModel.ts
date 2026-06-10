@@ -3,6 +3,7 @@ import {useEffect, useMemo, useState} from 'react';
 import type {NotificationRecord} from '@/features/library/models/types';
 import {messages} from '@/i18n';
 import {libraryGateway} from '@/services/library/libraryGateway';
+import {toAuthenticatedEventSourceUrl} from '@/features/auth/models/authSession';
 
 export function useNotificationsViewModel() {
   const [notifications, setNotifications] = useState<NotificationRecord[]>([]);
@@ -16,7 +17,7 @@ export function useNotificationsViewModel() {
   }, []);
 
   useEffect(() => {
-    const eventSource = new EventSource('/api/notifications/events');
+    const eventSource = new EventSource(toAuthenticatedEventSourceUrl('/api/notifications/events'));
     const handleNotificationsChanged = () => {
       void loadNotifications({silent: true});
     };
