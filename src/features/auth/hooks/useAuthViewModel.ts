@@ -22,19 +22,12 @@ export function useAuthViewModel() {
   const [username, setUsername] = useState('');
   const [errors, setErrors] = useState<AuthErrors>({});
   const [formError, setFormError] = useState('');
-  const [isInitializing, setIsInitializing] = useState(session !== null);
+  const [isInitializing, setIsInitializing] = useState(true);
   const [isPasswordVisible, setIsPasswordVisible] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const isAuthenticated = session !== null;
 
   useEffect(() => {
-    const storedSession = readAuthSession();
-
-    if (!storedSession) {
-      setIsInitializing(false);
-      return;
-    }
-
     let isActive = true;
 
     void getCurrentAuthSession()

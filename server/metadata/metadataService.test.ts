@@ -12,7 +12,7 @@ test('lists active metadata books and refreshes metadata from EPUB files', async
 
     try {
       process.chdir(tempDirectoryPath);
-      process.env.KOYOMI_PUBLIC_ORIGIN = 'https://test-koyomi.shinkoi.com';
+      process.env.KOYOMI_PUBLIC_ORIGIN = 'https://koyomi.example.com';
       process.env.KOYOMI_SECRET_KEY = 'metadata-service-test-secret';
       process.env.RAKUTEN_BOOKS_SEARCH_URL = 'https://openapi.rakuten.example.test/search';
 

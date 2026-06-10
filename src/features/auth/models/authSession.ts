@@ -1,16 +1,18 @@
 export interface AuthSession {
+  csrfToken: string;
   displayName: string;
   expiresAt: string;
   issuedAt: string;
   signedInAt: string;
-  token: string;
   username: string;
 }
 
 const authSessionStorageKey = 'koyomi.authSession';
 
 export function readAuthSession(): AuthSession | null {
-  const storedValue = window.localStorage.getItem(authSessionStorageKey);
+  window.localStorage.removeItem(authSessionStorageKey);
+
+  const storedValue = window.sessionStorage.getItem(authSessionStorageKey);
 
   if (!storedValue) {
     return null;
@@ -31,54 +33,26 @@ export function readAuthSession(): AuthSession | null {
 }
 
 export function saveAuthSession(session: AuthSession) {
-  window.localStorage.setItem(authSessionStorageKey, JSON.stringify(session));
+  window.sessionStorage.setItem(authSessionStorageKey, JSON.stringify(session));
 }
 
 export function clearAuthSession() {
   window.localStorage.removeItem(authSessionStorageKey);
+  window.sessionStorage.removeItem(authSessionStorageKey);
 }
 
-export function getAuthHeader(): {Authorization: string} | undefined {
+export function getCsrfHeader(): {'X-Koyomi-CSRF': string} | undefined {
   const session = readAuthSession();
 
-  return session ? {Authorization: `Bearer ${session.token}`} : undefined;
+  return session ? {'X-Koyomi-CSRF': session.csrfToken} : undefined;
 }
 
 export function toAuthenticatedEventSourceUrl(path: string) {
-  return toAuthenticatedApiUrl(path);
+  return path;
 }
 
 export function toAuthenticatedReaderResourceHtml(html: string) {
-  const session = readAuthSession();
-
-  if (!session) {
-    return html;
-  }
-
-  const template = document.createElement('template');
-  template.innerHTML = html;
-
-  for (const image of template.content.querySelectorAll('img[src^="/api/books/"][src*="/resource"]')) {
-    const source = image.getAttribute('src');
-
-    if (source) {
-      image.setAttribute('src', toAuthenticatedApiUrl(source, session.token));
-    }
-  }
-
-  return template.innerHTML;
-}
-
-function toAuthenticatedApiUrl(path: string, token?: string) {
-  const authToken = token ?? readAuthSession()?.token;
-
-  if (!authToken) {
-    return path;
-  }
-
-  const url = new URL(path, window.location.origin);
-  url.searchParams.set('authToken', authToken);
-  return `${url.pathname}${url.search}${url.hash}`;
+  return html;
 }
 
 export function toDisplayName(username: string) {
@@ -89,19 +63,19 @@ function isAuthSession(value: unknown): value is AuthSession {
   return (
     typeof value === 'object' &&
     value !== null &&
+    'csrfToken' in value &&
     'displayName' in value &&
     'expiresAt' in value &&
     'issuedAt' in value &&
     'signedInAt' in value &&
-    'token' in value &&
     'username' in value &&
+    typeof value.csrfToken === 'string' &&
     typeof value.displayName === 'string' &&
     typeof value.expiresAt === 'string' &&
     typeof value.issuedAt === 'string' &&
     typeof value.signedInAt === 'string' &&
-    typeof value.token === 'string' &&
     typeof value.username === 'string' &&
-    value.token.length > 0 &&
+    value.csrfToken.length > 0 &&
     value.username.length > 0
   );
 }
