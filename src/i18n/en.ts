@@ -374,6 +374,7 @@ export const en = {
     },
     shelfUpload: {
       emptyCollection: 'The selected folder does not contain any files.',
+      existingAtLabel: 'Existing at',
       failedCountLabel: 'failed',
       failedStatus: 'Failed',
       completeTitle: 'Upload complete',
@@ -383,6 +384,8 @@ export const en = {
       remainingCountLabel: 'remaining',
       savedToLabel: 'Saved to',
       sizeLabel: 'Size',
+      skippedCountLabel: 'skipped',
+      skippedStatus: 'Skipped',
       successCountLabel: 'uploaded',
       successStatus: 'Uploaded',
       summaryTitle: 'Upload summary',

@@ -1,0 +1,195 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {Readable} from 'node:stream';
+import test from 'node:test';
+
+import type {Logger} from 'pino';
+
+import {
+  EmptyUploadBodyError,
+  hashFile,
+  previewShelfUploads,
+  saveUploadedShelfFile,
+} from './uploadService.js';
+
+const testLogger = {
+  warn() {},
+} as unknown as Logger;
+
+test('saves new uploads at the requested path', async () => {
+  await withTempDirectory(async (tempDirectoryPath) => {
+    const uploadsPath = path.join(tempDirectoryPath, 'uploads');
+
+    const result = await saveUploadedShelfFile({
+      inputStream: toStream('first'),
+      logger: testLogger,
+      requestedRelativePath: 'book.epub',
+      uploadsPath,
+    });
+
+    assert.equal(result.fileName, 'book.epub');
+    assert.equal(result.status, 'uploaded');
+    assert.equal(result.wasRenamed, false);
+    assert.equal(await fs.promises.readFile(path.join(uploadsPath, 'book.epub'), 'utf8'), 'first');
+  });
+});
+
+test('skips same-path uploads with identical content', async () => {
+  await withTempDirectory(async (tempDirectoryPath) => {
+    const uploadsPath = path.join(tempDirectoryPath, 'uploads');
+    const originalPath = path.join(uploadsPath, 'Series', 'book.epub');
+
+    await fs.promises.mkdir(path.dirname(originalPath), {recursive: true});
+    await fs.promises.writeFile(originalPath, 'same content');
+
+    const result = await saveUploadedShelfFile({
+      inputStream: toStream('same content'),
+      logger: testLogger,
+      requestedRelativePath: 'Series/book.epub',
+      uploadsPath,
+    });
+
+    assert.equal(result.fileName, 'book.epub');
+    assert.equal(result.status, 'skipped');
+    assert.equal(result.wasRenamed, false);
+    assert.equal(await fs.promises.readFile(originalPath, 'utf8'), 'same content');
+    assert.equal(fs.existsSync(path.join(uploadsPath, 'Series', 'book (1).epub')), false);
+  });
+});
+
+test('renames same-path uploads with different content', async () => {
+  await withTempDirectory(async (tempDirectoryPath) => {
+    const uploadsPath = path.join(tempDirectoryPath, 'uploads');
+    const originalPath = path.join(uploadsPath, 'Series', 'book.epub');
+    const renamedPath = path.join(uploadsPath, 'Series', 'book (1).epub');
+
+    await fs.promises.mkdir(path.dirname(originalPath), {recursive: true});
+    await fs.promises.writeFile(originalPath, 'original');
+
+    const result = await saveUploadedShelfFile({
+      inputStream: toStream('revised'),
+      logger: testLogger,
+      requestedRelativePath: 'Series/book.epub',
+      uploadsPath,
+    });
+
+    assert.equal(result.fileName, 'book (1).epub');
+    assert.equal(result.status, 'uploaded');
+    assert.equal(result.wasRenamed, true);
+    assert.equal(await fs.promises.readFile(originalPath, 'utf8'), 'original');
+    assert.equal(await fs.promises.readFile(renamedPath, 'utf8'), 'revised');
+  });
+});
+
+test('removes empty uploaded files', async () => {
+  await withTempDirectory(async (tempDirectoryPath) => {
+    const uploadsPath = path.join(tempDirectoryPath, 'uploads');
+
+    await assert.rejects(
+      () => saveUploadedShelfFile({
+        inputStream: toStream(''),
+        logger: testLogger,
+        requestedRelativePath: 'empty.epub',
+        uploadsPath,
+      }),
+      EmptyUploadBodyError,
+    );
+
+    assert.equal(fs.existsSync(path.join(uploadsPath, 'empty.epub')), false);
+  });
+});
+
+test('previews same-path uploads with identical content as skips', async () => {
+  await withTempDirectory(async (tempDirectoryPath) => {
+    const uploadsPath = path.join(tempDirectoryPath, 'uploads');
+    const originalPath = path.join(uploadsPath, 'Series', 'book.epub');
+
+    await fs.promises.mkdir(path.dirname(originalPath), {recursive: true});
+    await fs.promises.writeFile(originalPath, 'same content');
+
+    const preview = await previewShelfUploads({
+      candidates: [{
+        contentHash: await hashFile(originalPath),
+        relativePath: 'Series/book.epub',
+        size: Buffer.byteLength('same content'),
+      }],
+      uploadsPath,
+    });
+
+    assert.deepEqual(preview.items, [{
+      relativePath: 'Series/book.epub',
+      size: Buffer.byteLength('same content'),
+      status: 'skip',
+      storedPath: originalPath,
+    }]);
+  });
+});
+
+test('previews missing and changed same-path uploads as uploads', async () => {
+  await withTempDirectory(async (tempDirectoryPath) => {
+    const uploadsPath = path.join(tempDirectoryPath, 'uploads');
+    const originalPath = path.join(uploadsPath, 'Series', 'book.epub');
+
+    await fs.promises.mkdir(path.dirname(originalPath), {recursive: true});
+    await fs.promises.writeFile(originalPath, 'original');
+
+    const preview = await previewShelfUploads({
+      candidates: [
+        {
+          contentHash: await hashText('changed'),
+          relativePath: 'Series/book.epub',
+          size: Buffer.byteLength('changed'),
+        },
+        {
+          contentHash: await hashText('new'),
+          relativePath: 'Series/new.epub',
+          size: Buffer.byteLength('new'),
+        },
+      ],
+      uploadsPath,
+    });
+
+    assert.deepEqual(preview.items, [
+      {
+        relativePath: 'Series/book.epub',
+        size: Buffer.byteLength('changed'),
+        status: 'upload',
+        storedPath: originalPath,
+      },
+      {
+        relativePath: 'Series/new.epub',
+        size: Buffer.byteLength('new'),
+        status: 'upload',
+        storedPath: path.join(uploadsPath, 'Series', 'new.epub'),
+      },
+    ]);
+  });
+});
+
+function toStream(content: string) {
+  return Readable.from([Buffer.from(content)]);
+}
+
+async function hashText(content: string) {
+  const tempDirectoryPath = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'koyomi-upload-hash-test-'));
+  const filePath = path.join(tempDirectoryPath, 'content');
+
+  try {
+    await fs.promises.writeFile(filePath, content);
+    return await hashFile(filePath);
+  } finally {
+    await fs.promises.rm(tempDirectoryPath, {force: true, recursive: true});
+  }
+}
+
+async function withTempDirectory(callback: (tempDirectoryPath: string) => Promise<void>) {
+  const tempDirectoryPath = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'koyomi-upload-test-'));
+
+  try {
+    await callback(tempDirectoryPath);
+  } finally {
+    await fs.promises.rm(tempDirectoryPath, {force: true, recursive: true});
+  }
+}

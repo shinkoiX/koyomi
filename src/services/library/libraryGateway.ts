@@ -33,6 +33,8 @@ import type {
   ShelfDto,
   UpdateReadingProgressRequest,
   UpdateBookMetadataRequest,
+  UploadPreviewCandidate,
+  UploadPreviewPayload,
   UpdatePluginConfigRequest,
   UpdateTranslationSettingsRequest,
   UploadedShelfFile,
@@ -89,8 +91,9 @@ export interface LibraryGateway {
   uploadShelfFile(
     shelfId: string,
     file: File,
-    options?: {relativePath?: string},
+    options?: {deferScan?: boolean; relativePath?: string},
   ): Promise<UploadedShelfFile>;
+  previewShelfUploads(shelfId: string, items: UploadPreviewCandidate[]): Promise<UploadPreviewPayload>;
   createUploadNotification(input: CreateUploadNotificationRequest): Promise<NotificationPayload>;
   createShelfScanSummaryNotification(input: CreateShelfScanSummaryNotificationRequest): Promise<NotificationPayload>;
   getNotifications(): Promise<NotificationsPayload>;
@@ -281,12 +284,13 @@ class ApiLibraryGateway implements LibraryGateway {
   async uploadShelfFile(
     shelfId: string,
     file: File,
-    options?: {relativePath?: string},
+    options?: {deferScan?: boolean; relativePath?: string},
   ): Promise<UploadedShelfFile> {
     const uploadedFile = await apiRequest<UploadedShelfFile>(`/api/shelves/${shelfId}/upload`, {
       body: file,
       headers: {
         'Content-Type': 'application/octet-stream',
+        ...(options?.deferScan ? {'X-Defer-Scan': 'true'} : {}),
         'X-Upload-Filename': encodeURIComponent(file.name),
         ...(options?.relativePath
           ? {'X-Upload-Path': encodeURIComponent(options.relativePath)}
@@ -297,6 +301,13 @@ class ApiLibraryGateway implements LibraryGateway {
 
     this.clearShelfCollectionDetailCache();
     return uploadedFile;
+  }
+
+  async previewShelfUploads(shelfId: string, items: UploadPreviewCandidate[]): Promise<UploadPreviewPayload> {
+    return apiRequest<UploadPreviewPayload>(`/api/shelves/${shelfId}/upload/preview`, {
+      body: JSON.stringify({items}),
+      method: 'POST',
+    });
   }
 
   async createUploadNotification(input: CreateUploadNotificationRequest): Promise<NotificationPayload> {

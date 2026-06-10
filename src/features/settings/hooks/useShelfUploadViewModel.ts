@@ -2,6 +2,7 @@ import {useEffect, useRef, useState, type ChangeEvent, type DragEvent, type RefO
 
 import {messages} from '@/i18n';
 import {libraryGateway} from '@/services/library/libraryGateway';
+import type {UploadPreviewItem} from '@/features/library/models/types';
 
 import {
   createUploadBatch,
@@ -73,10 +74,10 @@ export function useShelfUploadViewModel({
     setUploadTarget(target);
     setUploadBatch(createUploadBatch(candidates));
 
-    let uploadResult: Awaited<ReturnType<typeof runConcurrentUploads>> | null = null;
+    let uploadResult: UploadRunResult | null = null;
 
     try {
-      uploadResult = await runConcurrentUploads({
+      uploadResult = await runPreviewedUploads({
         candidates,
         concurrency: defaultShelfUploadConcurrency,
         isRunActive: () => uploadRunIdRef.current === runId,
@@ -92,7 +93,7 @@ export function useShelfUploadViewModel({
         onSuccess: (index, result) => {
           setUploadBatch((current) => updateUploadBatchItem(current, index, {
             size: result.size,
-            status: 'success',
+            status: result.status === 'skipped' ? 'skipped' : 'success',
             storedPath: result.storedPath,
           }));
         },
@@ -104,13 +105,13 @@ export function useShelfUploadViewModel({
       }
 
       setIsUploading(false);
-      if (uploadResult && shelfName) {
+      if (uploadResult && shelfName && (uploadResult.successCount > 0 || uploadResult.failedCount > 0)) {
         void createUploadBatchNotification({
           failedCount: uploadResult.failedCount,
           onNotificationCreated,
           shelfId,
           shelfName,
-          successCount: candidates.length - uploadResult.failedCount,
+          successCount: uploadResult.successCount,
           target,
           totalCount: candidates.length,
         });
@@ -220,7 +221,12 @@ export function useShelfUploadViewModel({
   };
 }
 
-async function runConcurrentUploads({
+interface UploadRunResult {
+  failedCount: number;
+  successCount: number;
+}
+
+async function runPreviewedUploads({
   candidates,
   concurrency,
   isRunActive,
@@ -239,9 +245,115 @@ async function runConcurrentUploads({
     result: Awaited<ReturnType<typeof libraryGateway.uploadShelfFile>>,
   ) => void;
   shelfId: string;
+}): Promise<UploadRunResult> {
+  let hashedCandidates: Array<UploadCandidate & {contentHash: string}>;
+  let previewByRelativePath: Map<string, UploadPreviewItem>;
+
+  try {
+    hashedCandidates = await mapWithConcurrency(candidates, concurrency, async (candidate) => ({
+      ...candidate,
+      contentHash: await hashFile(candidate.file),
+    }));
+
+    if (!isRunActive()) {
+      return {failedCount: 0, successCount: 0};
+    }
+
+    const preview = await libraryGateway.previewShelfUploads(
+      shelfId,
+      hashedCandidates.map((candidate) => ({
+        contentHash: candidate.contentHash,
+        relativePath: candidate.sourcePath,
+        size: candidate.file.size,
+      })),
+    );
+
+    if (!isRunActive()) {
+      return {failedCount: 0, successCount: 0};
+    }
+
+    previewByRelativePath = new Map(preview.items.map((item) => [item.relativePath, item]));
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : messages.settings.shelfUpload.failed;
+    let failedCount = 0;
+
+    for (const [index, item] of candidates.entries()) {
+      onFailure(index, item.file.size === 0 ? messages.settings.shelfUpload.failed : errorMessage);
+      failedCount += 1;
+    }
+
+    return {failedCount, successCount: 0};
+  }
+
+  for (const [index, candidate] of candidates.entries()) {
+    const previewItem = previewByRelativePath.get(candidate.sourcePath);
+
+    if (previewItem?.status === 'skip') {
+      onSuccess(index, toSkippedUploadResult(previewItem));
+    }
+  }
+
+  const uploadCandidates = hashedCandidates
+    .map((candidate, index) => ({candidate, index, previewItem: previewByRelativePath.get(candidate.sourcePath)}))
+    .filter((item) => item.previewItem?.status !== 'skip');
+
+  const uploadResult = await runConcurrentUploads({
+    candidates: uploadCandidates,
+    concurrency,
+    isRunActive,
+    onFailure,
+    onStart,
+    onSuccess,
+    shelfId,
+  });
+
+  if (isRunActive() && uploadResult.successCount > 0) {
+    try {
+      await libraryGateway.scanShelf(shelfId, {notify: false});
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : messages.settings.shelfUpload.failed;
+
+      for (const index of uploadResult.uploadedIndices) {
+        onFailure(index, errorMessage);
+      }
+
+      return {
+        failedCount: uploadResult.failedCount + uploadResult.uploadedIndices.length,
+        successCount: 0,
+      };
+    }
+  }
+
+  return {
+    failedCount: uploadResult.failedCount,
+    successCount: uploadResult.successCount,
+  };
+}
+
+async function runConcurrentUploads({
+  candidates,
+  concurrency,
+  isRunActive,
+  onFailure,
+  onStart,
+  onSuccess,
+  shelfId,
+}: {
+  candidates: Array<{candidate: UploadCandidate; index: number}>;
+  concurrency: number;
+  isRunActive: () => boolean;
+  onFailure: (index: number, errorMessage: string) => void;
+  onStart: (index: number) => void;
+  onSuccess: (
+    index: number,
+    result: Awaited<ReturnType<typeof libraryGateway.uploadShelfFile>>,
+  ) => void;
+  shelfId: string;
 }) {
   let nextIndex = 0;
   let failedCount = 0;
+  let successCount = 0;
+  const uploadedIndices: number[] = [];
 
   async function worker() {
     while (true) {
@@ -252,11 +364,12 @@ async function runConcurrentUploads({
         return;
       }
 
-      const candidate = candidates[candidateIndex];
-      onStart(candidateIndex);
+      const {candidate, index} = candidates[candidateIndex];
+      onStart(index);
 
       try {
         const result = await libraryGateway.uploadShelfFile(shelfId, candidate.file, {
+          deferScan: true,
           relativePath: candidate.sourcePath,
         });
 
@@ -264,7 +377,14 @@ async function runConcurrentUploads({
           return;
         }
 
-        onSuccess(candidateIndex, result);
+        if (result.status === 'skipped') {
+          onSuccess(index, result);
+          continue;
+        }
+
+        successCount += 1;
+        uploadedIndices.push(index);
+        onSuccess(index, result);
       } catch (uploadError) {
         if (!isRunActive()) {
           return;
@@ -272,7 +392,7 @@ async function runConcurrentUploads({
 
         failedCount += 1;
         onFailure(
-          candidateIndex,
+          index,
           uploadError instanceof Error ? uploadError.message : messages.settings.shelfUpload.failed,
         );
       }
@@ -283,7 +403,51 @@ async function runConcurrentUploads({
 
   await Promise.all(Array.from({length: workerCount}, () => worker()));
 
-  return {failedCount};
+  return {failedCount, successCount, uploadedIndices};
+}
+
+function toSkippedUploadResult(previewItem: UploadPreviewItem) {
+  return {
+    fileName: previewItem.relativePath.split('/').at(-1) ?? previewItem.relativePath,
+    size: previewItem.size,
+    status: 'skipped' as const,
+    storedPath: previewItem.storedPath,
+  };
+}
+
+async function hashFile(file: File) {
+  const digest = await crypto.subtle.digest('SHA-256', await file.arrayBuffer());
+
+  return Array.from(new Uint8Array(digest))
+    .map((byte) => byte.toString(16).padStart(2, '0'))
+    .join('');
+}
+
+async function mapWithConcurrency<TInput, TOutput>(
+  items: TInput[],
+  concurrency: number,
+  worker: (item: TInput, index: number) => Promise<TOutput>,
+) {
+  const results = new Array<TOutput>(items.length);
+  let nextIndex = 0;
+  const workerCount = Math.max(1, Math.min(concurrency, items.length));
+
+  await Promise.all(
+    Array.from({length: workerCount}, async () => {
+      while (true) {
+        const currentIndex = nextIndex;
+        nextIndex += 1;
+
+        if (currentIndex >= items.length) {
+          return;
+        }
+
+        results[currentIndex] = await worker(items[currentIndex], currentIndex);
+      }
+    }),
+  );
+
+  return results;
 }
 
 async function createUploadBatchNotification(input: {
