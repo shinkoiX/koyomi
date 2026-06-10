@@ -1,3 +1,4 @@
+import {appConfig} from '@/app/config';
 import {messages} from '@/i18n';
 
 import {SectionLabel, SectionTitle} from './SettingsPrimitives';
@@ -25,6 +26,10 @@ export function ThemeSettingsPanel() {
           ))}
         </div>
       </div>
+
+      <p className="border-t border-border-subtle pt-6 text-sm text-fg-tertiary">
+        {messages.settings.version} {appConfig.version}
+      </p>
     </div>
   );
 }

@@ -181,6 +181,7 @@ export const en = {
     signOut: 'Sign out',
     uploadPath: 'Linked path',
     contentType: 'Content type',
+    version: 'Version',
     themeOptions: ['Light', 'Dark', 'System'],
     readerCacheForm: {
       imageCacheLimitMb: 'Image Cache Limit (MB)',

@@ -17,10 +17,6 @@ import {
 } from '../shelfRequestParsers.js';
 
 export function registerCatalogRoutes(app: Express) {
-  app.get('/api/health', (_request, response) => {
-    response.json({status: 'ok'});
-  });
-
   app.get('/api/catalog', (_request, response) => {
     response.json(getLibraryCatalog());
   });
