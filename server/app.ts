@@ -8,6 +8,7 @@ import {requireAuthSession} from './http/authMiddleware.js';
 import {applyAllowedOriginHeaders, requireAllowedOriginForUnsafeMethods} from './http/originPolicy.js';
 import {registerAuthRoutes} from './http/routes/authRoutes.js';
 import {registerBookRoutes} from './http/routes/bookRoutes.js';
+import {registerHealthRoutes} from './http/routes/healthRoutes.js';
 import {registerLibraryRoutes} from './http/routes/libraryRoutes.js';
 import {registerMetadataRoutes} from './http/routes/metadataRoutes.js';
 import {registerNotificationRoutes} from './http/routes/notificationRoutes.js';
@@ -28,6 +29,7 @@ export function createKoyomiApp() {
   fs.mkdirSync(coverAssetsDirectoryPath, {recursive: true});
 
   registerAuthRoutes(app);
+  registerHealthRoutes(app);
   app.use('/api', requireAuthSession);
   app.use('/api', requireCsrfToken);
   app.use(
