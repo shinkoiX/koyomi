@@ -14,6 +14,7 @@
     "start": "node dist/server/server/index.js",
     "preview": "vite preview",
     "clean": "rm -rf dist",
+    "auth:hash-password": "tsx server/auth/hashAuthPasswordCli.ts",
     "test:server": "node --import tsx --test --test-concurrency=1 server/*/*.test.ts",
     "lint": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.server.json"
   },

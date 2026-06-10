@@ -1,12 +1,20 @@
-import {createHash} from 'node:crypto';
+import {createHmac} from 'node:crypto';
 
 import {database} from '../database.js';
+import {AuthSecretNotConfiguredError, getAuthSecret} from './authSecrets.js';
 
 export interface StoredAuthSession {
   displayName: string;
   expiresAt: string;
   issuedAt: string;
   username: string;
+}
+
+export class AuthSessionStorageNotConfiguredError extends Error {
+  constructor() {
+    super('Authentication session storage is not configured.');
+    this.name = 'AuthSessionStorageNotConfiguredError';
+  }
 }
 
 const insertAuthSessionStatement = database.prepare(`
@@ -83,5 +91,13 @@ export function deleteExpiredAuthSessions(now = new Date()) {
 }
 
 function hashAuthToken(token: string) {
-  return createHash('sha256').update(token).digest('hex');
+  try {
+    return createHmac('sha256', getAuthSecret()).update(token).digest('hex');
+  } catch (error) {
+    if (error instanceof AuthSecretNotConfiguredError) {
+      throw new AuthSessionStorageNotConfiguredError();
+    }
+
+    throw error;
+  }
 }

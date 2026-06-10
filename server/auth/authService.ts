@@ -1,4 +1,8 @@
-import {randomBytes} from 'node:crypto';
+import {randomBytes, timingSafeEqual} from 'node:crypto';
+
+import {createAuthCsrfToken} from './authCsrf.js';
+import {verifyAuthPasswordHash} from './authPasswordHash.js';
+import {AuthSecretNotConfiguredError} from './authSecrets.js';
 
 export interface AuthLoginInput {
   password: string;
@@ -6,12 +10,16 @@ export interface AuthLoginInput {
 }
 
 export interface AuthSessionRecord {
+  csrfToken: string;
   displayName: string;
   expiresAt: string;
   issuedAt: string;
   signedInAt: string;
-  token: string;
   username: string;
+}
+
+export interface CreatedAuthSession extends AuthSessionRecord {
+  token: string;
 }
 
 export class AuthNotConfiguredError extends Error {
@@ -30,28 +38,34 @@ export class InvalidAuthCredentialsError extends Error {
 
 const defaultSessionTtlHours = 168;
 
-export function createAuthSession(input: AuthLoginInput, env: NodeJS.ProcessEnv = process.env): AuthSessionRecord {
+export function createAuthSession(input: AuthLoginInput, env: NodeJS.ProcessEnv = process.env): CreatedAuthSession {
   const configuredUsername = env.KOYOMI_AUTH_USERNAME?.trim();
+  const configuredPasswordHash = env.KOYOMI_AUTH_PASSWORD_HASH?.trim();
   const configuredPassword = env.KOYOMI_AUTH_PASSWORD;
 
-  if (!configuredUsername || !configuredPassword) {
+  if (!configuredUsername || (!configuredPasswordHash && !configuredPassword)) {
     throw new AuthNotConfiguredError();
   }
 
-  if (input.username.trim() !== configuredUsername || input.password !== configuredPassword) {
+  const usernameMatches = isMatchingSecret(input.username.trim(), configuredUsername);
+  const passwordMatches = isMatchingPassword(input.password, configuredPasswordHash, configuredPassword);
+
+  if (!usernameMatches || !passwordMatches) {
     throw new InvalidAuthCredentialsError();
   }
 
   const signedInAt = new Date().toISOString();
   const expiresAt = new Date(Date.parse(signedInAt) + getSessionTtlMs(env)).toISOString();
+  const token = createAuthToken();
   const username = input.username.trim();
 
   return {
+    csrfToken: createSessionCsrfToken(token, env),
     displayName: username,
     expiresAt,
     issuedAt: signedInAt,
     signedInAt,
-    token: createAuthToken(),
+    token,
     username,
   };
 }
@@ -61,16 +75,54 @@ export function toAuthSessionRecord(session: {
   expiresAt: string;
   issuedAt: string;
   username: string;
-}, token: string): AuthSessionRecord {
+}, token: string, env: NodeJS.ProcessEnv = process.env): AuthSessionRecord {
   return {
-    ...session,
+    csrfToken: createAuthCsrfToken(token, env),
+    displayName: session.displayName,
+    expiresAt: session.expiresAt,
+    issuedAt: session.issuedAt,
     signedInAt: session.issuedAt,
-    token,
+    username: session.username,
   };
 }
 
 function createAuthToken() {
   return randomBytes(32).toString('base64url');
+}
+
+function createSessionCsrfToken(token: string, env: NodeJS.ProcessEnv) {
+  try {
+    return createAuthCsrfToken(token, env);
+  } catch (error) {
+    if (error instanceof AuthSecretNotConfiguredError) {
+      throw new AuthNotConfiguredError();
+    }
+
+    throw error;
+  }
+}
+
+function isMatchingPassword(password: string, configuredPasswordHash: string | undefined, configuredPassword: string | undefined) {
+  if (configuredPasswordHash) {
+    try {
+      return verifyAuthPasswordHash(password, configuredPasswordHash);
+    } catch {
+      throw new AuthNotConfiguredError();
+    }
+  }
+
+  return configuredPassword ? isMatchingSecret(password, configuredPassword) : false;
+}
+
+function isMatchingSecret(inputValue: string, configuredValue: string) {
+  const inputBuffer = Buffer.from(inputValue);
+  const configuredBuffer = Buffer.from(configuredValue);
+
+  if (inputBuffer.length !== configuredBuffer.length) {
+    return false;
+  }
+
+  return timingSafeEqual(inputBuffer, configuredBuffer);
 }
 
 function getSessionTtlMs(env: NodeJS.ProcessEnv) {

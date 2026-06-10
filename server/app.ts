@@ -1,0 +1,59 @@
+import express from 'express';
+import fs from 'node:fs';
+import path from 'node:path';
+
+import {coverAssetsDirectoryPath, coverAssetsPublicPath} from './dataPaths.js';
+import {requireCsrfToken} from './http/csrfMiddleware.js';
+import {requireAuthSession} from './http/authMiddleware.js';
+import {applyAllowedOriginHeaders, requireAllowedOriginForUnsafeMethods} from './http/originPolicy.js';
+import {registerAuthRoutes} from './http/routes/authRoutes.js';
+import {registerBookRoutes} from './http/routes/bookRoutes.js';
+import {registerLibraryRoutes} from './http/routes/libraryRoutes.js';
+import {registerMetadataRoutes} from './http/routes/metadataRoutes.js';
+import {registerNotificationRoutes} from './http/routes/notificationRoutes.js';
+import {registerPluginRoutes} from './http/routes/pluginRoutes.js';
+import {registerReaderRoutes} from './http/routes/readerRoutes.js';
+import {registerSettingsRoutes} from './http/routes/settingsRoutes.js';
+import {requestLoggingMiddleware} from './logger.js';
+
+export function createKoyomiApp() {
+  const app = express();
+  const clientDistPath = path.resolve(process.cwd(), 'dist');
+  const clientIndexPath = path.join(clientDistPath, 'index.html');
+
+  app.use('/api', requestLoggingMiddleware);
+  app.use('/api', applyAllowedOriginHeaders);
+  app.use(express.json());
+  app.use('/api', requireAllowedOriginForUnsafeMethods);
+  fs.mkdirSync(coverAssetsDirectoryPath, {recursive: true});
+
+  registerAuthRoutes(app);
+  app.use('/api', requireAuthSession);
+  app.use('/api', requireCsrfToken);
+  app.use(
+    coverAssetsPublicPath,
+    express.static(coverAssetsDirectoryPath, {
+      fallthrough: false,
+      immutable: true,
+      index: false,
+      maxAge: '1y',
+    }),
+  );
+  registerLibraryRoutes(app);
+  registerSettingsRoutes(app);
+  registerReaderRoutes(app);
+  registerMetadataRoutes(app);
+  registerBookRoutes(app);
+  registerNotificationRoutes(app);
+  registerPluginRoutes(app);
+
+  if (fs.existsSync(clientIndexPath)) {
+    app.use(express.static(clientDistPath, {index: false}));
+
+    app.get(/^(?!\/api\/).*/, (_request, response) => {
+      response.sendFile(clientIndexPath);
+    });
+  }
+
+  return app;
+}

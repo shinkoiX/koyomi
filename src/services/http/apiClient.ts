@@ -1,5 +1,5 @@
 import {messages} from '@/i18n';
-import {getAuthHeader} from '@/features/auth/models/authSession';
+import {getCsrfHeader} from '@/features/auth/models/authSession';
 
 export class ApiError extends Error {
   constructor(
@@ -13,19 +13,24 @@ export class ApiError extends Error {
 
 export async function apiRequest<T>(input: RequestInfo | URL, init?: RequestInit) {
   const headers = new Headers(init?.headers);
+  const method = init?.method?.toUpperCase() ?? 'GET';
   headers.set('Accept', 'application/json');
 
-  const authHeader = getAuthHeader();
+  const csrfHeader = getCsrfHeader();
 
-  if (authHeader && !headers.has('Authorization')) {
-    headers.set('Authorization', authHeader.Authorization);
+  if (csrfHeader && isUnsafeMethod(method) && !headers.has('X-Koyomi-CSRF')) {
+    headers.set('X-Koyomi-CSRF', csrfHeader['X-Koyomi-CSRF']);
   }
 
   if (init?.body && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');
   }
 
-  const response = await fetch(input, {...init, headers});
+  const response = await fetch(input, {
+    ...init,
+    credentials: init?.credentials ?? 'same-origin',
+    headers,
+  });
   const contentType = response.headers.get('content-type') ?? '';
   const payload = contentType.includes('application/json')
     ? ((await response.json()) as unknown)
@@ -36,6 +41,10 @@ export async function apiRequest<T>(input: RequestInfo | URL, init?: RequestInit
   }
 
   return payload as T;
+}
+
+function isUnsafeMethod(method: string) {
+  return !['GET', 'HEAD', 'OPTIONS'].includes(method);
 }
 
 function extractErrorMessage(payload: unknown) {

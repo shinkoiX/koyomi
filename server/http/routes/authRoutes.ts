@@ -1,4 +1,4 @@
-import type {Express} from 'express';
+import type {Express, Request} from 'express';
 
 import {
   AuthNotConfiguredError,
@@ -7,6 +7,13 @@ import {
   toAuthSessionRecord,
 } from '../../auth/authService.js';
 import {
+  assertAuthLoginAllowed,
+  AuthLoginRateLimitError,
+  clearFailedAuthLogins,
+  recordFailedAuthLogin,
+} from '../../auth/authLoginRateLimiter.js';
+import {
+  AuthSessionStorageNotConfiguredError,
   deleteExpiredAuthSessions,
   findActiveAuthSession,
   revokeAuthSession,
@@ -14,11 +21,13 @@ import {
 } from '../../auth/authSessionRepository.js';
 import {getRequestLogger} from '../../logger.js';
 import {parseAuthLoginInput} from '../authRequestParsers.js';
-import {getBearerToken} from '../authTokens.js';
+import {clearAuthSessionCookie, getAuthSessionCookieToken, setAuthSessionCookie} from '../authCookies.js';
+import {getRateLimitClientAddress} from '../clientAddress.js';
+import {hasValidCsrfToken} from '../csrfMiddleware.js';
 
 export function registerAuthRoutes(app: Express) {
   app.get('/api/auth/session', (request, response) => {
-    const token = getBearerToken(request.header('authorization'));
+    const token = getAuthSessionCookieToken(request);
 
     if (!token) {
       response.status(401).json({error: 'Authentication token is required.'});
@@ -40,6 +49,7 @@ export function registerAuthRoutes(app: Express) {
   app.post('/api/auth/login', (request, response) => {
     const requestLogger = getRequestLogger(response);
     const parsedInput = parseAuthLoginInput(request.body);
+    const loginAttemptKey = getLoginAttemptKey(request);
 
     if (parsedInput.success === false) {
       response.status(400).json({error: parsedInput.error});
@@ -47,19 +57,29 @@ export function registerAuthRoutes(app: Express) {
     }
 
     try {
+      assertAuthLoginAllowed(loginAttemptKey);
+
       const session = createAuthSession(parsedInput.data);
 
       deleteExpiredAuthSessions();
       saveAuthSession(session);
-      response.json({session});
+      clearFailedAuthLogins(loginAttemptKey);
+      setAuthSessionCookie(request, response, session.token, session.expiresAt);
+      response.json({session: toAuthSessionRecord(session, session.token)});
     } catch (error) {
       if (error instanceof InvalidAuthCredentialsError) {
+        recordFailedAuthLogin(loginAttemptKey);
         response.status(401).json({error: error.message});
         return;
       }
 
-      if (error instanceof AuthNotConfiguredError) {
-        requestLogger.error('Authentication credentials are not configured');
+      if (error instanceof AuthLoginRateLimitError) {
+        response.status(429).json({error: error.message});
+        return;
+      }
+
+      if (error instanceof AuthNotConfiguredError || error instanceof AuthSessionStorageNotConfiguredError) {
+        requestLogger.error('Authentication is not configured');
         response.status(503).json({error: error.message});
         return;
       }
@@ -70,12 +90,24 @@ export function registerAuthRoutes(app: Express) {
   });
 
   app.delete('/api/auth/session', (request, response) => {
-    const token = getBearerToken(request.header('authorization'));
+    const token = getAuthSessionCookieToken(request);
 
     if (token) {
+      deleteExpiredAuthSessions();
+
+      if (findActiveAuthSession(token) && !hasValidCsrfToken(request)) {
+        response.status(403).json({error: 'CSRF token is invalid or missing.'});
+        return;
+      }
+
       revokeAuthSession(token);
     }
 
+    clearAuthSessionCookie(request, response);
     response.status(204).send();
   });
+}
+
+function getLoginAttemptKey(request: Request) {
+  return `ip:${getRateLimitClientAddress(request)}`;
 }

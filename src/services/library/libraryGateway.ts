@@ -48,7 +48,7 @@ import type {
 } from '@/features/library/models/types';
 import {mapLibraryCatalogPayload} from '@/features/library/models/catalogMapper';
 import {apiRequest} from '@/services/http/apiClient';
-import {getAuthHeader, toAuthenticatedReaderResourceHtml} from '@/features/auth/models/authSession';
+import {getCsrfHeader, toAuthenticatedReaderResourceHtml} from '@/features/auth/models/authSession';
 
 export interface LibraryGateway {
   browseDirectories(path: string): Promise<DirectoryBrowseResult>;
@@ -473,10 +473,11 @@ class ApiLibraryGateway implements LibraryGateway {
   ): Promise<void> {
     const response = await fetch('/api/reader/translate', {
       body: JSON.stringify(input),
+      credentials: 'same-origin',
       headers: {
         'Accept': 'text/event-stream',
         'Content-Type': 'application/json',
-        ...getAuthHeader(),
+        ...getCsrfHeader(),
       },
       method: 'POST',
     });
