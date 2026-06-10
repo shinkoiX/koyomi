@@ -3,6 +3,7 @@ import {useCallback, useEffect, useRef, useState} from 'react';
 import type {CreateShelfRequest, LibraryBook, LibraryCatalog, ScanShelfResult, UpdateShelfRequest} from '../models/types';
 
 import {libraryGateway} from '@/services/library/libraryGateway';
+import {toAuthenticatedEventSourceUrl} from '@/features/auth/models/authSession';
 
 export function useLibraryCatalogViewModel() {
   const [catalog, setCatalog] = useState<LibraryCatalog | null>(null);
@@ -32,7 +33,7 @@ export function useLibraryCatalogViewModel() {
   }, [loadCatalog]);
 
   useEffect(() => {
-    const eventSource = new EventSource('/api/catalog/events');
+    const eventSource = new EventSource(toAuthenticatedEventSourceUrl('/api/catalog/events'));
     const handleCatalogChanged = () => {
       if (catalogRefreshTimeoutRef.current) {
         clearTimeout(catalogRefreshTimeoutRef.current);
