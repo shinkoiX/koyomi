@@ -118,8 +118,11 @@ export function useShelfUploadViewModel({
         });
       }
 
-      if (uploadResult?.failedCount === 0) {
+      if (uploadResult && uploadResult.successCount > 0) {
         await onCatalogRefresh();
+      }
+
+      if (uploadResult?.failedCount === 0) {
         successDismissTimeoutRef.current = setTimeout(() => {
           if (uploadRunIdRef.current !== runId) {
             return;

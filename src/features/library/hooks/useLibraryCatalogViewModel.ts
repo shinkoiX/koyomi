@@ -5,6 +5,7 @@ import type {CreateShelfRequest, ScanShelfResult, UpdateShelfRequest} from '../m
 import {libraryGateway} from '@/services/library/libraryGateway';
 import {toAuthenticatedEventSourceUrl} from '@/features/auth/models/authSession';
 import {messages} from '@/i18n';
+import {clearRouteDataCache} from '@/services/library/routeDataCache';
 
 export function useLibraryCatalogViewModel() {
   const [error, setError] = useState<string | null>(null);
@@ -18,14 +19,15 @@ export function useLibraryCatalogViewModel() {
   const catalogRefreshTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [refreshVersion, setRefreshVersion] = useState(0);
 
-  const loadCatalog = useCallback(async () => {
-    setError(null);
+  const refreshCatalogData = useCallback(() => {
+    clearRouteDataCache();
     setRefreshVersion((current) => current + 1);
   }, []);
 
-  useEffect(() => {
-    void loadCatalog();
-  }, [loadCatalog]);
+  const loadCatalog = useCallback(async () => {
+    setError(null);
+    refreshCatalogData();
+  }, [refreshCatalogData]);
 
   useEffect(() => {
     const eventSource = new EventSource(toAuthenticatedEventSourceUrl('/api/catalog/events'));
@@ -57,7 +59,7 @@ export function useLibraryCatalogViewModel() {
 
     try {
       await libraryGateway.createShelf(input);
-      setRefreshVersion((current) => current + 1);
+      refreshCatalogData();
       setError(null);
     } finally {
       setIsCreatingShelf(false);
@@ -69,7 +71,7 @@ export function useLibraryCatalogViewModel() {
 
     try {
       await libraryGateway.addFavoriteBook(bookId);
-      setRefreshVersion((current) => current + 1);
+      refreshCatalogData();
     } catch (favoriteError) {
       setError(getErrorMessage(favoriteError, messages.library.favoriteUpdateFailed));
     } finally {
@@ -82,7 +84,7 @@ export function useLibraryCatalogViewModel() {
 
     try {
       await libraryGateway.removeFavoriteBook(bookId);
-      setRefreshVersion((current) => current + 1);
+      refreshCatalogData();
     } catch (favoriteError) {
       setError(getErrorMessage(favoriteError, messages.library.favoriteUpdateFailed));
     } finally {
@@ -109,7 +111,7 @@ export function useLibraryCatalogViewModel() {
 
     try {
       await libraryGateway.updateShelf(shelfId, input);
-      setRefreshVersion((current) => current + 1);
+      refreshCatalogData();
       setError(null);
     } finally {
       setIsUpdatingShelf(false);
@@ -121,7 +123,7 @@ export function useLibraryCatalogViewModel() {
 
     try {
       await libraryGateway.deleteShelf(shelfId);
-      setRefreshVersion((current) => current + 1);
+      refreshCatalogData();
       setError(null);
     } finally {
       setIsDeletingShelf(false);
@@ -133,7 +135,7 @@ export function useLibraryCatalogViewModel() {
 
     try {
       await libraryGateway.deleteBook(bookId, options);
-      setRefreshVersion((current) => current + 1);
+      refreshCatalogData();
       setError(null);
     } finally {
       setDeletingBookId(null);
@@ -164,7 +166,7 @@ export function useLibraryCatalogViewModel() {
         void createShelfScanSummaryNotification(shelfIds.length, results, failedShelfCount);
       }
 
-      setRefreshVersion((current) => current + 1);
+      refreshCatalogData();
       setError(null);
       return results;
     } catch (scanError) {
@@ -173,7 +175,7 @@ export function useLibraryCatalogViewModel() {
         void createShelfScanSummaryNotification(shelfIds.length, results, failedShelfCount);
       }
 
-      setRefreshVersion((current) => current + 1);
+      refreshCatalogData();
       setError(null);
       throw scanError;
     } finally {
