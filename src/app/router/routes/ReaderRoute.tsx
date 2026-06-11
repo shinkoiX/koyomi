@@ -1,0 +1,37 @@
+import {useLocation, useNavigate, useParams} from 'react-router-dom';
+
+import {appRoutes} from '@/app/router/paths';
+import {ErrorPanel, LoadingPanel} from '@/app/router/RoutePanels';
+import {getBackTarget} from '@/app/router/routeNavigation';
+import {getCloseTarget, getInitialChapterId, getRestoreProgress} from '@/app/router/routeStateHelpers';
+import type {RefreshableRouteProps} from '@/app/router/routeTypes';
+import {useBookDetailRouteData} from '@/app/router/useCatalogRouteData';
+import {useReaderRouteViewModel} from '@/app/router/useReaderRouteViewModel';
+import {ReaderOverlay} from '@/features/reader/components/ReaderOverlay';
+
+export default function ReaderRoute({refreshVersion}: RefreshableRouteProps) {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const {bookId = ''} = useParams();
+  const backTo = getBackTarget(location.state, appRoutes.home);
+  const closeTo = getCloseTarget(location.state);
+  const bookDetail = useBookDetailRouteData(bookId, refreshVersion);
+  const readerRouteViewModel = useReaderRouteViewModel({
+    backTo,
+    book: bookDetail.data?.book ?? null,
+    bookId,
+    closeTo,
+    initialChapterId: getInitialChapterId(location.state),
+    navigate,
+    restoreProgress: getRestoreProgress(location.state),
+  });
+
+  if (bookDetail.error && !bookDetail.data) {
+    return <ErrorPanel message={bookDetail.error} onRetry={() => void bookDetail.retry()} />;
+  }
+  if (bookDetail.isLoading || !bookDetail.data) {
+    return <LoadingPanel />;
+  }
+
+  return <ReaderOverlay {...readerRouteViewModel.readerOverlayProps} />;
+}
