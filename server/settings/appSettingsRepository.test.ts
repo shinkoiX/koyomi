@@ -75,7 +75,6 @@ test('reads default app settings and persists updates in the database', async ()
         deeplxApiKeyConfigured: false,
         deeplxApiKeyMasked: '',
         deeplxBaseUrl: '',
-        fullTextLoggingEnabled: false,
         model: 'gpt-5.5',
         openAiApiKeyConfigured: false,
         openAiApiKeyMasked: '',
@@ -189,7 +188,6 @@ test('reads default app settings and persists updates in the database', async ()
       const updatedTranslationSettings = updateTranslationSettings({
         apiKey: 'sk-test',
         baseUrl: 'https://api.openai.example/v1/',
-        fullTextLoggingEnabled: true,
         model: 'gpt-5.5',
         provider: 'openai',
         targetLang: 'ZH',
@@ -202,7 +200,6 @@ test('reads default app settings and persists updates in the database', async ()
         deeplxApiKeyConfigured: false,
         deeplxApiKeyMasked: '',
         deeplxBaseUrl: '',
-        fullTextLoggingEnabled: true,
         model: 'gpt-5.5',
         openAiApiKeyConfigured: true,
         openAiApiKeyMasked: 'Configured',
@@ -213,7 +210,6 @@ test('reads default app settings and persists updates in the database', async ()
 
       assert.deepEqual(updateTranslationSettings({
         baseUrl: 'https://api.openai.example/v1',
-        fullTextLoggingEnabled: false,
         model: 'gpt-5.5',
         provider: 'openai',
         targetLang: 'ZH',
@@ -224,7 +220,6 @@ test('reads default app settings and persists updates in the database', async ()
         deeplxApiKeyConfigured: false,
         deeplxApiKeyMasked: '',
         deeplxBaseUrl: '',
-        fullTextLoggingEnabled: false,
         model: 'gpt-5.5',
         openAiApiKeyConfigured: true,
         openAiApiKeyMasked: 'Configured',
@@ -236,7 +231,6 @@ test('reads default app settings and persists updates in the database', async ()
       assert.deepEqual(updateTranslationSettings({
         apiKey: 'deeplx-key',
         baseUrl: 'https://deeplx.example/',
-        fullTextLoggingEnabled: false,
         model: 'gpt-5.5',
         provider: 'deeplx',
         targetLang: 'JA',
@@ -247,7 +241,6 @@ test('reads default app settings and persists updates in the database', async ()
         deeplxApiKeyConfigured: true,
         deeplxApiKeyMasked: 'Configured',
         deeplxBaseUrl: 'https://deeplx.example',
-        fullTextLoggingEnabled: false,
         model: 'gpt-5.5',
         openAiApiKeyConfigured: true,
         openAiApiKeyMasked: 'Configured',
@@ -258,7 +251,6 @@ test('reads default app settings and persists updates in the database', async ()
 
       assert.deepEqual(updateTranslationSettings({
         baseUrl: 'https://api.openai.example/v1',
-        fullTextLoggingEnabled: false,
         model: 'gpt-5.5',
         provider: 'openai',
         targetLang: 'JA',
@@ -269,7 +261,6 @@ test('reads default app settings and persists updates in the database', async ()
         deeplxApiKeyConfigured: true,
         deeplxApiKeyMasked: 'Configured',
         deeplxBaseUrl: 'https://deeplx.example',
-        fullTextLoggingEnabled: false,
         model: 'gpt-5.5',
         openAiApiKeyConfigured: true,
         openAiApiKeyMasked: 'Configured',

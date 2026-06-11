@@ -6,7 +6,7 @@ import test from 'node:test';
 
 import type {Response} from 'express';
 
-test('streams reader selection translations, caches results, and writes full text logs when enabled', async () => {
+test('streams reader selection translations and caches results through the shared translation cache', async () => {
   await withTempDirectory(async (tempDirectoryPath) => {
     const originalCwd = process.cwd();
     const originalFetch = globalThis.fetch;
@@ -29,7 +29,6 @@ test('streams reader selection translations, caches results, and writes full tex
       updateTranslationSettings({
         apiKey: 'sk-test',
         baseUrl: 'https://api.openai.example/v1',
-        fullTextLoggingEnabled: true,
         model: 'gpt-5.5',
         provider: 'openai',
         targetLang: 'ZH',
@@ -72,19 +71,14 @@ test('streams reader selection translations, caches results, and writes full tex
         {event: 'done', data: {cacheHit: true}},
       ]);
 
-      const fullTextLogPath = path.join(tempDirectoryPath, 'data', 'logs', 'translation-full.jsonl');
-      const fullTextLog = await fs.promises.readFile(fullTextLogPath, 'utf8');
-      const logRecord = JSON.parse(fullTextLog.trim()) as Record<string, unknown>;
-
-      assert.equal(logRecord.bookId, 'book-1');
-      assert.equal(logRecord.prompt, 'Translate to ZH');
-      assert.equal(logRecord.selectedText, 'Hello');
-      assert.equal(logRecord.translatedText, '你好');
+      await assert.rejects(
+        fs.promises.access(path.join(tempDirectoryPath, 'data', 'logs', 'translation-full.jsonl')),
+        {code: 'ENOENT'},
+      );
 
       updateTranslationSettings({
         apiKey: 'deeplx-key',
         baseUrl: 'https://deeplx.example/api',
-        fullTextLoggingEnabled: false,
         model: 'gpt-5.5',
         provider: 'deeplx',
         targetLang: 'JA',

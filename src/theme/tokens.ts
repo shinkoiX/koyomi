@@ -39,3 +39,61 @@ export const themeClasses = {
   textSecondary: 'text-fg-secondary',
   textTertiary: 'text-fg-tertiary',
 } as const;
+
+export interface DefaultBookCoverPaletteTokens {
+  backgroundColor: string;
+  foregroundColor: string;
+  ruleColor: string;
+  spineColor: string;
+}
+
+export const defaultBookCoverPaletteTokens: DefaultBookCoverPaletteTokens[] = [
+  {
+    backgroundColor: 'var(--color-default-cover-walnut-background)',
+    foregroundColor: 'var(--color-default-cover-walnut-foreground)',
+    ruleColor: 'var(--color-default-cover-walnut-rule)',
+    spineColor: 'var(--color-default-cover-walnut-spine)',
+  },
+  {
+    backgroundColor: 'var(--color-default-cover-forest-background)',
+    foregroundColor: 'var(--color-default-cover-forest-foreground)',
+    ruleColor: 'var(--color-default-cover-forest-rule)',
+    spineColor: 'var(--color-default-cover-forest-spine)',
+  },
+  {
+    backgroundColor: 'var(--color-default-cover-ink-background)',
+    foregroundColor: 'var(--color-default-cover-ink-foreground)',
+    ruleColor: 'var(--color-default-cover-ink-rule)',
+    spineColor: 'var(--color-default-cover-ink-spine)',
+  },
+  {
+    backgroundColor: 'var(--color-default-cover-rose-background)',
+    foregroundColor: 'var(--color-default-cover-rose-foreground)',
+    ruleColor: 'var(--color-default-cover-rose-rule)',
+    spineColor: 'var(--color-default-cover-rose-spine)',
+  },
+  {
+    backgroundColor: 'var(--color-default-cover-ochre-background)',
+    foregroundColor: 'var(--color-default-cover-ochre-foreground)',
+    ruleColor: 'var(--color-default-cover-ochre-rule)',
+    spineColor: 'var(--color-default-cover-ochre-spine)',
+  },
+  {
+    backgroundColor: 'var(--color-default-cover-slate-background)',
+    foregroundColor: 'var(--color-default-cover-slate-foreground)',
+    ruleColor: 'var(--color-default-cover-slate-rule)',
+    spineColor: 'var(--color-default-cover-slate-spine)',
+  },
+  {
+    backgroundColor: 'var(--color-default-cover-clay-background)',
+    foregroundColor: 'var(--color-default-cover-clay-foreground)',
+    ruleColor: 'var(--color-default-cover-clay-rule)',
+    spineColor: 'var(--color-default-cover-clay-spine)',
+  },
+  {
+    backgroundColor: 'var(--color-default-cover-indigo-background)',
+    foregroundColor: 'var(--color-default-cover-indigo-foreground)',
+    ruleColor: 'var(--color-default-cover-indigo-rule)',
+    spineColor: 'var(--color-default-cover-indigo-spine)',
+  },
+];

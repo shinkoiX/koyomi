@@ -1,0 +1,67 @@
+import type {
+  ReaderBookChaptersPayload,
+  ReaderBookPayload,
+  ReadingProgress,
+  UpdateReadingProgressRequest,
+} from '@/features/library/models/types';
+import {toAuthenticatedReaderResourceHtml} from '@/features/auth/models/authSession';
+import {apiRequest} from '@/services/http/apiClient';
+
+export interface ReaderGateway {
+  getReaderBook(bookId: string, options?: {chapterId?: string}): Promise<ReaderBookPayload>;
+  getReaderBookChapters(bookId: string, input: {chapterIds: string[]}): Promise<ReaderBookChaptersPayload>;
+  getReadingProgress(bookId: string): Promise<ReadingProgress | null>;
+  updateReadingProgress(bookId: string, input: UpdateReadingProgressRequest): Promise<ReadingProgress>;
+}
+
+export const readerGateway: ReaderGateway = {
+  async getReaderBook(bookId, options) {
+    const searchParams = new URLSearchParams();
+
+    if (options?.chapterId) {
+      searchParams.set('chapter', options.chapterId);
+    }
+
+    const query = searchParams.size > 0 ? `?${searchParams.toString()}` : '';
+
+    return toAuthenticatedReaderBookPayload(await apiRequest<ReaderBookPayload>(`/api/books/${bookId}/reader${query}`));
+  },
+
+  async getReaderBookChapters(bookId, input) {
+    return toAuthenticatedReaderBookChaptersPayload(await apiRequest<ReaderBookChaptersPayload>(
+      `/api/books/${bookId}/reader/chapters`,
+      {
+        body: JSON.stringify(input),
+        method: 'POST',
+      },
+    ));
+  },
+
+  async getReadingProgress(bookId) {
+    return apiRequest<ReadingProgress | null>(`/api/books/${bookId}/progress`);
+  },
+
+  async updateReadingProgress(bookId, input) {
+    return apiRequest<ReadingProgress>(`/api/books/${bookId}/progress`, {
+      body: JSON.stringify(input),
+      method: 'PUT',
+    });
+  },
+};
+
+function toAuthenticatedReaderBookPayload(payload: ReaderBookPayload): ReaderBookPayload {
+  return {
+    ...payload,
+    chapterParagraphs: payload.chapterParagraphs.map(toAuthenticatedReaderResourceHtml),
+  };
+}
+
+function toAuthenticatedReaderBookChaptersPayload(payload: ReaderBookChaptersPayload): ReaderBookChaptersPayload {
+  return {
+    ...payload,
+    chapterContents: payload.chapterContents.map((chapterContent) => ({
+      ...chapterContent,
+      chapterParagraphs: chapterContent.chapterParagraphs.map(toAuthenticatedReaderResourceHtml),
+    })),
+  };
+}

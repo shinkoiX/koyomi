@@ -171,7 +171,6 @@ export function useReaderSelectionMenuSettingsViewModel() {
       const savedSettings = await libraryGateway.updateTranslationSettings({
         apiKey: translationDraft.apiKey || undefined,
         baseUrl: translationDraft.baseUrl,
-        fullTextLoggingEnabled: translationDraft.fullTextLoggingEnabled,
         model: translationDraft.model,
         provider: translationDraft.provider,
         targetLang: translationDraft.targetLang,
@@ -209,7 +208,6 @@ export function useReaderSelectionMenuSettingsViewModel() {
     try {
       const savedSettings = await libraryGateway.updateTranslationSettings({
         baseUrl: translationSettings?.baseUrl ?? '',
-        fullTextLoggingEnabled: translationSettings?.fullTextLoggingEnabled ?? false,
         model: translationSettings?.model ?? 'gpt-5.5',
         provider: 'none',
         targetLang: translationSettings?.targetLang ?? 'ZH',
