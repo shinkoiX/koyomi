@@ -1,66 +1,13 @@
-interface DefaultBookCoverPalette {
-  backgroundColor: string;
-  foregroundColor: string;
-  ruleColor: string;
-  spineColor: string;
-}
+import {
+  defaultBookCoverPaletteTokens,
+  type DefaultBookCoverPaletteTokens,
+} from '@/theme/tokens';
 
 interface DefaultBookCoverPresentation {
   fontSize: string;
-  palette: DefaultBookCoverPalette;
+  palette: DefaultBookCoverPaletteTokens;
   titleText: string;
 }
-
-const defaultBookCoverPalettes: DefaultBookCoverPalette[] = [
-  {
-    backgroundColor: '#5b4636',
-    foregroundColor: '#fff7e6',
-    ruleColor: 'rgba(255, 247, 230, 0.42)',
-    spineColor: 'rgba(31, 21, 15, 0.26)',
-  },
-  {
-    backgroundColor: '#31554b',
-    foregroundColor: '#f2fbf6',
-    ruleColor: 'rgba(242, 251, 246, 0.38)',
-    spineColor: 'rgba(13, 38, 32, 0.28)',
-  },
-  {
-    backgroundColor: '#344761',
-    foregroundColor: '#f4f7fb',
-    ruleColor: 'rgba(244, 247, 251, 0.38)',
-    spineColor: 'rgba(12, 25, 43, 0.28)',
-  },
-  {
-    backgroundColor: '#7a4d57',
-    foregroundColor: '#fff4f5',
-    ruleColor: 'rgba(255, 244, 245, 0.38)',
-    spineColor: 'rgba(49, 18, 26, 0.25)',
-  },
-  {
-    backgroundColor: '#80643d',
-    foregroundColor: '#fff8e8',
-    ruleColor: 'rgba(255, 248, 232, 0.4)',
-    spineColor: 'rgba(54, 38, 17, 0.24)',
-  },
-  {
-    backgroundColor: '#4a5564',
-    foregroundColor: '#f7fafc',
-    ruleColor: 'rgba(247, 250, 252, 0.36)',
-    spineColor: 'rgba(17, 24, 39, 0.26)',
-  },
-  {
-    backgroundColor: '#8a5a44',
-    foregroundColor: '#fff6ed',
-    ruleColor: 'rgba(255, 246, 237, 0.4)',
-    spineColor: 'rgba(55, 30, 19, 0.24)',
-  },
-  {
-    backgroundColor: '#4e4f78',
-    foregroundColor: '#f7f6ff',
-    ruleColor: 'rgba(247, 246, 255, 0.36)',
-    spineColor: 'rgba(23, 24, 58, 0.28)',
-  },
-];
 
 const titleBreakPattern = /[\p{P}\p{S}]|\s+/gu;
 const titleSymbolOnlyPattern = /^[\p{P}\p{S}]+$/u;
@@ -214,7 +161,7 @@ function toDefaultCoverTitleLine(titleLine: string) {
 }
 
 function selectDefaultBookCoverPalette(title: string) {
-  return defaultBookCoverPalettes[getStableTitleHash(title) % defaultBookCoverPalettes.length];
+  return defaultBookCoverPaletteTokens[getStableTitleHash(title) % defaultBookCoverPaletteTokens.length];
 }
 
 function getStableTitleHash(title: string) {

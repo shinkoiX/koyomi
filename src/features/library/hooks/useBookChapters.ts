@@ -1,6 +1,7 @@
 import {useEffect, useState} from 'react';
 
 import type {BookChapter} from '@/features/library/models/types';
+import {messages} from '@/i18n';
 import {libraryGateway} from '@/services/library/libraryGateway';
 
 const bookChaptersCacheTtlMs = 5 * 60 * 1000;
@@ -108,5 +109,5 @@ function getErrorMessage(error: unknown) {
     return error.message;
   }
 
-  return 'Failed to load chapters.';
+  return messages.book.chaptersLoadFailed;
 }

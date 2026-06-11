@@ -3,7 +3,6 @@ import type {TranslationSettings} from '@/features/library/models/types';
 export interface TranslationSettingsDraft {
   apiKey: string;
   baseUrl: string;
-  fullTextLoggingEnabled: boolean;
   model: string;
   provider: 'deeplx' | 'openai';
   targetLang: string;
@@ -13,7 +12,6 @@ export function getDefaultTranslationSettingsDraft(): TranslationSettingsDraft {
   return {
     apiKey: '',
     baseUrl: '',
-    fullTextLoggingEnabled: false,
     model: 'gpt-5.5',
     provider: 'openai',
     targetLang: 'ZH',
@@ -28,7 +26,6 @@ export function getDefaultTranslationSettings(): TranslationSettings {
     deeplxApiKeyConfigured: false,
     deeplxApiKeyMasked: '',
     deeplxBaseUrl: '',
-    fullTextLoggingEnabled: false,
     model: 'gpt-5.5',
     openAiApiKeyConfigured: false,
     openAiApiKeyMasked: '',
@@ -43,7 +40,6 @@ export function toTranslationSettingsDraft(settings: TranslationSettings): Trans
 
   return {
     apiKey: '',
-    fullTextLoggingEnabled: settings.fullTextLoggingEnabled,
     provider,
     ...getProviderTranslationDraft(settings, provider),
   };
@@ -52,7 +48,7 @@ export function toTranslationSettingsDraft(settings: TranslationSettings): Trans
 export function getProviderTranslationDraft(
   settings: TranslationSettings,
   provider: TranslationSettingsDraft['provider'],
-): Omit<TranslationSettingsDraft, 'fullTextLoggingEnabled' | 'provider'> {
+): Omit<TranslationSettingsDraft, 'provider'> {
   if (provider === 'deeplx') {
     return {
       apiKey: '',

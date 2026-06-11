@@ -24,6 +24,38 @@
   --color-reader-pull: #cbd5e1;
   --color-reader-pull-text: #334155;
   --color-reader-text: #1f2937;
+  --color-default-cover-walnut-background: #5b4636;
+  --color-default-cover-walnut-foreground: #fff7e6;
+  --color-default-cover-walnut-rule: rgba(255, 247, 230, 0.42);
+  --color-default-cover-walnut-spine: rgba(31, 21, 15, 0.26);
+  --color-default-cover-forest-background: #31554b;
+  --color-default-cover-forest-foreground: #f2fbf6;
+  --color-default-cover-forest-rule: rgba(242, 251, 246, 0.38);
+  --color-default-cover-forest-spine: rgba(13, 38, 32, 0.28);
+  --color-default-cover-ink-background: #344761;
+  --color-default-cover-ink-foreground: #f4f7fb;
+  --color-default-cover-ink-rule: rgba(244, 247, 251, 0.38);
+  --color-default-cover-ink-spine: rgba(12, 25, 43, 0.28);
+  --color-default-cover-rose-background: #7a4d57;
+  --color-default-cover-rose-foreground: #fff4f5;
+  --color-default-cover-rose-rule: rgba(255, 244, 245, 0.38);
+  --color-default-cover-rose-spine: rgba(49, 18, 26, 0.25);
+  --color-default-cover-ochre-background: #80643d;
+  --color-default-cover-ochre-foreground: #fff8e8;
+  --color-default-cover-ochre-rule: rgba(255, 248, 232, 0.4);
+  --color-default-cover-ochre-spine: rgba(54, 38, 17, 0.24);
+  --color-default-cover-slate-background: #4a5564;
+  --color-default-cover-slate-foreground: #f7fafc;
+  --color-default-cover-slate-rule: rgba(247, 250, 252, 0.36);
+  --color-default-cover-slate-spine: rgba(17, 24, 39, 0.26);
+  --color-default-cover-clay-background: #8a5a44;
+  --color-default-cover-clay-foreground: #fff6ed;
+  --color-default-cover-clay-rule: rgba(255, 246, 237, 0.4);
+  --color-default-cover-clay-spine: rgba(55, 30, 19, 0.24);
+  --color-default-cover-indigo-background: #4e4f78;
+  --color-default-cover-indigo-foreground: #f7f6ff;
+  --color-default-cover-indigo-rule: rgba(247, 246, 255, 0.36);
+  --color-default-cover-indigo-spine: rgba(23, 24, 58, 0.28);
 }
 
 :root {

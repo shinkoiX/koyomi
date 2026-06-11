@@ -4,6 +4,7 @@ import type {CreateShelfRequest, LibraryBook, LibraryCatalog, ScanShelfResult, U
 
 import {libraryGateway} from '@/services/library/libraryGateway';
 import {toAuthenticatedEventSourceUrl} from '@/features/auth/models/authSession';
+import {messages} from '@/i18n';
 
 export function useLibraryCatalogViewModel() {
   const [catalog, setCatalog] = useState<LibraryCatalog | null>(null);
@@ -24,7 +25,7 @@ export function useLibraryCatalogViewModel() {
       const nextCatalog = await libraryGateway.getCatalog();
       setCatalog(nextCatalog);
     } catch (loadError) {
-      setError(getErrorMessage(loadError, 'Failed to load the library.'));
+      setError(getErrorMessage(loadError, messages.library.loadFailed));
     }
   }, []);
 
@@ -103,7 +104,7 @@ export function useLibraryCatalogViewModel() {
           ? applyFavoriteBookUpdate(currentCatalog, bookId, !isFavorite)
           : currentCatalog
       ));
-      setError(getErrorMessage(favoriteError, 'Failed to update favorite book.'));
+      setError(getErrorMessage(favoriteError, messages.library.favoriteUpdateFailed));
     } finally {
       setFavoriteBookPending(bookId, false);
     }

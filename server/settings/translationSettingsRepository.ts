@@ -16,7 +16,6 @@ import type {
 interface StoredTranslationSettings {
   deeplxApiKey?: EncryptedSecretRecord;
   deeplxBaseUrl: string;
-  fullTextLoggingEnabled: boolean;
   model: string;
   openAiApiKey?: EncryptedSecretRecord;
   openAiBaseUrl: string;
@@ -50,7 +49,6 @@ export function getTranslationSettingsStatus(): TranslationSettingsStatusRecord 
     deeplxApiKeyConfigured: settings.deeplxApiKey !== undefined,
     deeplxApiKeyMasked: settings.deeplxApiKey ? 'Configured' : '',
     deeplxBaseUrl: settings.deeplxBaseUrl,
-    fullTextLoggingEnabled: settings.fullTextLoggingEnabled,
     model: settings.model,
     openAiApiKeyConfigured: settings.openAiApiKey !== undefined,
     openAiApiKeyMasked: settings.openAiApiKey ? 'Configured' : '',
@@ -72,7 +70,6 @@ export function getTranslationRuntimeSettings() {
   return {
     apiKey: decryptSecret(apiKey),
     baseUrl,
-    fullTextLoggingEnabled: settings.fullTextLoggingEnabled,
     model: settings.model,
     provider: settings.provider,
     targetLang: settings.targetLang,
@@ -99,7 +96,6 @@ export function updateTranslationSettings(input: TranslationSettingsInputRecord)
   const normalizedInput = {
     apiKey: input.apiKey?.trim(),
     baseUrl: normalizeBaseUrl(input.baseUrl),
-    fullTextLoggingEnabled: input.fullTextLoggingEnabled,
     model: input.model.trim() || defaultTranslationModel,
     provider: input.provider,
     targetLang: input.targetLang.trim().toUpperCase() || defaultTranslationTargetLang,
@@ -108,14 +104,12 @@ export function updateTranslationSettings(input: TranslationSettingsInputRecord)
   if (normalizedInput.provider === 'none') {
     const storedSettings: StoredTranslationSettings = {
       ...currentSettings,
-      fullTextLoggingEnabled: normalizedInput.fullTextLoggingEnabled,
       provider: 'none',
     };
 
     saveTranslationSettings(storedSettings);
     translationSettingsLogger.info(
       {
-        fullTextLoggingEnabled: normalizedInput.fullTextLoggingEnabled,
         provider: normalizedInput.provider,
       },
       'Updated encrypted translation settings',
@@ -149,7 +143,6 @@ export function updateTranslationSettings(input: TranslationSettingsInputRecord)
 
   const storedSettings: StoredTranslationSettings = {
     ...currentSettings,
-    fullTextLoggingEnabled: normalizedInput.fullTextLoggingEnabled,
     provider: normalizedInput.provider,
   };
 
@@ -167,7 +160,6 @@ export function updateTranslationSettings(input: TranslationSettingsInputRecord)
 
   translationSettingsLogger.info(
     {
-      fullTextLoggingEnabled: normalizedInput.fullTextLoggingEnabled,
       provider: normalizedInput.provider,
     },
     'Updated encrypted translation settings',
@@ -202,7 +194,6 @@ function readStoredTranslationSettings(): StoredTranslationSettings {
 
   return {
     ...(deeplxApiKey ? {deeplxApiKey} : {}),
-    fullTextLoggingEnabled: parsedValue.fullTextLoggingEnabled === true,
     model: typeof parsedValue.model === 'string' && parsedValue.model.trim()
       ? parsedValue.model.trim()
       : defaultTranslationModel,
@@ -231,7 +222,6 @@ function saveTranslationSettings(settings: StoredTranslationSettings) {
 function getDefaultTranslationSettings(): StoredTranslationSettings {
   return {
     deeplxBaseUrl: '',
-    fullTextLoggingEnabled: false,
     model: defaultTranslationModel,
     openAiBaseUrl: '',
     provider: 'none',

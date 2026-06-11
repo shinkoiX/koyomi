@@ -23,10 +23,6 @@ export function parseTranslationSettingsInput(body: unknown): ParseResult<Transl
     return {success: false, error: 'Translation target language must be a string.'};
   }
 
-  if (typeof body.fullTextLoggingEnabled !== 'boolean') {
-    return {success: false, error: 'Full text logging setting must be a boolean.'};
-  }
-
   if ('apiKey' in body && body.apiKey !== undefined && typeof body.apiKey !== 'string') {
     return {success: false, error: 'Translation API key must be a string.'};
   }
@@ -36,7 +32,6 @@ export function parseTranslationSettingsInput(body: unknown): ParseResult<Transl
     data: {
       apiKey: typeof body.apiKey === 'string' ? body.apiKey : undefined,
       baseUrl: body.baseUrl,
-      fullTextLoggingEnabled: body.fullTextLoggingEnabled,
       model: body.model,
       provider: body.provider,
       targetLang: body.targetLang,

@@ -130,7 +130,7 @@ export function CreateShelfModal({
                   label={messages.settings.shelfForm.watchedPath}
                   onBrowse={() => openDirectoryBrowser('watchedPath')}
                   onChange={onWatchedPathChange}
-                  placeholder="./library/watched"
+                  placeholder={messages.settings.shelfForm.watchedPathPlaceholder}
                   value={watchedPath}
                 />
 
@@ -138,7 +138,7 @@ export function CreateShelfModal({
                   label={messages.settings.shelfForm.uploadsPath}
                   onBrowse={() => openDirectoryBrowser('uploadsPath')}
                   onChange={onUploadsPathChange}
-                  placeholder="./library/uploads"
+                  placeholder={messages.settings.shelfForm.uploadsPathPlaceholder}
                   value={uploadsPath}
                 />
 

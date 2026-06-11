@@ -3,8 +3,6 @@ import {X} from 'lucide-react';
 import {messages} from '@/i18n';
 import {themeClasses} from '@/theme/tokens';
 
-import {SettingsSwitchTrack} from './SettingsPrimitives';
-
 import type {TranslationSettingsDraft} from '../models/translationSettingsDraft';
 
 interface TranslationSettingsDialogProps {
@@ -87,17 +85,6 @@ export function TranslationSettingsDialog({
             type="password"
             value={draft.apiKey}
           />
-          <button
-            aria-pressed={draft.fullTextLoggingEnabled}
-            className="group flex w-full items-center justify-between gap-4 text-left"
-            disabled={isSaving}
-            onClick={() => onChange({fullTextLoggingEnabled: !draft.fullTextLoggingEnabled})}
-            type="button"
-          >
-            <span className="min-w-0 flex-1 text-sm font-medium text-fg-primary">{messages.settings.menuForm.fullTextLogging}</span>
-            <SettingsSwitchTrack enabled={draft.fullTextLoggingEnabled} />
-          </button>
-
           {errorMessage ? <p className={`text-sm ${themeClasses.errorText}`}>{errorMessage}</p> : null}
         </div>
 

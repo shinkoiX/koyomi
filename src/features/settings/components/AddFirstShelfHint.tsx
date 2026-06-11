@@ -1,3 +1,5 @@
+import {messages} from '@/i18n';
+
 interface AddFirstShelfHintProps {
   containerWidth: number | null;
   targetX: number | null;
@@ -64,7 +66,7 @@ export function AddFirstShelfHint({containerWidth, targetX, targetY}: AddFirstSh
             x="150"
             y="250"
           >
-            Add your
+            {messages.settings.shelfForm.firstShelfHintLineOne}
           </text>
           <text
             fill="currentColor"
@@ -75,7 +77,7 @@ export function AddFirstShelfHint({containerWidth, targetX, targetY}: AddFirstSh
             x="145"
             y="305"
           >
-            first shelf
+            {messages.settings.shelfForm.firstShelfHintLineTwo}
           </text>
           {useLeftArrow ? (
             <>

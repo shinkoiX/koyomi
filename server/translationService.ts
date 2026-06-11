@@ -1,9 +1,5 @@
-import fs from 'node:fs';
-import path from 'node:path';
-
 import type {Response} from 'express';
 
-import {dataDirectoryPath} from './dataPaths.js';
 import {getReaderSelectionMenuSettings} from './settings/readerSelectionMenuSettingsRepository.js';
 import {createLogger, getRequestId} from './logger.js';
 import {writeSseEvent} from './translation/sseEvents.js';
@@ -24,7 +20,6 @@ interface TranslateReaderSelectionInput {
 }
 
 const translationLogger = createLogger({component: 'translationService'});
-const fullTextTranslationLogPath = path.join(dataDirectoryPath, 'logs', 'translation-full.jsonl');
 
 export function isReaderTranslationConfigured() {
   return getTranslationRuntimeSettings() !== null;
@@ -131,20 +126,6 @@ export async function streamReaderSelectionTranslation(
       translatedText,
     });
 
-    if (runtimeSettings.fullTextLoggingEnabled) {
-      appendFullTextTranslationLog({
-        bookId: input.bookId,
-        model: runtimeSettings.model,
-        prompt,
-        provider: runtimeSettings.provider,
-        targetLang: runtimeSettings.targetLang,
-        requestId,
-        selectedText,
-        selectedTextHash,
-        translatedText,
-      });
-    }
-
     writeSseEvent(response, 'done', {cacheHit: false});
     response.end();
     logTranslationMetadata({
@@ -188,24 +169,6 @@ function logTranslationMetadata(input: {
   status: string;
 }) {
   translationLogger.info(input, 'Reader selection translation completed');
-}
-
-function appendFullTextTranslationLog(input: {
-  bookId?: string;
-  model: string;
-  prompt: string;
-  provider: string;
-  requestId: string;
-  selectedText: string;
-  selectedTextHash: string;
-  targetLang: string;
-  translatedText: string;
-}) {
-  fs.mkdirSync(path.dirname(fullTextTranslationLogPath), {recursive: true});
-  fs.appendFileSync(fullTextTranslationLogPath, `${JSON.stringify({
-    ...input,
-    createdAt: new Date().toISOString(),
-  })}\n`);
 }
 
 function getErrorMessage(error: unknown) {
