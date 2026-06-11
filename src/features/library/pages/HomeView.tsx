@@ -6,6 +6,7 @@ import {motion} from 'motion/react';
 import {CoverImage} from '@/components/shared/CoverImage';
 import {EmptyActionCard} from '@/components/shared/EmptyActionCard';
 import {HorizontalScroller} from '@/components/shared/HorizontalScroller';
+import {warmImageUrls} from '@/components/shared/imageWarmCache';
 import {ShelfCoverCollage} from '@/features/library/components/ShelfCoverCollage';
 import {useIncrementalVisibleItems} from '@/features/library/hooks/useIncrementalVisibleItems';
 import {selectBookListCover} from '@/features/library/models/coverPresentation';
@@ -58,6 +59,21 @@ export function HomeView({
     resetKey: shelfResetKey,
     rootRef: shelfScrollerRef,
   });
+  const warmImageKey = useMemo(() => [
+    currentlyReading?.id ?? '',
+    recentlyReading.map((book) => book.id).join('|'),
+    recentlyAdded.map((book) => book.id).join('|'),
+    visibleShelves.map((shelf) => `${shelf.id}:${shelf.covers.join(',')}`).join('|'),
+  ].join('::'), [currentlyReading, recentlyAdded, recentlyReading, visibleShelves]);
+
+  useEffect(() => {
+    warmImageUrls(selectHomeWarmImageUrls({
+      currentlyReading,
+      recentlyAdded,
+      recentlyReading,
+      shelves: visibleShelves,
+    }));
+  }, [warmImageKey]);
 
   useEffect(() => {
     const scroller = shelfScrollerRef.current;
@@ -405,6 +421,7 @@ function ReadingProgressCard({
         <CoverImage
           cover={selectBookListCover(book)}
           imageClassName="aspect-[2/3] w-20 shrink-0 rounded-lg border border-border-subtle object-cover shadow-sm transition-transform duration-500 group-hover:scale-105 sm:w-24 md:w-28"
+          loading="eager"
           title={book.title}
         />
 
@@ -455,4 +472,25 @@ function ReadingProgressCard({
 
 function isReadingBook(book: ReadingBook | null): book is ReadingBook {
   return book !== null;
+}
+
+function selectHomeWarmImageUrls({
+  currentlyReading,
+  recentlyAdded,
+  recentlyReading,
+  shelves,
+}: {
+  currentlyReading: ReadingBook | null;
+  recentlyAdded: RecentBook[];
+  recentlyReading: ReadingBook[];
+  shelves: ShelfCard[];
+}) {
+  const urls = [
+    ...shelves.slice(0, 10).flatMap((shelf) => shelf.covers),
+    ...(currentlyReading ? [selectBookListCover(currentlyReading)] : []),
+    ...recentlyReading.slice(0, 6).map(selectBookListCover),
+    ...recentlyAdded.slice(0, 8).map(selectBookListCover),
+  ];
+
+  return urls.filter(Boolean);
 }
