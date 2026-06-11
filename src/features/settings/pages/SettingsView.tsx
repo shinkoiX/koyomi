@@ -7,9 +7,7 @@ import type {AuthSession} from '@/features/auth/models/authSession';
 import type {
   CreateShelfRequest,
   ScanShelfResult,
-  Shelf,
-  ShelfBooksByShelfId,
-  ShelfCollectionsByShelfId,
+  SettingsShelfCard,
   UpdateShelfRequest,
 } from '@/features/library/models/types';
 import {messages} from '@/i18n';
@@ -44,10 +42,7 @@ interface SettingsViewProps {
   onScanShelves: (shelfIds: string[]) => Promise<ScanShelfResult[]>;
   onSignOut: () => void;
   onUpdateShelf: (shelfId: string, input: UpdateShelfRequest) => Promise<void>;
-  shelfBooksByShelfId: ShelfBooksByShelfId;
-  shelfCollectionsByShelfId: ShelfCollectionsByShelfId;
-  shelfStandaloneBooksByShelfId: ShelfBooksByShelfId;
-  shelves: Shelf[];
+  shelves: SettingsShelfCard[];
 }
 
 export function SettingsView({
@@ -64,9 +59,6 @@ export function SettingsView({
   onScanShelves,
   onSignOut,
   onUpdateShelf,
-  shelfBooksByShelfId,
-  shelfCollectionsByShelfId,
-  shelfStandaloneBooksByShelfId,
   shelves,
 }: SettingsViewProps) {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -77,9 +69,6 @@ export function SettingsView({
   const shelfManagement = useShelfManagementViewModel({
     activeScanShelfId,
     shelves,
-    shelfBooksByShelfId,
-    shelfCollectionsByShelfId,
-    shelfStandaloneBooksByShelfId,
     isCreatingShelf,
     isDeletingShelf,
     isScanningShelves,

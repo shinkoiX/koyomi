@@ -4,8 +4,7 @@ import type {NavigateFunction} from 'react-router-dom';
 
 import {appRoutes} from '@/app/router/paths';
 import type {BookRouteState} from '@/app/router/routeNavigation';
-import type {LibraryCatalog} from '@/features/library/models/types';
-import {findBookById} from '@/features/library/models/catalogSelectors';
+import type {LibraryBook} from '@/features/library/models/types';
 import {useReadingProgress} from '@/features/reader/hooks/useReadingProgress';
 import {useReaderViewModel} from '@/features/reader/hooks/useReaderViewModel';
 import {hasActiveReaderTextSelection} from '@/features/reader/models/textSelection';
@@ -18,9 +17,9 @@ type PendingReaderScrollTarget =
 
 interface ReaderRouteViewModelInput {
   backTo: string;
+  book: LibraryBook | null;
   bookId: string;
   closeTo?: string | null;
-  catalog: LibraryCatalog;
   initialChapterId?: string | null;
   navigate: NavigateFunction;
   restoreProgress?: boolean;
@@ -28,14 +27,13 @@ interface ReaderRouteViewModelInput {
 
 export function useReaderRouteViewModel({
   backTo,
+  book,
   bookId,
   closeTo = null,
-  catalog,
   initialChapterId,
   navigate,
   restoreProgress = false,
 }: ReaderRouteViewModelInput) {
-  const book = findBookById(catalog, bookId);
   const [showReaderUI, setShowReaderUI] = useState(false);
   const [isTocOpen, setIsTocOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
@@ -45,7 +43,7 @@ export function useReaderRouteViewModel({
   const readerInactivityTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const reader = useReaderViewModel({
     bookId,
-    enabled: book !== undefined,
+    enabled: book !== null,
     initialChapterId,
   });
   const restoreReaderChapter = useCallback((chapterId: string) => {
@@ -53,7 +51,7 @@ export function useReaderRouteViewModel({
   }, [reader.goToChapter]);
   const readingProgress = useReadingProgress({
     bookId,
-    enabled: book !== undefined,
+    enabled: book !== null,
     isReaderLoading: reader.isReaderLoading,
     onRestoreChapter: restoreReaderChapter,
     readerData: reader.readerData,

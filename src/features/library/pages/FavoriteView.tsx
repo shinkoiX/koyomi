@@ -12,11 +12,21 @@ import type {LibraryBook} from '../models/types';
 
 interface FavoriteViewProps {
   books: LibraryBook[];
+  hasMore: boolean;
+  isLoadingMore: boolean;
+  onLoadMore: () => void;
   onOpenBook: (bookId: string) => void;
   onOpenLibrary: () => void;
 }
 
-export function FavoriteView({books, onOpenBook, onOpenLibrary}: FavoriteViewProps) {
+export function FavoriteView({
+  books,
+  hasMore: serverHasMore,
+  isLoadingMore,
+  onLoadMore,
+  onOpenBook,
+  onOpenLibrary,
+}: FavoriteViewProps) {
   const hasContent = books.length > 0;
   const gridResetKey = useMemo(() => books.map((book) => book.id).join('|'), [books]);
   const {
@@ -26,8 +36,11 @@ export function FavoriteView({books, onOpenBook, onOpenLibrary}: FavoriteViewPro
   } = useIncrementalVisibleItems({
     incrementCount: 60,
     initialCount: 30,
+    isLoadingMore,
     items: books,
+    onLoadMore,
     resetKey: gridResetKey,
+    serverHasMore,
   });
 
   return (

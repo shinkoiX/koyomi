@@ -3,21 +3,28 @@ import {useEffect, useMemo, useRef, useState, type RefObject} from 'react';
 interface IncrementalVisibleItemsOptions<T> {
   incrementCount: number;
   initialCount: number;
+  isLoadingMore?: boolean;
   items: T[];
+  onLoadMore?: () => void;
   rootRef?: RefObject<Element | null>;
+  serverHasMore?: boolean;
   resetKey: string;
 }
 
 export function useIncrementalVisibleItems<T>({
   incrementCount,
   initialCount,
+  isLoadingMore = false,
   items,
+  onLoadMore,
   rootRef,
+  serverHasMore = false,
   resetKey,
 }: IncrementalVisibleItemsOptions<T>) {
   const [visibleCount, setVisibleCount] = useState(initialCount);
   const sentinelRef = useRef<HTMLDivElement | null>(null);
-  const hasMore = visibleCount < items.length;
+  const hasLocalMore = visibleCount < items.length;
+  const hasMore = hasLocalMore || serverHasMore;
 
   useEffect(() => {
     setVisibleCount(initialCount);
@@ -40,7 +47,14 @@ export function useIncrementalVisibleItems<T>({
           return;
         }
 
-        setVisibleCount((currentCount) => Math.min(items.length, currentCount + incrementCount));
+        if (hasLocalMore) {
+          setVisibleCount((currentCount) => Math.min(items.length, currentCount + incrementCount));
+          return;
+        }
+
+        if (serverHasMore && !isLoadingMore) {
+          onLoadMore?.();
+        }
       },
       {
         root: rootRef?.current ?? null,
@@ -53,7 +67,7 @@ export function useIncrementalVisibleItems<T>({
     return () => {
       observer.disconnect();
     };
-  }, [hasMore, incrementCount, items.length, rootRef, visibleCount]);
+  }, [hasLocalMore, hasMore, incrementCount, isLoadingMore, items.length, onLoadMore, rootRef, serverHasMore, visibleCount]);
 
   const visibleItems = useMemo(() => items.slice(0, visibleCount), [items, visibleCount]);
 

@@ -19,6 +19,9 @@ type LibraryGridItem =
 interface LibraryViewProps {
   collections: LibraryCollectionItem[];
   books: LibraryBook[];
+  hasMore: boolean;
+  isLoadingMore: boolean;
+  onLoadMore: () => void;
   onOpenCreateShelf: () => void;
   onOpenBook: (bookId: string) => void;
   onOpenCollection: (shelfId: string, collectionId: string) => void;
@@ -27,6 +30,9 @@ interface LibraryViewProps {
 export function LibraryView({
   books,
   collections,
+  hasMore: serverHasMore,
+  isLoadingMore,
+  onLoadMore,
   onOpenBook,
   onOpenCollection,
   onOpenCreateShelf,
@@ -53,8 +59,11 @@ export function LibraryView({
   } = useIncrementalVisibleItems({
     incrementCount: 60,
     initialCount: 30,
+    isLoadingMore,
     items: gridItems,
+    onLoadMore,
     resetKey: gridResetKey,
+    serverHasMore,
   });
 
   return (

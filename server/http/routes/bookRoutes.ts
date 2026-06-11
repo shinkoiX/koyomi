@@ -1,6 +1,7 @@
 import type {Express} from 'express';
 
 import {deleteLibraryBook} from '../../books/bookDeletionService.js';
+import {getBookDetail} from '../../catalogService.js';
 import {BookNotFoundError} from '../../books/bookRepository.js';
 import {getCatalogBookById, searchCatalogBooks} from '../../books/catalogBookRepository.js';
 import {
@@ -24,6 +25,17 @@ export function registerBookRoutes(app: Express) {
     const limit = Number.isFinite(requestedLimit) ? requestedLimit : 8;
 
     response.json(searchCatalogBooks(query, limit));
+  });
+
+  app.get('/api/books/:bookId', (request, response) => {
+    const book = getBookDetail(request.params.bookId);
+
+    if (!book) {
+      response.status(404).json({error: 'Book not found.'});
+      return;
+    }
+
+    response.json(book);
   });
 
   app.delete('/api/books/:bookId', async (request, response) => {

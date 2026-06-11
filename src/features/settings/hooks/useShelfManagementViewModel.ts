@@ -3,13 +3,9 @@ import {useCallback, useState} from 'react';
 import type {
   CreateShelfRequest,
   ScanShelfResult,
-  Shelf,
-  ShelfBooksByShelfId,
-  ShelfCollectionsByShelfId,
+  SettingsShelfCard,
   UpdateShelfRequest,
 } from '@/features/library/models/types';
-import {selectShelfPreviewCovers} from '@/features/library/models/coverPresentation';
-import {toShelfCard} from '@/features/library/models/shelfPresentation';
 import {messages} from '@/i18n';
 import type {
   CreateShelfFormValues,
@@ -25,10 +21,7 @@ import {
 
 interface UseShelfManagementViewModelOptions {
   activeScanShelfId: string | null;
-  shelves: Shelf[];
-  shelfBooksByShelfId: ShelfBooksByShelfId;
-  shelfCollectionsByShelfId: ShelfCollectionsByShelfId;
-  shelfStandaloneBooksByShelfId: ShelfBooksByShelfId;
+  shelves: SettingsShelfCard[];
   isCreatingShelf: boolean;
   isDeletingShelf: boolean;
   isScanningShelves: boolean;
@@ -43,9 +36,6 @@ interface UseShelfManagementViewModelOptions {
 export function useShelfManagementViewModel({
   activeScanShelfId,
   shelves,
-  shelfBooksByShelfId,
-  shelfCollectionsByShelfId,
-  shelfStandaloneBooksByShelfId,
   isCreatingShelf,
   isDeletingShelf,
   isScanningShelves,
@@ -69,17 +59,7 @@ export function useShelfManagementViewModel({
     defaultCreateShelfFormValues,
   );
 
-  const shelfListItems = shelves.map((shelf) =>
-    toShelfListItem(
-      shelf,
-      shelfBooksByShelfId[shelf.id]?.length ?? 0,
-      selectShelfPreviewCovers({
-        books: shelfBooksByShelfId[shelf.id] ?? [],
-        collections: shelfCollectionsByShelfId[shelf.id] ?? [],
-        standaloneBooks: shelfStandaloneBooksByShelfId[shelf.id] ?? [],
-      }),
-    ),
-  );
+  const shelfListItems = shelves;
   const activeUploadShelf = shelves.find((shelf) => shelf.id === activeUploadShelfId) ?? null;
   const activeShelfSettings = shelves.find((shelf) => shelf.id === activeShelfSettingsId) ?? null;
   const supportedScanShelfIds = shelves
@@ -313,16 +293,6 @@ export function useShelfManagementViewModel({
     submitCreateShelf,
     submitShelfSettings,
     uploadScanFeedback,
-  };
-}
-
-function toShelfListItem(shelf: Shelf, count: number, covers: string[]): ShelfListItem {
-  const shelfCard = toShelfCard(shelf, count, covers);
-
-  return {
-    ...shelfCard,
-    watchedPath: shelf.watchedPath,
-    uploadsPath: shelf.uploadsPath,
   };
 }
 

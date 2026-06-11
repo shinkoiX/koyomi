@@ -1,4 +1,5 @@
 import {
+  getCatalogBookById,
   listCatalogBooks,
   listRecentCatalogBooks,
 } from './books/catalogBookRepository.js';
@@ -8,7 +9,14 @@ import {listFavoriteBooksByShelfId} from './library/favoriteBookRepository.js';
 import {listRecentReadingProgress} from './library/readingProgressRepository.js';
 import {getShelfById, listShelves} from './library/shelfRepository.js';
 import type {
+  BookDetailPayload,
+  CatalogLibraryBookRecord,
+  HomeCatalogPayload,
   LibraryCatalogPayload,
+  LibraryCatalogItem,
+  PaginatedCatalogPayload,
+  ShelfCardRecord,
+  ShelfCatalogPayload,
   ShelfCollectionDetailRecord,
 } from './types.js';
 
@@ -16,7 +24,109 @@ const shelfCoverBatchMaxCount = 24;
 const collectionCoverBatchMaxCount = 6;
 const collectionDetailCoverPreviewCount = 2;
 
+export function getHomeCatalog(): HomeCatalogPayload {
+  const recentProgress = listRecentReadingProgress(20);
+
+  return {
+    currentlyReading: getCurrentlyReadingBook(recentProgress),
+    recentlyReading: getRecentlyReadingBooks(recentProgress, 5),
+    recentlyAdded: listRecentCatalogBooks(8),
+    shelves: listShelfCards(),
+  };
+}
+
+export function getLibraryCatalogPage(offset: number, limit: number): PaginatedCatalogPayload<LibraryCatalogItem> {
+  const catalog = buildCatalogView();
+  const items: LibraryCatalogItem[] = [
+    ...Object.entries(catalog.shelfCollectionsByShelfId).flatMap(([shelfId, collections]) =>
+      collections.map((collection) => ({
+        collection: {
+          ...collection,
+          shelfId,
+        },
+        type: 'collection' as const,
+      })),
+    ).sort((left, right) => compareCatalogItemLabels(left.collection.sourceType, right.collection.sourceType)
+      || compareCatalogItemLabels(left.collection.name, right.collection.name)),
+    ...Object.values(catalog.shelfStandaloneBooksByShelfId).flat().map((book) => ({
+      book,
+      type: 'book' as const,
+    })),
+  ];
+
+  return paginateItems(items, offset, limit);
+}
+
+export function getFavoriteCatalogPage(
+  offset: number,
+  limit: number,
+): PaginatedCatalogPayload<CatalogLibraryBookRecord> {
+  const favoriteBooks = Object.values(getFavoriteBooksByShelfIdRecord(listShelves())).flat()
+    .sort((left, right) => compareCatalogItemLabels(left.title, right.title));
+
+  return paginateItems(favoriteBooks, offset, limit);
+}
+
+export function getShelfCatalogPage(
+  shelfId: string,
+  offset: number,
+  limit: number,
+): ShelfCatalogPayload | null {
+  const shelf = getShelfById(shelfId);
+
+  if (!shelf) {
+    return null;
+  }
+
+  const books = listCatalogBooks().filter((book) => book.shelfId === shelf.id);
+  const progressByBookId = getRecentProgressByBookId();
+  const collectionView = buildShelfCollectionView(shelf, books, progressByBookId);
+
+  return {
+    books: paginateItems(collectionView.standaloneBooks, offset, limit),
+    collections: collectionView.collections.map(stripCollectionBooks),
+    shelf,
+    totalBookCount: books.length,
+  };
+}
+
+export function getSettingsShelfCards() {
+  return listShelfCards().map((card) => {
+    const shelf = getShelfById(card.id);
+
+    if (!shelf) {
+      throw new Error(`Shelf not found for settings card: ${card.id}`);
+    }
+
+    return {
+      ...card,
+      uploadsPath: shelf.uploadsPath,
+      watchedPath: shelf.watchedPath,
+    };
+  });
+}
+
+export function getBookDetail(bookId: string): BookDetailPayload | null {
+  const book = getCatalogBookById(bookId);
+
+  if (!book) {
+    return null;
+  }
+
+  const progress = getRecentProgressByBookId().get(book.id) ?? null;
+  const favoriteBooks = Object.values(getFavoriteBooksByShelfIdRecord(listShelves())).flat();
+
+  return {
+    book: toProgressAwareBookRecord(book, progress),
+    isFavorite: favoriteBooks.some((favoriteBook) => favoriteBook.id === book.id),
+  };
+}
+
 export function getLibraryCatalog(): LibraryCatalogPayload {
+  return buildCatalogView();
+}
+
+function buildCatalogView(): LibraryCatalogPayload {
   const shelves = listShelves();
   const books = listCatalogBooks();
   const shelfBooksByShelfId = Object.fromEntries(shelves.map((shelf) => [shelf.id, []])) as LibraryCatalogPayload['shelfBooksByShelfId'];
@@ -47,9 +157,7 @@ export function getLibraryCatalog(): LibraryCatalogPayload {
 
   return {
     currentlyReading: getCurrentlyReadingBook(recentProgress),
-    favoriteBooksByShelfId: Object.fromEntries(
-      shelves.map((shelf) => [shelf.id, favoriteBooksByShelfId.get(shelf.id) ?? []]),
-    ),
+    favoriteBooksByShelfId: getFavoriteBooksByShelfIdRecord(shelves, favoriteBooksByShelfId),
     recentlyReading: getRecentlyReadingBooks(recentProgress, 5),
     recentlyAdded: listRecentCatalogBooks(8).map((book) => ({
       id: book.id,
@@ -73,6 +181,65 @@ export function getLibraryCatalog(): LibraryCatalogPayload {
     shelfStandaloneBooksByShelfId,
     shelves,
   };
+}
+
+function listShelfCards(): ShelfCardRecord[] {
+  const shelves = listShelves();
+  const books = listCatalogBooks();
+
+  return shelves.map((shelf) => {
+    const shelfBooks = books.filter((book) => book.shelfId === shelf.id);
+    const collectionView = buildShelfCollectionView(shelf, shelfBooks, new Map());
+    const covers = selectBalancedShelfCovers({
+      books: shelfBooks,
+      collections: collectionView.collections,
+      count: 8,
+      excludedCovers: [],
+      standaloneBooks: collectionView.standaloneBooks,
+    });
+
+    return {
+      id: shelf.id,
+      name: shelf.name,
+      bookType: shelf.bookType,
+      cover: covers[0] ?? '',
+      covers,
+      count: shelfBooks.length,
+    };
+  });
+}
+
+function getFavoriteBooksByShelfIdRecord(
+  shelves: ReturnType<typeof listShelves>,
+  favoriteBooksByShelfId = listFavoriteBooksByShelfId(),
+) {
+  return Object.fromEntries(
+    shelves.map((shelf) => [shelf.id, favoriteBooksByShelfId.get(shelf.id) ?? []]),
+  ) as LibraryCatalogPayload['favoriteBooksByShelfId'];
+}
+
+function getRecentProgressByBookId() {
+  const recentProgress = listRecentReadingProgress(20);
+
+  return new Map(recentProgress.map((progress) => [progress.bookId, progress]));
+}
+
+function paginateItems<T>(items: T[], requestedOffset: number, requestedLimit: number): PaginatedCatalogPayload<T> {
+  const offset = Math.max(0, Math.trunc(requestedOffset));
+  const limit = Math.min(Math.max(Math.trunc(requestedLimit), 1), 100);
+  const pageItems = items.slice(offset, offset + limit);
+
+  return {
+    hasMore: offset + pageItems.length < items.length,
+    items: pageItems,
+    limit,
+    offset,
+    totalCount: items.length,
+  };
+}
+
+function compareCatalogItemLabels(left: string, right: string) {
+  return left.localeCompare(right, undefined, {numeric: true, sensitivity: 'base'});
 }
 
 export function getShelfCollectionDetail(
