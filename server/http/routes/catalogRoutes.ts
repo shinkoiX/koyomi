@@ -2,6 +2,7 @@ import type {Express} from 'express';
 
 import {streamCatalogEvents} from '../../catalog/catalogEvents.js';
 import {
+  getCurrentReadingBook,
   getFavoriteCatalogPage,
   getHomeCatalog,
   getLibraryCatalog,
@@ -28,6 +29,10 @@ export function registerCatalogRoutes(app: Express) {
 
   app.get('/api/catalog/home', (_request, response) => {
     response.json(getHomeCatalog());
+  });
+
+  app.get('/api/catalog/current-reading', (_request, response) => {
+    response.json(getCurrentReadingBook());
   });
 
   app.get('/api/catalog/library', (request, response) => {

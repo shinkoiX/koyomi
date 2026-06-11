@@ -35,6 +35,10 @@ export function getHomeCatalog(): HomeCatalogPayload {
   };
 }
 
+export function getCurrentReadingBook() {
+  return getCurrentlyReadingBook(listRecentReadingProgress(20));
+}
+
 export function getLibraryCatalogPage(offset: number, limit: number): PaginatedCatalogPayload<LibraryCatalogItem> {
   const catalog = buildCatalogView();
   const items: LibraryCatalogItem[] = [
