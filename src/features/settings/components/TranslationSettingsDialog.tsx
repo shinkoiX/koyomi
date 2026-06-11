@@ -1,5 +1,6 @@
 import {X} from 'lucide-react';
 
+import {DropdownSelect} from '@/components/shared/DropdownSelect';
 import {messages} from '@/i18n';
 import {themeClasses} from '@/theme/tokens';
 
@@ -44,17 +45,17 @@ export function TranslationSettingsDialog({
         <div className="space-y-4">
           <div>
             <label className="mb-2 block text-sm font-medium text-fg-secondary">{messages.settings.menuForm.provider}</label>
-            <select
-              className={themeClasses.formInput}
+            <DropdownSelect
               disabled={isSaving}
-              onChange={(event) => {
-                onChange({provider: event.target.value === 'deeplx' ? 'deeplx' : 'openai'});
+              onChange={(value) => {
+                onChange({provider: value === 'deeplx' ? 'deeplx' : 'openai'});
               }}
+              options={[
+                {label: messages.settings.menuForm.providerOpenAi, value: 'openai'},
+                {label: messages.settings.menuForm.providerDeepLx, value: 'deeplx'},
+              ]}
               value={draft.provider}
-            >
-              <option value="openai">{messages.settings.menuForm.providerOpenAi}</option>
-              <option value="deeplx">{messages.settings.menuForm.providerDeepLx}</option>
-            </select>
+            />
           </div>
 
           <TranslationSettingsField
@@ -123,16 +124,12 @@ function TargetLanguageSelect({
   return (
     <div>
       <label className="mb-2 block text-sm font-medium text-fg-secondary">{messages.settings.menuForm.targetLanguage}</label>
-      <select
-        className={themeClasses.formInput}
+      <DropdownSelect
         disabled={disabled}
-        onChange={(event) => onChange(event.target.value)}
+        onChange={onChange}
+        options={targetLanguageOptions.map((option) => ({label: option, value: option}))}
         value={value}
-      >
-        {targetLanguageOptions.map((option) => (
-          <option key={option} value={option}>{option}</option>
-        ))}
-      </select>
+      />
     </div>
   );
 }
