@@ -5,6 +5,7 @@ import {DefaultBookCover} from './DefaultBookCover';
 interface CoverImageProps {
   cover?: string;
   imageClassName: string;
+  loading?: 'eager' | 'lazy';
   placeholderClassName?: string;
   title: string;
 }
@@ -12,6 +13,7 @@ interface CoverImageProps {
 export function CoverImage({
   cover,
   imageClassName,
+  loading = 'lazy',
   placeholderClassName = '',
   title,
 }: CoverImageProps) {
@@ -28,6 +30,8 @@ export function CoverImage({
         <img
           alt={title}
           className="h-full w-full object-cover"
+          decoding="async"
+          loading={loading}
           onError={() => setHasError(true)}
           referrerPolicy="no-referrer"
           src={normalizedCover}
