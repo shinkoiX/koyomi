@@ -2,22 +2,25 @@ import {useState} from 'react';
 import {Route, Routes, useLocation, useNavigate, useParams} from 'react-router-dom';
 
 import {appRoutes} from '@/app/router/paths';
-import {toCatalogShelfCard} from '@/app/router/catalogRouteMapping';
+import {ErrorPanel, LoadingPanel, NotFoundRoute} from '@/app/router/RoutePanels';
 import {getBackTarget, navigateToBook, navigateWithBackTarget, type BookRouteState} from '@/app/router/routeNavigation';
+import {
+  getCloseTarget,
+  getInitialChapterId,
+  getRestoreProgress,
+  getRouteErrorMessage,
+  hasReadingProgress,
+} from '@/app/router/routeStateHelpers';
+import {
+  useBookDetailRouteData,
+  useFavoriteCatalogRouteData,
+  useHomeCatalogRouteData,
+  useLibraryCatalogRouteData,
+  useSettingsShelvesRouteData,
+  useShelfCatalogRouteData,
+} from '@/app/router/useCatalogRouteData';
 import {useReaderRouteViewModel} from '@/app/router/useReaderRouteViewModel';
 import {useShelfCollectionRouteViewModel} from '@/app/router/useShelfCollectionRouteViewModel';
-import {messages} from '@/i18n';
-import {
-  findBookById,
-  getAllCollections,
-  getAllFavoriteBooks,
-  getAllStandaloneBooks,
-  findShelfById,
-  getShelfBookCount,
-  getShelfCollections,
-  getShelfStandaloneBooks,
-  isFavoriteBook,
-} from '@/features/library/models/catalogSelectors';
 import {useBookChapters} from '@/features/library/hooks/useBookChapters';
 import {BookshelfCollectionsView} from '@/features/library/pages/BookshelfCollectionsView';
 import {BookDetailView} from '@/features/library/pages/BookDetailView';
@@ -30,18 +33,17 @@ import {SettingsView} from '@/features/settings/pages/SettingsView';
 import type {AuthSession} from '@/features/auth/models/authSession';
 import type {
   CreateShelfRequest,
-  LibraryCatalog,
-  SelectableBook,
+  LibraryBook,
   ScanShelfResult,
   UpdateShelfRequest,
 } from '@/features/library/models/types';
 import {ReaderOverlay} from '@/features/reader/components/ReaderOverlay';
+import {messages} from '@/i18n';
 import {themeClasses} from '@/theme/tokens';
 
 interface AppRoutesProps {
   activeScanShelfId: string | null;
   authSession: AuthSession;
-  catalog: LibraryCatalog;
   deletingBookId: string | null;
   isCreatingShelf: boolean;
   isDeletingShelf: boolean;
@@ -58,13 +60,14 @@ interface AppRoutesProps {
   onSignOut: () => void;
   onUpdateShelf: (shelfId: string, input: UpdateShelfRequest) => Promise<void>;
   pendingFavoriteBookIds: ReadonlySet<string>;
+  refreshVersion: number;
 }
 
-interface CatalogRouteProps {
-  catalog: LibraryCatalog;
+interface RefreshableRouteProps {
+  refreshVersion: number;
 }
 
-interface BookRouteProps extends CatalogRouteProps {
+interface BookRouteProps extends RefreshableRouteProps {
   deletingBookId: string | null;
   onAddFavoriteBook: (bookId: string) => Promise<void>;
   onDeleteBook: (bookId: string, options: {deleteSourceFiles: boolean}) => Promise<void>;
@@ -75,7 +78,6 @@ interface BookRouteProps extends CatalogRouteProps {
 export function AppRoutes({
   activeScanShelfId,
   authSession,
-  catalog,
   deletingBookId,
   isCreatingShelf,
   isDeletingShelf,
@@ -92,16 +94,17 @@ export function AppRoutes({
   onSignOut,
   onUpdateShelf,
   pendingFavoriteBookIds,
+  refreshVersion,
 }: AppRoutesProps) {
   return (
     <Routes>
-      <Route element={<HomeRoute catalog={catalog} />} path={appRoutes.home} />
-      <Route element={<FavoriteRoute catalog={catalog} />} path={appRoutes.favorite} />
-      <Route element={<BookshelfCollectionsRoute catalog={catalog} />} path={appRoutes.bookshelfCollections} />
-      <Route element={<LibraryRoute catalog={catalog} />} path={appRoutes.library} />
+      <Route element={<HomeRoute refreshVersion={refreshVersion} />} path={appRoutes.home} />
+      <Route element={<FavoriteRoute refreshVersion={refreshVersion} />} path={appRoutes.favorite} />
+      <Route element={<BookshelfCollectionsRoute refreshVersion={refreshVersion} />} path={appRoutes.bookshelfCollections} />
+      <Route element={<LibraryRoute refreshVersion={refreshVersion} />} path={appRoutes.library} />
       <Route
         element={
-          <SettingsView
+          <SettingsRoute
             activeScanShelfId={activeScanShelfId}
             authSession={authSession}
             isCreatingShelf={isCreatingShelf}
@@ -115,43 +118,47 @@ export function AppRoutes({
             onScanShelves={onScanShelves}
             onSignOut={onSignOut}
             onUpdateShelf={onUpdateShelf}
-            shelfBooksByShelfId={catalog.shelfBooksByShelfId}
-            shelfCollectionsByShelfId={catalog.shelfCollectionsByShelfId}
-            shelfStandaloneBooksByShelfId={catalog.shelfStandaloneBooksByShelfId}
-            shelves={catalog.shelves}
+            refreshVersion={refreshVersion}
           />
         }
         path={appRoutes.settings}
       />
-      <Route element={<ShelfRoute catalog={catalog} />} path="/shelf/:shelfId" />
-      <Route element={<ShelfCollectionRoute catalog={catalog} />} path="/shelf/:shelfId/collection/:collectionId" />
+      <Route element={<ShelfRoute refreshVersion={refreshVersion} />} path="/shelf/:shelfId" />
+      <Route element={<ShelfCollectionRoute refreshVersion={refreshVersion} />} path="/shelf/:shelfId/collection/:collectionId" />
       <Route
         element={(
           <BookRoute
-            catalog={catalog}
             deletingBookId={deletingBookId}
             onAddFavoriteBook={onAddFavoriteBook}
             onDeleteBook={onDeleteBook}
             onRemoveFavoriteBook={onRemoveFavoriteBook}
             pendingFavoriteBookIds={pendingFavoriteBookIds}
+            refreshVersion={refreshVersion}
           />
         )}
         path="/book/:bookId"
       />
-      <Route element={<ReaderRoute catalog={catalog} />} path="/read/:bookId" />
+      <Route element={<ReaderRoute refreshVersion={refreshVersion} />} path="/read/:bookId" />
       <Route element={<NotFoundRoute />} path="*" />
     </Routes>
   );
 }
 
-function HomeRoute({catalog}: CatalogRouteProps) {
+function HomeRoute({refreshVersion}: RefreshableRouteProps) {
   const location = useLocation();
   const navigate = useNavigate();
-  const shelves = catalog.shelves.map((shelf) => toCatalogShelfCard(catalog, shelf.id));
+  const homeData = useHomeCatalogRouteData(refreshVersion);
+
+  if (homeData.error && !homeData.data) {
+    return <ErrorPanel message={homeData.error} onRetry={() => void homeData.retry()} />;
+  }
+  if (homeData.isLoading || !homeData.data) {
+    return <LoadingPanel />;
+  }
 
   return (
     <HomeView
-      currentlyReading={catalog.currentlyReading}
+      currentlyReading={homeData.data.currentlyReading}
       onContinueReading={(book) => navigate(appRoutes.reader(book.id), {
         state: {
           backTo: `${location.pathname}${location.search}`,
@@ -165,36 +172,60 @@ function HomeRoute({catalog}: CatalogRouteProps) {
       onViewAllShelves={() =>
         navigateWithBackTarget(navigate, appRoutes.bookshelfCollections, `${location.pathname}${location.search}`)
       }
-      recentlyAdded={catalog.recentlyAdded}
-      recentlyReading={catalog.recentlyReading}
-      shelves={shelves}
+      recentlyAdded={homeData.data.recentlyAdded}
+      recentlyReading={homeData.data.recentlyReading}
+      shelves={homeData.data.shelves}
     />
   );
 }
 
-function BookshelfCollectionsRoute({catalog}: CatalogRouteProps) {
+function BookshelfCollectionsRoute({refreshVersion}: RefreshableRouteProps) {
   const location = useLocation();
   const navigate = useNavigate();
-  const shelves = catalog.shelves.map((shelf) => toCatalogShelfCard(catalog, shelf.id));
+  const homeData = useHomeCatalogRouteData(refreshVersion);
+
+  if (homeData.error && !homeData.data) {
+    return <ErrorPanel message={homeData.error} onRetry={() => void homeData.retry()} />;
+  }
+  if (homeData.isLoading || !homeData.data) {
+    return <LoadingPanel />;
+  }
 
   return (
     <BookshelfCollectionsView
       onBack={() => navigate(getBackTarget(location.state, appRoutes.home))}
       onOpenCreateShelf={() => navigate(`${appRoutes.settings}?tab=shelves&create=1`)}
       onOpenShelf={(shelfId) => navigateWithBackTarget(navigate, appRoutes.shelf(shelfId), appRoutes.bookshelfCollections)}
-      shelves={shelves}
+      shelves={homeData.data.shelves}
     />
   );
 }
 
-function LibraryRoute({catalog}: CatalogRouteProps) {
+function LibraryRoute({refreshVersion}: RefreshableRouteProps) {
   const location = useLocation();
   const navigate = useNavigate();
+  const libraryData = useLibraryCatalogRouteData(refreshVersion);
+  const collections = libraryData.items
+    .filter((item) => item.type === 'collection')
+    .map((item) => item.collection);
+  const books = libraryData.items
+    .filter((item) => item.type === 'book')
+    .map((item) => item.book);
+
+  if (libraryData.isInitialLoading) {
+    return <LoadingPanel />;
+  }
+  if (libraryData.error && libraryData.items.length === 0) {
+    return <ErrorPanel message={libraryData.error} onRetry={() => void libraryData.retry()} />;
+  }
 
   return (
     <LibraryView
-      books={getAllStandaloneBooks(catalog)}
-      collections={getAllCollections(catalog)}
+      books={books}
+      collections={collections}
+      hasMore={libraryData.hasMore}
+      isLoadingMore={libraryData.isLoadingMore}
+      onLoadMore={libraryData.loadMore}
       onOpenBook={(bookId) => navigateToBook(navigate, bookId, location)}
       onOpenCollection={(shelfId, collectionId) =>
         navigateWithBackTarget(navigate, appRoutes.shelfCollection(shelfId, collectionId), appRoutes.library)
@@ -204,33 +235,50 @@ function LibraryRoute({catalog}: CatalogRouteProps) {
   );
 }
 
-function FavoriteRoute({catalog}: CatalogRouteProps) {
+function FavoriteRoute({refreshVersion}: RefreshableRouteProps) {
   const location = useLocation();
   const navigate = useNavigate();
+  const favoriteData = useFavoriteCatalogRouteData(refreshVersion);
+
+  if (favoriteData.isInitialLoading) {
+    return <LoadingPanel />;
+  }
+  if (favoriteData.error && favoriteData.items.length === 0) {
+    return <ErrorPanel message={favoriteData.error} onRetry={() => void favoriteData.retry()} />;
+  }
 
   return (
     <FavoriteView
-      books={getAllFavoriteBooks(catalog)}
+      books={favoriteData.items}
+      hasMore={favoriteData.hasMore}
+      isLoadingMore={favoriteData.isLoadingMore}
+      onLoadMore={favoriteData.loadMore}
       onOpenBook={(bookId) => navigateToBook(navigate, bookId, location)}
       onOpenLibrary={() => navigate(appRoutes.library)}
     />
   );
 }
 
-function ShelfRoute({catalog}: CatalogRouteProps) {
+function ShelfRoute({refreshVersion}: RefreshableRouteProps) {
   const location = useLocation();
   const navigate = useNavigate();
   const {shelfId = ''} = useParams();
-  const shelf = findShelfById(catalog, shelfId);
+  const shelfData = useShelfCatalogRouteData(shelfId, refreshVersion);
 
-  if (!shelf) {
-    return <NotFoundRoute />;
+  if (shelfData.error && !shelfData.data) {
+    return <ErrorPanel message={shelfData.error} onRetry={() => void shelfData.retry()} />;
+  }
+  if (shelfData.isLoading || !shelfData.data) {
+    return <LoadingPanel />;
   }
 
   return (
     <ShelfDetailView
-      collections={getShelfCollections(catalog, shelfId)}
+      collections={shelfData.data.collections}
+      hasMoreBooks={shelfData.hasMoreBooks}
+      isLoadingMore={shelfData.isLoadingMore}
       onBack={() => navigate(getBackTarget(location.state, appRoutes.home))}
+      onLoadMoreBooks={shelfData.loadMore}
       onOpenBook={(book) => navigateToBook(navigate, book.id, location)}
       onOpenCollection={(collection) =>
         navigateWithBackTarget(
@@ -239,36 +287,34 @@ function ShelfRoute({catalog}: CatalogRouteProps) {
           `${location.pathname}${location.search}`,
         )
       }
-      shelf={shelf}
-      standaloneBooks={getShelfStandaloneBooks(catalog, shelfId)}
-      totalBookCount={getShelfBookCount(catalog, shelfId)}
+      shelf={shelfData.data.shelf}
+      standaloneBooks={shelfData.books}
+      totalBookCount={shelfData.data.totalBookCount}
     />
   );
 }
 
-function ShelfCollectionRoute({catalog}: CatalogRouteProps) {
+function ShelfCollectionRoute({refreshVersion}: RefreshableRouteProps) {
   const location = useLocation();
   const navigate = useNavigate();
   const {collectionId = '', shelfId = ''} = useParams();
-  const shelf = findShelfById(catalog, shelfId);
+  const shelfData = useShelfCatalogRouteData(shelfId, refreshVersion);
   const collectionViewModel = useShelfCollectionRouteViewModel({
     collectionId,
-    isShelfAvailable: shelf !== undefined,
+    isShelfAvailable: Boolean(shelfData.data?.shelf),
     shelfId,
   });
 
-  if (!shelf || collectionViewModel.isNotFound) {
+  if (shelfData.error && !shelfData.data) {
+    return <ErrorPanel message={shelfData.error} onRetry={() => void shelfData.retry()} />;
+  }
+  if (shelfData.isLoading || !shelfData.data || collectionViewModel.isLoading) {
+    return <LoadingPanel />;
+  }
+
+  if (collectionViewModel.isNotFound) {
     return <NotFoundRoute />;
   }
-
-  if (collectionViewModel.isLoading) {
-    return (
-      <div className={`rounded-2xl p-10 text-center ${themeClasses.panel}`}>
-        <p className={themeClasses.textSecondary}>{messages.common.loading}</p>
-      </div>
-    );
-  }
-
   if (collectionViewModel.error || !collectionViewModel.collection) {
     return (
       <div className={`space-y-4 rounded-2xl p-10 text-center ${themeClasses.panel}`}>
@@ -276,7 +322,7 @@ function ShelfCollectionRoute({catalog}: CatalogRouteProps) {
         <div className="flex justify-center gap-3">
           <button
             className={`rounded-full px-6 py-3 text-sm font-semibold ${themeClasses.secondaryButton}`}
-            onClick={() => navigate(getBackTarget(location.state, appRoutes.shelf(shelf.id)))}
+            onClick={() => navigate(getBackTarget(location.state, appRoutes.shelf(shelfData.data.shelf.id)))}
             type="button"
           >
             {messages.shelf.backToShelf}
@@ -296,37 +342,41 @@ function ShelfCollectionRoute({catalog}: CatalogRouteProps) {
   return (
     <ShelfCollectionDetailView
       collection={collectionViewModel.collection}
-      onBack={() => navigate(getBackTarget(location.state, appRoutes.shelf(shelf.id)))}
+      onBack={() => navigate(getBackTarget(location.state, appRoutes.shelf(shelfData.data.shelf.id)))}
       onOpenBook={(book) => navigateToBook(navigate, book.id, location)}
-      shelf={shelf}
+      shelf={shelfData.data.shelf}
     />
   );
 }
 
 function BookRoute({
-  catalog,
   deletingBookId,
   onAddFavoriteBook,
   onDeleteBook,
   onRemoveFavoriteBook,
   pendingFavoriteBookIds,
+  refreshVersion,
 }: BookRouteProps) {
   const location = useLocation();
   const navigate = useNavigate();
   const {bookId = ''} = useParams();
-  const book = findBookById(catalog, bookId);
   const backTo = getBackTarget(location.state, appRoutes.home);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const bookDetail = useBookDetailRouteData(bookId, refreshVersion);
   const bookChapters = useBookChapters({
     bookId,
-    enabled: Boolean(book),
+    enabled: Boolean(bookDetail.data?.book),
   });
 
-  if (!book) {
-    return <NotFoundRoute />;
+  if (bookDetail.error && !bookDetail.data) {
+    return <ErrorPanel message={bookDetail.error} onRetry={() => void bookDetail.retry()} />;
+  }
+  if (bookDetail.isLoading || !bookDetail.data) {
+    return <LoadingPanel />;
   }
 
-  const isFavorite = isFavoriteBook(catalog, book.id);
+  const book = bookDetail.data.book;
+  const isFavorite = bookDetail.data.isFavorite;
   const handleToggleFavorite = () => {
     void (isFavorite ? onRemoveFavoriteBook(book.id) : onAddFavoriteBook(book.id));
   };
@@ -372,83 +422,74 @@ function BookRoute({
   );
 }
 
-function ReaderRoute({catalog}: CatalogRouteProps) {
+function ReaderRoute({refreshVersion}: RefreshableRouteProps) {
   const location = useLocation();
   const navigate = useNavigate();
   const {bookId = ''} = useParams();
   const backTo = getBackTarget(location.state, appRoutes.home);
   const closeTo = getCloseTarget(location.state);
-  const {book, readerOverlayProps} = useReaderRouteViewModel({
+  const bookDetail = useBookDetailRouteData(bookId, refreshVersion);
+  const readerRouteViewModel = useReaderRouteViewModel({
     backTo,
+    book: bookDetail.data?.book ?? null,
     bookId,
     closeTo,
-    catalog,
     initialChapterId: getInitialChapterId(location.state),
     navigate,
     restoreProgress: getRestoreProgress(location.state),
   });
 
-  if (!book) {
-    return <NotFoundRoute />;
+  if (bookDetail.error && !bookDetail.data) {
+    return <ErrorPanel message={bookDetail.error} onRetry={() => void bookDetail.retry()} />;
+  }
+  if (bookDetail.isLoading || !bookDetail.data) {
+    return <LoadingPanel />;
   }
 
-  return <ReaderOverlay {...readerOverlayProps} />;
+  return <ReaderOverlay {...readerRouteViewModel.readerOverlayProps} />;
 }
 
-function getInitialChapterId(state: unknown) {
-  if (
-    typeof state === 'object' &&
-    state !== null &&
-    'initialChapterId' in state &&
-    typeof state.initialChapterId === 'string' &&
-    state.initialChapterId
-  ) {
-    return state.initialChapterId;
+function SettingsRoute({
+  activeScanShelfId,
+  authSession,
+  isCreatingShelf,
+  isDeletingShelf,
+  isScanningShelves,
+  isUpdatingShelf,
+  onCreateShelf,
+  onCatalogRefresh,
+  onDeleteShelf,
+  onScanShelf,
+  onScanShelves,
+  onSignOut,
+  onUpdateShelf,
+  refreshVersion,
+}: Omit<AppRoutesProps, 'deletingBookId' | 'onAddFavoriteBook' | 'onDeleteBook' | 'onRemoveFavoriteBook' | 'pendingFavoriteBookIds'>) {
+  const settingsShelves = useSettingsShelvesRouteData(refreshVersion);
+
+  if (settingsShelves.error && !settingsShelves.data) {
+    return <ErrorPanel message={settingsShelves.error} onRetry={() => void settingsShelves.retry()} />;
+  }
+  if (settingsShelves.isLoading || !settingsShelves.data) {
+    return <LoadingPanel />;
   }
 
-  return null;
-}
-
-function getRestoreProgress(state: unknown) {
   return (
-    typeof state === 'object' &&
-    state !== null &&
-    'restoreProgress' in state &&
-    state.restoreProgress === true
-  );
-}
-
-function getCloseTarget(state: unknown) {
-  if (
-    typeof state === 'object' &&
-    state !== null &&
-    'closeTo' in state &&
-    typeof state.closeTo === 'string' &&
-    state.closeTo
-  ) {
-    return state.closeTo;
-  }
-
-  return null;
-}
-
-function hasReadingProgress(book: SelectableBook) {
-  return 'progress' in book && typeof book.progress === 'number' && book.progress > 0;
-}
-
-function getRouteErrorMessage(error: unknown, fallbackMessage: string) {
-  if (error instanceof Error && error.message) {
-    return error.message;
-  }
-
-  return fallbackMessage;
-}
-
-function NotFoundRoute() {
-  return (
-    <div className={`rounded-2xl p-10 text-center ${themeClasses.panel}`}>
-      <h1 className="text-2xl font-bold text-fg-primary">404</h1>
-      <p className={`mt-3 ${themeClasses.textSecondary}`}>{messages.common.notFound}</p>
-    </div>
+    <SettingsView
+      activeScanShelfId={activeScanShelfId}
+      authSession={authSession}
+      isCreatingShelf={isCreatingShelf}
+      isDeletingShelf={isDeletingShelf}
+      isScanningShelves={isScanningShelves}
+      isUpdatingShelf={isUpdatingShelf}
+      onCreateShelf={onCreateShelf}
+      onDeleteShelf={onDeleteShelf}
+      onCatalogRefresh={onCatalogRefresh}
+      onScanShelf={onScanShelf}
+      onScanShelves={onScanShelves}
+      onSignOut={onSignOut}
+      onUpdateShelf={onUpdateShelf}
+      shelves={settingsShelves.data}
+    />
   );
 }

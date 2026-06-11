@@ -1,13 +1,12 @@
 import {useCallback, useEffect, useRef, useState} from 'react';
 
-import type {CreateShelfRequest, LibraryBook, LibraryCatalog, ScanShelfResult, UpdateShelfRequest} from '../models/types';
+import type {CreateShelfRequest, ScanShelfResult, UpdateShelfRequest} from '../models/types';
 
 import {libraryGateway} from '@/services/library/libraryGateway';
 import {toAuthenticatedEventSourceUrl} from '@/features/auth/models/authSession';
 import {messages} from '@/i18n';
 
 export function useLibraryCatalogViewModel() {
-  const [catalog, setCatalog] = useState<LibraryCatalog | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isCreatingShelf, setIsCreatingShelf] = useState(false);
   const [isDeletingShelf, setIsDeletingShelf] = useState(false);
@@ -17,16 +16,11 @@ export function useLibraryCatalogViewModel() {
   const [pendingFavoriteBookIds, setPendingFavoriteBookIds] = useState<ReadonlySet<string>>(() => new Set());
   const [activeScanShelfId, setActiveScanShelfId] = useState<string | null>(null);
   const catalogRefreshTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const pendingFavoriteBookIdsRef = useRef(new Set<string>());
+  const [refreshVersion, setRefreshVersion] = useState(0);
 
   const loadCatalog = useCallback(async () => {
-    try {
-      setError(null);
-      const nextCatalog = await libraryGateway.getCatalog();
-      setCatalog(nextCatalog);
-    } catch (loadError) {
-      setError(getErrorMessage(loadError, messages.library.loadFailed));
-    }
+    setError(null);
+    setRefreshVersion((current) => current + 1);
   }, []);
 
   useEffect(() => {
@@ -63,8 +57,7 @@ export function useLibraryCatalogViewModel() {
 
     try {
       await libraryGateway.createShelf(input);
-      const nextCatalog = await libraryGateway.getCatalog();
-      setCatalog(nextCatalog);
+      setRefreshVersion((current) => current + 1);
       setError(null);
     } finally {
       setIsCreatingShelf(false);
@@ -72,38 +65,25 @@ export function useLibraryCatalogViewModel() {
   }
 
   async function addFavoriteBook(bookId: string) {
-    await updateFavoriteBookOptimistically(bookId, true);
+    setFavoriteBookPending(bookId, true);
+
+    try {
+      await libraryGateway.addFavoriteBook(bookId);
+      setRefreshVersion((current) => current + 1);
+    } catch (favoriteError) {
+      setError(getErrorMessage(favoriteError, messages.library.favoriteUpdateFailed));
+    } finally {
+      setFavoriteBookPending(bookId, false);
+    }
   }
 
   async function removeFavoriteBook(bookId: string) {
-    await updateFavoriteBookOptimistically(bookId, false);
-  }
-
-  async function updateFavoriteBookOptimistically(bookId: string, isFavorite: boolean) {
-    if (pendingFavoriteBookIdsRef.current.has(bookId)) {
-      return;
-    }
-
     setFavoriteBookPending(bookId, true);
-    setError(null);
-    setCatalog((currentCatalog) => (
-      currentCatalog
-        ? applyFavoriteBookUpdate(currentCatalog, bookId, isFavorite)
-        : currentCatalog
-    ));
 
     try {
-      if (isFavorite) {
-        await libraryGateway.addFavoriteBook(bookId);
-      } else {
-        await libraryGateway.removeFavoriteBook(bookId);
-      }
+      await libraryGateway.removeFavoriteBook(bookId);
+      setRefreshVersion((current) => current + 1);
     } catch (favoriteError) {
-      setCatalog((currentCatalog) => (
-        currentCatalog
-          ? applyFavoriteBookUpdate(currentCatalog, bookId, !isFavorite)
-          : currentCatalog
-      ));
       setError(getErrorMessage(favoriteError, messages.library.favoriteUpdateFailed));
     } finally {
       setFavoriteBookPending(bookId, false);
@@ -111,16 +91,17 @@ export function useLibraryCatalogViewModel() {
   }
 
   function setFavoriteBookPending(bookId: string, isPending: boolean) {
-    const nextPendingBookIds = new Set(pendingFavoriteBookIdsRef.current);
+    setPendingFavoriteBookIds((current) => {
+      const nextPendingBookIds = new Set(current);
 
-    if (isPending) {
-      nextPendingBookIds.add(bookId);
-    } else {
-      nextPendingBookIds.delete(bookId);
-    }
+      if (isPending) {
+        nextPendingBookIds.add(bookId);
+      } else {
+        nextPendingBookIds.delete(bookId);
+      }
 
-    pendingFavoriteBookIdsRef.current = nextPendingBookIds;
-    setPendingFavoriteBookIds(nextPendingBookIds);
+      return nextPendingBookIds;
+    });
   }
 
   async function updateShelf(shelfId: string, input: UpdateShelfRequest) {
@@ -128,8 +109,7 @@ export function useLibraryCatalogViewModel() {
 
     try {
       await libraryGateway.updateShelf(shelfId, input);
-      const nextCatalog = await libraryGateway.getCatalog();
-      setCatalog(nextCatalog);
+      setRefreshVersion((current) => current + 1);
       setError(null);
     } finally {
       setIsUpdatingShelf(false);
@@ -141,8 +121,7 @@ export function useLibraryCatalogViewModel() {
 
     try {
       await libraryGateway.deleteShelf(shelfId);
-      const nextCatalog = await libraryGateway.getCatalog();
-      setCatalog(nextCatalog);
+      setRefreshVersion((current) => current + 1);
       setError(null);
     } finally {
       setIsDeletingShelf(false);
@@ -154,8 +133,7 @@ export function useLibraryCatalogViewModel() {
 
     try {
       await libraryGateway.deleteBook(bookId, options);
-      const nextCatalog = await libraryGateway.getCatalog();
-      setCatalog(nextCatalog);
+      setRefreshVersion((current) => current + 1);
       setError(null);
     } finally {
       setDeletingBookId(null);
@@ -186,8 +164,7 @@ export function useLibraryCatalogViewModel() {
         void createShelfScanSummaryNotification(shelfIds.length, results, failedShelfCount);
       }
 
-      const nextCatalog = await libraryGateway.getCatalog();
-      setCatalog(nextCatalog);
+      setRefreshVersion((current) => current + 1);
       setError(null);
       return results;
     } catch (scanError) {
@@ -196,8 +173,7 @@ export function useLibraryCatalogViewModel() {
         void createShelfScanSummaryNotification(shelfIds.length, results, failedShelfCount);
       }
 
-      const nextCatalog = await libraryGateway.getCatalog();
-      setCatalog(nextCatalog);
+      setRefreshVersion((current) => current + 1);
       setError(null);
       throw scanError;
     } finally {
@@ -209,7 +185,6 @@ export function useLibraryCatalogViewModel() {
   return {
     activeScanShelfId,
     addFavoriteBook,
-    catalog,
     createShelf,
     deleteBook,
     deleteShelf,
@@ -217,11 +192,12 @@ export function useLibraryCatalogViewModel() {
     error,
     isCreatingShelf,
     isDeletingShelf,
-    isLoading: catalog === null && error === null,
+    isLoading: false,
     isScanningShelves,
     isUpdatingShelf,
     pendingFavoriteBookIds,
     refreshCatalog: loadCatalog,
+    refreshVersion,
     retryLoad: loadCatalog,
     removeFavoriteBook,
     scanShelf,
@@ -270,65 +246,6 @@ function summarizeScanResults(results: ScanShelfResult[]) {
       updatedFileCount: 0,
     },
   );
-}
-
-function applyFavoriteBookUpdate(catalog: LibraryCatalog, bookId: string, isFavorite: boolean): LibraryCatalog {
-  return isFavorite
-    ? addFavoriteBookToCatalog(catalog, bookId)
-    : removeFavoriteBookFromCatalog(catalog, bookId);
-}
-
-function addFavoriteBookToCatalog(catalog: LibraryCatalog, bookId: string): LibraryCatalog {
-  const catalogBook = findCatalogBookEntry(catalog, bookId);
-
-  if (!catalogBook) {
-    return catalog;
-  }
-
-  const favoriteBooks = catalog.favoriteBooksByShelfId[catalogBook.shelfId] ?? [];
-
-  if (favoriteBooks.some((book) => book.id === bookId)) {
-    return catalog;
-  }
-
-  return {
-    ...catalog,
-    favoriteBooksByShelfId: {
-      ...catalog.favoriteBooksByShelfId,
-      [catalogBook.shelfId]: [catalogBook.book, ...favoriteBooks],
-    },
-  };
-}
-
-function removeFavoriteBookFromCatalog(catalog: LibraryCatalog, bookId: string): LibraryCatalog {
-  let changed = false;
-  const favoriteBooksByShelfId = Object.fromEntries(
-    Object.entries(catalog.favoriteBooksByShelfId).map(([shelfId, books]) => {
-      const nextBooks = books.filter((book) => book.id !== bookId);
-
-      if (nextBooks.length !== books.length) {
-        changed = true;
-      }
-
-      return [shelfId, nextBooks];
-    }),
-  );
-
-  return changed
-    ? {...catalog, favoriteBooksByShelfId}
-    : catalog;
-}
-
-function findCatalogBookEntry(catalog: LibraryCatalog, bookId: string): {book: LibraryBook; shelfId: string} | null {
-  for (const [shelfId, books] of Object.entries(catalog.shelfBooksByShelfId)) {
-    const book = books.find((candidate) => candidate.id === bookId);
-
-    if (book) {
-      return {book, shelfId};
-    }
-  }
-
-  return null;
 }
 
 function getErrorMessage(error: unknown, fallbackMessage: string) {

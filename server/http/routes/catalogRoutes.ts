@@ -2,7 +2,12 @@ import type {Express} from 'express';
 
 import {streamCatalogEvents} from '../../catalog/catalogEvents.js';
 import {
+  getFavoriteCatalogPage,
+  getHomeCatalog,
   getLibraryCatalog,
+  getLibraryCatalogPage,
+  getSettingsShelfCards,
+  getShelfCatalogPage,
   getShelfCollectionCoverPreviewBatch,
   getShelfCollectionDetail,
   getShelfCoverPreviewBatch,
@@ -19,6 +24,26 @@ import {
 export function registerCatalogRoutes(app: Express) {
   app.get('/api/catalog', (_request, response) => {
     response.json(getLibraryCatalog());
+  });
+
+  app.get('/api/catalog/home', (_request, response) => {
+    response.json(getHomeCatalog());
+  });
+
+  app.get('/api/catalog/library', (request, response) => {
+    const pagination = parsePaginationQuery(request.query);
+
+    response.json(getLibraryCatalogPage(pagination.offset, pagination.limit));
+  });
+
+  app.get('/api/catalog/favorites', (request, response) => {
+    const pagination = parsePaginationQuery(request.query);
+
+    response.json(getFavoriteCatalogPage(pagination.offset, pagination.limit));
+  });
+
+  app.get('/api/catalog/settings/shelves', (_request, response) => {
+    response.json(getSettingsShelfCards());
   });
 
   app.get('/api/catalog/events', (_request, response) => {
@@ -58,6 +83,18 @@ export function registerCatalogRoutes(app: Express) {
     }
 
     response.json(collection);
+  });
+
+  app.get('/api/shelves/:shelfId/catalog', (request, response) => {
+    const pagination = parsePaginationQuery(request.query);
+    const shelfCatalog = getShelfCatalogPage(request.params.shelfId, pagination.offset, pagination.limit);
+
+    if (!shelfCatalog) {
+      response.status(404).json({error: 'Shelf not found.'});
+      return;
+    }
+
+    response.json(shelfCatalog);
   });
 
   app.get('/api/shelves/:shelfId/covers', (request, response) => {
@@ -103,4 +140,14 @@ export function registerCatalogRoutes(app: Express) {
 
     response.json(coverBatch);
   });
+}
+
+function parsePaginationQuery(query: {limit?: unknown; offset?: unknown}) {
+  const requestedOffset = typeof query.offset === 'string' ? Number(query.offset) : 0;
+  const requestedLimit = typeof query.limit === 'string' ? Number(query.limit) : 30;
+
+  return {
+    limit: Number.isFinite(requestedLimit) ? requestedLimit : 30,
+    offset: Number.isFinite(requestedOffset) ? requestedOffset : 0,
+  };
 }

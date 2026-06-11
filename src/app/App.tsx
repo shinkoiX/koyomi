@@ -56,7 +56,6 @@ function AuthenticatedApp({
   const {
     activeScanShelfId,
     addFavoriteBook,
-    catalog,
     createShelf,
     deleteBook,
     deleteShelf,
@@ -69,6 +68,7 @@ function AuthenticatedApp({
     isUpdatingShelf,
     pendingFavoriteBookIds,
     refreshCatalog,
+    refreshVersion,
     removeFavoriteBook,
     retryLoad,
     scanShelf,
@@ -76,7 +76,7 @@ function AuthenticatedApp({
     updateShelf,
   } = useLibraryCatalogViewModel();
 
-  if (error && !catalog) {
+  if (error) {
     return (
       <div className={themeClasses.appShell}>
         <AppHeader onHomeClick={() => navigate(appRoutes.home)} />
@@ -96,7 +96,7 @@ function AuthenticatedApp({
     );
   }
 
-  if (isLoading || !catalog) {
+  if (isLoading) {
     return (
       <div className={themeClasses.appShell}>
         <AppHeader onHomeClick={() => navigate(appRoutes.home)} />
@@ -120,7 +120,6 @@ function AuthenticatedApp({
         <AppRoutes
           activeScanShelfId={activeScanShelfId}
           authSession={authSession}
-          catalog={catalog}
           deletingBookId={deletingBookId}
           isCreatingShelf={isCreatingShelf}
           isDeletingShelf={isDeletingShelf}
@@ -134,6 +133,7 @@ function AuthenticatedApp({
           onSignOut={onSignOut}
           pendingFavoriteBookIds={pendingFavoriteBookIds}
           onCatalogRefresh={refreshCatalog}
+          refreshVersion={refreshVersion}
           onScanShelf={scanShelf}
           onScanShelves={scanShelves}
           onUpdateShelf={updateShelf}

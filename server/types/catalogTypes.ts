@@ -99,3 +99,51 @@ export interface LibraryCatalogPayload {
     added: string;
   }>;
 }
+
+export interface ShelfCardRecord {
+  id: string;
+  name: string;
+  bookType: ShelfRecord['bookType'];
+  cover: string;
+  covers: string[];
+  count: number;
+}
+
+export interface HomeCatalogPayload {
+  shelves: ShelfCardRecord[];
+  currentlyReading: ReadingBookRecord | null;
+  recentlyReading: ReadingBookRecord[];
+  recentlyAdded: RecentCatalogBookRecord[];
+}
+
+export interface PaginatedCatalogPayload<T> {
+  items: T[];
+  totalCount: number;
+  offset: number;
+  limit: number;
+  hasMore: boolean;
+}
+
+export interface LibraryCollectionCatalogItem {
+  type: 'collection';
+  collection: ShelfCollectionSummaryRecord & {shelfId: string};
+}
+
+export interface LibraryBookCatalogItem {
+  type: 'book';
+  book: CatalogLibraryBookRecord;
+}
+
+export type LibraryCatalogItem = LibraryCollectionCatalogItem | LibraryBookCatalogItem;
+
+export interface ShelfCatalogPayload {
+  shelf: ShelfRecord;
+  collections: ShelfCollectionSummaryRecord[];
+  books: PaginatedCatalogPayload<CatalogLibraryBookRecord>;
+  totalBookCount: number;
+}
+
+export interface BookDetailPayload {
+  book: CatalogLibraryBookRecord;
+  isFavorite: boolean;
+}

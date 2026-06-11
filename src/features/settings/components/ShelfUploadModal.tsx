@@ -1,7 +1,7 @@
 import {AnimatePresence, LayoutGroup, motion} from 'motion/react';
 import {X} from 'lucide-react';
 
-import type {Shelf} from '@/features/library/models/types';
+import type {SettingsShelfCard} from '@/features/library/models/types';
 import {messages} from '@/i18n';
 import {themeClasses} from '@/theme/tokens';
 
@@ -15,7 +15,7 @@ interface ShelfUploadModalProps {
   onClose: () => void;
   onCatalogRefresh: () => Promise<void>;
   onNotificationCreated?: () => void;
-  shelf: Shelf | null;
+  shelf: SettingsShelfCard | null;
 }
 
 export function ShelfUploadModal({

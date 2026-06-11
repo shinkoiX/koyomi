@@ -3,7 +3,7 @@ import {useEffect} from 'react';
 import {AnimatePresence, motion} from 'motion/react';
 import {Trash2, X} from 'lucide-react';
 
-import type {Shelf, ShelfBookType} from '@/features/library/models/types';
+import type {SettingsShelfCard, ShelfBookType} from '@/features/library/models/types';
 import {messages} from '@/i18n';
 import {themeClasses} from '@/theme/tokens';
 
@@ -28,7 +28,7 @@ interface ShelfSettingsModalProps {
   onSubmit: () => Promise<void> | void;
   onUploadsPathChange: (uploadsPath: string) => void;
   onWatchedPathChange: (watchedPath: string) => void;
-  shelf: Shelf | null;
+  shelf: SettingsShelfCard | null;
   uploadsPath: string;
   watchedPath: string;
 }

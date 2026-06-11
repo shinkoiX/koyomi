@@ -1,13 +1,20 @@
 import type {
   BookChaptersPayload,
   BookSearchResult,
+  BookDetailPayload,
   CoverPreviewBatch,
   CreateShelfRequest,
   DirectoryBrowseResult,
+  HomeCatalogPayload,
+  LibraryBook,
+  LibraryCatalogItem,
   LibraryCatalog,
   LibraryCatalogPayload,
+  PaginatedCatalogPayload,
   ScanShelfResult,
   Shelf,
+  SettingsShelfCard,
+  ShelfCatalogPayload,
   ShelfCollectionDetail,
   ShelfDto,
   UpdateShelfRequest,
@@ -25,7 +32,13 @@ export interface LibraryContentGateway {
   deleteBook(bookId: string, options: {deleteSourceFiles: boolean}): Promise<void>;
   deleteShelf(shelfId: string): Promise<void>;
   getBookChapters(bookId: string): Promise<BookChaptersPayload>;
+  getBookDetail(bookId: string): Promise<BookDetailPayload>;
   getCatalog(): Promise<LibraryCatalog>;
+  getFavoriteCatalogPage(options?: {offset?: number; limit?: number}): Promise<PaginatedCatalogPayload<LibraryBook>>;
+  getHomeCatalog(): Promise<HomeCatalogPayload>;
+  getLibraryCatalogPage(options?: {offset?: number; limit?: number}): Promise<PaginatedCatalogPayload<LibraryCatalogItem>>;
+  getSettingsShelfCards(): Promise<SettingsShelfCard[]>;
+  getShelfCatalogPage(shelfId: string, options?: {offset?: number; limit?: number}): Promise<ShelfCatalogPayload>;
   getShelfCollectionCoverPreviewBatch(
     shelfId: string,
     collectionId: string,
@@ -108,10 +121,34 @@ export function createLibraryContentGateway(): LibraryContentGateway {
       return apiRequest<BookChaptersPayload>(`/api/books/${bookId}/chapters`);
     },
 
+    async getBookDetail(bookId) {
+      return apiRequest<BookDetailPayload>(`/api/books/${bookId}`);
+    },
+
     async getCatalog() {
       const catalog = await apiRequest<LibraryCatalogPayload>('/api/catalog');
 
       return mapLibraryCatalogPayload(catalog);
+    },
+
+    async getFavoriteCatalogPage(options) {
+      return apiRequest<PaginatedCatalogPayload<LibraryBook>>(`/api/catalog/favorites${toPaginationQuery(options)}`);
+    },
+
+    async getHomeCatalog() {
+      return apiRequest<HomeCatalogPayload>('/api/catalog/home');
+    },
+
+    async getLibraryCatalogPage(options) {
+      return apiRequest<PaginatedCatalogPayload<LibraryCatalogItem>>(`/api/catalog/library${toPaginationQuery(options)}`);
+    },
+
+    async getSettingsShelfCards() {
+      return apiRequest<SettingsShelfCard[]>('/api/catalog/settings/shelves');
+    },
+
+    async getShelfCatalogPage(shelfId, options) {
+      return apiRequest<ShelfCatalogPayload>(`/api/shelves/${shelfId}/catalog${toPaginationQuery(options)}`);
     },
 
     async getShelfCollectionCoverPreviewBatch(shelfId, collectionId, options) {
@@ -212,6 +249,24 @@ export function createLibraryContentGateway(): LibraryContentGateway {
       return uploadedFile;
     },
   };
+}
+
+function toPaginationQuery(options: {offset?: number; limit?: number} | undefined) {
+  if (options?.offset === undefined && options?.limit === undefined) {
+    return '';
+  }
+
+  const searchParams = new URLSearchParams();
+
+  if (options?.offset !== undefined) {
+    searchParams.set('offset', String(options.offset));
+  }
+
+  if (options?.limit !== undefined) {
+    searchParams.set('limit', String(options.limit));
+  }
+
+  return `?${searchParams.toString()}`;
 }
 
 function toShelfCollectionCacheKey(shelfId: string, collectionId: string) {

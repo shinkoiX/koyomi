@@ -23,6 +23,11 @@ export interface ShelfCard {
   count: number;
 }
 
+export interface SettingsShelfCard extends ShelfCard {
+  watchedPath: string;
+  uploadsPath: string;
+}
+
 export interface CreateShelfRequest {
   name: string;
   bookType: ShelfBookType;

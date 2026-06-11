@@ -18,20 +18,26 @@ type ShelfGridItem =
 
 interface ShelfDetailViewProps {
   collections: ShelfCollectionSummary[];
+  hasMoreBooks: boolean;
+  isLoadingMore: boolean;
   totalBookCount: number;
   shelf: Shelf;
   standaloneBooks: LibraryBook[];
   onBack: () => void;
+  onLoadMoreBooks: () => void;
   onOpenBook: (book: LibraryBook) => void;
   onOpenCollection: (collection: ShelfCollectionSummary) => void;
 }
 
 export function ShelfDetailView({
   collections,
+  hasMoreBooks,
+  isLoadingMore,
   totalBookCount,
   shelf,
   standaloneBooks,
   onBack,
+  onLoadMoreBooks,
   onOpenBook,
   onOpenCollection,
 }: ShelfDetailViewProps) {
@@ -57,8 +63,11 @@ export function ShelfDetailView({
   } = useIncrementalVisibleItems({
     incrementCount: 60,
     initialCount: 30,
+    isLoadingMore,
     items: gridItems,
+    onLoadMore: onLoadMoreBooks,
     resetKey: gridResetKey,
+    serverHasMore: hasMoreBooks,
   });
 
   return (
