@@ -11,6 +11,7 @@ import type {
   LibraryCatalog,
   LibraryCatalogPayload,
   PaginatedCatalogPayload,
+  ReadingBook,
   ScanShelfResult,
   Shelf,
   SettingsShelfCard,
@@ -35,6 +36,7 @@ export interface LibraryContentGateway {
   getBookChapters(bookId: string): Promise<BookChaptersPayload>;
   getBookDetail(bookId: string): Promise<BookDetailPayload>;
   getCatalog(): Promise<LibraryCatalog>;
+  getCurrentReadingBook(): Promise<ReadingBook | null>;
   getFavoriteCatalogPage(options?: {offset?: number; limit?: number}): Promise<PaginatedCatalogPayload<LibraryBook>>;
   getHomeCatalog(): Promise<HomeCatalogPayload>;
   getLibraryCatalogPage(options?: {offset?: number; limit?: number}): Promise<PaginatedCatalogPayload<LibraryCatalogItem>>;
@@ -130,6 +132,10 @@ export function createLibraryContentGateway(): LibraryContentGateway {
       const catalog = await apiRequest<LibraryCatalogPayload>('/api/catalog');
 
       return mapLibraryCatalogPayload(catalog);
+    },
+
+    async getCurrentReadingBook() {
+      return apiRequest<ReadingBook | null>('/api/catalog/current-reading');
     },
 
     async getFavoriteCatalogPage(options) {
