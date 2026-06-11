@@ -24,6 +24,7 @@ import type {
 } from '@/features/library/models/types';
 import {mapLibraryCatalogPayload} from '@/features/library/models/catalogMapper';
 import {apiRequest} from '@/services/http/apiClient';
+import {readRouteDataCache, writeRouteDataCache} from '@/services/library/routeDataCache';
 
 export interface LibraryContentGateway {
   addFavoriteBook(bookId: string): Promise<void>;
@@ -153,10 +154,19 @@ export function createLibraryContentGateway(): LibraryContentGateway {
 
     async getShelfCollectionCoverPreviewBatch(shelfId, collectionId, options) {
       const query = toCoverBatchQuery(options);
+      const cacheKey = `covers:collection:${shelfId}:${collectionId}:${query}`;
+      const cachedBatch = readRouteDataCache<CoverPreviewBatch>(cacheKey);
 
-      return apiRequest<CoverPreviewBatch>(
+      if (cachedBatch) {
+        return cachedBatch;
+      }
+
+      const batch = await apiRequest<CoverPreviewBatch>(
         `/api/shelves/${shelfId}/collections/${encodeURIComponent(collectionId)}/covers${query}`,
       );
+
+      writeRouteDataCache(cacheKey, batch);
+      return batch;
     },
 
     async getShelfCollectionDetail(shelfId, collectionId, options) {
@@ -180,8 +190,17 @@ export function createLibraryContentGateway(): LibraryContentGateway {
 
     async getShelfCoverPreviewBatch(shelfId, options) {
       const query = toCoverBatchQuery(options);
+      const cacheKey = `covers:shelf:${shelfId}:${query}`;
+      const cachedBatch = readRouteDataCache<CoverPreviewBatch>(cacheKey);
 
-      return apiRequest<CoverPreviewBatch>(`/api/shelves/${shelfId}/covers${query}`);
+      if (cachedBatch) {
+        return cachedBatch;
+      }
+
+      const batch = await apiRequest<CoverPreviewBatch>(`/api/shelves/${shelfId}/covers${query}`);
+
+      writeRouteDataCache(cacheKey, batch);
+      return batch;
     },
 
     peekShelfCollectionDetail(shelfId, collectionId) {
