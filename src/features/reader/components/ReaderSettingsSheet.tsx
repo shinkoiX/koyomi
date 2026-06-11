@@ -1,6 +1,9 @@
+import {useState} from 'react';
+
 import {X} from 'lucide-react';
 import {AnimatePresence, motion} from 'motion/react';
 
+import {DropdownSelect} from '@/components/shared/DropdownSelect';
 import {readerSettingsDefaults} from '@/features/reader/config/defaults';
 import {messages} from '@/i18n';
 
@@ -13,6 +16,8 @@ export function ReaderSettingsSheet({
   isOpen,
   onClose,
 }: ReaderSettingsSheetProps) {
+  const [fontFamily, setFontFamily] = useState(messages.reader.fontOptions[0] ?? '');
+
   return (
     <AnimatePresence>
       {isOpen && (
@@ -76,11 +81,16 @@ export function ReaderSettingsSheet({
 
                   <div className="flex items-center justify-between rounded-xl bg-surface-muted p-3">
                     <span className="text-sm font-medium text-fg-secondary">{messages.reader.font}</span>
-                    <select className="cursor-pointer bg-transparent text-sm font-bold text-fg-primary outline-none">
-                      {messages.reader.fontOptions.map((option) => (
-                        <option key={option}>{option}</option>
-                      ))}
-                    </select>
+                    <DropdownSelect
+                      buttonClassName="px-3 py-2"
+                      className="w-36"
+                      menuClassName="right-0"
+                      onChange={setFontFamily}
+                      optionClassName="px-3 py-2 font-semibold"
+                      options={messages.reader.fontOptions.map((option) => ({label: option, value: option}))}
+                      value={fontFamily}
+                      valueClassName="font-bold text-fg-primary"
+                    />
                   </div>
 
                   <div className="flex items-center justify-between rounded-xl bg-surface-muted p-3">

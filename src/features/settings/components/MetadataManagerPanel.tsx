@@ -2,6 +2,7 @@ import {CheckCircle2, Columns3, FileSearch, RefreshCw, RotateCcw, Search, XCircl
 import {Fragment, useRef} from 'react';
 import type {PointerEvent} from 'react';
 
+import {DropdownSelect} from '@/components/shared/DropdownSelect';
 import {
   formatMetadataSeriesName,
   getMetadataColumnValue,
@@ -85,15 +86,14 @@ export function MetadataManagerPanel() {
           <span className={`text-xs font-medium ${themeClasses.textSecondary}`}>
             {messages.settings.metadataForm.source}
           </span>
-          <select
-            className="rounded-xl border border-border-subtle bg-surface-muted px-3 py-2 text-sm text-fg-primary outline-none focus:border-accent"
-            onChange={(event) => viewModel.setSourceId(event.target.value as typeof viewModel.sourceId)}
+          <DropdownSelect
+            buttonClassName="px-3 py-2"
+            className="w-44"
+            onChange={(value) => viewModel.setSourceId(value as typeof viewModel.sourceId)}
+            optionClassName="px-3 py-2"
+            options={viewModel.sources.map((source) => ({label: source.name, value: source.id}))}
             value={viewModel.sourceId}
-          >
-            {viewModel.sources.map((source) => (
-              <option key={source.id} value={source.id}>{source.name}</option>
-            ))}
-          </select>
+          />
         </div>
 
         <ColumnPicker
@@ -378,16 +378,17 @@ function FilterSelect({
   return (
     <div className="flex shrink-0 items-center gap-2">
       <span className={`text-xs font-medium ${themeClasses.textSecondary}`}>{label}</span>
-      <select
-        className="max-w-44 rounded-xl border border-border-subtle bg-surface-muted px-3 py-2 text-sm text-fg-primary outline-none focus:border-accent"
-        onChange={(event) => onChange(event.target.value)}
+      <DropdownSelect
+        buttonClassName="px-3 py-2"
+        className="w-44 max-w-full"
+        onChange={onChange}
+        optionClassName="px-3 py-2"
+        options={[
+          {label: placeholder, value: ''},
+          ...options,
+        ]}
         value={value}
-      >
-        <option value="">{placeholder}</option>
-        {options.map((option) => (
-          <option key={option.value} value={option.value}>{option.label}</option>
-        ))}
-      </select>
+      />
     </div>
   );
 }

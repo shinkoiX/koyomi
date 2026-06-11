@@ -1,6 +1,7 @@
 import {motion} from 'motion/react';
 import {X} from 'lucide-react';
 
+import {DropdownSelect} from '@/components/shared/DropdownSelect';
 import type {PluginDescriptor, Shelf} from '@/features/library/models/types';
 import {messages} from '@/i18n';
 import {themeClasses} from '@/theme/tokens';
@@ -77,15 +78,12 @@ export function TrackingAddSubscriptionDialog({
             <label className="mb-2 block text-sm font-medium text-fg-secondary">
               {messages.settings.trackingForm.shelf}
             </label>
-            <select
-              className={themeClasses.formInput}
-              onChange={(event) => onDraftShelfIdChange(event.target.value)}
+            <DropdownSelect
+              onChange={onDraftShelfIdChange}
+              options={shelves.map((shelf) => ({label: shelf.name, value: shelf.id}))}
+              placeholder={messages.settings.trackingForm.shelf}
               value={draftShelfId}
-            >
-              {shelves.map((shelf) => (
-                <option key={shelf.id} value={shelf.id}>{shelf.name}</option>
-              ))}
-            </select>
+            />
           </div>
 
           <div className="mt-10 flex justify-end gap-3">
