@@ -13,9 +13,16 @@ test('reads default app settings and persists updates in the database', async ()
 
       const {database} = await import('../database.js');
       const {
+        getReaderAppearanceSettings,
+        updateReaderAppearanceSettings,
+      } = await import('./readerAppearanceSettingsRepository.js');
+      const {
         getReaderCacheSettings,
         updateReaderCacheSettings,
       } = await import('./readerCacheSettingsRepository.js');
+      const {
+        parseReaderAppearanceSettingsInput,
+      } = await import('../http/settingsRequestParsers.js');
       const {
         getReaderSelectionMenuSettings,
         updateReaderSelectionMenuSettings,
@@ -36,6 +43,59 @@ test('reads default app settings and persists updates in the database', async ()
         preloadBehindChapterCount: 5,
         imageWarmAheadChapterCount: 4,
         imageKeepBehindChapterCount: 2,
+      });
+
+      assert.deepEqual(getReaderAppearanceSettings(), {
+        backgroundColor: 'light',
+        contentWidth: 42,
+        fontFamily: 'serif',
+        fontSize: 18,
+        letterSpacing: 0,
+        lineHeight: 1.75,
+        paragraphSpacing: 2,
+        readingStyle: 'scroll',
+        textColor: 'primary',
+      });
+
+      const updatedAppearanceSettings = updateReaderAppearanceSettings({
+        backgroundColor: 'warm',
+        contentWidth: 48,
+        fontFamily: 'sans',
+        fontSize: 20,
+        letterSpacing: 0.04,
+        lineHeight: 1.9,
+        paragraphSpacing: 2.5,
+        readingStyle: 'vertical',
+        textColor: 'secondary',
+      });
+
+      assert.deepEqual(updatedAppearanceSettings, {
+        backgroundColor: 'warm',
+        contentWidth: 48,
+        fontFamily: 'sans',
+        fontSize: 20,
+        letterSpacing: 0.04,
+        lineHeight: 1.9,
+        paragraphSpacing: 2.5,
+        readingStyle: 'vertical',
+        textColor: 'secondary',
+      });
+      assert.deepEqual(getReaderAppearanceSettings(), updatedAppearanceSettings);
+
+      assert.deepEqual(parseReaderAppearanceSettingsInput({
+        ...updatedAppearanceSettings,
+        fontSize: 40,
+      }), {
+        success: false,
+        error: 'Reader appearance numeric settings are out of range.',
+      });
+
+      assert.deepEqual(parseReaderAppearanceSettingsInput({
+        ...updatedAppearanceSettings,
+        readingStyle: 'book',
+      }), {
+        success: false,
+        error: 'Reader reading style is invalid.',
       });
 
       const updatedCacheSettings = updateReaderCacheSettings({

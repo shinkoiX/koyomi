@@ -5,6 +5,14 @@ import {AnimatePresence, motion} from 'motion/react';
 
 import {messages} from '@/i18n';
 import type {SelectableBook, TocChapter} from '@/features/library/models/types';
+import type {
+  ReaderAppearanceSettingKey,
+  ReaderAppearanceSettings,
+} from '@/features/reader/config/appearanceSettings';
+import {
+  getReaderContentContainerStyle,
+  getReaderSurfaceClassName,
+} from '@/features/reader/models/readerAppearanceSettings';
 import {hasActiveReaderTextSelection} from '@/features/reader/models/textSelection';
 
 import {ReaderParagraphs} from './ReaderParagraphs';
@@ -27,6 +35,7 @@ interface ReaderOverlayProps {
   isNextChapterAvailable: boolean;
   isPreviousChapterAvailable: boolean;
   readerRef: RefObject<HTMLDivElement | null>;
+  readerAppearanceSettings: ReaderAppearanceSettings;
   showReaderUI: boolean;
   onReaderActivity: () => void;
   onCloseReader: () => void;
@@ -38,9 +47,14 @@ interface ReaderOverlayProps {
   onPreviousChapter: () => void;
   onReaderScroll: (event: UIEvent<HTMLDivElement>) => void;
   onReaderLinkClick: (input: {chapterId: string; fragmentId: string | null}) => void;
+  onResetReaderAppearanceSettings: () => void;
   onRetry: () => void;
   onSelectChapter: (chapterId: string) => void;
   onShowReaderUI: () => void;
+  onUpdateReaderAppearanceSetting: <K extends ReaderAppearanceSettingKey>(
+    key: K,
+    value: ReaderAppearanceSettings[K],
+  ) => void;
 }
 
 export function ReaderOverlay({
@@ -56,6 +70,7 @@ export function ReaderOverlay({
   isNextChapterAvailable,
   isPreviousChapterAvailable,
   readerRef,
+  readerAppearanceSettings,
   showReaderUI,
   onReaderActivity,
   onCloseReader,
@@ -67,9 +82,11 @@ export function ReaderOverlay({
   onPreviousChapter,
   onReaderScroll,
   onReaderLinkClick,
+  onResetReaderAppearanceSettings,
   onRetry,
   onSelectChapter,
   onShowReaderUI,
+  onUpdateReaderAppearanceSetting,
 }: ReaderOverlayProps) {
   const readerTitle = activeBook?.title ?? messages.header.brand;
   const contentContainerRef = useRef<HTMLDivElement | null>(null);
@@ -104,7 +121,9 @@ export function ReaderOverlay({
           key="reader-view"
           ref={readerRef}
           animate={{opacity: 1, y: 0}}
-          className="fixed inset-0 z-[100] overflow-y-auto overscroll-y-none bg-surface-reader"
+          className={`fixed inset-0 z-[100] overflow-y-auto overscroll-y-none ${
+            getReaderSurfaceClassName(readerAppearanceSettings.backgroundColor)
+          }`}
           exit={{opacity: 0, y: '100%'}}
           initial={{opacity: 0, y: '100%'}}
           onMouseLeave={handleReaderMouseLeave}
@@ -218,7 +237,7 @@ export function ReaderOverlay({
 
           <div
             ref={contentContainerRef}
-            className="relative mx-auto min-h-screen max-w-2xl cursor-pointer px-6 py-16 will-change-transform md:py-24"
+            className="relative mx-auto min-h-screen cursor-pointer px-6 py-16 will-change-transform md:py-24"
             onClick={(event) => {
               if (hasActiveReaderTextSelection(event.currentTarget)) {
                 return;
@@ -226,7 +245,7 @@ export function ReaderOverlay({
 
               onShowReaderUI();
             }}
-            style={{transform: 'translateY(0)', transitionDuration: '0ms', transitionProperty: 'transform'}}
+            style={getReaderContentContainerStyle(readerAppearanceSettings)}
           >
             <div className="mb-16 hidden items-center justify-between gap-6 md:flex">
               <button
@@ -278,6 +297,7 @@ export function ReaderOverlay({
                 chapterParagraphs={chapterParagraphs}
                 chapterTitle={chapterTitle}
                 onReaderLinkClick={onReaderLinkClick}
+                readerAppearanceSettings={readerAppearanceSettings}
               />
             )}
 
@@ -337,6 +357,9 @@ export function ReaderOverlay({
           <ReaderSettingsSheet
             isOpen={isSettingsOpen}
             onClose={onCloseSettings}
+            onResetSettings={onResetReaderAppearanceSettings}
+            onUpdateSetting={onUpdateReaderAppearanceSetting}
+            settings={readerAppearanceSettings}
           />
         </motion.div>
       )}

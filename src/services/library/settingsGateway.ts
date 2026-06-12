@@ -1,6 +1,7 @@
 import type {
   PluginConfigStatus,
   PluginSettings,
+  ReaderAppearanceSettings,
   ReaderCacheSettings,
   ReaderSelectionMenuSettings,
   TranslationSettings,
@@ -12,11 +13,13 @@ import {apiRequest} from '@/services/http/apiClient';
 export interface SettingsGateway {
   getPluginConfig(pluginId: string): Promise<PluginConfigStatus>;
   getPluginSettings(): Promise<PluginSettings>;
+  getReaderAppearanceSettings(): Promise<ReaderAppearanceSettings>;
   getReaderCacheSettings(): Promise<ReaderCacheSettings>;
   getReaderSelectionMenuSettings(): Promise<ReaderSelectionMenuSettings>;
   getTranslationSettings(): Promise<TranslationSettings>;
   updatePluginConfig(pluginId: string, input: UpdatePluginConfigRequest): Promise<PluginConfigStatus>;
   updatePluginSettings(input: {enabledPluginIds: string[]}): Promise<PluginSettings>;
+  updateReaderAppearanceSettings(input: ReaderAppearanceSettings): Promise<ReaderAppearanceSettings>;
   updateReaderCacheSettings(input: ReaderCacheSettings): Promise<ReaderCacheSettings>;
   updateReaderSelectionMenuSettings(input: ReaderSelectionMenuSettings): Promise<ReaderSelectionMenuSettings>;
   updateTranslationSettings(input: UpdateTranslationSettingsRequest): Promise<TranslationSettings>;
@@ -29,6 +32,10 @@ export const settingsGateway: SettingsGateway = {
 
   async getPluginSettings() {
     return apiRequest<PluginSettings>('/api/settings/plugins');
+  },
+
+  async getReaderAppearanceSettings() {
+    return apiRequest<ReaderAppearanceSettings>('/api/settings/reader-appearance');
   },
 
   async getReaderCacheSettings() {
@@ -52,6 +59,13 @@ export const settingsGateway: SettingsGateway = {
 
   async updatePluginSettings(input) {
     return apiRequest<PluginSettings>('/api/settings/plugins', {
+      body: JSON.stringify(input),
+      method: 'PUT',
+    });
+  },
+
+  async updateReaderAppearanceSettings(input) {
+    return apiRequest<ReaderAppearanceSettings>('/api/settings/reader-appearance', {
       body: JSON.stringify(input),
       method: 'PUT',
     });

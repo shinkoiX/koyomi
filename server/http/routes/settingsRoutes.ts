@@ -1,6 +1,10 @@
 import type {Express} from 'express';
 
 import {
+  getReaderAppearanceSettings,
+  updateReaderAppearanceSettings,
+} from '../../settings/readerAppearanceSettingsRepository.js';
+import {
   getReaderCacheSettings,
   updateReaderCacheSettings,
 } from '../../settings/readerCacheSettingsRepository.js';
@@ -25,6 +29,7 @@ import {
   updateTranslationSettings,
 } from '../../settings/translationSettingsRepository.js';
 import {
+  parseReaderAppearanceSettingsInput,
   parsePluginSettingsInput,
   parseReaderCacheSettingsInput,
   parseReaderSelectionMenuSettingsInput,
@@ -32,6 +37,21 @@ import {
 import {parseTranslationSettingsInput} from '../../translationRequest.js';
 
 export function registerSettingsRoutes(app: Express) {
+  app.get('/api/settings/reader-appearance', (_request, response) => {
+    response.json(getReaderAppearanceSettings());
+  });
+
+  app.put('/api/settings/reader-appearance', (request, response) => {
+    const parsedInput = parseReaderAppearanceSettingsInput(request.body);
+
+    if (parsedInput.success === false) {
+      response.status(400).json({error: parsedInput.error});
+      return;
+    }
+
+    response.json(updateReaderAppearanceSettings(parsedInput.data));
+  });
+
   app.get('/api/settings/reader-cache', (_request, response) => {
     response.json(getReaderCacheSettings());
   });

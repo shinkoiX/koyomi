@@ -1,9 +1,65 @@
 import type {
+  ReaderAppearanceSettingsRecord,
   PluginSettingsRecord,
   ReaderCacheSettingsRecord,
   ReaderSelectionMenuActionId,
   ReaderSelectionMenuSettingsRecord,
 } from '../types.js';
+
+export function parseReaderAppearanceSettingsInput(body: unknown):
+  | {success: true; data: ReaderAppearanceSettingsRecord}
+  | {success: false; error: string} {
+  if (!isRecord(body)) {
+    return {success: false, error: 'Invalid request body.'};
+  }
+
+  const fontSize = parseNumberSettingValue(body.fontSize, 12, 28);
+  const lineHeight = parseNumberSettingValue(body.lineHeight, 1.3, 2.2);
+  const paragraphSpacing = parseNumberSettingValue(body.paragraphSpacing, 0.75, 4);
+  const letterSpacing = parseNumberSettingValue(body.letterSpacing, 0, 0.12);
+  const contentWidth = parseNumberSettingValue(body.contentWidth, 30, 56);
+
+  if (
+    fontSize === null ||
+    lineHeight === null ||
+    paragraphSpacing === null ||
+    letterSpacing === null ||
+    contentWidth === null
+  ) {
+    return {success: false, error: 'Reader appearance numeric settings are out of range.'};
+  }
+
+  if (!isReaderFontFamily(body.fontFamily)) {
+    return {success: false, error: 'Reader font family is invalid.'};
+  }
+
+  if (!isReaderColorTheme(body.textColor)) {
+    return {success: false, error: 'Reader text color is invalid.'};
+  }
+
+  if (!isReaderBackgroundTheme(body.backgroundColor)) {
+    return {success: false, error: 'Reader background color is invalid.'};
+  }
+
+  if (!isReaderReadingStyle(body.readingStyle)) {
+    return {success: false, error: 'Reader reading style is invalid.'};
+  }
+
+  return {
+    success: true,
+    data: {
+      backgroundColor: body.backgroundColor,
+      contentWidth,
+      fontFamily: body.fontFamily,
+      fontSize,
+      letterSpacing,
+      lineHeight,
+      paragraphSpacing,
+      readingStyle: body.readingStyle,
+      textColor: body.textColor,
+    },
+  };
+}
 
 export function parseReaderCacheSettingsInput(body: unknown):
   | {success: true; data: ReaderCacheSettingsRecord}
@@ -131,6 +187,30 @@ function parseReaderCacheSettingValue(value: unknown) {
   }
 
   return value;
+}
+
+function parseNumberSettingValue(value: unknown, min: number, max: number) {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < min || value > max) {
+    return null;
+  }
+
+  return value;
+}
+
+function isReaderFontFamily(value: unknown): value is ReaderAppearanceSettingsRecord['fontFamily'] {
+  return value === 'serif' || value === 'sans' || value === 'mono';
+}
+
+function isReaderColorTheme(value: unknown): value is ReaderAppearanceSettingsRecord['textColor'] {
+  return value === 'primary' || value === 'secondary' || value === 'tertiary' || value === 'white';
+}
+
+function isReaderBackgroundTheme(value: unknown): value is ReaderAppearanceSettingsRecord['backgroundColor'] {
+  return value === 'light' || value === 'warm' || value === 'dark';
+}
+
+function isReaderReadingStyle(value: unknown): value is ReaderAppearanceSettingsRecord['readingStyle'] {
+  return value === 'horizontal' || value === 'vertical' || value === 'scroll' || value === 'pageTurn';
 }
 
 function isReaderSelectionMenuActionId(value: unknown): value is ReaderSelectionMenuActionId {

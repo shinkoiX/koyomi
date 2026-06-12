@@ -43,6 +43,23 @@ export interface ReaderCacheSettingsRecord {
   imageKeepBehindChapterCount: number;
 }
 
+export type ReaderFontFamily = 'serif' | 'sans' | 'mono';
+export type ReaderColorTheme = 'primary' | 'secondary' | 'tertiary' | 'white';
+export type ReaderBackgroundTheme = 'light' | 'warm' | 'dark';
+export type ReaderReadingStyle = 'horizontal' | 'vertical' | 'scroll' | 'pageTurn';
+
+export interface ReaderAppearanceSettingsRecord {
+  backgroundColor: ReaderBackgroundTheme;
+  contentWidth: number;
+  fontFamily: ReaderFontFamily;
+  fontSize: number;
+  letterSpacing: number;
+  lineHeight: number;
+  paragraphSpacing: number;
+  readingStyle: ReaderReadingStyle;
+  textColor: ReaderColorTheme;
+}
+
 export type ReaderSelectionMenuActionId = 'copy' | 'search' | 'chatgpt' | 'share' | 'translate';
 
 export interface ReaderSelectionMenuActionSettingsRecord {
