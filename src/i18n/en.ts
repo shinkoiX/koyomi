@@ -384,6 +384,7 @@ export const en = {
       watchedPath: 'Watched Path',
     },
     shelfUpload: {
+      chooseUploadPath: 'Choose upload path',
       emptyCollection: 'The selected folder does not contain any files.',
       existingAtLabel: 'Existing at',
       failedCountLabel: 'failed',
@@ -391,6 +392,10 @@ export const en = {
       completeTitle: 'Upload complete',
       fileLabel: 'File',
       failed: 'Failed to upload file.',
+      invalidCollectionName: 'Use a first-level collection name.',
+      newCollectionLabel: 'New collection',
+      newCollectionPlaceholder: 'Collection name',
+      noUploadCollections: 'No upload collections yet.',
       progressTitle: 'Upload progress',
       remainingCountLabel: 'remaining',
       savedToLabel: 'Saved to',
@@ -405,6 +410,7 @@ export const en = {
       uploadBooksTitle: 'Upload Books',
       uploadCollectionDescription: 'Drag & drop a folder here or click to upload it with its structure preserved.',
       uploadCollectionTitle: 'Upload Collection',
+      uploadsRoot: 'Uploads root',
       uploadingDescription: 'Uploading files...',
       uploadingStatus: 'Uploading',
       unsupportedCollectionDrop:
