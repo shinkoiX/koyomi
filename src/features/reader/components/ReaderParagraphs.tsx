@@ -1,53 +1,54 @@
 import {type CSSProperties, type MouseEvent} from 'react';
 
+import type {ReaderAppearanceSettings} from '@/features/reader/config/appearanceSettings';
+import {
+  getReaderContentStyle,
+  getReaderHeadingStyle,
+  getReaderParagraphStyle,
+} from '@/features/reader/models/readerAppearanceSettings';
 import {messages} from '@/i18n';
-
-const readerChapterHeadingStyle: CSSProperties = {
-  color: 'var(--color-fg-primary)',
-  fontFamily: 'ui-sans-serif, system-ui, sans-serif',
-  fontSize: '1.875rem',
-  fontWeight: 700,
-  lineHeight: 1.2,
-  marginBottom: '3rem',
-  textAlign: 'center',
-};
-
-const readerContentStyle: CSSProperties = {
-  WebkitTouchCallout: 'none',
-  WebkitUserSelect: 'text',
-  userSelect: 'text',
-};
 
 interface ReaderParagraphsProps {
   chapterParagraphs: string[];
   chapterTitle: string;
   onReaderLinkClick: (input: {chapterId: string; fragmentId: string | null}) => void;
+  readerAppearanceSettings: ReaderAppearanceSettings;
 }
 
 export function ReaderParagraphs({
   chapterParagraphs,
   chapterTitle,
   onReaderLinkClick,
+  readerAppearanceSettings,
 }: ReaderParagraphsProps) {
   const hasBodyChapterTitle = chapterParagraphs[0] ? isReaderHeadingParagraph(chapterParagraphs[0], chapterTitle) : false;
+  const headingStyle = getReaderHeadingStyle(readerAppearanceSettings);
+  const paragraphStyle = getReaderParagraphStyle(readerAppearanceSettings);
 
   return (
     <div
-      className="reader-content space-y-8 font-serif text-lg leading-relaxed text-reader-text md:text-xl"
+      className="reader-content"
       onClick={(event) => handleReaderContentClick(event, onReaderLinkClick)}
-      style={readerContentStyle}
+      style={getReaderContentStyle(readerAppearanceSettings)}
     >
       {!hasBodyChapterTitle && (
         <h2
-          className="reader-chapter-heading mb-12 text-center font-sans text-3xl font-bold leading-tight text-fg-primary"
-          style={readerChapterHeadingStyle}
+          className="reader-chapter-heading"
+          style={headingStyle}
         >
           {chapterTitle}
         </h2>
       )}
       {chapterParagraphs.length > 0
-        ? chapterParagraphs.map((paragraph, index) => renderReaderParagraph(paragraph, `${chapterTitle}-${index}`, index, chapterTitle))
-        : <p>{messages.reader.emptyChapter}</p>}
+        ? chapterParagraphs.map((paragraph, index) => renderReaderParagraph({
+          chapterTitle,
+          headingStyle,
+          index,
+          key: `${chapterTitle}-${index}`,
+          paragraph,
+          paragraphStyle,
+        }))
+        : <p style={paragraphStyle}>{messages.reader.emptyChapter}</p>}
     </div>
   );
 }
@@ -79,7 +80,21 @@ function handleReaderContentClick(
   });
 }
 
-function renderReaderParagraph(paragraph: string, key: string, index: number, chapterTitle: string) {
+function renderReaderParagraph({
+  chapterTitle,
+  headingStyle,
+  index,
+  key,
+  paragraph,
+  paragraphStyle,
+}: {
+  chapterTitle: string;
+  headingStyle: CSSProperties;
+  index: number;
+  key: string;
+  paragraph: string;
+  paragraphStyle: CSSProperties;
+}) {
   const readerHeading = parseReaderHeadingParagraph(paragraph)
     ?? (index === 0 && hasMatchingReaderHeadingText(paragraph, chapterTitle) ? {html: paragraph} : null);
 
@@ -90,9 +105,9 @@ function renderReaderParagraph(paragraph: string, key: string, index: number, ch
         dangerouslySetInnerHTML={{__html: readerHeading.html}}
         data-reader-paragraph-index={index}
         className={index === 0
-          ? 'reader-chapter-heading mb-12 text-center font-sans text-3xl font-bold leading-tight text-fg-primary'
-          : 'reader-section-heading text-xl font-bold text-fg-primary'}
-        style={index === 0 ? readerChapterHeadingStyle : undefined}
+          ? 'reader-chapter-heading'
+          : 'reader-section-heading'}
+        style={index === 0 ? headingStyle : undefined}
       />
     );
   }
@@ -103,6 +118,7 @@ function renderReaderParagraph(paragraph: string, key: string, index: number, ch
       dangerouslySetInnerHTML={{__html: paragraph}}
       data-reader-paragraph-index={index}
       className="reader-paragraph"
+      style={paragraphStyle}
     />
   );
 }

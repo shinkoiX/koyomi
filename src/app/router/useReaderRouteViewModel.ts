@@ -5,6 +5,7 @@ import type {NavigateFunction} from 'react-router-dom';
 import {appRoutes} from '@/app/router/paths';
 import type {BookRouteState} from '@/app/router/routeNavigation';
 import type {LibraryBook} from '@/features/library/models/types';
+import {useReaderAppearanceSettings} from '@/features/reader/hooks/useReaderAppearanceSettings';
 import {useReadingProgress} from '@/features/reader/hooks/useReadingProgress';
 import {useReaderViewModel} from '@/features/reader/hooks/useReaderViewModel';
 import {hasActiveReaderTextSelection} from '@/features/reader/models/textSelection';
@@ -46,6 +47,7 @@ export function useReaderRouteViewModel({
     enabled: book !== null,
     initialChapterId,
   });
+  const readerAppearance = useReaderAppearanceSettings(bookId, book !== null);
   const restoreReaderChapter = useCallback((chapterId: string) => {
     reader.goToChapter(chapterId);
   }, [reader.goToChapter]);
@@ -206,6 +208,7 @@ export function useReaderRouteViewModel({
       },
       onReaderScroll: handleReaderScroll,
       onRetry: reader.retryReader,
+      onResetReaderAppearanceSettings: readerAppearance.resetBookSettings,
       onSelectChapter: (chapterId: string) => {
         setIsTocOpen(false);
         setPendingReaderScrollTarget({type: 'top'});
@@ -226,6 +229,8 @@ export function useReaderRouteViewModel({
           return next;
         });
       },
+      onUpdateReaderAppearanceSetting: readerAppearance.updateBookSetting,
+      readerAppearanceSettings: readerAppearance.settings,
       readerRef,
       showReaderUI,
     },

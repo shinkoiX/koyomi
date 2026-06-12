@@ -24,7 +24,7 @@ export function ReaderTocDrawer({
         <>
           <motion.div
             animate={{opacity: 1}}
-            className="fixed inset-0 z-[110] bg-overlay/20 backdrop-blur-sm"
+            className="fixed inset-0 z-[110] bg-overlay/20"
             exit={{opacity: 0}}
             initial={{opacity: 0}}
             onClick={onClose}
