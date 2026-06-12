@@ -36,3 +36,16 @@ export function getBackTarget(state: unknown, fallback: string) {
 
   return fallback;
 }
+
+export function hasBookRouteState(state: unknown) {
+  return (
+    typeof state === 'object' &&
+    state !== null &&
+    (
+      'backTo' in state ||
+      'closeTo' in state ||
+      'initialChapterId' in state ||
+      'restoreProgress' in state
+    )
+  );
+}
