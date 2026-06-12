@@ -10,10 +10,11 @@ import type {
 } from '@/features/library/models/types';
 import {messages} from '@/i18n';
 import {libraryGateway} from '@/services/library/libraryGateway';
-import {readRouteDataCache, writeRouteDataCache} from '@/services/library/routeDataCache';
+import {loadRouteData, readRouteDataCache, writeRouteDataCache} from '@/services/library/routeDataCache';
 
 const initialPageLimit = 30;
 const nextPageLimit = 60;
+export const homeCatalogRouteCacheKey = 'home';
 
 interface PaginatedRouteCache<T> {
   items: T[];
@@ -23,7 +24,7 @@ interface PaginatedRouteCache<T> {
 export function useHomeCatalogRouteData(refreshVersion: number) {
   const loadHomeCatalog = useCallback(() => libraryGateway.getHomeCatalog(), []);
 
-  return useRouteData(loadHomeCatalog, [refreshVersion], 'home');
+  return useRouteData(loadHomeCatalog, [refreshVersion], homeCatalogRouteCacheKey);
 }
 
 export function useSettingsShelvesRouteData(refreshVersion: number) {
@@ -128,12 +129,11 @@ function useRouteData<T>(load: () => Promise<T>, deps: ReadonlyArray<unknown>, c
     setError(null);
 
     try {
-      const nextData = await load();
+      const nextData = await loadRouteData(cacheKey, load, {force});
 
       if (requestIdRef.current === requestId) {
         setData(nextData);
         setDataKey(cacheKey);
-        writeRouteDataCache(cacheKey, nextData);
       }
     } catch (loadError) {
       if (requestIdRef.current === requestId) {
