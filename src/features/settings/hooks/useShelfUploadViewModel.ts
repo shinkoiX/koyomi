@@ -1,9 +1,11 @@
 import {useEffect, useRef, useState, type ChangeEvent, type DragEvent, type RefObject} from 'react';
 
+import type {ShelfCollectionSummary} from '@/features/library/models/types';
 import {messages} from '@/i18n';
 import {libraryGateway} from '@/services/library/libraryGateway';
 
 import {collectCollectionCandidates, toFiles} from '../models/shelfUploadDrop';
+import {joinUploadTargetPath} from '../models/shelfUploadPath';
 import {runPreviewedUploads, type UploadRunResult} from '../models/shelfUploadRunner';
 import {
   createUploadBatch,
@@ -41,6 +43,47 @@ export function useShelfUploadViewModel({
   const [uploadTarget, setUploadTarget] = useState<ShelfUploadTarget | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const [uploadBatch, setUploadBatch] = useState<UploadBatchItem[]>([]);
+  const [selectedUploadPath, setSelectedUploadPath] = useState('');
+  const [uploadCollections, setUploadCollections] = useState<ShelfCollectionSummary[]>([]);
+  const [isLoadingUploadCollections, setIsLoadingUploadCollections] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen || !shelfId) {
+      setSelectedUploadPath('');
+      setUploadCollections([]);
+      setIsLoadingUploadCollections(false);
+      return;
+    }
+
+    let isCurrentRequest = true;
+
+    setSelectedUploadPath('');
+    setIsLoadingUploadCollections(true);
+    void libraryGateway.getShelfCatalogPage(shelfId, {limit: 1, offset: 0})
+      .then((catalog) => {
+        if (!isCurrentRequest) {
+          return;
+        }
+
+        setUploadCollections(catalog.collections.filter((collection) => collection.sourceType === 'upload'));
+      })
+      .catch(() => {
+        if (!isCurrentRequest) {
+          return;
+        }
+
+        setUploadCollections([]);
+      })
+      .finally(() => {
+        if (isCurrentRequest) {
+          setIsLoadingUploadCollections(false);
+        }
+      });
+
+    return () => {
+      isCurrentRequest = false;
+    };
+  }, [isOpen, shelfId]);
 
   useEffect(() => {
     if (isOpen) {
@@ -52,6 +95,7 @@ export function useShelfUploadViewModel({
     setDragTarget(null);
     setError(null);
     setIsUploading(false);
+    setSelectedUploadPath('');
     setUploadTarget(null);
     setUploadBatch([]);
     resetInputValues(fileInputRef, collectionInputRef);
@@ -68,18 +112,22 @@ export function useShelfUploadViewModel({
 
     const runId = uploadRunIdRef.current + 1;
     uploadRunIdRef.current = runId;
+    const uploadCandidates = candidates.map((candidate) => ({
+      ...candidate,
+      sourcePath: joinUploadTargetPath(selectedUploadPath, candidate.sourcePath),
+    }));
 
     clearSuccessDismissTimer(successDismissTimeoutRef);
     setError(null);
     setIsUploading(true);
     setUploadTarget(target);
-    setUploadBatch(createUploadBatch(candidates));
+    setUploadBatch(createUploadBatch(uploadCandidates));
 
     let uploadResult: UploadRunResult | null = null;
 
     try {
       uploadResult = await runPreviewedUploads({
-        candidates,
+        candidates: uploadCandidates,
         concurrency: defaultShelfUploadConcurrency,
         isRunActive: () => uploadRunIdRef.current === runId,
         onFailure: (index, uploadErrorMessage) => {
@@ -114,7 +162,7 @@ export function useShelfUploadViewModel({
           shelfName,
           successCount: uploadResult.successCount,
           target,
-          totalCount: candidates.length,
+          totalCount: uploadCandidates.length,
         });
       }
 
@@ -218,8 +266,12 @@ export function useShelfUploadViewModel({
     handleFileDrop,
     handleFileInputChange,
     isUploading,
+    isLoadingUploadCollections,
+    selectedUploadPath,
     setDragTarget,
+    setSelectedUploadPath,
     summary,
+    uploadCollections,
     uploadTarget,
     uploadBatch,
   };

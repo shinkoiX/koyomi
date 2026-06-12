@@ -8,6 +8,7 @@ import {themeClasses} from '@/theme/tokens';
 import {useShelfUploadViewModel} from '../hooks/useShelfUploadViewModel';
 
 import {CollectionUploadCard, FileUploadCard} from './ShelfUploadActionCard';
+import {ShelfUploadPathPicker} from './ShelfUploadPathPicker';
 import {ShelfUploadQueuePanel} from './ShelfUploadQueuePanel';
 
 interface ShelfUploadModalProps {
@@ -29,14 +30,19 @@ export function ShelfUploadModal({
     collectionInputRef,
     dragTarget,
     dismissUploadResult,
+    error,
     fileInputRef,
     handleCollectionDrop,
     handleCollectionInputChange,
     handleFileDrop,
     handleFileInputChange,
     isUploading,
+    isLoadingUploadCollections,
+    selectedUploadPath,
     setDragTarget,
+    setSelectedUploadPath,
     summary,
+    uploadCollections,
     uploadTarget,
     uploadBatch,
   } = useShelfUploadViewModel({
@@ -72,15 +78,22 @@ export function ShelfUploadModal({
           initial={{opacity: 0, scale: 0.95, y: 20}}
           onClick={(event) => event.stopPropagation()}
         >
-          <div className="flex items-center justify-between border-b border-border-subtle p-6">
-            <div>
+          <div className="flex items-center justify-between gap-4 border-b border-border-subtle p-6">
+            <div className="min-w-0">
               <h3 className="text-xl font-bold text-fg-primary">
                 {messages.settings.shelfUpload.titlePrefix} {shelf.name}
               </h3>
-              <p className="mt-1 text-sm text-fg-secondary">{shelf.uploadsPath}</p>
+              <ShelfUploadPathPicker
+                collections={uploadCollections}
+                isDisabled={isUploading}
+                isLoading={isLoadingUploadCollections}
+                onSelectPath={setSelectedUploadPath}
+                rootPath={shelf.uploadsPath}
+                selectedPath={selectedUploadPath}
+              />
             </div>
             <button
-              className="rounded-full p-2 text-fg-tertiary transition-colors hover:bg-surface-muted hover:text-fg-secondary"
+              className="shrink-0 rounded-full p-2 text-fg-tertiary transition-colors hover:bg-surface-muted hover:text-fg-secondary"
               onClick={onClose}
               title={messages.common.close}
               type="button"
@@ -88,6 +101,12 @@ export function ShelfUploadModal({
               <X className="h-5 w-5" />
             </button>
           </div>
+
+          {error ? (
+            <div className="border-b border-border-subtle px-6 py-3 text-sm text-danger">
+              {error}
+            </div>
+          ) : null}
 
           <LayoutGroup>
             <div className="flex h-[520px] min-h-0 flex-col md:h-[440px] md:flex-row">
