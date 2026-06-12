@@ -7,6 +7,7 @@ import {AppRoutes} from '@/app/router/AppRoutes';
 import {appRoutes} from '@/app/router/paths';
 import {navigateWithBackTarget, type BookRouteState} from '@/app/router/routeNavigation';
 import {readStartupReaderRouteState, writeStartupRouteState} from '@/app/router/startupRouteState';
+import {homeCatalogRouteCacheKey} from '@/app/router/useCatalogRouteData';
 import {AppHeader} from '@/components/shared/AppHeader';
 import {useAuthViewModel} from '@/features/auth/hooks/useAuthViewModel';
 import type {AuthSession} from '@/features/auth/models/authSession';
@@ -14,6 +15,7 @@ import {AuthView} from '@/features/auth/pages/AuthView';
 import {useLibraryCatalogViewModel} from '@/features/library/hooks/useLibraryCatalogViewModel';
 import {messages} from '@/i18n';
 import {libraryGateway} from '@/services/library/libraryGateway';
+import {prefetchRouteData} from '@/services/library/routeDataCache';
 import {themeClasses} from '@/theme/tokens';
 
 export default function App() {
@@ -30,6 +32,14 @@ export default function App() {
   }, [location.pathname, location.search]);
 
   const authSession = authViewModel.session;
+
+  useEffect(() => {
+    if (!authSession) {
+      return;
+    }
+
+    void prefetchRouteData(homeCatalogRouteCacheKey, () => libraryGateway.getHomeCatalog()).catch(() => undefined);
+  }, [authSession]);
 
   if (!authSession) {
     if (authViewModel.isInitializing) {

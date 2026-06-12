@@ -5,7 +5,12 @@ interface RouteDataCacheEntry<T> {
   updatedAt: number;
 }
 
+interface PendingRouteDataRequest<T> {
+  request: Promise<T>;
+}
+
 const routeDataCache = new Map<string, RouteDataCacheEntry<unknown>>();
+const pendingRouteDataRequests = new Map<string, PendingRouteDataRequest<unknown>>();
 
 export function readRouteDataCache<T>(key: string) {
   const entry = routeDataCache.get(key);
@@ -29,6 +34,47 @@ export function writeRouteDataCache<T>(key: string, data: T) {
   });
 }
 
+export function prefetchRouteData<T>(key: string, load: () => Promise<T>) {
+  return loadRouteData(key, load);
+}
+
+export function loadRouteData<T>(key: string, load: () => Promise<T>, options: {force?: boolean} = {}) {
+  if (options.force) {
+    routeDataCache.delete(key);
+    pendingRouteDataRequests.delete(key);
+  } else {
+    const cachedData = readRouteDataCache<T>(key);
+
+    if (cachedData) {
+      return Promise.resolve(cachedData);
+    }
+
+    const pendingRequest = pendingRouteDataRequests.get(key);
+
+    if (pendingRequest) {
+      return pendingRequest.request as Promise<T>;
+    }
+  }
+
+  const request = load()
+    .then((data) => {
+      if (pendingRouteDataRequests.get(key)?.request === request) {
+        writeRouteDataCache(key, data);
+      }
+
+      return data;
+    })
+    .finally(() => {
+      if (pendingRouteDataRequests.get(key)?.request === request) {
+        pendingRouteDataRequests.delete(key);
+      }
+    });
+
+  pendingRouteDataRequests.set(key, {request});
+  return request;
+}
+
 export function clearRouteDataCache() {
   routeDataCache.clear();
+  pendingRouteDataRequests.clear();
 }
