@@ -30,6 +30,8 @@ export function ReaderSettingsSheet({
   onUpdateSetting,
   settings,
 }: ReaderSettingsSheetProps) {
+  const usesFourWayMargins = settings.readingDirection === 'horizontal' && settings.readingMode === 'pageTurn';
+
   function updateHorizontalMargin(key: 'horizontalMarginLeft' | 'horizontalMarginRight', value: number) {
     onUpdateSetting(key, value);
 
@@ -92,7 +94,7 @@ export function ReaderSettingsSheet({
             onWheel={(event) => event.stopPropagation()}
             transition={{type: 'spring', damping: 25, stiffness: 200}}
           >
-            <div className="flex-1 space-y-6 overflow-y-auto px-5 pb-6 pt-5">
+            <div className="reader-settings-scroll flex-1 space-y-6 overflow-y-auto px-5 pb-6 pt-5">
               <div className="flex items-center justify-between">
                 <h3 className="text-lg font-bold text-fg-primary">{messages.reader.readingSettings}</h3>
                 <button
@@ -219,77 +221,6 @@ export function ReaderSettingsSheet({
               </div>
 
               <div className="space-y-4">
-                <div className="flex items-center justify-between gap-4">
-                  <h4 className="text-sm font-semibold uppercase tracking-wider text-fg-secondary">
-                    {settings.readingDirection === 'horizontal'
-                      ? messages.reader.horizontalMargins
-                      : messages.reader.verticalMargins}
-                  </h4>
-                  <button
-                    className={`flex h-9 w-9 items-center justify-center rounded-full transition-colors ${
-                      (settings.readingDirection === 'horizontal'
-                        ? settings.horizontalMarginsLocked
-                        : settings.verticalMarginsLocked)
-                        ? 'bg-accent-soft text-accent'
-                        : 'bg-surface-muted text-fg-secondary hover:text-accent'
-                    }`}
-                    onClick={settings.readingDirection === 'horizontal' ? toggleHorizontalMarginsLock : toggleVerticalMarginsLock}
-                    title={settings.readingDirection === 'horizontal'
-                      ? settings.horizontalMarginsLocked ? messages.reader.unlockHorizontalMargins : messages.reader.lockHorizontalMargins
-                      : settings.verticalMarginsLocked ? messages.reader.unlockVerticalMargins : messages.reader.lockVerticalMargins}
-                    type="button"
-                  >
-                    {(settings.readingDirection === 'horizontal'
-                      ? settings.horizontalMarginsLocked
-                      : settings.verticalMarginsLocked)
-                      ? <Lock className="h-4 w-4" />
-                      : <Unlock className="h-4 w-4" />}
-                  </button>
-                </div>
-                <div className="space-y-3">
-                  {settings.readingDirection === 'horizontal' ? (
-                    <>
-                      <SheetRangeSetting
-                        label={messages.reader.marginLeft}
-                        max={readerAppearanceRanges.horizontalMargin.max}
-                        min={readerAppearanceRanges.horizontalMargin.min}
-                        onChange={(value) => updateHorizontalMargin('horizontalMarginLeft', value)}
-                        step={readerAppearanceRanges.horizontalMargin.step}
-                        value={settings.horizontalMarginLeft}
-                      />
-                      <SheetRangeSetting
-                        label={messages.reader.marginRight}
-                        max={readerAppearanceRanges.horizontalMargin.max}
-                        min={readerAppearanceRanges.horizontalMargin.min}
-                        onChange={(value) => updateHorizontalMargin('horizontalMarginRight', value)}
-                        step={readerAppearanceRanges.horizontalMargin.step}
-                        value={settings.horizontalMarginRight}
-                      />
-                    </>
-                  ) : (
-                    <>
-                      <SheetRangeSetting
-                        label={messages.reader.marginTop}
-                        max={readerAppearanceRanges.verticalMargin.max}
-                        min={readerAppearanceRanges.verticalMargin.min}
-                        onChange={(value) => updateVerticalMargin('verticalMarginTop', value)}
-                        step={readerAppearanceRanges.verticalMargin.step}
-                        value={settings.verticalMarginTop}
-                      />
-                      <SheetRangeSetting
-                        label={messages.reader.marginBottom}
-                        max={readerAppearanceRanges.verticalMargin.max}
-                        min={readerAppearanceRanges.verticalMargin.min}
-                        onChange={(value) => updateVerticalMargin('verticalMarginBottom', value)}
-                        step={readerAppearanceRanges.verticalMargin.step}
-                        value={settings.verticalMarginBottom}
-                      />
-                    </>
-                  )}
-                </div>
-              </div>
-
-              <div className="space-y-4">
                 <h4 className="text-sm font-semibold uppercase tracking-wider text-fg-secondary">
                   {messages.reader.readingDirection}
                 </h4>
@@ -337,6 +268,97 @@ export function ReaderSettingsSheet({
                       {messages.reader.readingModeOptions[index]}
                     </button>
                   ))}
+                </div>
+              </div>
+
+              <div className="space-y-4">
+                <div className="flex items-center justify-between gap-4">
+                  <h4 className="text-sm font-semibold uppercase tracking-wider text-fg-secondary">
+                    {usesFourWayMargins
+                      ? messages.reader.margins
+                      : settings.readingDirection === 'horizontal'
+                      ? messages.reader.horizontalMargins
+                      : messages.reader.verticalMargins}
+                  </h4>
+                  <div className="flex items-center gap-2">
+                    {(usesFourWayMargins || settings.readingDirection === 'horizontal') && (
+                      <MarginLockButton
+                        isLocked={settings.horizontalMarginsLocked}
+                        lockedTitle={messages.reader.unlockHorizontalMargins}
+                        onClick={toggleHorizontalMarginsLock}
+                        unlockedTitle={messages.reader.lockHorizontalMargins}
+                      />
+                    )}
+                    {(usesFourWayMargins || settings.readingDirection === 'vertical') && (
+                      <MarginLockButton
+                        isLocked={settings.verticalMarginsLocked}
+                        lockedTitle={messages.reader.unlockVerticalMargins}
+                        onClick={toggleVerticalMarginsLock}
+                        unlockedTitle={messages.reader.lockVerticalMargins}
+                      />
+                    )}
+                  </div>
+                </div>
+                <div className="space-y-3">
+                  {settings.readingDirection === 'horizontal' ? (
+                    <>
+                      <SheetRangeSetting
+                        label={messages.reader.marginLeft}
+                        max={readerAppearanceRanges.horizontalMargin.max}
+                        min={readerAppearanceRanges.horizontalMargin.min}
+                        onChange={(value) => updateHorizontalMargin('horizontalMarginLeft', value)}
+                        step={readerAppearanceRanges.horizontalMargin.step}
+                        value={settings.horizontalMarginLeft}
+                      />
+                      <SheetRangeSetting
+                        label={messages.reader.marginRight}
+                        max={readerAppearanceRanges.horizontalMargin.max}
+                        min={readerAppearanceRanges.horizontalMargin.min}
+                        onChange={(value) => updateHorizontalMargin('horizontalMarginRight', value)}
+                        step={readerAppearanceRanges.horizontalMargin.step}
+                        value={settings.horizontalMarginRight}
+                      />
+                      {usesFourWayMargins && (
+                        <>
+                          <SheetRangeSetting
+                            label={messages.reader.marginTop}
+                            max={readerAppearanceRanges.verticalMargin.max}
+                            min={readerAppearanceRanges.verticalMargin.min}
+                            onChange={(value) => updateVerticalMargin('verticalMarginTop', value)}
+                            step={readerAppearanceRanges.verticalMargin.step}
+                            value={settings.verticalMarginTop}
+                          />
+                          <SheetRangeSetting
+                            label={messages.reader.marginBottom}
+                            max={readerAppearanceRanges.verticalMargin.max}
+                            min={readerAppearanceRanges.verticalMargin.min}
+                            onChange={(value) => updateVerticalMargin('verticalMarginBottom', value)}
+                            step={readerAppearanceRanges.verticalMargin.step}
+                            value={settings.verticalMarginBottom}
+                          />
+                        </>
+                      )}
+                    </>
+                  ) : (
+                    <>
+                      <SheetRangeSetting
+                        label={messages.reader.marginTop}
+                        max={readerAppearanceRanges.verticalMargin.max}
+                        min={readerAppearanceRanges.verticalMargin.min}
+                        onChange={(value) => updateVerticalMargin('verticalMarginTop', value)}
+                        step={readerAppearanceRanges.verticalMargin.step}
+                        value={settings.verticalMarginTop}
+                      />
+                      <SheetRangeSetting
+                        label={messages.reader.marginBottom}
+                        max={readerAppearanceRanges.verticalMargin.max}
+                        min={readerAppearanceRanges.verticalMargin.min}
+                        onChange={(value) => updateVerticalMargin('verticalMarginBottom', value)}
+                        step={readerAppearanceRanges.verticalMargin.step}
+                        value={settings.verticalMarginBottom}
+                      />
+                    </>
+                  )}
                 </div>
               </div>
 
@@ -396,6 +418,33 @@ function SheetRangeSetting({
         </button>
       </div>
     </div>
+  );
+}
+
+function MarginLockButton({
+  isLocked,
+  lockedTitle,
+  onClick,
+  unlockedTitle,
+}: {
+  isLocked: boolean;
+  lockedTitle: string;
+  onClick: () => void;
+  unlockedTitle: string;
+}) {
+  return (
+    <button
+      className={`flex h-9 w-9 items-center justify-center rounded-full transition-colors ${
+        isLocked
+          ? 'bg-accent-soft text-accent'
+          : 'bg-surface-muted text-fg-secondary hover:text-accent'
+      }`}
+      onClick={onClick}
+      title={isLocked ? lockedTitle : unlockedTitle}
+      type="button"
+    >
+      {isLocked ? <Lock className="h-4 w-4" /> : <Unlock className="h-4 w-4" />}
+    </button>
   );
 }
 
