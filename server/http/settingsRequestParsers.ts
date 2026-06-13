@@ -18,15 +18,31 @@ export function parseReaderAppearanceSettingsInput(body: unknown):
   const paragraphSpacing = parseNumberSettingValue(body.paragraphSpacing, 0.75, 4);
   const letterSpacing = parseNumberSettingValue(body.letterSpacing, 0, 0.12);
   const contentWidth = parseNumberSettingValue(body.contentWidth, 30, 56);
+  const horizontalMarginLeft = parseNumberSettingValue(body.horizontalMarginLeft, 0, 8);
+  const horizontalMarginRight = parseNumberSettingValue(body.horizontalMarginRight, 0, 8);
+  const verticalMarginBottom = parseNumberSettingValue(body.verticalMarginBottom, 0, 10);
+  const verticalMarginTop = parseNumberSettingValue(body.verticalMarginTop, 0, 10);
 
   if (
     fontSize === null ||
     lineHeight === null ||
     paragraphSpacing === null ||
     letterSpacing === null ||
-    contentWidth === null
+    contentWidth === null ||
+    horizontalMarginLeft === null ||
+    horizontalMarginRight === null ||
+    verticalMarginBottom === null ||
+    verticalMarginTop === null
   ) {
     return {success: false, error: 'Reader appearance numeric settings are out of range.'};
+  }
+
+  if (typeof body.horizontalMarginsLocked !== 'boolean') {
+    return {success: false, error: 'Reader horizontal margin lock value is invalid.'};
+  }
+
+  if (typeof body.verticalMarginsLocked !== 'boolean') {
+    return {success: false, error: 'Reader vertical margin lock value is invalid.'};
   }
 
   if (!isReaderFontFamily(body.fontFamily)) {
@@ -41,8 +57,12 @@ export function parseReaderAppearanceSettingsInput(body: unknown):
     return {success: false, error: 'Reader background color is invalid.'};
   }
 
-  if (!isReaderReadingStyle(body.readingStyle)) {
-    return {success: false, error: 'Reader reading style is invalid.'};
+  if (!isReaderReadingDirection(body.readingDirection)) {
+    return {success: false, error: 'Reader reading direction is invalid.'};
+  }
+
+  if (!isReaderReadingMode(body.readingMode)) {
+    return {success: false, error: 'Reader reading mode is invalid.'};
   }
 
   return {
@@ -52,11 +72,18 @@ export function parseReaderAppearanceSettingsInput(body: unknown):
       contentWidth,
       fontFamily: body.fontFamily,
       fontSize,
+      horizontalMarginLeft,
+      horizontalMarginRight,
+      horizontalMarginsLocked: body.horizontalMarginsLocked,
       letterSpacing,
       lineHeight,
       paragraphSpacing,
-      readingStyle: body.readingStyle,
+      readingDirection: body.readingDirection,
+      readingMode: body.readingMode,
       textColor: body.textColor,
+      verticalMarginBottom,
+      verticalMarginsLocked: body.verticalMarginsLocked,
+      verticalMarginTop,
     },
   };
 }
@@ -209,8 +236,12 @@ function isReaderBackgroundTheme(value: unknown): value is ReaderAppearanceSetti
   return value === 'light' || value === 'warm' || value === 'dark';
 }
 
-function isReaderReadingStyle(value: unknown): value is ReaderAppearanceSettingsRecord['readingStyle'] {
-  return value === 'horizontal' || value === 'vertical' || value === 'scroll' || value === 'pageTurn';
+function isReaderReadingDirection(value: unknown): value is ReaderAppearanceSettingsRecord['readingDirection'] {
+  return value === 'horizontal' || value === 'vertical';
+}
+
+function isReaderReadingMode(value: unknown): value is ReaderAppearanceSettingsRecord['readingMode'] {
+  return value === 'scroll' || value === 'pageTurn';
 }
 
 function isReaderSelectionMenuActionId(value: unknown): value is ReaderSelectionMenuActionId {

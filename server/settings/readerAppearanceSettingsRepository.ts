@@ -4,7 +4,8 @@ import type {
   ReaderBackgroundTheme,
   ReaderColorTheme,
   ReaderFontFamily,
-  ReaderReadingStyle,
+  ReaderReadingDirection,
+  ReaderReadingMode,
 } from '../types.js';
 import {getAppSettingJson, upsertAppSettingJson} from './appSettingsStore.js';
 
@@ -16,11 +17,18 @@ const readerAppearanceSettingsDefaults: ReaderAppearanceSettingsRecord = {
   contentWidth: 42,
   fontFamily: 'serif',
   fontSize: 18,
+  horizontalMarginLeft: 1.5,
+  horizontalMarginRight: 1.5,
+  horizontalMarginsLocked: true,
   letterSpacing: 0,
   lineHeight: 1.75,
   paragraphSpacing: 2,
-  readingStyle: 'scroll',
+  readingDirection: 'horizontal',
+  readingMode: 'scroll',
   textColor: 'primary',
+  verticalMarginBottom: 4,
+  verticalMarginsLocked: true,
+  verticalMarginTop: 4,
 };
 
 export function getReaderAppearanceSettings() {
@@ -49,11 +57,22 @@ function normalizeReaderAppearanceSettings(
     contentWidth: normalizeNumberSetting(settings.contentWidth, readerAppearanceSettingsDefaults.contentWidth, 30, 56),
     fontFamily: normalizeReaderFontFamily(settings.fontFamily),
     fontSize: normalizeNumberSetting(settings.fontSize, readerAppearanceSettingsDefaults.fontSize, 12, 28),
+    horizontalMarginLeft: normalizeNumberSetting(settings.horizontalMarginLeft, readerAppearanceSettingsDefaults.horizontalMarginLeft, 0, 8),
+    horizontalMarginRight: normalizeNumberSetting(settings.horizontalMarginRight, readerAppearanceSettingsDefaults.horizontalMarginRight, 0, 8),
+    horizontalMarginsLocked: typeof settings.horizontalMarginsLocked === 'boolean'
+      ? settings.horizontalMarginsLocked
+      : readerAppearanceSettingsDefaults.horizontalMarginsLocked,
     letterSpacing: normalizeNumberSetting(settings.letterSpacing, readerAppearanceSettingsDefaults.letterSpacing, 0, 0.12),
     lineHeight: normalizeNumberSetting(settings.lineHeight, readerAppearanceSettingsDefaults.lineHeight, 1.3, 2.2),
     paragraphSpacing: normalizeNumberSetting(settings.paragraphSpacing, readerAppearanceSettingsDefaults.paragraphSpacing, 0.75, 4),
-    readingStyle: normalizeReaderReadingStyle(settings.readingStyle),
+    readingDirection: normalizeReaderReadingDirection(settings.readingDirection),
+    readingMode: normalizeReaderReadingMode(settings.readingMode),
     textColor: normalizeReaderColorTheme(settings.textColor),
+    verticalMarginBottom: normalizeNumberSetting(settings.verticalMarginBottom, readerAppearanceSettingsDefaults.verticalMarginBottom, 0, 10),
+    verticalMarginsLocked: typeof settings.verticalMarginsLocked === 'boolean'
+      ? settings.verticalMarginsLocked
+      : readerAppearanceSettingsDefaults.verticalMarginsLocked,
+    verticalMarginTop: normalizeNumberSetting(settings.verticalMarginTop, readerAppearanceSettingsDefaults.verticalMarginTop, 0, 10),
   };
 }
 
@@ -77,8 +96,14 @@ function normalizeReaderBackgroundTheme(value: unknown): ReaderBackgroundTheme {
     : readerAppearanceSettingsDefaults.backgroundColor;
 }
 
-function normalizeReaderReadingStyle(value: unknown): ReaderReadingStyle {
-  return value === 'horizontal' || value === 'vertical' || value === 'scroll' || value === 'pageTurn'
+function normalizeReaderReadingDirection(value: unknown): ReaderReadingDirection {
+  return value === 'horizontal' || value === 'vertical'
     ? value
-    : readerAppearanceSettingsDefaults.readingStyle;
+    : readerAppearanceSettingsDefaults.readingDirection;
+}
+
+function normalizeReaderReadingMode(value: unknown): ReaderReadingMode {
+  return value === 'scroll' || value === 'pageTurn'
+    ? value
+    : readerAppearanceSettingsDefaults.readingMode;
 }

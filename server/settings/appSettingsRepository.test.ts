@@ -50,11 +50,18 @@ test('reads default app settings and persists updates in the database', async ()
         contentWidth: 42,
         fontFamily: 'serif',
         fontSize: 18,
+        horizontalMarginLeft: 1.5,
+        horizontalMarginRight: 1.5,
+        horizontalMarginsLocked: true,
         letterSpacing: 0,
         lineHeight: 1.75,
         paragraphSpacing: 2,
-        readingStyle: 'scroll',
+        readingDirection: 'horizontal',
+        readingMode: 'scroll',
         textColor: 'primary',
+        verticalMarginBottom: 4,
+        verticalMarginsLocked: true,
+        verticalMarginTop: 4,
       });
 
       const updatedAppearanceSettings = updateReaderAppearanceSettings({
@@ -62,11 +69,18 @@ test('reads default app settings and persists updates in the database', async ()
         contentWidth: 48,
         fontFamily: 'sans',
         fontSize: 20,
+        horizontalMarginLeft: 2,
+        horizontalMarginRight: 3,
+        horizontalMarginsLocked: false,
         letterSpacing: 0.04,
         lineHeight: 1.9,
         paragraphSpacing: 2.5,
-        readingStyle: 'vertical',
+        readingDirection: 'vertical',
+        readingMode: 'pageTurn',
         textColor: 'secondary',
+        verticalMarginBottom: 5,
+        verticalMarginsLocked: false,
+        verticalMarginTop: 6,
       });
 
       assert.deepEqual(updatedAppearanceSettings, {
@@ -74,11 +88,18 @@ test('reads default app settings and persists updates in the database', async ()
         contentWidth: 48,
         fontFamily: 'sans',
         fontSize: 20,
+        horizontalMarginLeft: 2,
+        horizontalMarginRight: 3,
+        horizontalMarginsLocked: false,
         letterSpacing: 0.04,
         lineHeight: 1.9,
         paragraphSpacing: 2.5,
-        readingStyle: 'vertical',
+        readingDirection: 'vertical',
+        readingMode: 'pageTurn',
         textColor: 'secondary',
+        verticalMarginBottom: 5,
+        verticalMarginsLocked: false,
+        verticalMarginTop: 6,
       });
       assert.deepEqual(getReaderAppearanceSettings(), updatedAppearanceSettings);
 
@@ -92,10 +113,18 @@ test('reads default app settings and persists updates in the database', async ()
 
       assert.deepEqual(parseReaderAppearanceSettingsInput({
         ...updatedAppearanceSettings,
-        readingStyle: 'book',
+        readingDirection: 'diagonal',
       }), {
         success: false,
-        error: 'Reader reading style is invalid.',
+        error: 'Reader reading direction is invalid.',
+      });
+
+      assert.deepEqual(parseReaderAppearanceSettingsInput({
+        ...updatedAppearanceSettings,
+        readingMode: 'book',
+      }), {
+        success: false,
+        error: 'Reader reading mode is invalid.',
       });
 
       const updatedCacheSettings = updateReaderCacheSettings({

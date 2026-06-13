@@ -80,6 +80,23 @@ body {
   -webkit-line-clamp: 2;
 }
 
+.reader-viewport {
+  height: 100vh;
+  height: 100dvh;
+  max-height: 100dvh;
+  width: 100vw;
+  width: 100dvw;
+}
+
+.reader-scroll-horizontal {
+  direction: rtl;
+  touch-action: pan-x;
+}
+
+.reader-scroll-horizontal > * {
+  direction: ltr;
+}
+
 .reader-content .reader-chapter-heading {
   margin-bottom: 3rem;
   text-align: center;
