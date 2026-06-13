@@ -14,6 +14,10 @@ export function isVerticalScrollReader(settings: ReaderAppearanceSettings) {
   return getReaderScrollAxis(settings) === 'horizontal';
 }
 
+export function isHorizontalPageTurnReader(settings: ReaderAppearanceSettings) {
+  return settings.readingDirection === 'horizontal' && settings.readingMode === 'pageTurn';
+}
+
 export function getReaderScrollOffset(readerElement: HTMLDivElement, axis: ReaderScrollAxis) {
   if (axis === 'horizontal') {
     return getHorizontalReaderScrollOffset(readerElement);

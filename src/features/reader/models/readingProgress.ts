@@ -1,5 +1,12 @@
 import type {ReaderBookPayload, UpdateReadingProgressRequest} from '@/features/library/models/types';
 import {
+  getReaderPageProgress,
+  getReaderPageWidth,
+  scrollReaderToPage,
+  type ReaderPageTurnMode,
+  readerPageTurnMode,
+} from './readerPageTurn';
+import {
   getReaderMaxScrollOffset,
   getReaderScrollOffset,
   scrollReaderToOffset,
@@ -7,11 +14,12 @@ import {
 } from './readerScrollAxis';
 
 const readerParagraphSelector = '[data-reader-paragraph-index]';
+export type ReaderProgressMode = ReaderScrollAxis | ReaderPageTurnMode;
 
 export function captureReaderProgress(
   readerElement: HTMLDivElement | null,
   readerData: ReaderBookPayload | null,
-  scrollAxis: ReaderScrollAxis,
+  progressMode: ReaderProgressMode,
 ): UpdateReadingProgressRequest | null {
   if (!readerElement || !readerData) {
     return null;
@@ -23,8 +31,11 @@ export function captureReaderProgress(
     return null;
   }
 
-  const paragraphPosition = getCurrentReaderParagraphPosition(readerElement, scrollAxis);
-  const chapterProgress = getReaderScrollProgress(readerElement, scrollAxis);
+  const isPageTurn = progressMode === readerPageTurnMode;
+  const paragraphPosition = isPageTurn ? null : getCurrentReaderParagraphPosition(readerElement, progressMode);
+  const chapterProgress = isPageTurn
+    ? getReaderPageProgress(readerElement)
+    : getReaderScrollProgress(readerElement, progressMode);
 
   return {
     bookProgress: readerData.chapters.length > 0
@@ -45,8 +56,16 @@ export function restoreReaderProgress(
     paragraphOffsetPx: number;
     chapterProgress: number;
   },
-  scrollAxis: ReaderScrollAxis,
+  progressMode: ReaderProgressMode,
 ) {
+  if (progressMode === readerPageTurnMode) {
+    scrollReaderToPage(
+      readerElement,
+      Math.round(getReaderMaxScrollOffset(readerElement, 'horizontal') * clampUnitInterval(input.chapterProgress) / getReaderPageWidth(readerElement)),
+    );
+    return;
+  }
+
   const targetElement = readerElement.querySelector<HTMLElement>(
     `[data-reader-paragraph-index="${input.paragraphIndex}"]`,
   );
@@ -55,11 +74,11 @@ export function restoreReaderProgress(
     const readerRect = readerElement.getBoundingClientRect();
     const targetRect = targetElement.getBoundingClientRect();
 
-    if (scrollAxis === 'horizontal') {
+    if (progressMode === 'horizontal') {
       scrollReaderToOffset(
         readerElement,
-        scrollAxis,
-        getReaderScrollOffset(readerElement, scrollAxis) + (readerRect.right - targetRect.right - input.paragraphOffsetPx),
+        progressMode,
+        getReaderScrollOffset(readerElement, progressMode) + (readerRect.right - targetRect.right - input.paragraphOffsetPx),
       );
       return;
     }
@@ -70,8 +89,8 @@ export function restoreReaderProgress(
 
   scrollReaderToOffset(
     readerElement,
-    scrollAxis,
-    getReaderMaxScrollOffset(readerElement, scrollAxis) * clampUnitInterval(input.chapterProgress),
+    progressMode,
+    getReaderMaxScrollOffset(readerElement, progressMode) * clampUnitInterval(input.chapterProgress),
   );
 }
 

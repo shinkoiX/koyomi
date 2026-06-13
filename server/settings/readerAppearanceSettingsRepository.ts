@@ -52,7 +52,7 @@ export function updateReaderAppearanceSettings(settings: ReaderAppearanceSetting
 function normalizeReaderAppearanceSettings(
   settings: Partial<Record<keyof ReaderAppearanceSettingsRecord, unknown>>,
 ): ReaderAppearanceSettingsRecord {
-  return {
+  return normalizeSupportedReaderAppearanceMode({
     backgroundColor: normalizeReaderBackgroundTheme(settings.backgroundColor),
     contentWidth: normalizeNumberSetting(settings.contentWidth, readerAppearanceSettingsDefaults.contentWidth, 30, 56),
     fontFamily: normalizeReaderFontFamily(settings.fontFamily),
@@ -73,7 +73,20 @@ function normalizeReaderAppearanceSettings(
       ? settings.verticalMarginsLocked
       : readerAppearanceSettingsDefaults.verticalMarginsLocked,
     verticalMarginTop: normalizeNumberSetting(settings.verticalMarginTop, readerAppearanceSettingsDefaults.verticalMarginTop, 0, 10),
-  };
+  });
+}
+
+function normalizeSupportedReaderAppearanceMode(
+  settings: ReaderAppearanceSettingsRecord,
+): ReaderAppearanceSettingsRecord {
+  if (settings.readingDirection === 'vertical' && settings.readingMode === 'pageTurn') {
+    return {
+      ...settings,
+      readingMode: 'scroll',
+    };
+  }
+
+  return settings;
 }
 
 function normalizeNumberSetting(value: unknown, fallback: number, min: number, max: number) {
