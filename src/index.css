@@ -110,6 +110,13 @@ body {
   overflow: visible;
 }
 
+.reader-page-turn-horizontal .reader-content::after {
+  break-before: column;
+  content: '';
+  display: block;
+  height: 100%;
+}
+
 .reader-page-turn-horizontal .reader-content .reader-chapter-heading,
 .reader-page-turn-horizontal .reader-content .reader-section-heading,
 .reader-page-turn-horizontal .reader-content img.reader-image-block {

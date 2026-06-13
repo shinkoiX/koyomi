@@ -26,10 +26,12 @@ import {
 import {hasActiveReaderTextSelection} from '@/features/reader/models/textSelection';
 
 import {ReaderParagraphs} from './ReaderParagraphs';
+import {ReaderPageTurnProgressIndicator} from './ReaderPageTurnProgressIndicator';
 import {ReaderNextPullIndicator, ReaderPreviousPullIndicator} from './ReaderPullIndicators';
 import {ReaderSelectionContextMenu} from './ReaderSelectionContextMenu';
 import {ReaderSettingsSheet} from './ReaderSettingsSheet';
 import {ReaderTocDrawer} from './ReaderTocDrawer';
+import {useReaderPageTurnProgress} from './useReaderPageTurnProgress';
 import {useReaderPullNavigation} from './readerPullNavigation';
 import {useReaderDesktopSidebar} from './useReaderDesktopSidebar';
 
@@ -145,6 +147,17 @@ export function ReaderOverlay({
     onPreviousChapter,
     onReaderActivity,
   });
+  const {
+    measurePageTurnProgress,
+    pageTurnProgress,
+    schedulePageTurnProgressUpdate,
+  } = useReaderPageTurnProgress({
+    chapterParagraphs,
+    isEnabled: isPageTurnMode && showReaderUI,
+    isLoading,
+    readerAppearanceSettings,
+    readerRef,
+  });
 
   const handleReaderWheel = (event: WheelEvent<HTMLDivElement>) => {
     if (isPageTurnMode) {
@@ -158,10 +171,12 @@ export function ReaderOverlay({
 
       if (event.deltaY > 0) {
         onNextPageTurn();
+        schedulePageTurnProgressUpdate(event.currentTarget);
         return;
       }
 
       onPreviousPageTurn();
+      schedulePageTurnProgressUpdate(event.currentTarget);
       return;
     }
 
@@ -189,12 +204,14 @@ export function ReaderOverlay({
       if (event.key === 'ArrowRight' || event.key === 'PageDown' || event.key === ' ') {
         event.preventDefault();
         onNextPageTurn();
+        schedulePageTurnProgressUpdate();
         return;
       }
 
       if (event.key === 'ArrowLeft' || event.key === 'PageUp') {
         event.preventDefault();
         onPreviousPageTurn();
+        schedulePageTurnProgressUpdate();
       }
     };
 
@@ -203,7 +220,7 @@ export function ReaderOverlay({
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [isOpen, isPageTurnMode, onNextPageTurn, onPreviousPageTurn]);
+  }, [isOpen, isPageTurnMode, onNextPageTurn, onPreviousPageTurn, schedulePageTurnProgressUpdate]);
 
   useEffect(() => {
     if (!isOpen || !isPageTurnMode) {
@@ -315,24 +332,29 @@ export function ReaderOverlay({
     if (deltaX <= -commitThreshold) {
       if (dragState.startPageIndex >= getReaderPageCount(event.currentTarget) - 1) {
         onNextPageTurn();
+        schedulePageTurnProgressUpdate(event.currentTarget);
         return;
       }
 
       scrollReaderToPage(event.currentTarget, dragState.startPageIndex + 1, 'smooth', animationOptions);
+      schedulePageTurnProgressUpdate(event.currentTarget);
       return;
     }
 
     if (deltaX >= commitThreshold) {
       if (dragState.startPageIndex <= 0) {
         onPreviousPageTurn();
+        schedulePageTurnProgressUpdate(event.currentTarget);
         return;
       }
 
       scrollReaderToPage(event.currentTarget, dragState.startPageIndex - 1, 'smooth', animationOptions);
+      schedulePageTurnProgressUpdate(event.currentTarget);
       return;
     }
 
     scrollReaderToPage(event.currentTarget, dragState.startPageIndex, 'smooth', animationOptions);
+    schedulePageTurnProgressUpdate(event.currentTarget);
   };
 
   const handlePageTurnPointerCancel = (event: PointerEvent<HTMLDivElement>) => {
@@ -350,6 +372,7 @@ export function ReaderOverlay({
     }
 
     scrollReaderToPage(event.currentTarget, dragState.startPageIndex, 'smooth');
+    schedulePageTurnProgressUpdate(event.currentTarget);
   };
 
   const handlePageTurnMouseMove = (event: MouseEvent<HTMLDivElement>) => {
@@ -403,11 +426,14 @@ export function ReaderOverlay({
     const centerEnd = viewportWidth * (1 - readerPageTurnSideZoneRatio);
 
     if (event.clientX >= centerStart && event.clientX <= centerEnd) {
+      measurePageTurnProgress(event.currentTarget);
       onShowReaderUI();
     } else if (event.clientX > viewportWidth / 2) {
       onNextPageTurn();
+      schedulePageTurnProgressUpdate(event.currentTarget);
     } else {
       onPreviousPageTurn();
+      schedulePageTurnProgressUpdate(event.currentTarget);
     }
   };
 
@@ -489,6 +515,22 @@ export function ReaderOverlay({
                     <Settings className="h-5 w-5" />
                   </button>
                 </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          <AnimatePresence>
+            {showReaderUI && isPageTurnMode && !isLoading && !error && (
+              <motion.div
+                animate={{opacity: 1, y: 0}}
+                exit={{opacity: 0, y: 12}}
+                initial={{opacity: 0, y: 12}}
+                transition={{duration: 0.2}}
+              >
+                <ReaderPageTurnProgressIndicator
+                  currentPage={pageTurnProgress.currentPage}
+                  pageCount={pageTurnProgress.pageCount}
+                />
               </motion.div>
             )}
           </AnimatePresence>

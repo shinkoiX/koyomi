@@ -110,6 +110,7 @@ export const en = {
     loading: 'Loading chapter...',
     previous: 'Previous',
     nextChapter: 'Next Chapter',
+    chapterPageProgress: (currentPage: number, pageCount: number) => `${currentPage}/${pageCount}`,
     tableOfContents: 'Table of Contents',
     readingSettings: 'Reading Settings',
     typographyAndColors: 'Typography & Colors',

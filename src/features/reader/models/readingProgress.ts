@@ -1,6 +1,8 @@
 import type {ReaderBookPayload, UpdateReadingProgressRequest} from '@/features/library/models/types';
 import {
   getReaderPageProgress,
+  getReaderPageCount,
+  getReaderPageMaxOffset,
   getReaderPageWidth,
   scrollReaderToPage,
   type ReaderPageTurnMode,
@@ -59,9 +61,15 @@ export function restoreReaderProgress(
   progressMode: ReaderProgressMode,
 ) {
   if (progressMode === readerPageTurnMode) {
+    const chapterProgress = clampUnitInterval(input.chapterProgress);
+    const pageCount = getReaderPageCount(readerElement);
+    const pageIndex = chapterProgress >= 1
+      ? pageCount - 1
+      : Math.round(getReaderPageMaxOffset(readerElement) * chapterProgress / getReaderPageWidth(readerElement));
+
     scrollReaderToPage(
       readerElement,
-      Math.round(getReaderMaxScrollOffset(readerElement, 'horizontal') * clampUnitInterval(input.chapterProgress) / getReaderPageWidth(readerElement)),
+      pageIndex,
     );
     return;
   }
