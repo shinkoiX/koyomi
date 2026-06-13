@@ -267,7 +267,12 @@ export function ReadingSettingsPanel() {
                     : 'bg-surface-muted text-fg-secondary hover:bg-surface'
                 }`}
                 disabled={viewModel.isLoading}
-                onClick={() => viewModel.updateSetting('readingDirection', readingDirection)}
+                onClick={() => viewModel.updateSettings({
+                  readingDirection,
+                  readingMode: readingDirection === 'vertical' && viewModel.settings.readingMode === 'pageTurn'
+                    ? 'scroll'
+                    : viewModel.settings.readingMode,
+                })}
                 type="button"
               >
                 {messages.reader.readingDirectionOptions[index]}
@@ -285,9 +290,9 @@ export function ReadingSettingsPanel() {
                 className={`rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${
                   viewModel.settings.readingMode === readingMode
                     ? 'bg-accent-soft text-accent ring-1 ring-accent'
-                    : 'bg-surface-muted text-fg-secondary hover:bg-surface'
+                    : 'bg-surface-muted text-fg-secondary hover:bg-surface disabled:cursor-not-allowed disabled:opacity-40'
                 }`}
-                disabled={viewModel.isLoading}
+                disabled={viewModel.isLoading || (viewModel.settings.readingDirection === 'vertical' && readingMode === 'pageTurn')}
                 onClick={() => viewModel.updateSetting('readingMode', readingMode)}
                 type="button"
               >

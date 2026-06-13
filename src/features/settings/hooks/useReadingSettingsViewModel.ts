@@ -1,6 +1,7 @@
 import {useEffect, useRef, useState} from 'react';
 
 import {
+  normalizeSupportedReaderAppearanceMode,
   readerAppearanceSettingsDefaults,
   type ReaderAppearanceSettingKey,
   type ReaderAppearanceSettings,
@@ -51,10 +52,10 @@ export function useReadingSettingsViewModel() {
   }, []);
 
   function updateSetting<K extends ReaderAppearanceSettingKey>(key: K, value: ReaderAppearanceSettings[K]) {
-    const nextSettings = {
+    const nextSettings = normalizeSupportedReaderAppearanceMode({
       ...settings,
       [key]: value,
-    };
+    });
 
     setSettings(nextSettings);
     setErrorMessage(null);
@@ -62,10 +63,10 @@ export function useReadingSettingsViewModel() {
   }
 
   function updateSettings(values: Partial<ReaderAppearanceSettings>) {
-    const nextSettings = {
+    const nextSettings = normalizeSupportedReaderAppearanceMode({
       ...settings,
       ...values,
-    };
+    });
 
     setSettings(nextSettings);
     setErrorMessage(null);

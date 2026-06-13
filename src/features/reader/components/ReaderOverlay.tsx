@@ -1,4 +1,4 @@
-import {useRef, type RefObject, type UIEvent, type WheelEvent} from 'react';
+import {useEffect, useRef, type PointerEvent, type RefObject, type UIEvent, type WheelEvent} from 'react';
 
 import {ArrowLeft, ChevronLeft, ChevronRight, ChevronUp, List, Settings} from 'lucide-react';
 import {AnimatePresence, motion} from 'motion/react';
@@ -14,6 +14,7 @@ import {
   getReaderSurfaceClassName,
 } from '@/features/reader/models/readerAppearanceSettings';
 import {isVerticalScrollReader, shiftHorizontalReaderScroll} from '@/features/reader/models/readerScrollAxis';
+import {snapReaderToCurrentPage} from '@/features/reader/models/readerPageTurn';
 import {hasActiveReaderTextSelection} from '@/features/reader/models/textSelection';
 
 import {ReaderParagraphs} from './ReaderParagraphs';
@@ -32,6 +33,7 @@ interface ReaderOverlayProps {
   error: string | null;
   isOpen: boolean;
   isLoading: boolean;
+  isPageTurnMode: boolean;
   isSettingsOpen: boolean;
   isTocOpen: boolean;
   isNextChapterAvailable: boolean;
@@ -44,9 +46,11 @@ interface ReaderOverlayProps {
   onCloseSettings: () => void;
   onCloseToc: () => void;
   onNextChapter: () => void;
+  onNextPageTurn: () => void;
   onOpenSettings: () => void;
   onOpenToc: () => void;
   onPreviousChapter: () => void;
+  onPreviousPageTurn: () => void;
   onReaderScroll: (event: UIEvent<HTMLDivElement>) => void;
   onReaderLinkClick: (input: {chapterId: string; fragmentId: string | null}) => void;
   onResetReaderAppearanceSettings: () => void;
@@ -67,6 +71,7 @@ export function ReaderOverlay({
   error,
   isOpen,
   isLoading,
+  isPageTurnMode,
   isSettingsOpen,
   isTocOpen,
   isNextChapterAvailable,
@@ -79,9 +84,11 @@ export function ReaderOverlay({
   onCloseSettings,
   onCloseToc,
   onNextChapter,
+  onNextPageTurn,
   onOpenSettings,
   onOpenToc,
   onPreviousChapter,
+  onPreviousPageTurn,
   onReaderScroll,
   onReaderLinkClick,
   onResetReaderAppearanceSettings,
@@ -94,6 +101,8 @@ export function ReaderOverlay({
   const isVerticalScroll = isVerticalScrollReader(readerAppearanceSettings);
   const readerPullAxis = isVerticalScroll ? 'horizontal' : 'vertical';
   const contentContainerRef = useRef<HTMLDivElement | null>(null);
+  const pageTurnPointerStartRef = useRef<{x: number; y: number} | null>(null);
+  const suppressNextPageTurnClickRef = useRef(false);
   const {
     desktopSidebarState,
     handleReaderMouseLeave,
@@ -120,6 +129,24 @@ export function ReaderOverlay({
   });
 
   const handleReaderWheel = (event: WheelEvent<HTMLDivElement>) => {
+    if (isPageTurnMode) {
+      if (Math.abs(event.deltaY) <= Math.abs(event.deltaX)) {
+        return;
+      }
+
+      if (event.cancelable) {
+        event.preventDefault();
+      }
+
+      if (event.deltaY > 0) {
+        onNextPageTurn();
+        return;
+      }
+
+      onPreviousPageTurn();
+      return;
+    }
+
     if (!isVerticalScroll || Math.abs(event.deltaY) < Math.abs(event.deltaX)) {
       return;
     }
@@ -131,6 +158,100 @@ export function ReaderOverlay({
     shiftHorizontalReaderScroll(event.currentTarget, event.deltaY);
   };
 
+  useEffect(() => {
+    if (!isOpen || !isPageTurnMode) {
+      return;
+    }
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || isTypingTarget(event.target)) {
+        return;
+      }
+
+      if (event.key === 'ArrowRight' || event.key === 'PageDown' || event.key === ' ') {
+        event.preventDefault();
+        onNextPageTurn();
+        return;
+      }
+
+      if (event.key === 'ArrowLeft' || event.key === 'PageUp') {
+        event.preventDefault();
+        onPreviousPageTurn();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isOpen, isPageTurnMode, onNextPageTurn, onPreviousPageTurn]);
+
+  useEffect(() => {
+    if (!isOpen || !isPageTurnMode) {
+      return;
+    }
+
+    let frameId: number | null = null;
+    const snapAfterResize = () => {
+      if (frameId !== null) {
+        window.cancelAnimationFrame(frameId);
+      }
+
+      frameId = window.requestAnimationFrame(() => {
+        frameId = null;
+
+        if (readerRef.current) {
+          snapReaderToCurrentPage(readerRef.current);
+        }
+      });
+    };
+
+    window.addEventListener('resize', snapAfterResize);
+    window.visualViewport?.addEventListener('resize', snapAfterResize);
+
+    return () => {
+      window.removeEventListener('resize', snapAfterResize);
+      window.visualViewport?.removeEventListener('resize', snapAfterResize);
+
+      if (frameId !== null) {
+        window.cancelAnimationFrame(frameId);
+      }
+    };
+  }, [isOpen, isPageTurnMode, readerRef]);
+
+  const handlePageTurnPointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    if (!isPageTurnMode || event.pointerType === 'mouse') {
+      return;
+    }
+
+    pageTurnPointerStartRef.current = {x: event.clientX, y: event.clientY};
+  };
+
+  const handlePageTurnPointerUp = (event: PointerEvent<HTMLDivElement>) => {
+    if (!isPageTurnMode || !pageTurnPointerStartRef.current || hasActiveReaderTextSelection(event.currentTarget)) {
+      pageTurnPointerStartRef.current = null;
+      return;
+    }
+
+    const deltaX = event.clientX - pageTurnPointerStartRef.current.x;
+    const deltaY = event.clientY - pageTurnPointerStartRef.current.y;
+    pageTurnPointerStartRef.current = null;
+
+    if (Math.abs(deltaX) < 48 || Math.abs(deltaX) < Math.abs(deltaY) * 1.4) {
+      return;
+    }
+
+    if (deltaX < 0) {
+      suppressNextPageTurnClickRef.current = true;
+      onNextPageTurn();
+      return;
+    }
+
+    suppressNextPageTurnClickRef.current = true;
+    onPreviousPageTurn();
+  };
+
   return (
     <AnimatePresence>
       {isOpen && (
@@ -139,7 +260,9 @@ export function ReaderOverlay({
           ref={readerRef}
           animate={{opacity: 1, y: 0}}
           className={`reader-viewport fixed inset-0 z-[100] ${
-            isVerticalScroll
+            isPageTurnMode
+              ? 'reader-page-turn-horizontal overflow-x-hidden overflow-y-hidden overscroll-x-none overscroll-y-none'
+              : isVerticalScroll
               ? 'reader-scroll-horizontal overflow-x-auto overflow-y-hidden overscroll-x-none overscroll-y-none'
               : 'overflow-y-auto overscroll-y-none'
           } ${
@@ -149,12 +272,14 @@ export function ReaderOverlay({
           initial={{opacity: 0, y: '100%'}}
           onMouseLeave={handleReaderMouseLeave}
           onMouseMove={handleReaderMouseMove}
+          onPointerDown={handlePageTurnPointerDown}
+          onPointerUp={handlePageTurnPointerUp}
           onScroll={onReaderScroll}
           onWheel={handleReaderWheel}
-          onTouchCancel={() => resetEdgePull(true)}
-          onTouchEnd={handleReaderTouchEnd}
-          onTouchMove={handleReaderTouchMove}
-          onTouchStart={handleReaderTouchStart}
+          onTouchCancel={isPageTurnMode ? undefined : () => resetEdgePull(true)}
+          onTouchEnd={isPageTurnMode ? undefined : handleReaderTouchEnd}
+          onTouchMove={isPageTurnMode ? undefined : handleReaderTouchMove}
+          onTouchStart={isPageTurnMode ? undefined : handleReaderTouchStart}
           transition={{type: 'spring', damping: 25, stiffness: 200}}
         >
           <AnimatePresence>
@@ -245,9 +370,36 @@ export function ReaderOverlay({
 
           <div
             ref={contentContainerRef}
-            className="relative mx-auto min-h-[100dvh] cursor-pointer will-change-transform"
+            className="reader-content-container relative mx-auto min-h-[100dvh] cursor-pointer will-change-transform"
             onClick={(event) => {
               if (hasActiveReaderTextSelection(event.currentTarget)) {
+                return;
+              }
+
+              if (isPageTurnMode) {
+                if (suppressNextPageTurnClickRef.current) {
+                  suppressNextPageTurnClickRef.current = false;
+                  return;
+                }
+
+                const targetElement = event.target instanceof Element ? event.target : null;
+
+                if (targetElement?.closest('a, button, [role="button"]')) {
+                  return;
+                }
+
+                const viewportWidth = window.innerWidth;
+                const centerStart = viewportWidth * 0.42;
+                const centerEnd = viewportWidth * 0.58;
+
+                if (event.clientX >= centerStart && event.clientX <= centerEnd) {
+                  onShowReaderUI();
+                } else if (event.clientX > viewportWidth / 2) {
+                  onNextPageTurn();
+                } else {
+                  onPreviousPageTurn();
+                }
+
                 return;
               }
 
@@ -255,7 +407,7 @@ export function ReaderOverlay({
             }}
             style={getReaderContentContainerStyle(readerAppearanceSettings)}
           >
-            {!isVerticalScroll && (
+            {!isVerticalScroll && !isPageTurnMode && (
               <div className="mb-16 hidden items-center justify-between gap-6 md:flex">
                 <button
                   className="group flex items-center gap-2 text-sm font-semibold text-fg-secondary transition-colors hover:text-fg-primary"
@@ -325,7 +477,7 @@ export function ReaderOverlay({
               />
             )}
 
-            {!isVerticalScroll && (
+            {!isVerticalScroll && !isPageTurnMode && (
               <div className="mt-16 hidden items-center justify-center border-t border-border-subtle pb-12 pt-12 md:flex">
                 <button
                   className="group flex items-center gap-2 rounded-full border border-border-subtle bg-surface px-6 py-3.5 text-sm font-bold text-fg-primary shadow-sm transition-all hover:border-accent hover:text-accent disabled:cursor-not-allowed disabled:opacity-40 sm:px-8"
@@ -342,7 +494,7 @@ export function ReaderOverlay({
               </div>
             )}
 
-            {!isVerticalScroll && (
+            {!isVerticalScroll && !isPageTurnMode && (
               <ReaderNextPullIndicator
                 axis={readerPullAxis}
                 indicatorRef={bottomPullIndicatorRef}
@@ -384,6 +536,11 @@ export function ReaderOverlay({
       )}
     </AnimatePresence>
   );
+}
+
+function isTypingTarget(target: EventTarget | null) {
+  return target instanceof HTMLElement &&
+    (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable);
 }
 
 function renderVerticalChapterNavigation({

@@ -302,7 +302,13 @@ export function ReaderSettingsSheet({
                           ? 'bg-accent-soft text-accent ring-1 ring-pink-200'
                           : 'bg-surface-muted text-fg-secondary hover:bg-surface'
                       }`}
-                      onClick={() => onUpdateSetting('readingDirection', readingDirection)}
+                      onClick={() => {
+                        onUpdateSetting('readingDirection', readingDirection);
+
+                        if (readingDirection === 'vertical' && settings.readingMode === 'pageTurn') {
+                          onUpdateSetting('readingMode', 'scroll');
+                        }
+                      }}
                       type="button"
                     >
                       {messages.reader.readingDirectionOptions[index]}
@@ -322,8 +328,9 @@ export function ReaderSettingsSheet({
                       className={`rounded-xl p-3 text-sm font-semibold transition-colors ${
                         settings.readingMode === readingMode
                           ? 'bg-accent-soft text-accent ring-1 ring-pink-200'
-                          : 'bg-surface-muted text-fg-secondary hover:bg-surface'
+                          : 'bg-surface-muted text-fg-secondary hover:bg-surface disabled:cursor-not-allowed disabled:opacity-40'
                       }`}
+                      disabled={settings.readingDirection === 'vertical' && readingMode === 'pageTurn'}
                       onClick={() => onUpdateSetting('readingMode', readingMode)}
                       type="button"
                     >

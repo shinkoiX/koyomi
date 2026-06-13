@@ -8,7 +8,7 @@ import {
   type ReaderAppearanceSettingKey,
   type ReaderAppearanceSettings,
 } from '@/features/reader/config/appearanceSettings';
-import {isVerticalScrollReader} from './readerScrollAxis';
+import {isHorizontalPageTurnReader, isVerticalScrollReader} from './readerScrollAxis';
 
 const bookAppearanceOverridesStorageKey = 'koyomi.reader.bookAppearanceOverrides.v1';
 
@@ -67,6 +67,24 @@ export function getReaderSurfaceClassName(backgroundColor: ReaderAppearanceSetti
 }
 
 export function getReaderContentContainerStyle(settings: ReaderAppearanceSettings): CSSProperties {
+  if (isHorizontalPageTurnReader(settings)) {
+    return {
+      height: '100dvh',
+      marginLeft: '0',
+      marginRight: '0',
+      maxWidth: 'none',
+      minHeight: '100dvh',
+      paddingBottom: '4rem',
+      paddingLeft: `${settings.horizontalMarginLeft}rem`,
+      paddingRight: `${settings.horizontalMarginRight}rem`,
+      paddingTop: '4rem',
+      transform: 'translateY(0)',
+      transitionDuration: '0ms',
+      transitionProperty: 'transform',
+      width: 'max-content',
+    };
+  }
+
   if (isVerticalScrollReader(settings)) {
     return {
       marginLeft: '0',
@@ -98,6 +116,27 @@ export function getReaderContentContainerStyle(settings: ReaderAppearanceSetting
 }
 
 export function getReaderContentStyle(settings: ReaderAppearanceSettings): CSSProperties {
+  if (isHorizontalPageTurnReader(settings)) {
+    const horizontalMargins = settings.horizontalMarginLeft + settings.horizontalMarginRight;
+
+    return {
+      WebkitTouchCallout: 'none',
+      WebkitUserSelect: 'text',
+      columnFill: 'auto',
+      columnGap: `${horizontalMargins}rem`,
+      columnWidth: `calc(100vw - ${horizontalMargins}rem)`,
+      color: textColorValues[settings.textColor],
+      fontFamily: fontFamilyValues[settings.fontFamily],
+      fontSize: `${settings.fontSize}px`,
+      height: 'calc(100dvh - 8rem)',
+      letterSpacing: `${settings.letterSpacing}em`,
+      lineHeight: settings.lineHeight,
+      minHeight: '20rem',
+      userSelect: 'text',
+      width: `calc(100vw - ${horizontalMargins}rem)`,
+    };
+  }
+
   const isVerticalScroll = isVerticalScrollReader(settings);
   const verticalContentHeight = `max(12rem, calc(100dvh - ${settings.verticalMarginTop + settings.verticalMarginBottom}rem))`;
 

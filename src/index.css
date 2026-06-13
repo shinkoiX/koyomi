@@ -97,6 +97,29 @@ body {
   direction: ltr;
 }
 
+.reader-page-turn-horizontal {
+  scrollbar-width: none;
+  touch-action: pan-y;
+}
+
+.reader-page-turn-horizontal::-webkit-scrollbar {
+  display: none;
+}
+
+.reader-page-turn-horizontal .reader-content {
+  overflow: visible;
+}
+
+.reader-page-turn-horizontal .reader-content .reader-chapter-heading,
+.reader-page-turn-horizontal .reader-content .reader-section-heading,
+.reader-page-turn-horizontal .reader-content img.reader-image-block {
+  break-inside: avoid;
+}
+
+.reader-page-turn-horizontal .reader-content img.reader-image-block {
+  max-height: calc(100dvh - 10rem);
+}
+
 .reader-content .reader-chapter-heading {
   margin-bottom: 3rem;
   text-align: center;

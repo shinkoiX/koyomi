@@ -65,14 +65,14 @@ export function mergeReaderAppearanceSettings(
   defaults: ReaderAppearanceSettings,
   overrides: ReaderAppearanceOverrides,
 ): ReaderAppearanceSettings {
-  return {
+  return normalizeSupportedReaderAppearanceMode({
     ...defaults,
     ...overrides,
-  };
+  });
 }
 
 export function normalizeReaderAppearanceSettings(value: ReaderAppearanceOverrides): ReaderAppearanceSettings {
-  return {
+  return normalizeSupportedReaderAppearanceMode({
     backgroundColor: readerBackgroundThemes.includes(value.backgroundColor as ReaderBackgroundTheme)
       ? value.backgroundColor as ReaderBackgroundTheme
       : readerAppearanceSettingsDefaults.backgroundColor,
@@ -103,7 +103,7 @@ export function normalizeReaderAppearanceSettings(value: ReaderAppearanceOverrid
       ? value.verticalMarginsLocked
       : readerAppearanceSettingsDefaults.verticalMarginsLocked,
     verticalMarginTop: normalizeNumberSetting(value.verticalMarginTop, readerAppearanceSettingsDefaults.verticalMarginTop, readerAppearanceRanges.verticalMargin.min, readerAppearanceRanges.verticalMargin.max),
-  };
+  });
 }
 
 export function isReaderAppearanceSettingKey(value: string): value is ReaderAppearanceSettingKey {
@@ -112,6 +112,19 @@ export function isReaderAppearanceSettingKey(value: string): value is ReaderAppe
 
 export function getTextColorForBackground(backgroundColor: ReaderBackgroundTheme): ReaderColorTheme {
   return backgroundColor === 'dark' ? 'white' : 'primary';
+}
+
+export function normalizeSupportedReaderAppearanceMode(
+  settings: ReaderAppearanceSettings,
+): ReaderAppearanceSettings {
+  if (settings.readingDirection === 'vertical' && settings.readingMode === 'pageTurn') {
+    return {
+      ...settings,
+      readingMode: 'scroll',
+    };
+  }
+
+  return settings;
 }
 
 function normalizeNumberSetting(value: unknown, fallback: number, min: number, max: number) {

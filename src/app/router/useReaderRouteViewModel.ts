@@ -12,10 +12,23 @@ import type {
 import {useReaderAppearanceSettings} from '@/features/reader/hooks/useReaderAppearanceSettings';
 import {useReadingProgress} from '@/features/reader/hooks/useReadingProgress';
 import {useReaderViewModel} from '@/features/reader/hooks/useReaderViewModel';
-import {captureReaderProgress, restoreReaderProgress} from '@/features/reader/models/readingProgress';
+import {captureReaderProgress, restoreReaderProgress, type ReaderProgressMode} from '@/features/reader/models/readingProgress';
+import {
+  getReaderPageOffset,
+  getReaderPageWidth,
+  isReaderAtFirstPage,
+  isReaderAtLastPage,
+  readerPageTurnMode,
+  scrollReaderPageTurnToEnd,
+  scrollReaderPageTurnToStart,
+  scrollReaderToNextPage,
+  scrollReaderToPage,
+  scrollReaderToPreviousPage,
+} from '@/features/reader/models/readerPageTurn';
 import {
   getReaderScrollAxis,
   getReaderScrollOffset,
+  isHorizontalPageTurnReader,
   scrollReaderToEnd,
   scrollReaderToOffset,
   scrollReaderToStart,
@@ -71,6 +84,8 @@ export function useReaderRouteViewModel({
   });
   const readerAppearance = useReaderAppearanceSettings(bookId, book !== null);
   const readerScrollAxis = getReaderScrollAxis(readerAppearance.settings);
+  const isPageTurnMode = isHorizontalPageTurnReader(readerAppearance.settings);
+  const readerProgressMode: ReaderProgressMode = isPageTurnMode ? readerPageTurnMode : readerScrollAxis;
   const restoreReaderChapter = useCallback((chapterId: string) => {
     reader.goToChapter(chapterId);
   }, [reader.goToChapter]);
@@ -82,7 +97,7 @@ export function useReaderRouteViewModel({
     readerData: reader.readerData,
     readerRef,
     restoreProgress: restoreProgress && !initialChapterId,
-    scrollAxis: readerScrollAxis,
+    progressMode: readerProgressMode,
   });
 
   useEffect(() => {
@@ -105,21 +120,33 @@ export function useReaderRouteViewModel({
     }
 
     if (pendingReaderScrollTarget.type === 'top') {
+      if (isPageTurnMode) {
+        scrollReaderPageTurnToStart(readerElement);
+        setPendingReaderScrollTarget(null);
+        return;
+      }
+
       scrollReaderToStart(readerElement, readerScrollAxis);
       setPendingReaderScrollTarget(null);
       return;
     }
 
     if (pendingReaderScrollTarget.type === 'fragment') {
-      scrollToReaderFragment(readerElement, pendingReaderScrollTarget.fragmentId, readerScrollAxis);
+      scrollToReaderFragment(readerElement, pendingReaderScrollTarget.fragmentId, readerProgressMode);
       setPendingReaderScrollTarget(null);
       return;
+    }
+
+    if (isPageTurnMode) {
+      return scrollReaderPageTurnToEndAfterImagesSettle(readerElement, () => {
+        setPendingReaderScrollTarget(null);
+      });
     }
 
     return scrollReaderToEndAfterImagesSettle(readerElement, readerScrollAxis, () => {
       setPendingReaderScrollTarget(null);
     });
-  }, [pendingReaderScrollTarget, reader.isReaderLoading, reader.readerData, readerScrollAxis]);
+  }, [isPageTurnMode, pendingReaderScrollTarget, reader.isReaderLoading, reader.readerData, readerProgressMode, readerScrollAxis]);
 
   useEffect(() => {
     if (
@@ -139,9 +166,9 @@ export function useReaderRouteViewModel({
     return restoreAppearanceProgressAfterLayout(
       readerElement,
       pendingAppearanceRestoreProgress,
-      readerScrollAxis,
+      readerProgressMode,
       () => {
-        scrollRef.current = getReaderScrollOffset(readerElement, readerScrollAxis);
+        scrollRef.current = getReaderNavigationOffset(readerElement, readerProgressMode);
         setPendingAppearanceRestoreProgress(null);
       },
     );
@@ -150,6 +177,7 @@ export function useReaderRouteViewModel({
     reader.isReaderLoading,
     reader.readerData,
     readerAppearance.settings,
+    readerProgressMode,
     readerScrollAxis,
   ]);
 
@@ -184,9 +212,9 @@ export function useReaderRouteViewModel({
   const handleReaderScroll = (event: UIEvent<HTMLDivElement>) => {
     resetReaderUiHideTimer();
     readingProgress.scheduleProgressSave();
-    const currentScrollOffset = getReaderScrollOffset(event.currentTarget, readerScrollAxis);
+    const currentScrollOffset = getReaderNavigationOffset(event.currentTarget, readerProgressMode);
 
-    if (currentScrollOffset > scrollRef.current + 20) {
+    if (!isPageTurnMode && currentScrollOffset > scrollRef.current + 20) {
       hideReaderUI();
       scrollRef.current = currentScrollOffset;
       return;
@@ -194,7 +222,62 @@ export function useReaderRouteViewModel({
 
     if (currentScrollOffset < scrollRef.current - 20) {
       scrollRef.current = currentScrollOffset;
+      return;
     }
+
+    if (isPageTurnMode) {
+      scrollRef.current = currentScrollOffset;
+    }
+  };
+
+  const goToNextReaderPage = () => {
+    const readerElement = readerRef.current;
+
+    if (!readerElement || reader.isReaderLoading) {
+      return;
+    }
+
+    resetReaderUiHideTimer();
+    readingProgress.scheduleProgressSave();
+
+    if (!isReaderAtLastPage(readerElement)) {
+      scrollReaderToNextPage(readerElement, 'smooth');
+      return;
+    }
+
+    if (!nextChapterId) {
+      return;
+    }
+
+    setPendingReaderScrollTarget({type: 'top'});
+    readingProgress.flushProgress();
+    hideReaderUI();
+    reader.goToChapter(nextChapterId);
+  };
+
+  const goToPreviousReaderPage = () => {
+    const readerElement = readerRef.current;
+
+    if (!readerElement || reader.isReaderLoading) {
+      return;
+    }
+
+    resetReaderUiHideTimer();
+    readingProgress.scheduleProgressSave();
+
+    if (!isReaderAtFirstPage(readerElement)) {
+      scrollReaderToPreviousPage(readerElement, 'smooth');
+      return;
+    }
+
+    if (!previousChapterId) {
+      return;
+    }
+
+    setPendingReaderScrollTarget({type: 'bottom'});
+    readingProgress.flushProgress();
+    hideReaderUI();
+    reader.goToChapter(previousChapterId);
   };
 
   const updateReaderAppearanceSetting = <K extends ReaderAppearanceSettingKey>(
@@ -243,6 +326,7 @@ export function useReaderRouteViewModel({
       isLoading: reader.isReaderLoading,
       isNextChapterAvailable: nextChapterId !== null,
       isOpen: true,
+      isPageTurnMode,
       isPreviousChapterAvailable: previousChapterId !== null,
       isSettingsOpen,
       isTocOpen,
@@ -271,6 +355,7 @@ export function useReaderRouteViewModel({
         hideReaderUI();
         reader.goToChapter(previousChapterId);
       },
+      onPreviousPageTurn: goToPreviousReaderPage,
       onReaderActivity: resetReaderUiHideTimer,
       onReaderLinkClick: ({chapterId, fragmentId}: {chapterId: string; fragmentId: string | null}) => {
         if (chapterId === reader.readerData?.selectedChapterId) {
@@ -284,6 +369,7 @@ export function useReaderRouteViewModel({
         reader.goToChapter(chapterId);
       },
       onReaderScroll: handleReaderScroll,
+      onNextPageTurn: goToNextReaderPage,
       onRetry: reader.retryReader,
       onResetReaderAppearanceSettings: resetReaderAppearanceSettings,
       onSelectChapter: (chapterId: string) => {
@@ -331,7 +417,7 @@ export function useReaderRouteViewModel({
   }
 
   function captureAppearanceRestoreProgress() {
-    const progress = captureReaderProgress(readerRef.current, reader.readerData, readerScrollAxis);
+    const progress = captureReaderProgress(readerRef.current, reader.readerData, readerProgressMode);
 
     if (!progress) {
       return;
@@ -357,7 +443,7 @@ function shouldRestoreReaderPositionAfterAppearanceChange(
 function restoreAppearanceProgressAfterLayout(
   readerElement: HTMLDivElement,
   progress: PendingAppearanceRestoreProgress,
-  scrollAxis: ReaderScrollAxis,
+  progressMode: ReaderProgressMode,
   onComplete: () => void,
 ) {
   let isCancelled = false;
@@ -374,7 +460,7 @@ function restoreAppearanceProgressAfterLayout(
         paragraphIndex: progress.paragraphIndex,
         paragraphOffsetPx: progress.paragraphOffsetPx,
       },
-      scrollAxis,
+      progressMode,
     );
     onComplete();
   };
@@ -394,7 +480,11 @@ function restoreAppearanceProgressAfterLayout(
   };
 }
 
-function scrollToReaderFragment(readerElement: HTMLDivElement, fragmentId: string, scrollAxis: ReaderScrollAxis) {
+function scrollToReaderFragment(
+  readerElement: HTMLDivElement,
+  fragmentId: string,
+  progressMode: ReaderProgressMode,
+) {
   const targetElement = readerElement.querySelector<HTMLElement>(
     `#${escapeCssIdentifier(fragmentId)}`,
   );
@@ -406,11 +496,22 @@ function scrollToReaderFragment(readerElement: HTMLDivElement, fragmentId: strin
   const readerRect = readerElement.getBoundingClientRect();
   const targetRect = targetElement.getBoundingClientRect();
 
-  if (scrollAxis === 'horizontal') {
+  if (progressMode === readerPageTurnMode) {
+    const targetOffset = getReaderPageOffset(readerElement) + targetRect.left - readerRect.left;
+
+    scrollReaderToPage(
+      readerElement,
+      Math.floor(targetOffset / getReaderPageWidth(readerElement)),
+      'smooth',
+    );
+    return;
+  }
+
+  if (progressMode === 'horizontal') {
     scrollReaderToOffset(
       readerElement,
-      scrollAxis,
-      getReaderScrollOffset(readerElement, scrollAxis) + (readerRect.right - targetRect.right) - 24,
+      progressMode,
+      getReaderScrollOffset(readerElement, progressMode) + (readerRect.right - targetRect.right) - 24,
       'smooth',
     );
     return;
@@ -422,6 +523,78 @@ function scrollToReaderFragment(readerElement: HTMLDivElement, fragmentId: strin
     top: Math.max(nextTop, 0),
     behavior: 'smooth',
   });
+}
+
+function getReaderNavigationOffset(readerElement: HTMLDivElement, progressMode: ReaderProgressMode) {
+  return progressMode === readerPageTurnMode
+    ? getReaderPageOffset(readerElement)
+    : getReaderScrollOffset(readerElement, progressMode);
+}
+
+function scrollReaderPageTurnToEndAfterImagesSettle(
+  readerElement: HTMLDivElement,
+  onComplete: () => void,
+) {
+  let isCancelled = false;
+  let animationFrameId: number | null = null;
+  let lastScrollWidth = -1;
+  let stableFrameCount = 0;
+  const requiredStableFrameCount = 3;
+
+  const getImages = () => Array.from(readerElement.querySelectorAll('img')) as HTMLImageElement[];
+
+  const hasIncompleteImages = () => getImages().some((imageElement) => !imageElement.complete);
+
+  const complete = () => {
+    if (isCancelled) {
+      return;
+    }
+
+    isCancelled = true;
+    scrollReaderPageTurnToEnd(readerElement);
+    onComplete();
+  };
+
+  const scheduleNextFrame = () => {
+    animationFrameId = requestAnimationFrame(checkSettled);
+  };
+
+  const checkSettled = () => {
+    if (isCancelled) {
+      return;
+    }
+
+    scrollReaderPageTurnToEnd(readerElement);
+
+    if (readerElement.scrollWidth === lastScrollWidth && !hasIncompleteImages()) {
+      stableFrameCount += 1;
+    } else {
+      stableFrameCount = 0;
+      lastScrollWidth = readerElement.scrollWidth;
+    }
+
+    if (stableFrameCount >= requiredStableFrameCount) {
+      complete();
+      return;
+    }
+
+    scheduleNextFrame();
+  };
+
+  scheduleNextFrame();
+
+  const fallbackTimeoutId = window.setTimeout(() => {
+    complete();
+  }, 1500);
+
+  return () => {
+    isCancelled = true;
+    window.clearTimeout(fallbackTimeoutId);
+
+    if (animationFrameId !== null) {
+      cancelAnimationFrame(animationFrameId);
+    }
+  };
 }
 
 function scrollReaderToEndAfterImagesSettle(
