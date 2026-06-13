@@ -2,6 +2,13 @@ export const readerPageTurnMode = 'horizontalPageTurn' as const;
 
 export type ReaderPageTurnMode = typeof readerPageTurnMode;
 
+const readerPageTurnAnimations = new WeakMap<HTMLDivElement, {frameId: number}>();
+const readerPageTurnDefaultAnimationDurationMs = 240;
+
+interface ReaderPageTurnAnimationOptions {
+  minVelocityPxPerMs?: number;
+}
+
 export function getReaderPageWidth(readerElement: HTMLDivElement) {
   const contentElement = readerElement.querySelector<HTMLElement>('.reader-content');
 
@@ -55,24 +62,37 @@ export function isReaderAtLastPage(readerElement: HTMLDivElement) {
 }
 
 export function scrollReaderToPreviousPage(readerElement: HTMLDivElement, behavior?: ScrollBehavior) {
-  scrollReaderToPage(readerElement, getReaderCurrentPageIndex(readerElement) - 1, behavior);
+  return scrollReaderToPage(readerElement, getReaderCurrentPageIndex(readerElement) - 1, behavior);
 }
 
 export function scrollReaderToNextPage(readerElement: HTMLDivElement, behavior?: ScrollBehavior) {
-  scrollReaderToPage(readerElement, getReaderCurrentPageIndex(readerElement) + 1, behavior);
+  return scrollReaderToPage(readerElement, getReaderCurrentPageIndex(readerElement) + 1, behavior);
 }
 
 export function scrollReaderToPage(
   readerElement: HTMLDivElement,
   pageIndex: number,
-  _behavior?: ScrollBehavior,
+  behavior?: ScrollBehavior,
+  animationOptions?: ReaderPageTurnAnimationOptions,
 ) {
-  const nextPageIndex = clampReaderPageIndex(readerElement, pageIndex);
+  if (isReaderPageTurnAnimating(readerElement)) {
+    return false;
+  }
 
-  readerElement.scrollLeft = nextPageIndex * getReaderPageWidth(readerElement);
+  const nextPageIndex = clampReaderPageIndex(readerElement, pageIndex);
+  const targetOffset = nextPageIndex * getReaderPageWidth(readerElement);
+
+  if (behavior === 'smooth') {
+    animateReaderPageTurn(readerElement, targetOffset, animationOptions);
+    return true;
+  }
+
+  readerElement.scrollLeft = targetOffset;
+  return true;
 }
 
 export function scrollReaderPageTurnToStart(readerElement: HTMLDivElement, _behavior?: ScrollBehavior) {
+  cancelReaderPageTurnAnimation(readerElement);
   readerElement.scrollLeft = 0;
 }
 
@@ -82,6 +102,10 @@ export function scrollReaderPageTurnToEnd(readerElement: HTMLDivElement, behavio
 
 export function snapReaderToCurrentPage(readerElement: HTMLDivElement, behavior?: ScrollBehavior) {
   scrollReaderToPage(readerElement, getReaderCurrentPageIndex(readerElement), behavior);
+}
+
+export function isReaderPageTurnAnimating(readerElement: HTMLDivElement) {
+  return readerPageTurnAnimations.has(readerElement);
 }
 
 export function getReaderPageOffset(readerElement: HTMLDivElement) {
@@ -94,6 +118,79 @@ export function getReaderPageMaxOffset(readerElement: HTMLDivElement) {
 
 function clampReaderPageIndex(readerElement: HTMLDivElement, pageIndex: number) {
   return Math.min(Math.max(pageIndex, 0), getReaderPageCount(readerElement) - 1);
+}
+
+function animateReaderPageTurn(
+  readerElement: HTMLDivElement,
+  targetOffset: number,
+  animationOptions?: ReaderPageTurnAnimationOptions,
+) {
+  const startOffset = getReaderPageOffset(readerElement);
+  const distance = targetOffset - startOffset;
+
+  if (Math.abs(distance) < 1) {
+    readerElement.scrollLeft = targetOffset;
+    return;
+  }
+
+  const startedAt = window.performance.now();
+  const animationDurationMs = getReaderPageTurnAnimationDurationMs(distance, animationOptions?.minVelocityPxPerMs);
+  const easing = animationOptions?.minVelocityPxPerMs ? easeOutCubic : easeInOutCubic;
+
+  const step = (currentTime: number) => {
+    const animation = readerPageTurnAnimations.get(readerElement);
+
+    if (!animation) {
+      return;
+    }
+
+    const progress = clampUnitInterval((currentTime - startedAt) / animationDurationMs);
+    const easedProgress = easing(progress);
+    readerElement.scrollLeft = startOffset + distance * easedProgress;
+
+    if (progress >= 1) {
+      readerElement.scrollLeft = targetOffset;
+      readerPageTurnAnimations.delete(readerElement);
+      return;
+    }
+
+    animation.frameId = window.requestAnimationFrame(step);
+  };
+
+  const frameId = window.requestAnimationFrame(step);
+  readerPageTurnAnimations.set(readerElement, {frameId});
+}
+
+function cancelReaderPageTurnAnimation(readerElement: HTMLDivElement) {
+  const animation = readerPageTurnAnimations.get(readerElement);
+
+  if (!animation) {
+    return;
+  }
+
+  window.cancelAnimationFrame(animation.frameId);
+  readerPageTurnAnimations.delete(readerElement);
+}
+
+function easeInOutCubic(value: number) {
+  if (value < 0.5) {
+    return 4 * value ** 3;
+  }
+
+  return 1 - (-2 * value + 2) ** 3 / 2;
+}
+
+function easeOutCubic(value: number) {
+  return 1 - (1 - value) ** 3;
+}
+
+function getReaderPageTurnAnimationDurationMs(distance: number, minVelocityPxPerMs?: number) {
+  if (!minVelocityPxPerMs || minVelocityPxPerMs <= 0) {
+    return readerPageTurnDefaultAnimationDurationMs;
+  }
+
+  const minimumVelocityDurationMs = Math.abs(distance) * 3 / minVelocityPxPerMs;
+  return Math.min(readerPageTurnDefaultAnimationDurationMs, Math.max(minimumVelocityDurationMs, 80));
 }
 
 function clampUnitInterval(value: number) {

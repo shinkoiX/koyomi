@@ -4,7 +4,7 @@ type DesktopSidebarHoverState = 'hidden' | 'peek' | 'full';
 
 export function useReaderDesktopSidebar(showReaderUI: boolean, onReaderActivity: () => void) {
   const [desktopSidebarHoverState, setDesktopSidebarHoverState] = useState<DesktopSidebarHoverState>('hidden');
-  const desktopSidebarState = resolveDesktopSidebarState(showReaderUI ? 'peek' : 'hidden', desktopSidebarHoverState);
+  const desktopSidebarState = resolveDesktopSidebarState(showReaderUI ? 'full' : 'hidden', desktopSidebarHoverState);
 
   const handleDesktopSidebarMouseMove = (event: MouseEvent<HTMLDivElement>) => {
     const distanceFromRight = event.currentTarget.getBoundingClientRect().right - event.clientX;
@@ -33,14 +33,14 @@ export function useReaderDesktopSidebar(showReaderUI: boolean, onReaderActivity:
 }
 
 function resolveDesktopSidebarState(
-  baseState: 'hidden' | 'peek',
+  baseState: 'full' | 'hidden',
   hoverState: DesktopSidebarHoverState,
 ) {
-  if (hoverState === 'full') {
+  if (hoverState === 'full' || baseState === 'full') {
     return 'full';
   }
 
-  if (hoverState === 'peek' || baseState === 'peek') {
+  if (hoverState === 'peek') {
     return 'peek';
   }
 

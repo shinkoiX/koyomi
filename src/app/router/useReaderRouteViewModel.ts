@@ -16,6 +16,7 @@ import {captureReaderProgress, restoreReaderProgress, type ReaderProgressMode} f
 import {
   getReaderPageOffset,
   getReaderPageWidth,
+  isReaderPageTurnAnimating,
   isReaderAtFirstPage,
   isReaderAtLastPage,
   readerPageTurnMode,
@@ -233,7 +234,7 @@ export function useReaderRouteViewModel({
   const goToNextReaderPage = () => {
     const readerElement = readerRef.current;
 
-    if (!readerElement || reader.isReaderLoading) {
+    if (!readerElement || reader.isReaderLoading || isReaderPageTurnAnimating(readerElement)) {
       return;
     }
 
@@ -258,7 +259,7 @@ export function useReaderRouteViewModel({
   const goToPreviousReaderPage = () => {
     const readerElement = readerRef.current;
 
-    if (!readerElement || reader.isReaderLoading) {
+    if (!readerElement || reader.isReaderLoading || isReaderPageTurnAnimating(readerElement)) {
       return;
     }
 
