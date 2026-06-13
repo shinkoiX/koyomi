@@ -8,6 +8,7 @@ import {
   type ReaderAppearanceSettingKey,
   type ReaderAppearanceSettings,
 } from '@/features/reader/config/appearanceSettings';
+import {isVerticalScrollReader} from './readerScrollAxis';
 
 const bookAppearanceOverridesStorageKey = 'koyomi.reader.bookAppearanceOverrides.v1';
 
@@ -66,8 +67,30 @@ export function getReaderSurfaceClassName(backgroundColor: ReaderAppearanceSetti
 }
 
 export function getReaderContentContainerStyle(settings: ReaderAppearanceSettings): CSSProperties {
+  if (isVerticalScrollReader(settings)) {
+    return {
+      marginLeft: '0',
+      marginRight: '0',
+      maxWidth: 'none',
+      minHeight: '100dvh',
+      minWidth: '100dvw',
+      paddingBottom: `${settings.verticalMarginBottom}rem`,
+      paddingLeft: '1.5rem',
+      paddingRight: '1.5rem',
+      paddingTop: `${settings.verticalMarginTop}rem`,
+      transform: 'translateY(0)',
+      transitionDuration: '0ms',
+      transitionProperty: 'transform',
+      width: 'max-content',
+    };
+  }
+
   return {
     maxWidth: `${settings.contentWidth}rem`,
+    paddingBottom: '4rem',
+    paddingLeft: `${settings.horizontalMarginLeft}rem`,
+    paddingRight: `${settings.horizontalMarginRight}rem`,
+    paddingTop: '4rem',
     transform: 'translateY(0)',
     transitionDuration: '0ms',
     transitionProperty: 'transform',
@@ -75,36 +98,64 @@ export function getReaderContentContainerStyle(settings: ReaderAppearanceSetting
 }
 
 export function getReaderContentStyle(settings: ReaderAppearanceSettings): CSSProperties {
+  const isVerticalScroll = isVerticalScrollReader(settings);
+  const verticalContentHeight = `max(12rem, calc(100dvh - ${settings.verticalMarginTop + settings.verticalMarginBottom}rem))`;
+
   return {
     WebkitTouchCallout: 'none',
     WebkitUserSelect: 'text',
     color: textColorValues[settings.textColor],
     fontFamily: fontFamilyValues[settings.fontFamily],
     fontSize: `${settings.fontSize}px`,
+    height: isVerticalScroll ? verticalContentHeight : undefined,
     letterSpacing: `${settings.letterSpacing}em`,
     lineHeight: settings.lineHeight,
-    textOrientation: settings.readingStyle === 'vertical' ? 'mixed' : undefined,
+    minHeight: isVerticalScroll ? '28rem' : undefined,
+    textOrientation: settings.readingDirection === 'vertical' ? 'mixed' : undefined,
     userSelect: 'text',
-    writingMode: settings.readingStyle === 'vertical' ? 'vertical-rl' : undefined,
+    width: isVerticalScroll ? 'max-content' : undefined,
+    writingMode: settings.readingDirection === 'vertical' ? 'vertical-rl' : undefined,
   };
 }
 
 export function getReaderParagraphStyle(settings: ReaderAppearanceSettings): CSSProperties {
+  if (isVerticalScrollReader(settings)) {
+    return {
+      marginBottom: 0,
+      marginLeft: `${settings.paragraphSpacing}rem`,
+    };
+  }
+
   return {
     marginBottom: `${settings.paragraphSpacing}rem`,
   };
 }
 
 export function getReaderHeadingStyle(settings: ReaderAppearanceSettings): CSSProperties {
+  const isVerticalScroll = isVerticalScrollReader(settings);
+  const headingSpacing = Math.max(settings.paragraphSpacing + 1, 2);
+
   return {
     color: textColorValues[settings.textColor],
     fontFamily: fontFamilyValues.sans,
     fontSize: `${Math.max(settings.fontSize + 8, 24)}px`,
     fontWeight: 700,
     lineHeight: 1.2,
-    marginBottom: `${Math.max(settings.paragraphSpacing + 1, 2)}rem`,
+    marginBottom: isVerticalScroll ? 0 : `${headingSpacing}rem`,
+    marginLeft: isVerticalScroll ? `${headingSpacing}rem` : undefined,
     textAlign: 'center',
   };
+}
+
+export function getReaderSectionHeadingStyle(settings: ReaderAppearanceSettings): CSSProperties {
+  if (isVerticalScrollReader(settings)) {
+    return {
+      marginBottom: 0,
+      marginLeft: `${Math.max(settings.paragraphSpacing, 1.5)}rem`,
+    };
+  }
+
+  return {};
 }
 
 export function normalizeReaderAppearanceOverrides(value: ReaderAppearanceOverrides) {

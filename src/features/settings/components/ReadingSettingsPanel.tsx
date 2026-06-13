@@ -1,3 +1,5 @@
+import {Lock, Unlock} from 'lucide-react';
+
 import {DropdownSelect} from '@/components/shared/DropdownSelect';
 import {
   getTextColorForBackground,
@@ -5,7 +7,8 @@ import {
   readerBackgroundThemes,
   readerColorThemes,
   readerFontFamilies,
-  readerReadingStyles,
+  readerReadingDirections,
+  readerReadingModes,
 } from '@/features/reader/config/appearanceSettings';
 import {useReadingSettingsViewModel} from '@/features/settings/hooks/useReadingSettingsViewModel';
 import {messages} from '@/i18n';
@@ -15,6 +18,52 @@ import {SectionLabel, SectionTitle} from './SettingsPrimitives';
 
 export function ReadingSettingsPanel() {
   const viewModel = useReadingSettingsViewModel();
+
+  function updateHorizontalMargin(key: 'horizontalMarginLeft' | 'horizontalMarginRight', value: number) {
+    if (viewModel.settings.horizontalMarginsLocked) {
+      viewModel.updateSettings({
+        horizontalMarginLeft: value,
+        horizontalMarginRight: value,
+      });
+      return;
+    }
+
+    viewModel.updateSetting(key, value);
+  }
+
+  function toggleHorizontalMarginsLock() {
+    const nextLocked = !viewModel.settings.horizontalMarginsLocked;
+
+    viewModel.updateSettings({
+      horizontalMarginRight: nextLocked
+        ? viewModel.settings.horizontalMarginLeft
+        : viewModel.settings.horizontalMarginRight,
+      horizontalMarginsLocked: nextLocked,
+    });
+  }
+
+  function updateVerticalMargin(key: 'verticalMarginTop' | 'verticalMarginBottom', value: number) {
+    if (viewModel.settings.verticalMarginsLocked) {
+      viewModel.updateSettings({
+        verticalMarginBottom: value,
+        verticalMarginTop: value,
+      });
+      return;
+    }
+
+    viewModel.updateSetting(key, value);
+  }
+
+  function toggleVerticalMarginsLock() {
+    const nextLocked = !viewModel.settings.verticalMarginsLocked;
+
+    viewModel.updateSettings({
+      verticalMarginBottom: nextLocked
+        ? viewModel.settings.verticalMarginTop
+        : viewModel.settings.verticalMarginBottom,
+      verticalMarginsLocked: nextLocked,
+    });
+  }
 
   return (
     <div className="max-w-2xl space-y-8">
@@ -71,6 +120,84 @@ export function ReadingSettingsPanel() {
           step={readerAppearanceRanges.contentWidth.step}
           value={viewModel.settings.contentWidth}
         />
+
+        <div className="space-y-4">
+          <div className="flex items-center justify-between gap-4">
+            <SectionLabel>{messages.settings.readingForm.horizontalMargins}</SectionLabel>
+            <button
+              className={`flex h-9 w-9 items-center justify-center rounded-full transition-colors ${
+                viewModel.settings.horizontalMarginsLocked
+                  ? 'bg-accent-soft text-accent'
+                  : 'bg-surface-muted text-fg-secondary hover:text-accent'
+              }`}
+              disabled={viewModel.isLoading}
+              onClick={toggleHorizontalMarginsLock}
+              title={viewModel.settings.horizontalMarginsLocked
+                ? messages.reader.unlockHorizontalMargins
+                : messages.reader.lockHorizontalMargins}
+              type="button"
+            >
+              {viewModel.settings.horizontalMarginsLocked ? <Lock className="h-4 w-4" /> : <Unlock className="h-4 w-4" />}
+            </button>
+          </div>
+          <RangeSetting
+            disabled={viewModel.isLoading}
+            label={messages.reader.marginLeft}
+            max={readerAppearanceRanges.horizontalMargin.max}
+            min={readerAppearanceRanges.horizontalMargin.min}
+            onChange={(value) => updateHorizontalMargin('horizontalMarginLeft', value)}
+            step={readerAppearanceRanges.horizontalMargin.step}
+            value={viewModel.settings.horizontalMarginLeft}
+          />
+          <RangeSetting
+            disabled={viewModel.isLoading}
+            label={messages.reader.marginRight}
+            max={readerAppearanceRanges.horizontalMargin.max}
+            min={readerAppearanceRanges.horizontalMargin.min}
+            onChange={(value) => updateHorizontalMargin('horizontalMarginRight', value)}
+            step={readerAppearanceRanges.horizontalMargin.step}
+            value={viewModel.settings.horizontalMarginRight}
+          />
+        </div>
+
+        <div className="space-y-4">
+          <div className="flex items-center justify-between gap-4">
+            <SectionLabel>{messages.settings.readingForm.verticalMargins}</SectionLabel>
+            <button
+              className={`flex h-9 w-9 items-center justify-center rounded-full transition-colors ${
+                viewModel.settings.verticalMarginsLocked
+                  ? 'bg-accent-soft text-accent'
+                  : 'bg-surface-muted text-fg-secondary hover:text-accent'
+              }`}
+              disabled={viewModel.isLoading}
+              onClick={toggleVerticalMarginsLock}
+              title={viewModel.settings.verticalMarginsLocked
+                ? messages.reader.unlockVerticalMargins
+                : messages.reader.lockVerticalMargins}
+              type="button"
+            >
+              {viewModel.settings.verticalMarginsLocked ? <Lock className="h-4 w-4" /> : <Unlock className="h-4 w-4" />}
+            </button>
+          </div>
+          <RangeSetting
+            disabled={viewModel.isLoading}
+            label={messages.reader.marginTop}
+            max={readerAppearanceRanges.verticalMargin.max}
+            min={readerAppearanceRanges.verticalMargin.min}
+            onChange={(value) => updateVerticalMargin('verticalMarginTop', value)}
+            step={readerAppearanceRanges.verticalMargin.step}
+            value={viewModel.settings.verticalMarginTop}
+          />
+          <RangeSetting
+            disabled={viewModel.isLoading}
+            label={messages.reader.marginBottom}
+            max={readerAppearanceRanges.verticalMargin.max}
+            min={readerAppearanceRanges.verticalMargin.min}
+            onChange={(value) => updateVerticalMargin('verticalMarginBottom', value)}
+            step={readerAppearanceRanges.verticalMargin.step}
+            value={viewModel.settings.verticalMarginBottom}
+          />
+        </div>
 
         <div>
           <SectionLabel>{messages.settings.readingForm.fontFamily}</SectionLabel>
@@ -129,21 +256,42 @@ export function ReadingSettingsPanel() {
         </div>
 
         <div>
-          <SectionLabel>{messages.settings.readingForm.readingStyle}</SectionLabel>
-          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-            {readerReadingStyles.map((readingStyle, index) => (
+          <SectionLabel>{messages.settings.readingForm.readingDirection}</SectionLabel>
+          <div className="mt-4 grid grid-cols-2 gap-3">
+            {readerReadingDirections.map((readingDirection, index) => (
               <button
-                key={readingStyle}
+                key={readingDirection}
                 className={`rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${
-                  viewModel.settings.readingStyle === readingStyle
+                  viewModel.settings.readingDirection === readingDirection
                     ? 'bg-accent-soft text-accent ring-1 ring-accent'
                     : 'bg-surface-muted text-fg-secondary hover:bg-surface'
                 }`}
                 disabled={viewModel.isLoading}
-                onClick={() => viewModel.updateSetting('readingStyle', readingStyle)}
+                onClick={() => viewModel.updateSetting('readingDirection', readingDirection)}
                 type="button"
               >
-                {messages.reader.readingStyleOptions[index]}
+                {messages.reader.readingDirectionOptions[index]}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div>
+          <SectionLabel>{messages.settings.readingForm.readingMode}</SectionLabel>
+          <div className="mt-4 grid grid-cols-2 gap-3">
+            {readerReadingModes.map((readingMode, index) => (
+              <button
+                key={readingMode}
+                className={`rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${
+                  viewModel.settings.readingMode === readingMode
+                    ? 'bg-accent-soft text-accent ring-1 ring-accent'
+                    : 'bg-surface-muted text-fg-secondary hover:bg-surface'
+                }`}
+                disabled={viewModel.isLoading}
+                onClick={() => viewModel.updateSetting('readingMode', readingMode)}
+                type="button"
+              >
+                {messages.reader.readingModeOptions[index]}
               </button>
             ))}
           </div>
@@ -183,24 +331,45 @@ function RangeSetting({
   step: number;
   value: number;
 }) {
+  const previousValue = getSteppedSettingValue(value, step, min, max, -1);
+  const nextValue = getSteppedSettingValue(value, step, min, max, 1);
+
   return (
     <div>
       <div className="flex items-center justify-between gap-4">
         <SectionLabel>{label}</SectionLabel>
-        <span className="text-sm font-semibold text-fg-primary">{value}</span>
+        <div className="flex items-center gap-3">
+          <button
+            className="flex h-8 w-8 items-center justify-center rounded-full bg-surface-muted text-fg-secondary transition-colors hover:text-accent disabled:cursor-not-allowed disabled:opacity-40"
+            disabled={disabled || value <= min}
+            onClick={() => onChange(previousValue)}
+            type="button"
+          >
+            -
+          </button>
+          <span className="w-12 text-center text-sm font-semibold text-fg-primary">{value}</span>
+          <button
+            className="flex h-8 w-8 items-center justify-center rounded-full bg-surface-muted text-fg-secondary transition-colors hover:text-accent disabled:cursor-not-allowed disabled:opacity-40"
+            disabled={disabled || value >= max}
+            onClick={() => onChange(nextValue)}
+            type="button"
+          >
+            +
+          </button>
+        </div>
       </div>
-      <input
-        className="mt-4 w-full accent-accent"
-        disabled={disabled}
-        max={max}
-        min={min}
-        onChange={(event) => onChange(Number(event.target.value))}
-        step={step}
-        type="range"
-        value={value}
-      />
     </div>
   );
+}
+
+function getSteppedSettingValue(value: number, step: number, min: number, max: number, direction: -1 | 1) {
+  const nextValue = Math.min(Math.max(value + step * direction, min), max);
+  return Number(nextValue.toFixed(getDecimalPlaces(step)));
+}
+
+function getDecimalPlaces(value: number) {
+  const [, decimalValue = ''] = String(value).split('.');
+  return decimalValue.length;
 }
 
 function getFontFamilyLabel(fontFamily: string) {

@@ -1,4 +1,4 @@
-import {X} from 'lucide-react';
+import {Lock, Unlock, X} from 'lucide-react';
 import {AnimatePresence, motion} from 'motion/react';
 
 import {DropdownSelect} from '@/components/shared/DropdownSelect';
@@ -8,7 +8,8 @@ import {
   readerBackgroundThemes,
   readerColorThemes,
   readerFontFamilies,
-  readerReadingStyles,
+  readerReadingDirections,
+  readerReadingModes,
   type ReaderAppearanceSettingKey,
   type ReaderAppearanceSettings,
 } from '@/features/reader/config/appearanceSettings';
@@ -29,6 +30,42 @@ export function ReaderSettingsSheet({
   onUpdateSetting,
   settings,
 }: ReaderSettingsSheetProps) {
+  function updateHorizontalMargin(key: 'horizontalMarginLeft' | 'horizontalMarginRight', value: number) {
+    onUpdateSetting(key, value);
+
+    if (settings.horizontalMarginsLocked) {
+      onUpdateSetting(key === 'horizontalMarginLeft' ? 'horizontalMarginRight' : 'horizontalMarginLeft', value);
+    }
+  }
+
+  function toggleHorizontalMarginsLock() {
+    const nextLocked = !settings.horizontalMarginsLocked;
+
+    onUpdateSetting('horizontalMarginsLocked', nextLocked);
+
+    if (nextLocked) {
+      onUpdateSetting('horizontalMarginRight', settings.horizontalMarginLeft);
+    }
+  }
+
+  function updateVerticalMargin(key: 'verticalMarginTop' | 'verticalMarginBottom', value: number) {
+    onUpdateSetting(key, value);
+
+    if (settings.verticalMarginsLocked) {
+      onUpdateSetting(key === 'verticalMarginTop' ? 'verticalMarginBottom' : 'verticalMarginTop', value);
+    }
+  }
+
+  function toggleVerticalMarginsLock() {
+    const nextLocked = !settings.verticalMarginsLocked;
+
+    onUpdateSetting('verticalMarginsLocked', nextLocked);
+
+    if (nextLocked) {
+      onUpdateSetting('verticalMarginBottom', settings.verticalMarginTop);
+    }
+  }
+
   return (
     <AnimatePresence>
       {isOpen && (
@@ -39,6 +76,11 @@ export function ReaderSettingsSheet({
             exit={{opacity: 0}}
             initial={{opacity: 0}}
             onClick={onClose}
+            onTouchMove={(event) => event.stopPropagation()}
+            onWheel={(event) => {
+              event.preventDefault();
+              event.stopPropagation();
+            }}
           />
 
           <motion.div
@@ -46,6 +88,8 @@ export function ReaderSettingsSheet({
             className="fixed bottom-0 left-0 right-0 z-[120] mx-auto flex h-[45vh] min-h-80 max-w-2xl flex-col rounded-t-2xl bg-surface shadow-2xl"
             exit={{y: '100%'}}
             initial={{y: '100%'}}
+            onTouchMove={(event) => event.stopPropagation()}
+            onWheel={(event) => event.stopPropagation()}
             transition={{type: 'spring', damping: 25, stiffness: 200}}
           >
             <div className="flex-1 space-y-6 overflow-y-auto px-5 pb-6 pt-5">
@@ -175,56 +219,115 @@ export function ReaderSettingsSheet({
               </div>
 
               <div className="space-y-4">
+                <div className="flex items-center justify-between gap-4">
+                  <h4 className="text-sm font-semibold uppercase tracking-wider text-fg-secondary">
+                    {settings.readingDirection === 'horizontal'
+                      ? messages.reader.horizontalMargins
+                      : messages.reader.verticalMargins}
+                  </h4>
+                  <button
+                    className={`flex h-9 w-9 items-center justify-center rounded-full transition-colors ${
+                      (settings.readingDirection === 'horizontal'
+                        ? settings.horizontalMarginsLocked
+                        : settings.verticalMarginsLocked)
+                        ? 'bg-accent-soft text-accent'
+                        : 'bg-surface-muted text-fg-secondary hover:text-accent'
+                    }`}
+                    onClick={settings.readingDirection === 'horizontal' ? toggleHorizontalMarginsLock : toggleVerticalMarginsLock}
+                    title={settings.readingDirection === 'horizontal'
+                      ? settings.horizontalMarginsLocked ? messages.reader.unlockHorizontalMargins : messages.reader.lockHorizontalMargins
+                      : settings.verticalMarginsLocked ? messages.reader.unlockVerticalMargins : messages.reader.lockVerticalMargins}
+                    type="button"
+                  >
+                    {(settings.readingDirection === 'horizontal'
+                      ? settings.horizontalMarginsLocked
+                      : settings.verticalMarginsLocked)
+                      ? <Lock className="h-4 w-4" />
+                      : <Unlock className="h-4 w-4" />}
+                  </button>
+                </div>
+                <div className="space-y-3">
+                  {settings.readingDirection === 'horizontal' ? (
+                    <>
+                      <SheetRangeSetting
+                        label={messages.reader.marginLeft}
+                        max={readerAppearanceRanges.horizontalMargin.max}
+                        min={readerAppearanceRanges.horizontalMargin.min}
+                        onChange={(value) => updateHorizontalMargin('horizontalMarginLeft', value)}
+                        step={readerAppearanceRanges.horizontalMargin.step}
+                        value={settings.horizontalMarginLeft}
+                      />
+                      <SheetRangeSetting
+                        label={messages.reader.marginRight}
+                        max={readerAppearanceRanges.horizontalMargin.max}
+                        min={readerAppearanceRanges.horizontalMargin.min}
+                        onChange={(value) => updateHorizontalMargin('horizontalMarginRight', value)}
+                        step={readerAppearanceRanges.horizontalMargin.step}
+                        value={settings.horizontalMarginRight}
+                      />
+                    </>
+                  ) : (
+                    <>
+                      <SheetRangeSetting
+                        label={messages.reader.marginTop}
+                        max={readerAppearanceRanges.verticalMargin.max}
+                        min={readerAppearanceRanges.verticalMargin.min}
+                        onChange={(value) => updateVerticalMargin('verticalMarginTop', value)}
+                        step={readerAppearanceRanges.verticalMargin.step}
+                        value={settings.verticalMarginTop}
+                      />
+                      <SheetRangeSetting
+                        label={messages.reader.marginBottom}
+                        max={readerAppearanceRanges.verticalMargin.max}
+                        min={readerAppearanceRanges.verticalMargin.min}
+                        onChange={(value) => updateVerticalMargin('verticalMarginBottom', value)}
+                        step={readerAppearanceRanges.verticalMargin.step}
+                        value={settings.verticalMarginBottom}
+                      />
+                    </>
+                  )}
+                </div>
+              </div>
+
+              <div className="space-y-4">
                 <h4 className="text-sm font-semibold uppercase tracking-wider text-fg-secondary">
-                  {messages.reader.margins}
+                  {messages.reader.readingDirection}
                 </h4>
                 <div className="grid grid-cols-2 gap-3">
-                  {messages.reader.marginOptions.map((margin) => (
-                    <div key={margin} className="flex items-center justify-between rounded-xl bg-surface-muted p-3">
-                      <span className="text-sm font-medium text-fg-secondary">{margin}</span>
-                      <div className="flex items-center gap-2">
-                        <button
-                          className="flex h-7 w-7 items-center justify-center rounded-full bg-surface text-fg-secondary shadow-sm transition-colors hover:text-accent disabled:cursor-not-allowed disabled:opacity-40"
-                          disabled={settings.contentWidth <= readerAppearanceRanges.contentWidth.min}
-                          onClick={() => onUpdateSetting('contentWidth', settings.contentWidth - readerAppearanceRanges.contentWidth.step)}
-                          type="button"
-                        >
-                          -
-                        </button>
-                        <span className="w-8 text-center text-xs font-bold">
-                          {settings.contentWidth}
-                        </span>
-                        <button
-                          className="flex h-7 w-7 items-center justify-center rounded-full bg-surface text-fg-secondary shadow-sm transition-colors hover:text-accent disabled:cursor-not-allowed disabled:opacity-40"
-                          disabled={settings.contentWidth >= readerAppearanceRanges.contentWidth.max}
-                          onClick={() => onUpdateSetting('contentWidth', settings.contentWidth + readerAppearanceRanges.contentWidth.step)}
-                          type="button"
-                        >
-                          +
-                        </button>
-                      </div>
-                    </div>
+                  {readerReadingDirections.map((readingDirection, index) => (
+                    <button
+                      key={readingDirection}
+                      className={`rounded-xl p-3 text-sm font-semibold transition-colors ${
+                        settings.readingDirection === readingDirection
+                          ? 'bg-accent-soft text-accent ring-1 ring-pink-200'
+                          : 'bg-surface-muted text-fg-secondary hover:bg-surface'
+                      }`}
+                      onClick={() => onUpdateSetting('readingDirection', readingDirection)}
+                      type="button"
+                    >
+                      {messages.reader.readingDirectionOptions[index]}
+                    </button>
                   ))}
                 </div>
               </div>
 
               <div className="space-y-4">
                 <h4 className="text-sm font-semibold uppercase tracking-wider text-fg-secondary">
-                  {messages.reader.readingStyle}
+                  {messages.reader.readingMode}
                 </h4>
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                  {readerReadingStyles.map((readingStyle, index) => (
+                <div className="grid grid-cols-2 gap-3">
+                  {readerReadingModes.map((readingMode, index) => (
                     <button
-                      key={readingStyle}
+                      key={readingMode}
                       className={`rounded-xl p-3 text-sm font-semibold transition-colors ${
-                        settings.readingStyle === readingStyle
+                        settings.readingMode === readingMode
                           ? 'bg-accent-soft text-accent ring-1 ring-pink-200'
                           : 'bg-surface-muted text-fg-secondary hover:bg-surface'
                       }`}
-                      onClick={() => onUpdateSetting('readingStyle', readingStyle)}
+                      onClick={() => onUpdateSetting('readingMode', readingMode)}
                       type="button"
                     >
-                      {messages.reader.readingStyleOptions[index]}
+                      {messages.reader.readingModeOptions[index]}
                     </button>
                   ))}
                 </div>
@@ -260,21 +363,43 @@ function SheetRangeSetting({
   step: number;
   value: number;
 }) {
+  const previousValue = getSteppedSettingValue(value, step, min, max, -1);
+  const nextValue = getSteppedSettingValue(value, step, min, max, 1);
+
   return (
     <div className="flex items-center gap-4 rounded-xl bg-surface-muted p-4">
       <span className="w-24 text-sm font-medium text-fg-secondary">{label}</span>
-      <input
-        className="flex-1 accent-accent"
-        max={max}
-        min={min}
-        onChange={(event) => onChange(Number(event.target.value))}
-        step={step}
-        type="range"
-        value={value}
-      />
-      <span className="w-10 text-right text-xs font-bold text-fg-primary">{value}</span>
+      <div className="ml-auto flex items-center gap-3">
+        <button
+          className="flex h-8 w-8 items-center justify-center rounded-full bg-surface text-fg-secondary shadow-sm transition-colors hover:text-accent disabled:cursor-not-allowed disabled:opacity-40"
+          disabled={value <= min}
+          onClick={() => onChange(previousValue)}
+          type="button"
+        >
+          -
+        </button>
+        <span className="w-12 text-center text-xs font-bold text-fg-primary">{value}</span>
+        <button
+          className="flex h-8 w-8 items-center justify-center rounded-full bg-surface text-fg-secondary shadow-sm transition-colors hover:text-accent disabled:cursor-not-allowed disabled:opacity-40"
+          disabled={value >= max}
+          onClick={() => onChange(nextValue)}
+          type="button"
+        >
+          +
+        </button>
+      </div>
     </div>
   );
+}
+
+function getSteppedSettingValue(value: number, step: number, min: number, max: number, direction: -1 | 1) {
+  const nextValue = Math.min(Math.max(value + step * direction, min), max);
+  return Number(nextValue.toFixed(getDecimalPlaces(step)));
+}
+
+function getDecimalPlaces(value: number) {
+  const [, decimalValue = ''] = String(value).split('.');
+  return decimalValue.length;
 }
 
 function getFontFamilyLabel(fontFamily: string) {

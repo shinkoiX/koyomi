@@ -1,6 +1,6 @@
-import {useRef, type RefObject, type UIEvent} from 'react';
+import {useRef, type RefObject, type UIEvent, type WheelEvent} from 'react';
 
-import {ArrowLeft, ChevronRight, ChevronUp, List, Settings} from 'lucide-react';
+import {ArrowLeft, ChevronLeft, ChevronRight, ChevronUp, List, Settings} from 'lucide-react';
 import {AnimatePresence, motion} from 'motion/react';
 
 import {messages} from '@/i18n';
@@ -13,13 +13,15 @@ import {
   getReaderContentContainerStyle,
   getReaderSurfaceClassName,
 } from '@/features/reader/models/readerAppearanceSettings';
+import {isVerticalScrollReader, shiftHorizontalReaderScroll} from '@/features/reader/models/readerScrollAxis';
 import {hasActiveReaderTextSelection} from '@/features/reader/models/textSelection';
 
 import {ReaderParagraphs} from './ReaderParagraphs';
+import {ReaderNextPullIndicator, ReaderPreviousPullIndicator} from './ReaderPullIndicators';
 import {ReaderSelectionContextMenu} from './ReaderSelectionContextMenu';
 import {ReaderSettingsSheet} from './ReaderSettingsSheet';
 import {ReaderTocDrawer} from './ReaderTocDrawer';
-import {CHAPTER_PULL_TRIGGER_PX, getPullIndicatorLabel, useReaderPullNavigation} from './readerPullNavigation';
+import {useReaderPullNavigation} from './readerPullNavigation';
 import {useReaderDesktopSidebar} from './useReaderDesktopSidebar';
 
 interface ReaderOverlayProps {
@@ -89,6 +91,8 @@ export function ReaderOverlay({
   onUpdateReaderAppearanceSetting,
 }: ReaderOverlayProps) {
   const readerTitle = activeBook?.title ?? messages.header.brand;
+  const isVerticalScroll = isVerticalScrollReader(readerAppearanceSettings);
+  const readerPullAxis = isVerticalScroll ? 'horizontal' : 'vertical';
   const contentContainerRef = useRef<HTMLDivElement | null>(null);
   const {
     desktopSidebarState,
@@ -105,6 +109,7 @@ export function ReaderOverlay({
     topPullIndicatorRef,
     topPullLabelRef,
   } = useReaderPullNavigation({
+    axis: readerPullAxis,
     contentContainerRef,
     isLoading,
     isNextChapterAvailable,
@@ -114,6 +119,18 @@ export function ReaderOverlay({
     onReaderActivity,
   });
 
+  const handleReaderWheel = (event: WheelEvent<HTMLDivElement>) => {
+    if (!isVerticalScroll || Math.abs(event.deltaY) < Math.abs(event.deltaX)) {
+      return;
+    }
+
+    if (event.cancelable) {
+      event.preventDefault();
+    }
+
+    shiftHorizontalReaderScroll(event.currentTarget, event.deltaY);
+  };
+
   return (
     <AnimatePresence>
       {isOpen && (
@@ -121,7 +138,11 @@ export function ReaderOverlay({
           key="reader-view"
           ref={readerRef}
           animate={{opacity: 1, y: 0}}
-          className={`fixed inset-0 z-[100] overflow-y-auto overscroll-y-none ${
+          className={`reader-viewport fixed inset-0 z-[100] ${
+            isVerticalScroll
+              ? 'reader-scroll-horizontal overflow-x-auto overflow-y-hidden overscroll-x-none overscroll-y-none'
+              : 'overflow-y-auto overscroll-y-none'
+          } ${
             getReaderSurfaceClassName(readerAppearanceSettings.backgroundColor)
           }`}
           exit={{opacity: 0, y: '100%'}}
@@ -129,6 +150,7 @@ export function ReaderOverlay({
           onMouseLeave={handleReaderMouseLeave}
           onMouseMove={handleReaderMouseMove}
           onScroll={onReaderScroll}
+          onWheel={handleReaderWheel}
           onTouchCancel={() => resetEdgePull(true)}
           onTouchEnd={handleReaderTouchEnd}
           onTouchMove={handleReaderTouchMove}
@@ -179,25 +201,11 @@ export function ReaderOverlay({
             )}
           </AnimatePresence>
 
-          <div className="pointer-events-none fixed inset-x-0 top-0 z-40 overflow-hidden md:hidden">
-            <div
-              ref={topPullIndicatorRef}
-              className="bg-reader-pull text-reader-pull-text will-change-transform"
-              style={{
-                height: `${CHAPTER_PULL_TRIGGER_PX}px`,
-                transform: `translateY(-${CHAPTER_PULL_TRIGGER_PX}px)`,
-                transitionDuration: '0ms',
-                transitionProperty: 'transform',
-              }}
-            >
-              <div
-                ref={topPullLabelRef}
-                className="flex h-full items-end justify-center px-6 pb-3 text-center text-sm font-semibold"
-              >
-                {getPullIndicatorLabel('previous', false, false)}
-              </div>
-            </div>
-          </div>
+          <ReaderPreviousPullIndicator
+            axis={readerPullAxis}
+            indicatorRef={topPullIndicatorRef}
+            labelRef={topPullLabelRef}
+          />
 
           <motion.div
             animate={{opacity: 1}}
@@ -237,7 +245,7 @@ export function ReaderOverlay({
 
           <div
             ref={contentContainerRef}
-            className="relative mx-auto min-h-screen cursor-pointer px-6 py-16 will-change-transform md:py-24"
+            className="relative mx-auto min-h-[100dvh] cursor-pointer will-change-transform"
             onClick={(event) => {
               if (hasActiveReaderTextSelection(event.currentTarget)) {
                 return;
@@ -247,32 +255,34 @@ export function ReaderOverlay({
             }}
             style={getReaderContentContainerStyle(readerAppearanceSettings)}
           >
-            <div className="mb-16 hidden items-center justify-between gap-6 md:flex">
-              <button
-                className="group flex items-center gap-2 text-sm font-semibold text-fg-secondary transition-colors hover:text-fg-primary"
-                onClick={(event) => {
-                  event.stopPropagation();
-                  onCloseReader();
-                }}
-                type="button"
-              >
-                <ArrowLeft className="h-4 w-4 transition-transform group-hover:-translate-x-1" />
-                {messages.common.back}
-              </button>
+            {!isVerticalScroll && (
+              <div className="mb-16 hidden items-center justify-between gap-6 md:flex">
+                <button
+                  className="group flex items-center gap-2 text-sm font-semibold text-fg-secondary transition-colors hover:text-fg-primary"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    onCloseReader();
+                  }}
+                  type="button"
+                >
+                  <ArrowLeft className="h-4 w-4 transition-transform group-hover:-translate-x-1" />
+                  {messages.common.back}
+                </button>
 
-              <button
-                className="group flex items-center gap-2 rounded-full px-2 py-3.5 text-sm font-medium text-fg-secondary transition-colors hover:text-fg-primary disabled:cursor-not-allowed disabled:opacity-40 sm:px-6"
-                disabled={!isPreviousChapterAvailable || isLoading}
-                onClick={(event) => {
-                  event.stopPropagation();
-                  onPreviousChapter();
-                }}
-                type="button"
-              >
-                <ChevronUp className="h-4 w-4 transition-transform group-hover:-translate-y-1" />
-                {messages.reader.previous}
-              </button>
-            </div>
+                <button
+                  className="group flex items-center gap-2 rounded-full px-2 py-3.5 text-sm font-medium text-fg-secondary transition-colors hover:text-fg-primary disabled:cursor-not-allowed disabled:opacity-40 sm:px-6"
+                  disabled={!isPreviousChapterAvailable || isLoading}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    onPreviousChapter();
+                  }}
+                  type="button"
+                >
+                  <ChevronUp className="h-4 w-4 transition-transform group-hover:-translate-y-1" />
+                  {messages.reader.previous}
+                </button>
+              </div>
+            )}
 
             {isLoading ? (
               <div className="rounded-3xl border border-border-subtle bg-surface px-6 py-12 text-center text-fg-secondary shadow-sm">
@@ -294,6 +304,20 @@ export function ReaderOverlay({
               </div>
             ) : (
               <ReaderParagraphs
+                afterContent={isVerticalScroll
+                  ? renderVerticalChapterNavigation({
+                    direction: 'next',
+                    disabled: !isNextChapterAvailable || isLoading,
+                    onNavigate: onNextChapter,
+                  })
+                  : undefined}
+                beforeContent={isVerticalScroll
+                  ? renderVerticalChapterNavigation({
+                    direction: 'previous',
+                    disabled: !isPreviousChapterAvailable || isLoading,
+                    onNavigate: onPreviousChapter,
+                  })
+                  : undefined}
                 chapterParagraphs={chapterParagraphs}
                 chapterTitle={chapterTitle}
                 onReaderLinkClick={onReaderLinkClick}
@@ -301,44 +325,39 @@ export function ReaderOverlay({
               />
             )}
 
-            <div className="mt-16 hidden items-center justify-center border-t border-border-subtle pb-12 pt-12 md:flex">
-              <button
-                className="group flex items-center gap-2 rounded-full border border-border-subtle bg-surface px-6 py-3.5 text-sm font-bold text-fg-primary shadow-sm transition-all hover:border-accent hover:text-accent disabled:cursor-not-allowed disabled:opacity-40 sm:px-8"
-                disabled={!isNextChapterAvailable || isLoading}
-                onClick={(event) => {
-                  event.stopPropagation();
-                  onNextChapter();
-                }}
-                type="button"
-              >
-                {messages.reader.nextChapter}
-                <ChevronRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
-              </button>
-            </div>
-
-            <div
-              className="pointer-events-none absolute inset-x-0 top-full overflow-hidden md:hidden"
-              style={{height: `${CHAPTER_PULL_TRIGGER_PX}px`}}
-            >
-              <div
-                ref={bottomPullIndicatorRef}
-                className="bg-reader-pull text-reader-pull-text will-change-transform"
-                style={{
-                  height: `${CHAPTER_PULL_TRIGGER_PX}px`,
-                  transform: `translateY(${CHAPTER_PULL_TRIGGER_PX}px)`,
-                  transitionDuration: '0ms',
-                  transitionProperty: 'transform',
-                }}
-              >
-                <div
-                  ref={bottomPullLabelRef}
-                  className="flex h-full items-start justify-center px-6 pt-3 text-center text-sm font-semibold"
+            {!isVerticalScroll && (
+              <div className="mt-16 hidden items-center justify-center border-t border-border-subtle pb-12 pt-12 md:flex">
+                <button
+                  className="group flex items-center gap-2 rounded-full border border-border-subtle bg-surface px-6 py-3.5 text-sm font-bold text-fg-primary shadow-sm transition-all hover:border-accent hover:text-accent disabled:cursor-not-allowed disabled:opacity-40 sm:px-8"
+                  disabled={!isNextChapterAvailable || isLoading}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    onNextChapter();
+                  }}
+                  type="button"
                 >
-                  {getPullIndicatorLabel('next', false, false)}
-                </div>
+                  {messages.reader.nextChapter}
+                  <ChevronRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+                </button>
               </div>
-            </div>
+            )}
+
+            {!isVerticalScroll && (
+              <ReaderNextPullIndicator
+                axis={readerPullAxis}
+                indicatorRef={bottomPullIndicatorRef}
+                labelRef={bottomPullLabelRef}
+              />
+            )}
           </div>
+
+          {isVerticalScroll && (
+            <ReaderNextPullIndicator
+              axis={readerPullAxis}
+              indicatorRef={bottomPullIndicatorRef}
+              labelRef={bottomPullLabelRef}
+            />
+          )}
 
           <ReaderSelectionContextMenu
             bookId={activeBook?.id}
@@ -364,5 +383,43 @@ export function ReaderOverlay({
         </motion.div>
       )}
     </AnimatePresence>
+  );
+}
+
+function renderVerticalChapterNavigation({
+  direction,
+  disabled,
+  onNavigate,
+}: {
+  direction: 'next' | 'previous';
+  disabled: boolean;
+  onNavigate: () => void;
+}) {
+  const isNext = direction === 'next';
+  const Icon = isNext ? ChevronLeft : ChevronRight;
+  const label = isNext ? messages.reader.nextChapter : messages.reader.previous;
+
+  return (
+    <div
+      className="hidden h-full min-h-[28rem] w-44 items-center justify-center px-6 align-top sm:w-56 md:inline-flex"
+      style={{
+        textOrientation: 'mixed',
+        writingMode: 'horizontal-tb',
+      }}
+    >
+      <button
+        className="group flex items-center gap-2 rounded-full border border-border-subtle bg-surface px-5 py-3 text-sm font-bold text-fg-primary shadow-sm transition-all hover:border-accent hover:text-accent disabled:cursor-not-allowed disabled:opacity-40"
+        disabled={disabled}
+        onClick={(event) => {
+          event.stopPropagation();
+          onNavigate();
+        }}
+        type="button"
+      >
+        {isNext && <Icon className="h-4 w-4 transition-transform group-hover:-translate-x-1" />}
+        {label}
+        {!isNext && <Icon className="h-4 w-4 transition-transform group-hover:translate-x-1" />}
+      </button>
+    </div>
   );
 }

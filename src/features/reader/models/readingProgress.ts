@@ -1,10 +1,17 @@
 import type {ReaderBookPayload, UpdateReadingProgressRequest} from '@/features/library/models/types';
+import {
+  getReaderMaxScrollOffset,
+  getReaderScrollOffset,
+  scrollReaderToOffset,
+  type ReaderScrollAxis,
+} from './readerScrollAxis';
 
 const readerParagraphSelector = '[data-reader-paragraph-index]';
 
 export function captureReaderProgress(
   readerElement: HTMLDivElement | null,
   readerData: ReaderBookPayload | null,
+  scrollAxis: ReaderScrollAxis,
 ): UpdateReadingProgressRequest | null {
   if (!readerElement || !readerData) {
     return null;
@@ -16,8 +23,8 @@ export function captureReaderProgress(
     return null;
   }
 
-  const paragraphPosition = getCurrentReaderParagraphPosition(readerElement);
-  const chapterProgress = getReaderScrollProgress(readerElement);
+  const paragraphPosition = getCurrentReaderParagraphPosition(readerElement, scrollAxis);
+  const chapterProgress = getReaderScrollProgress(readerElement, scrollAxis);
 
   return {
     bookProgress: readerData.chapters.length > 0
@@ -38,23 +45,37 @@ export function restoreReaderProgress(
     paragraphOffsetPx: number;
     chapterProgress: number;
   },
+  scrollAxis: ReaderScrollAxis,
 ) {
   const targetElement = readerElement.querySelector<HTMLElement>(
     `[data-reader-paragraph-index="${input.paragraphIndex}"]`,
   );
 
   if (targetElement) {
-    const readerTop = readerElement.getBoundingClientRect().top;
-    const targetTop = targetElement.getBoundingClientRect().top;
-    readerElement.scrollTop += targetTop - readerTop - input.paragraphOffsetPx;
+    const readerRect = readerElement.getBoundingClientRect();
+    const targetRect = targetElement.getBoundingClientRect();
+
+    if (scrollAxis === 'horizontal') {
+      scrollReaderToOffset(
+        readerElement,
+        scrollAxis,
+        getReaderScrollOffset(readerElement, scrollAxis) + (readerRect.right - targetRect.right - input.paragraphOffsetPx),
+      );
+      return;
+    }
+
+    readerElement.scrollTop += targetRect.top - readerRect.top - input.paragraphOffsetPx;
     return;
   }
 
-  const maxScrollTop = Math.max(readerElement.scrollHeight - readerElement.clientHeight, 0);
-  readerElement.scrollTo({top: maxScrollTop * clampUnitInterval(input.chapterProgress)});
+  scrollReaderToOffset(
+    readerElement,
+    scrollAxis,
+    getReaderMaxScrollOffset(readerElement, scrollAxis) * clampUnitInterval(input.chapterProgress),
+  );
 }
 
-function getCurrentReaderParagraphPosition(readerElement: HTMLDivElement) {
+function getCurrentReaderParagraphPosition(readerElement: HTMLDivElement, scrollAxis: ReaderScrollAxis) {
   const paragraphElements = Array.from(
     readerElement.querySelectorAll<HTMLElement>(readerParagraphSelector),
   );
@@ -63,11 +84,21 @@ function getCurrentReaderParagraphPosition(readerElement: HTMLDivElement) {
     return null;
   }
 
-  const readerTop = readerElement.getBoundingClientRect().top;
-  const anchorTop = readerTop + 48;
+  const readerRect = readerElement.getBoundingClientRect();
+  const anchorTop = readerRect.top + 48;
+  const anchorRight = readerRect.right - 48;
   let currentElement = paragraphElements[0];
 
   for (const paragraphElement of paragraphElements) {
+    if (scrollAxis === 'horizontal') {
+      if (paragraphElement.getBoundingClientRect().right < anchorRight) {
+        break;
+      }
+
+      currentElement = paragraphElement;
+      continue;
+    }
+
     if (paragraphElement.getBoundingClientRect().top > anchorTop) {
       break;
     }
@@ -83,18 +114,20 @@ function getCurrentReaderParagraphPosition(readerElement: HTMLDivElement) {
 
   return {
     paragraphIndex,
-    paragraphOffsetPx: currentElement.getBoundingClientRect().top - readerTop,
+    paragraphOffsetPx: scrollAxis === 'horizontal'
+      ? readerRect.right - currentElement.getBoundingClientRect().right
+      : currentElement.getBoundingClientRect().top - readerRect.top,
   };
 }
 
-function getReaderScrollProgress(readerElement: HTMLDivElement) {
-  const maxScrollTop = Math.max(readerElement.scrollHeight - readerElement.clientHeight, 0);
+function getReaderScrollProgress(readerElement: HTMLDivElement, scrollAxis: ReaderScrollAxis) {
+  const maxScrollOffset = getReaderMaxScrollOffset(readerElement, scrollAxis);
 
-  if (maxScrollTop <= 0) {
+  if (maxScrollOffset <= 0) {
     return 0;
   }
 
-  return clampUnitInterval(readerElement.scrollTop / maxScrollTop);
+  return clampUnitInterval(getReaderScrollOffset(readerElement, scrollAxis) / maxScrollOffset);
 }
 
 function clampUnitInterval(value: number) {

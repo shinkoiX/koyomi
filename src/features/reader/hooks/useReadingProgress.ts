@@ -2,6 +2,7 @@ import {useEffect, useRef, useState, type RefObject} from 'react';
 
 import type {ReaderBookPayload, ReadingProgress} from '@/features/library/models/types';
 import {captureReaderProgress, restoreReaderProgress} from '@/features/reader/models/readingProgress';
+import type {ReaderScrollAxis} from '@/features/reader/models/readerScrollAxis';
 import {libraryGateway} from '@/services/library/libraryGateway';
 
 const progressSaveDelayMs = 800;
@@ -13,6 +14,7 @@ interface UseReadingProgressInput {
   readerData: ReaderBookPayload | null;
   readerRef: RefObject<HTMLDivElement | null>;
   restoreProgress: boolean;
+  scrollAxis: ReaderScrollAxis;
   onRestoreChapter: (chapterId: string) => void;
 }
 
@@ -23,6 +25,7 @@ export function useReadingProgress({
   readerData,
   readerRef,
   restoreProgress,
+  scrollAxis,
   onRestoreChapter,
 }: UseReadingProgressInput) {
   const [pendingRestoreProgress, setPendingRestoreProgress] = useState<ReadingProgress | null>(null);
@@ -81,10 +84,10 @@ export function useReadingProgress({
       return;
     }
 
-    return restoreProgressAfterLayout(readerElement, pendingRestoreProgress, () => {
+    return restoreProgressAfterLayout(readerElement, pendingRestoreProgress, scrollAxis, () => {
       setPendingRestoreProgress(null);
     });
-  }, [isReaderLoading, pendingRestoreProgress, readerData, readerRef]);
+  }, [isReaderLoading, pendingRestoreProgress, readerData, readerRef, scrollAxis]);
 
   useEffect(() => {
     if (!enabled) {
@@ -124,7 +127,7 @@ export function useReadingProgress({
   }
 
   async function saveProgress() {
-    const progress = captureReaderProgress(readerRef.current, latestReaderDataRef.current);
+    const progress = captureReaderProgress(readerRef.current, latestReaderDataRef.current, scrollAxis);
 
     if (!progress) {
       return;
@@ -153,6 +156,7 @@ export function useReadingProgress({
 function restoreProgressAfterLayout(
   readerElement: HTMLDivElement,
   progress: ReadingProgress,
+  scrollAxis: ReaderScrollAxis,
   onComplete: () => void,
 ) {
   let isCancelled = false;
@@ -162,11 +166,15 @@ function restoreProgressAfterLayout(
       return;
     }
 
-    restoreReaderProgress(readerElement, {
-      chapterProgress: progress.chapterProgress,
-      paragraphIndex: progress.paragraphIndex,
-      paragraphOffsetPx: progress.paragraphOffsetPx,
-    });
+    restoreReaderProgress(
+      readerElement,
+      {
+        chapterProgress: progress.chapterProgress,
+        paragraphIndex: progress.paragraphIndex,
+        paragraphOffsetPx: progress.paragraphOffsetPx,
+      },
+      scrollAxis,
+    );
     onComplete();
   };
 

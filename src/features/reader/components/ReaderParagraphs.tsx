@@ -1,14 +1,17 @@
-import {type CSSProperties, type MouseEvent} from 'react';
+import {type CSSProperties, type MouseEvent, type ReactNode} from 'react';
 
 import type {ReaderAppearanceSettings} from '@/features/reader/config/appearanceSettings';
 import {
   getReaderContentStyle,
   getReaderHeadingStyle,
   getReaderParagraphStyle,
+  getReaderSectionHeadingStyle,
 } from '@/features/reader/models/readerAppearanceSettings';
 import {messages} from '@/i18n';
 
 interface ReaderParagraphsProps {
+  afterContent?: ReactNode;
+  beforeContent?: ReactNode;
   chapterParagraphs: string[];
   chapterTitle: string;
   onReaderLinkClick: (input: {chapterId: string; fragmentId: string | null}) => void;
@@ -16,6 +19,8 @@ interface ReaderParagraphsProps {
 }
 
 export function ReaderParagraphs({
+  afterContent,
+  beforeContent,
   chapterParagraphs,
   chapterTitle,
   onReaderLinkClick,
@@ -24,6 +29,7 @@ export function ReaderParagraphs({
   const hasBodyChapterTitle = chapterParagraphs[0] ? isReaderHeadingParagraph(chapterParagraphs[0], chapterTitle) : false;
   const headingStyle = getReaderHeadingStyle(readerAppearanceSettings);
   const paragraphStyle = getReaderParagraphStyle(readerAppearanceSettings);
+  const sectionHeadingStyle = getReaderSectionHeadingStyle(readerAppearanceSettings);
 
   return (
     <div
@@ -31,6 +37,7 @@ export function ReaderParagraphs({
       onClick={(event) => handleReaderContentClick(event, onReaderLinkClick)}
       style={getReaderContentStyle(readerAppearanceSettings)}
     >
+      {beforeContent}
       {!hasBodyChapterTitle && (
         <h2
           className="reader-chapter-heading"
@@ -47,8 +54,10 @@ export function ReaderParagraphs({
           key: `${chapterTitle}-${index}`,
           paragraph,
           paragraphStyle,
+          sectionHeadingStyle,
         }))
         : <p style={paragraphStyle}>{messages.reader.emptyChapter}</p>}
+      {afterContent}
     </div>
   );
 }
@@ -87,6 +96,7 @@ function renderReaderParagraph({
   key,
   paragraph,
   paragraphStyle,
+  sectionHeadingStyle,
 }: {
   chapterTitle: string;
   headingStyle: CSSProperties;
@@ -94,6 +104,7 @@ function renderReaderParagraph({
   key: string;
   paragraph: string;
   paragraphStyle: CSSProperties;
+  sectionHeadingStyle: CSSProperties;
 }) {
   const readerHeading = parseReaderHeadingParagraph(paragraph)
     ?? (index === 0 && hasMatchingReaderHeadingText(paragraph, chapterTitle) ? {html: paragraph} : null);
@@ -107,7 +118,7 @@ function renderReaderParagraph({
         className={index === 0
           ? 'reader-chapter-heading'
           : 'reader-section-heading'}
-        style={index === 0 ? headingStyle : undefined}
+        style={index === 0 ? headingStyle : sectionHeadingStyle}
       />
     );
   }
