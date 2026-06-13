@@ -3,7 +3,15 @@ export const readerPageTurnMode = 'horizontalPageTurn' as const;
 export type ReaderPageTurnMode = typeof readerPageTurnMode;
 
 const readerPageTurnAnimations = new WeakMap<HTMLDivElement, {frameId: number}>();
-const readerPageTurnDefaultAnimationDurationMs = 240;
+const readerPageTurnSettledCallbacks = new WeakMap<HTMLDivElement, Set<() => void>>();
+const readerPageTurnSpringStiffness = 280;
+const readerPageTurnSpringDamping = 28;
+const readerPageTurnSpringRestDistancePx = 0.5;
+const readerPageTurnSpringRestVelocityPxPerSecond = 16;
+const readerPageTurnSpringMaxFrameDeltaSeconds = 0.033;
+const readerPageTurnSpringMaxDurationMs = 700;
+const readerPageTurnSpringMaxInitialVelocityPxPerSecond = 2400;
+const readerPageTurnOffsetTolerancePx = 1;
 
 interface ReaderPageTurnAnimationOptions {
   minVelocityPxPerMs?: number;
@@ -27,20 +35,21 @@ export function getReaderPageWidth(readerElement: HTMLDivElement) {
 }
 
 export function getReaderPageCount(readerElement: HTMLDivElement) {
-  const maxOffset = getReaderPageMaxOffset(readerElement);
+  const maxOffset = getReaderPageAlignedMaxOffset(readerElement);
 
   if (maxOffset <= 0) {
     return 1;
   }
 
-  return Math.floor(maxOffset / getReaderPageWidth(readerElement)) + 1;
+  return getReaderPageCountFromMetrics(maxOffset, getReaderPageWidth(readerElement));
 }
 
 export function getReaderCurrentPageIndex(readerElement: HTMLDivElement) {
-  return clampReaderPageIndex(
-    readerElement,
-    Math.round(getReaderPageOffset(readerElement) / getReaderPageWidth(readerElement)),
-  );
+  const pageWidth = getReaderPageWidth(readerElement);
+  const maxOffset = getReaderPageAlignedMaxOffset(readerElement);
+  const pageCount = getReaderPageCountFromMetrics(maxOffset, pageWidth);
+
+  return getReaderPageIndexFromMetrics(getReaderPageOffset(readerElement), maxOffset, pageWidth, pageCount);
 }
 
 export function getReaderPageProgress(readerElement: HTMLDivElement) {
@@ -80,7 +89,7 @@ export function scrollReaderToPage(
   }
 
   const nextPageIndex = clampReaderPageIndex(readerElement, pageIndex);
-  const targetOffset = nextPageIndex * getReaderPageWidth(readerElement);
+  const targetOffset = getReaderPageOffsetForIndex(readerElement, nextPageIndex);
 
   if (behavior === 'smooth') {
     animateReaderPageTurn(readerElement, targetOffset, animationOptions);
@@ -92,8 +101,9 @@ export function scrollReaderToPage(
 }
 
 export function scrollReaderPageTurnToStart(readerElement: HTMLDivElement, _behavior?: ScrollBehavior) {
-  cancelReaderPageTurnAnimation(readerElement);
+  cancelReaderPageTurnAnimation(readerElement, false);
   readerElement.scrollLeft = 0;
+  flushReaderPageTurnSettledCallbacks(readerElement);
 }
 
 export function scrollReaderPageTurnToEnd(readerElement: HTMLDivElement, behavior?: ScrollBehavior) {
@@ -108,16 +118,91 @@ export function isReaderPageTurnAnimating(readerElement: HTMLDivElement) {
   return readerPageTurnAnimations.has(readerElement);
 }
 
+export function runAfterReaderPageTurnSettled(readerElement: HTMLDivElement, callback: () => void) {
+  if (!isReaderPageTurnAnimating(readerElement)) {
+    const frameId = window.requestAnimationFrame(callback);
+
+    return () => {
+      window.cancelAnimationFrame(frameId);
+    };
+  }
+
+  const callbacks = readerPageTurnSettledCallbacks.get(readerElement) ?? new Set<() => void>();
+  callbacks.add(callback);
+  readerPageTurnSettledCallbacks.set(readerElement, callbacks);
+
+  return () => {
+    callbacks.delete(callback);
+
+    if (callbacks.size === 0) {
+      readerPageTurnSettledCallbacks.delete(readerElement);
+    }
+  };
+}
+
 export function getReaderPageOffset(readerElement: HTMLDivElement) {
   return Math.max(readerElement.scrollLeft, 0);
 }
 
 export function getReaderPageMaxOffset(readerElement: HTMLDivElement) {
-  return Math.max(readerElement.scrollWidth - readerElement.clientWidth, 0);
+  return getReaderPageAlignedMaxOffset(readerElement);
 }
 
 function clampReaderPageIndex(readerElement: HTMLDivElement, pageIndex: number) {
   return Math.min(Math.max(pageIndex, 0), getReaderPageCount(readerElement) - 1);
+}
+
+function getReaderPageOffsetForIndex(readerElement: HTMLDivElement, pageIndex: number) {
+  return pageIndex * getReaderPageWidth(readerElement);
+}
+
+function getReaderPageContentMaxOffset(readerElement: HTMLDivElement, pageWidth: number) {
+  return Math.max(getReaderPageVisualMaxOffset(readerElement) - pageWidth, 0);
+}
+
+function getReaderPageAlignedMaxOffset(readerElement: HTMLDivElement) {
+  const pageWidth = getReaderPageWidth(readerElement);
+  const contentMaxOffset = getReaderPageContentMaxOffset(readerElement, pageWidth);
+
+  if (contentMaxOffset <= 0) {
+    return 0;
+  }
+
+  return Math.ceil((contentMaxOffset - readerPageTurnOffsetTolerancePx) / pageWidth) * pageWidth;
+}
+
+function getReaderPageVisualMaxOffset(readerElement: HTMLDivElement) {
+  return Math.max(readerElement.scrollWidth - readerElement.clientWidth, 0);
+}
+
+function getReaderPageCountFromMetrics(maxOffset: number, pageWidth: number) {
+  if (maxOffset <= 0) {
+    return 1;
+  }
+
+  const fullPageOffsetCount = Math.floor(maxOffset / pageWidth);
+  const remainingOffset = maxOffset - fullPageOffsetCount * pageWidth;
+
+  return remainingOffset <= readerPageTurnOffsetTolerancePx
+    ? fullPageOffsetCount + 1
+    : fullPageOffsetCount + 2;
+}
+
+function getReaderPageIndexFromMetrics(
+  offset: number,
+  maxOffset: number,
+  pageWidth: number,
+  pageCount: number,
+) {
+  if (maxOffset <= 0 || offset <= readerPageTurnOffsetTolerancePx) {
+    return 0;
+  }
+
+  if (offset >= maxOffset - readerPageTurnOffsetTolerancePx) {
+    return pageCount - 1;
+  }
+
+  return Math.min(Math.round(offset / pageWidth), pageCount - 1);
 }
 
 function animateReaderPageTurn(
@@ -134,8 +219,9 @@ function animateReaderPageTurn(
   }
 
   const startedAt = window.performance.now();
-  const animationDurationMs = getReaderPageTurnAnimationDurationMs(distance, animationOptions?.minVelocityPxPerMs);
-  const easing = animationOptions?.minVelocityPxPerMs ? easeOutCubic : easeInOutCubic;
+  let lastFrameTime = startedAt;
+  let position = startOffset;
+  let velocity = getReaderPageTurnInitialVelocityPxPerSecond(distance, animationOptions?.minVelocityPxPerMs);
 
   const step = (currentTime: number) => {
     const animation = readerPageTurnAnimations.get(readerElement);
@@ -144,13 +230,29 @@ function animateReaderPageTurn(
       return;
     }
 
-    const progress = clampUnitInterval((currentTime - startedAt) / animationDurationMs);
-    const easedProgress = easing(progress);
-    readerElement.scrollLeft = startOffset + distance * easedProgress;
+    const elapsedMs = currentTime - startedAt;
+    const deltaSeconds = Math.min(
+      Math.max((currentTime - lastFrameTime) / 1000, 0),
+      readerPageTurnSpringMaxFrameDeltaSeconds,
+    );
+    lastFrameTime = currentTime;
 
-    if (progress >= 1) {
+    const springForce = -readerPageTurnSpringStiffness * (position - targetOffset);
+    const dampingForce = -readerPageTurnSpringDamping * velocity;
+    velocity += (springForce + dampingForce) * deltaSeconds;
+    position += velocity * deltaSeconds;
+    readerElement.scrollLeft = position;
+
+    if (
+      elapsedMs >= readerPageTurnSpringMaxDurationMs ||
+      (
+        Math.abs(targetOffset - position) <= readerPageTurnSpringRestDistancePx &&
+        Math.abs(velocity) <= readerPageTurnSpringRestVelocityPxPerSecond
+      )
+    ) {
       readerElement.scrollLeft = targetOffset;
       readerPageTurnAnimations.delete(readerElement);
+      flushReaderPageTurnSettledCallbacks(readerElement);
       return;
     }
 
@@ -161,7 +263,7 @@ function animateReaderPageTurn(
   readerPageTurnAnimations.set(readerElement, {frameId});
 }
 
-function cancelReaderPageTurnAnimation(readerElement: HTMLDivElement) {
+function cancelReaderPageTurnAnimation(readerElement: HTMLDivElement, flushSettledCallbacks = true) {
   const animation = readerPageTurnAnimations.get(readerElement);
 
   if (!animation) {
@@ -170,27 +272,35 @@ function cancelReaderPageTurnAnimation(readerElement: HTMLDivElement) {
 
   window.cancelAnimationFrame(animation.frameId);
   readerPageTurnAnimations.delete(readerElement);
+
+  if (flushSettledCallbacks) {
+    flushReaderPageTurnSettledCallbacks(readerElement);
+  }
 }
 
-function easeInOutCubic(value: number) {
-  if (value < 0.5) {
-    return 4 * value ** 3;
+function flushReaderPageTurnSettledCallbacks(readerElement: HTMLDivElement) {
+  const callbacks = readerPageTurnSettledCallbacks.get(readerElement);
+
+  if (!callbacks) {
+    return;
   }
 
-  return 1 - (-2 * value + 2) ** 3 / 2;
+  readerPageTurnSettledCallbacks.delete(readerElement);
+
+  for (const callback of callbacks) {
+    callback();
+  }
 }
 
-function easeOutCubic(value: number) {
-  return 1 - (1 - value) ** 3;
-}
-
-function getReaderPageTurnAnimationDurationMs(distance: number, minVelocityPxPerMs?: number) {
+function getReaderPageTurnInitialVelocityPxPerSecond(distance: number, minVelocityPxPerMs?: number) {
   if (!minVelocityPxPerMs || minVelocityPxPerMs <= 0) {
-    return readerPageTurnDefaultAnimationDurationMs;
+    return 0;
   }
 
-  const minimumVelocityDurationMs = Math.abs(distance) * 3 / minVelocityPxPerMs;
-  return Math.min(readerPageTurnDefaultAnimationDurationMs, Math.max(minimumVelocityDurationMs, 80));
+  return Math.sign(distance) * Math.min(
+    minVelocityPxPerMs * 1000,
+    readerPageTurnSpringMaxInitialVelocityPxPerSecond,
+  );
 }
 
 function clampUnitInterval(value: number) {
