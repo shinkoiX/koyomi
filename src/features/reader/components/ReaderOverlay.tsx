@@ -1,4 +1,4 @@
-import {useEffect, useRef, type PointerEvent, type RefObject, type UIEvent, type WheelEvent} from 'react';
+import {useEffect, useRef, type MouseEvent, type PointerEvent, type RefObject, type UIEvent, type WheelEvent} from 'react';
 
 import {ArrowLeft, ChevronLeft, ChevronRight, ChevronUp, List, Settings} from 'lucide-react';
 import {AnimatePresence, motion} from 'motion/react';
@@ -14,7 +14,15 @@ import {
   getReaderSurfaceClassName,
 } from '@/features/reader/models/readerAppearanceSettings';
 import {isVerticalScrollReader, shiftHorizontalReaderScroll} from '@/features/reader/models/readerScrollAxis';
-import {snapReaderToCurrentPage} from '@/features/reader/models/readerPageTurn';
+import {
+  getReaderCurrentPageIndex,
+  getReaderPageCount,
+  getReaderPageMaxOffset,
+  getReaderPageWidth,
+  isReaderPageTurnAnimating,
+  scrollReaderToPage,
+  snapReaderToCurrentPage,
+} from '@/features/reader/models/readerPageTurn';
 import {hasActiveReaderTextSelection} from '@/features/reader/models/textSelection';
 
 import {ReaderParagraphs} from './ReaderParagraphs';
@@ -101,7 +109,17 @@ export function ReaderOverlay({
   const isVerticalScroll = isVerticalScrollReader(readerAppearanceSettings);
   const readerPullAxis = isVerticalScroll ? 'horizontal' : 'vertical';
   const contentContainerRef = useRef<HTMLDivElement | null>(null);
-  const pageTurnPointerStartRef = useRef<{x: number; y: number} | null>(null);
+  const pageTurnPointerDragRef = useRef<{
+    pointerId: number;
+    startOffset: number;
+    startPageIndex: number;
+    startX: number;
+    startY: number;
+    lastMoveTimeMs: number;
+    lastMoveX: number;
+    releaseVelocityPxPerMs: number;
+    didDrag: boolean;
+  } | null>(null);
   const suppressNextPageTurnClickRef = useRef(false);
   const {
     desktopSidebarState,
@@ -221,35 +239,181 @@ export function ReaderOverlay({
   }, [isOpen, isPageTurnMode, readerRef]);
 
   const handlePageTurnPointerDown = (event: PointerEvent<HTMLDivElement>) => {
-    if (!isPageTurnMode || event.pointerType === 'mouse') {
+    if (!isPageTurnMode || event.pointerType === 'mouse' || isReaderPageTurnAnimating(event.currentTarget)) {
       return;
     }
 
-    pageTurnPointerStartRef.current = {x: event.clientX, y: event.clientY};
+    pageTurnPointerDragRef.current = {
+      didDrag: false,
+      pointerId: event.pointerId,
+      lastMoveTimeMs: window.performance.now(),
+      lastMoveX: event.clientX,
+      releaseVelocityPxPerMs: 0,
+      startOffset: event.currentTarget.scrollLeft,
+      startPageIndex: getReaderCurrentPageIndex(event.currentTarget),
+      startX: event.clientX,
+      startY: event.clientY,
+    };
+    event.currentTarget.setPointerCapture(event.pointerId);
+  };
+
+  const handlePageTurnPointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    const dragState = pageTurnPointerDragRef.current;
+
+    if (!isPageTurnMode || !dragState || dragState.pointerId !== event.pointerId) {
+      return;
+    }
+
+    const deltaX = event.clientX - dragState.startX;
+    const deltaY = event.clientY - dragState.startY;
+
+    if (!dragState.didDrag && (Math.abs(deltaX) < 8 || Math.abs(deltaX) < Math.abs(deltaY) * 1.2)) {
+      return;
+    }
+
+    dragState.didDrag = true;
+    const currentTimeMs = window.performance.now();
+    const elapsedMs = Math.max(currentTimeMs - dragState.lastMoveTimeMs, 1);
+    dragState.releaseVelocityPxPerMs = Math.abs(event.clientX - dragState.lastMoveX) / elapsedMs;
+    dragState.lastMoveTimeMs = currentTimeMs;
+    dragState.lastMoveX = event.clientX;
+    event.preventDefault();
+    event.currentTarget.scrollLeft = Math.min(
+      Math.max(dragState.startOffset - deltaX, 0),
+      getReaderPageMaxOffset(event.currentTarget),
+    );
   };
 
   const handlePageTurnPointerUp = (event: PointerEvent<HTMLDivElement>) => {
-    if (!isPageTurnMode || !pageTurnPointerStartRef.current || hasActiveReaderTextSelection(event.currentTarget)) {
-      pageTurnPointerStartRef.current = null;
+    const dragState = pageTurnPointerDragRef.current;
+
+    if (!isPageTurnMode || !dragState || dragState.pointerId !== event.pointerId || hasActiveReaderTextSelection(event.currentTarget)) {
+      if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+        event.currentTarget.releasePointerCapture(event.pointerId);
+      }
+
+      pageTurnPointerDragRef.current = null;
       return;
     }
 
-    const deltaX = event.clientX - pageTurnPointerStartRef.current.x;
-    const deltaY = event.clientY - pageTurnPointerStartRef.current.y;
-    pageTurnPointerStartRef.current = null;
+    pageTurnPointerDragRef.current = null;
 
-    if (Math.abs(deltaX) < 48 || Math.abs(deltaX) < Math.abs(deltaY) * 1.4) {
-      return;
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
     }
 
-    if (deltaX < 0) {
-      suppressNextPageTurnClickRef.current = true;
-      onNextPageTurn();
+    if (!dragState.didDrag) {
       return;
     }
 
     suppressNextPageTurnClickRef.current = true;
-    onPreviousPageTurn();
+    const deltaX = event.clientX - dragState.startX;
+    const pageWidth = getReaderPageWidth(event.currentTarget);
+    const commitThreshold = Math.min(Math.max(pageWidth * 0.14, 36), 80);
+    const animationOptions = getPageTurnReleaseAnimationOptions(dragState.releaseVelocityPxPerMs);
+
+    if (deltaX <= -commitThreshold) {
+      if (dragState.startPageIndex >= getReaderPageCount(event.currentTarget) - 1) {
+        onNextPageTurn();
+        return;
+      }
+
+      scrollReaderToPage(event.currentTarget, dragState.startPageIndex + 1, 'smooth', animationOptions);
+      return;
+    }
+
+    if (deltaX >= commitThreshold) {
+      if (dragState.startPageIndex <= 0) {
+        onPreviousPageTurn();
+        return;
+      }
+
+      scrollReaderToPage(event.currentTarget, dragState.startPageIndex - 1, 'smooth', animationOptions);
+      return;
+    }
+
+    scrollReaderToPage(event.currentTarget, dragState.startPageIndex, 'smooth', animationOptions);
+  };
+
+  const handlePageTurnPointerCancel = (event: PointerEvent<HTMLDivElement>) => {
+    const dragState = pageTurnPointerDragRef.current;
+
+    if (!isPageTurnMode || !dragState || dragState.pointerId !== event.pointerId) {
+      return;
+    }
+
+    pageTurnPointerDragRef.current = null;
+    suppressNextPageTurnClickRef.current = true;
+
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+
+    scrollReaderToPage(event.currentTarget, dragState.startPageIndex, 'smooth');
+  };
+
+  const handlePageTurnMouseMove = (event: MouseEvent<HTMLDivElement>) => {
+    if (!isPageTurnMode) {
+      return;
+    }
+
+    const targetElement = document.elementFromPoint(event.clientX, event.clientY);
+
+    if (targetElement?.closest('a, button, [role="button"]')) {
+      event.currentTarget.style.cursor = 'default';
+      return;
+    }
+
+    const viewportWidth = window.innerWidth;
+    const centerStart = viewportWidth * readerPageTurnSideZoneRatio;
+    const centerEnd = viewportWidth * (1 - readerPageTurnSideZoneRatio);
+
+    if (event.clientX >= centerStart && event.clientX <= centerEnd) {
+      event.currentTarget.style.cursor = 'default';
+      return;
+    }
+
+    event.currentTarget.style.cursor = event.clientX > viewportWidth / 2
+      ? pageTurnNextCursor
+      : pageTurnPreviousCursor;
+  };
+
+  const handleReaderViewportClick = (event: MouseEvent<HTMLDivElement>) => {
+    if (!isPageTurnMode) {
+      return;
+    }
+
+    if (hasActiveReaderTextSelection(contentContainerRef.current)) {
+      return;
+    }
+
+    if (suppressNextPageTurnClickRef.current) {
+      suppressNextPageTurnClickRef.current = false;
+      return;
+    }
+
+    const targetElement = event.target instanceof Element ? event.target : null;
+
+    if (targetElement?.closest('a, button, [role="button"]')) {
+      return;
+    }
+
+    const viewportWidth = window.innerWidth;
+    const centerStart = viewportWidth * readerPageTurnSideZoneRatio;
+    const centerEnd = viewportWidth * (1 - readerPageTurnSideZoneRatio);
+
+    if (event.clientX >= centerStart && event.clientX <= centerEnd) {
+      onShowReaderUI();
+    } else if (event.clientX > viewportWidth / 2) {
+      onNextPageTurn();
+    } else {
+      onPreviousPageTurn();
+    }
+  };
+
+  const handleReaderViewportMouseMove = (event: MouseEvent<HTMLDivElement>) => {
+    handleReaderMouseMove(event);
+    handlePageTurnMouseMove(event);
   };
 
   return (
@@ -270,9 +434,12 @@ export function ReaderOverlay({
           }`}
           exit={{opacity: 0, y: '100%'}}
           initial={{opacity: 0, y: '100%'}}
+          onClick={handleReaderViewportClick}
           onMouseLeave={handleReaderMouseLeave}
-          onMouseMove={handleReaderMouseMove}
+          onMouseMove={handleReaderViewportMouseMove}
+          onPointerCancel={handlePageTurnPointerCancel}
           onPointerDown={handlePageTurnPointerDown}
+          onPointerMove={handlePageTurnPointerMove}
           onPointerUp={handlePageTurnPointerUp}
           onScroll={onReaderScroll}
           onWheel={handleReaderWheel}
@@ -370,42 +537,24 @@ export function ReaderOverlay({
 
           <div
             ref={contentContainerRef}
-            className="reader-content-container relative mx-auto min-h-[100dvh] cursor-pointer will-change-transform"
+            className={`reader-content-container relative mx-auto min-h-[100dvh] will-change-transform ${
+              isPageTurnMode ? '' : 'cursor-pointer'
+            }`}
             onClick={(event) => {
               if (hasActiveReaderTextSelection(event.currentTarget)) {
                 return;
               }
 
               if (isPageTurnMode) {
-                if (suppressNextPageTurnClickRef.current) {
-                  suppressNextPageTurnClickRef.current = false;
-                  return;
-                }
-
-                const targetElement = event.target instanceof Element ? event.target : null;
-
-                if (targetElement?.closest('a, button, [role="button"]')) {
-                  return;
-                }
-
-                const viewportWidth = window.innerWidth;
-                const centerStart = viewportWidth * 0.42;
-                const centerEnd = viewportWidth * 0.58;
-
-                if (event.clientX >= centerStart && event.clientX <= centerEnd) {
-                  onShowReaderUI();
-                } else if (event.clientX > viewportWidth / 2) {
-                  onNextPageTurn();
-                } else {
-                  onPreviousPageTurn();
-                }
-
                 return;
               }
 
               onShowReaderUI();
             }}
-            style={getReaderContentContainerStyle(readerAppearanceSettings)}
+            style={{
+              ...getReaderContentContainerStyle(readerAppearanceSettings),
+              cursor: isPageTurnMode ? 'inherit' : undefined,
+            }}
           >
             {!isVerticalScroll && !isPageTurnMode && (
               <div className="mb-16 hidden items-center justify-between gap-6 md:flex">
@@ -541,6 +690,16 @@ export function ReaderOverlay({
 function isTypingTarget(target: EventTarget | null) {
   return target instanceof HTMLElement &&
     (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable);
+}
+
+const pageTurnPreviousCursor = 'url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'24\' height=\'24\' viewBox=\'0 0 24 24\'%3E%3Cpath d=\'M14 6l-6 6 6 6\' fill=\'none\' stroke=\'black\' stroke-width=\'2.5\' stroke-linecap=\'round\' stroke-linejoin=\'round\'/%3E%3C/svg%3E") 12 12, w-resize';
+const pageTurnNextCursor = 'url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'24\' height=\'24\' viewBox=\'0 0 24 24\'%3E%3Cpath d=\'M10 6l6 6-6 6\' fill=\'none\' stroke=\'black\' stroke-width=\'2.5\' stroke-linecap=\'round\' stroke-linejoin=\'round\'/%3E%3C/svg%3E") 12 12, e-resize';
+const readerPageTurnSideZoneRatio = 0.35;
+
+function getPageTurnReleaseAnimationOptions(releaseVelocityPxPerMs: number) {
+  return releaseVelocityPxPerMs >= 0.45
+    ? {minVelocityPxPerMs: releaseVelocityPxPerMs}
+    : undefined;
 }
 
 function renderVerticalChapterNavigation({
