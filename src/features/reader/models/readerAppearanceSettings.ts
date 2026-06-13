@@ -74,10 +74,10 @@ export function getReaderContentContainerStyle(settings: ReaderAppearanceSetting
       marginRight: '0',
       maxWidth: 'none',
       minHeight: '100dvh',
-      paddingBottom: '4rem',
+      paddingBottom: `${settings.verticalMarginBottom}rem`,
       paddingLeft: `${settings.horizontalMarginLeft}rem`,
       paddingRight: `${settings.horizontalMarginRight}rem`,
-      paddingTop: '4rem',
+      paddingTop: `${settings.verticalMarginTop}rem`,
       transform: 'translateY(0)',
       transitionDuration: '0ms',
       transitionProperty: 'transform',
@@ -118,6 +118,7 @@ export function getReaderContentContainerStyle(settings: ReaderAppearanceSetting
 export function getReaderContentStyle(settings: ReaderAppearanceSettings): CSSProperties {
   if (isHorizontalPageTurnReader(settings)) {
     const horizontalMargins = settings.horizontalMarginLeft + settings.horizontalMarginRight;
+    const verticalMargins = settings.verticalMarginTop + settings.verticalMarginBottom;
 
     return {
       WebkitTouchCallout: 'none',
@@ -128,7 +129,7 @@ export function getReaderContentStyle(settings: ReaderAppearanceSettings): CSSPr
       color: textColorValues[settings.textColor],
       fontFamily: fontFamilyValues[settings.fontFamily],
       fontSize: `${settings.fontSize}px`,
-      height: 'calc(100dvh - 8rem)',
+      height: `calc(100dvh - ${verticalMargins}rem)`,
       letterSpacing: `${settings.letterSpacing}em`,
       lineHeight: settings.lineHeight,
       minHeight: '20rem',

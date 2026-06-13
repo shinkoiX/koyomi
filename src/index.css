@@ -120,6 +120,14 @@ body {
   max-height: calc(100dvh - 10rem);
 }
 
+.reader-settings-scroll {
+  scrollbar-width: none;
+}
+
+.reader-settings-scroll::-webkit-scrollbar {
+  display: none;
+}
+
 .reader-content .reader-chapter-heading {
   margin-bottom: 3rem;
   text-align: center;
