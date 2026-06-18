@@ -123,6 +123,23 @@ body {
   break-inside: avoid;
 }
 
+.reader-page-turn-horizontal .reader-content .reader-paragraph {
+  overflow-wrap: anywhere;
+}
+
+.reader-chapter-page-turn-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.reader-chapter-page-turn-clone {
+  position: absolute;
+  will-change: transform;
+}
+
 .reader-page-turn-horizontal .reader-content img.reader-image-block {
   max-height: calc(100dvh - 10rem);
 }

@@ -4,6 +4,7 @@ export type ReaderPageTurnMode = typeof readerPageTurnMode;
 
 const readerPageTurnAnimations = new WeakMap<HTMLDivElement, {frameId: number}>();
 const readerPageTurnSettledCallbacks = new WeakMap<HTMLDivElement, Set<() => void>>();
+const readerChapterTurnAnimations = new WeakMap<HTMLDivElement, Animation>();
 const readerPageTurnSpringStiffness = 280;
 const readerPageTurnSpringDamping = 28;
 const readerPageTurnSpringRestDistancePx = 0.5;
@@ -12,6 +13,7 @@ const readerPageTurnSpringMaxFrameDeltaSeconds = 0.033;
 const readerPageTurnSpringMaxDurationMs = 700;
 const readerPageTurnSpringMaxInitialVelocityPxPerSecond = 2400;
 const readerPageTurnOffsetTolerancePx = 1;
+const readerChapterTurnDurationMs = 360;
 
 interface ReaderPageTurnAnimationOptions {
   minVelocityPxPerMs?: number;
@@ -118,8 +120,28 @@ export function isReaderPageTurnAnimating(readerElement: HTMLDivElement) {
   return readerPageTurnAnimations.has(readerElement);
 }
 
+export function isReaderPageTurnTransitioning(readerElement: HTMLDivElement) {
+  return isReaderPageTurnAnimating(readerElement) || readerChapterTurnAnimations.has(readerElement);
+}
+
 export function runAfterReaderPageTurnSettled(readerElement: HTMLDivElement, callback: () => void) {
-  if (!isReaderPageTurnAnimating(readerElement)) {
+  const chapterTurnAnimation = readerChapterTurnAnimations.get(readerElement);
+
+  if (chapterTurnAnimation) {
+    let isCancelled = false;
+
+    void chapterTurnAnimation.finished.then(() => {
+      if (!isCancelled) {
+        callback();
+      }
+    }, () => undefined);
+
+    return () => {
+      isCancelled = true;
+    };
+  }
+
+  if (!readerPageTurnAnimations.has(readerElement)) {
     const frameId = window.requestAnimationFrame(callback);
 
     return () => {
@@ -146,6 +168,71 @@ export function getReaderPageOffset(readerElement: HTMLDivElement) {
 
 export function getReaderPageMaxOffset(readerElement: HTMLDivElement) {
   return getReaderPageAlignedMaxOffset(readerElement);
+}
+
+export function turnReaderPageToAdjacentChapter(
+  readerElement: HTMLDivElement,
+  direction: 'next' | 'previous',
+  onTurnStarted: () => void,
+) {
+  if (isReaderPageTurnTransitioning(readerElement)) {
+    return false;
+  }
+
+  const contentContainerElement = readerElement.querySelector<HTMLElement>('.reader-content-container');
+
+  if (!contentContainerElement) {
+    onTurnStarted();
+    return true;
+  }
+
+  const overlayElement = document.createElement('div');
+  overlayElement.className = 'reader-chapter-page-turn-overlay';
+
+  const cloneElement = contentContainerElement.cloneNode(true) as HTMLElement;
+  cloneElement.classList.add('reader-chapter-page-turn-clone');
+
+  const contentRect = contentContainerElement.getBoundingClientRect();
+  cloneElement.style.left = `${contentRect.left}px`;
+  cloneElement.style.top = `${contentRect.top}px`;
+  cloneElement.style.width = `${contentRect.width}px`;
+  cloneElement.style.height = `${contentRect.height}px`;
+
+  overlayElement.appendChild(cloneElement);
+  readerElement.appendChild(overlayElement);
+
+  const previousVisibility = contentContainerElement.style.visibility;
+  contentContainerElement.style.visibility = 'hidden';
+
+  const offsetPx = (direction === 'next' ? -1 : 1) * Math.max(readerElement.clientWidth, 1);
+  const animation = cloneElement.animate([
+    {transform: 'translate3d(0, 0, 0)'},
+    {transform: `translate3d(${offsetPx}px, 0, 0)`},
+  ], {
+    duration: readerChapterTurnDurationMs,
+    easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+  });
+  let hasStartedTurn = false;
+
+  const startTurn = () => {
+    if (hasStartedTurn) {
+      return;
+    }
+
+    hasStartedTurn = true;
+    onTurnStarted();
+  };
+  const startFrameId = window.requestAnimationFrame(startTurn);
+
+  animation.onfinish = () => {
+    window.cancelAnimationFrame(startFrameId);
+    readerChapterTurnAnimations.delete(readerElement);
+    contentContainerElement.style.visibility = previousVisibility;
+    overlayElement.remove();
+  };
+  animation.oncancel = animation.onfinish;
+  readerChapterTurnAnimations.set(readerElement, animation);
+  return true;
 }
 
 function clampReaderPageIndex(readerElement: HTMLDivElement, pageIndex: number) {

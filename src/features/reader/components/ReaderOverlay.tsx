@@ -19,7 +19,7 @@ import {
   getReaderPageCount,
   getReaderPageMaxOffset,
   getReaderPageWidth,
-  isReaderPageTurnAnimating,
+  isReaderPageTurnTransitioning,
   scrollReaderToPage,
   snapReaderToCurrentPage,
 } from '@/features/reader/models/readerPageTurn';
@@ -256,7 +256,7 @@ export function ReaderOverlay({
   }, [isOpen, isPageTurnMode, readerRef]);
 
   const handlePageTurnPointerDown = (event: PointerEvent<HTMLDivElement>) => {
-    if (!isPageTurnMode || event.pointerType === 'mouse' || isReaderPageTurnAnimating(event.currentTarget)) {
+    if (!isPageTurnMode || event.pointerType === 'mouse' || isReaderPageTurnTransitioning(event.currentTarget)) {
       return;
     }
 

@@ -16,15 +16,16 @@ import {captureReaderProgress, restoreReaderProgress, type ReaderProgressMode} f
 import {
   getReaderPageOffset,
   getReaderPageWidth,
-  isReaderPageTurnAnimating,
   isReaderAtFirstPage,
   isReaderAtLastPage,
+  isReaderPageTurnTransitioning,
   readerPageTurnMode,
   scrollReaderPageTurnToEnd,
   scrollReaderPageTurnToStart,
   scrollReaderToNextPage,
   scrollReaderToPage,
   scrollReaderToPreviousPage,
+  turnReaderPageToAdjacentChapter,
 } from '@/features/reader/models/readerPageTurn';
 import {
   getReaderScrollAxis,
@@ -234,7 +235,7 @@ export function useReaderRouteViewModel({
   const goToNextReaderPage = () => {
     const readerElement = readerRef.current;
 
-    if (!readerElement || reader.isReaderLoading || isReaderPageTurnAnimating(readerElement)) {
+    if (!readerElement || reader.isReaderLoading || isReaderPageTurnTransitioning(readerElement)) {
       return;
     }
 
@@ -253,13 +254,13 @@ export function useReaderRouteViewModel({
     setPendingReaderScrollTarget({type: 'top'});
     readingProgress.flushProgress();
     hideReaderUI();
-    reader.goToChapter(nextChapterId);
+    turnReaderPageToAdjacentChapter(readerElement, 'next', () => reader.goToChapter(nextChapterId));
   };
 
   const goToPreviousReaderPage = () => {
     const readerElement = readerRef.current;
 
-    if (!readerElement || reader.isReaderLoading || isReaderPageTurnAnimating(readerElement)) {
+    if (!readerElement || reader.isReaderLoading || isReaderPageTurnTransitioning(readerElement)) {
       return;
     }
 
@@ -278,7 +279,7 @@ export function useReaderRouteViewModel({
     setPendingReaderScrollTarget({type: 'bottom'});
     readingProgress.flushProgress();
     hideReaderUI();
-    reader.goToChapter(previousChapterId);
+    turnReaderPageToAdjacentChapter(readerElement, 'previous', () => reader.goToChapter(previousChapterId));
   };
 
   const updateReaderAppearanceSetting = <K extends ReaderAppearanceSettingKey>(
