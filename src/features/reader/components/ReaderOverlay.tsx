@@ -15,12 +15,13 @@ import {
 } from '@/features/reader/models/readerAppearanceSettings';
 import {isVerticalScrollReader, shiftHorizontalReaderScroll} from '@/features/reader/models/readerScrollAxis';
 import {
+  cancelReaderPageTurnDrag,
+  dragReaderPageTurn,
   getReaderCurrentPageIndex,
   getReaderPageCount,
-  getReaderPageMaxOffset,
   getReaderPageWidth,
   isReaderPageTurnTransitioning,
-  scrollReaderToPage,
+  settleReaderPageTurnDrag,
   snapReaderToCurrentPage,
 } from '@/features/reader/models/readerPageTurn';
 import {hasActiveReaderTextSelection} from '@/features/reader/models/textSelection';
@@ -113,13 +114,9 @@ export function ReaderOverlay({
   const contentContainerRef = useRef<HTMLDivElement | null>(null);
   const pageTurnPointerDragRef = useRef<{
     pointerId: number;
-    startOffset: number;
     startPageIndex: number;
     startX: number;
     startY: number;
-    lastMoveTimeMs: number;
-    lastMoveX: number;
-    releaseVelocityPxPerMs: number;
     didDrag: boolean;
   } | null>(null);
   const suppressNextPageTurnClickRef = useRef(false);
@@ -263,10 +260,6 @@ export function ReaderOverlay({
     pageTurnPointerDragRef.current = {
       didDrag: false,
       pointerId: event.pointerId,
-      lastMoveTimeMs: window.performance.now(),
-      lastMoveX: event.clientX,
-      releaseVelocityPxPerMs: 0,
-      startOffset: event.currentTarget.scrollLeft,
       startPageIndex: getReaderCurrentPageIndex(event.currentTarget),
       startX: event.clientX,
       startY: event.clientY,
@@ -289,27 +282,43 @@ export function ReaderOverlay({
     }
 
     dragState.didDrag = true;
-    const currentTimeMs = window.performance.now();
-    const elapsedMs = Math.max(currentTimeMs - dragState.lastMoveTimeMs, 1);
-    dragState.releaseVelocityPxPerMs = Math.abs(event.clientX - dragState.lastMoveX) / elapsedMs;
-    dragState.lastMoveTimeMs = currentTimeMs;
-    dragState.lastMoveX = event.clientX;
     event.preventDefault();
-    event.currentTarget.scrollLeft = Math.min(
-      Math.max(dragState.startOffset - deltaX, 0),
-      getReaderPageMaxOffset(event.currentTarget),
-    );
+
+    if (deltaX === 0) {
+      return;
+    }
+
+    const targetPageIndex = deltaX < 0
+      ? dragState.startPageIndex + 1
+      : dragState.startPageIndex - 1;
+
+    if (targetPageIndex < 0 || targetPageIndex >= getReaderPageCount(event.currentTarget)) {
+      cancelReaderPageTurnDrag(event.currentTarget);
+      return;
+    }
+
+    dragReaderPageTurn(event.currentTarget, dragState.startPageIndex, targetPageIndex, deltaX);
   };
 
   const handlePageTurnPointerUp = (event: PointerEvent<HTMLDivElement>) => {
     const dragState = pageTurnPointerDragRef.current;
 
-    if (!isPageTurnMode || !dragState || dragState.pointerId !== event.pointerId || hasActiveReaderTextSelection(event.currentTarget)) {
+    if (!isPageTurnMode || !dragState || dragState.pointerId !== event.pointerId) {
       if (event.currentTarget.hasPointerCapture(event.pointerId)) {
         event.currentTarget.releasePointerCapture(event.pointerId);
       }
 
       pageTurnPointerDragRef.current = null;
+      return;
+    }
+
+    if (hasActiveReaderTextSelection(event.currentTarget)) {
+      if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+        event.currentTarget.releasePointerCapture(event.pointerId);
+      }
+
+      pageTurnPointerDragRef.current = null;
+      cancelReaderPageTurnDrag(event.currentTarget);
       return;
     }
 
@@ -327,7 +336,6 @@ export function ReaderOverlay({
     const deltaX = event.clientX - dragState.startX;
     const pageWidth = getReaderPageWidth(event.currentTarget);
     const commitThreshold = Math.min(Math.max(pageWidth * 0.14, 36), 80);
-    const animationOptions = getPageTurnReleaseAnimationOptions(dragState.releaseVelocityPxPerMs);
 
     if (deltaX <= -commitThreshold) {
       if (dragState.startPageIndex >= getReaderPageCount(event.currentTarget) - 1) {
@@ -336,7 +344,7 @@ export function ReaderOverlay({
         return;
       }
 
-      scrollReaderToPage(event.currentTarget, dragState.startPageIndex + 1, 'smooth', animationOptions);
+      settleReaderPageTurnDrag(event.currentTarget, true);
       schedulePageTurnProgressUpdate(event.currentTarget);
       return;
     }
@@ -348,12 +356,12 @@ export function ReaderOverlay({
         return;
       }
 
-      scrollReaderToPage(event.currentTarget, dragState.startPageIndex - 1, 'smooth', animationOptions);
+      settleReaderPageTurnDrag(event.currentTarget, true);
       schedulePageTurnProgressUpdate(event.currentTarget);
       return;
     }
 
-    scrollReaderToPage(event.currentTarget, dragState.startPageIndex, 'smooth', animationOptions);
+    settleReaderPageTurnDrag(event.currentTarget, false);
     schedulePageTurnProgressUpdate(event.currentTarget);
   };
 
@@ -371,7 +379,7 @@ export function ReaderOverlay({
       event.currentTarget.releasePointerCapture(event.pointerId);
     }
 
-    scrollReaderToPage(event.currentTarget, dragState.startPageIndex, 'smooth');
+    settleReaderPageTurnDrag(event.currentTarget, false);
     schedulePageTurnProgressUpdate(event.currentTarget);
   };
 
@@ -737,12 +745,6 @@ function isTypingTarget(target: EventTarget | null) {
 const pageTurnPreviousCursor = 'url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'24\' height=\'24\' viewBox=\'0 0 24 24\'%3E%3Cpath d=\'M14 6l-6 6 6 6\' fill=\'none\' stroke=\'black\' stroke-width=\'2.5\' stroke-linecap=\'round\' stroke-linejoin=\'round\'/%3E%3C/svg%3E") 12 12, w-resize';
 const pageTurnNextCursor = 'url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'24\' height=\'24\' viewBox=\'0 0 24 24\'%3E%3Cpath d=\'M10 6l6 6-6 6\' fill=\'none\' stroke=\'black\' stroke-width=\'2.5\' stroke-linecap=\'round\' stroke-linejoin=\'round\'/%3E%3C/svg%3E") 12 12, e-resize';
 const readerPageTurnSideZoneRatio = 0.35;
-
-function getPageTurnReleaseAnimationOptions(releaseVelocityPxPerMs: number) {
-  return releaseVelocityPxPerMs >= 0.45
-    ? {minVelocityPxPerMs: releaseVelocityPxPerMs}
-    : undefined;
-}
 
 function renderVerticalChapterNavigation({
   direction,
