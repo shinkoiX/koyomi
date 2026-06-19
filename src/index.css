@@ -127,6 +127,32 @@ body {
   overflow-wrap: anywhere;
 }
 
+.reader-page-turn-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.reader-page-turn-track {
+  position: absolute;
+  inset: 0;
+  will-change: transform;
+}
+
+.reader-page-turn-surface {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.reader-page-turn-page-clone {
+  margin-left: 0;
+  margin-right: 0;
+  position: absolute;
+}
+
 .reader-chapter-page-turn-overlay {
   position: fixed;
   inset: 0;
@@ -136,6 +162,8 @@ body {
 }
 
 .reader-chapter-page-turn-clone {
+  margin-left: 0;
+  margin-right: 0;
   position: absolute;
   will-change: transform;
 }
