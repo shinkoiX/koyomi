@@ -8,6 +8,7 @@ interface ReaderPageProgressProps {
   isPagePending: boolean;
   isPaginationComplete: boolean;
   onPageChange: (pageIndex: number) => void;
+  onReaderActivity: () => void;
   pageCount: number;
   totalPages: number;
 }
@@ -18,6 +19,7 @@ export function ReaderPageProgress({
   isPagePending,
   isPaginationComplete,
   onPageChange,
+  onReaderActivity,
   pageCount,
   totalPages,
 }: ReaderPageProgressProps) {
@@ -33,6 +35,14 @@ export function ReaderPageProgress({
   const progressPercent = Math.round(((displayPage + 1) / displayTotalPages) * 100);
   const progressPercentLabel = isPagePending ? '--' : `${progressPercent}%`;
   const isPageSliderDisabled = isPagePending || pageCount <= 1;
+  const sliderActivityIntervalRef = useRef<number | null>(null);
+
+  const clearSliderActivityInterval = () => {
+    if (sliderActivityIntervalRef.current !== null) {
+      window.clearInterval(sliderActivityIntervalRef.current);
+      sliderActivityIntervalRef.current = null;
+    }
+  };
 
   useEffect(() => {
     if (!isSliderDraggingRef.current) {
@@ -40,22 +50,43 @@ export function ReaderPageProgress({
     }
   }, [currentPage, pageSliderMax]);
 
+  useEffect(() => () => clearSliderActivityInterval(), []);
+
+  const startSliderDrag = () => {
+    isSliderDraggingRef.current = true;
+    onReaderActivity();
+    clearSliderActivityInterval();
+    sliderActivityIntervalRef.current = window.setInterval(onReaderActivity, 1000);
+  };
+
+  const stopSliderDrag = () => {
+    isSliderDraggingRef.current = false;
+    clearSliderActivityInterval();
+    onReaderActivity();
+  };
+
   return (
     <div className="pointer-events-none fixed inset-x-0 bottom-6 z-50 flex justify-center px-6">
       <div
         className="pointer-events-auto flex w-full max-w-lg items-center gap-3 rounded-full border border-border-subtle bg-surface/95 px-4 py-2 text-xs font-semibold text-fg-secondary shadow-lg backdrop-blur-sm"
-        onClick={(event) => event.stopPropagation()}
+        onClick={(event) => {
+          onReaderActivity();
+          event.stopPropagation();
+        }}
         onPointerCancel={(event) => {
-          isSliderDraggingRef.current = false;
+          stopSliderDrag();
           event.stopPropagation();
         }}
         onPointerDown={(event) => {
-          isSliderDraggingRef.current = true;
+          startSliderDrag();
           event.stopPropagation();
         }}
-        onPointerMove={(event) => event.stopPropagation()}
+        onPointerMove={(event) => {
+          onReaderActivity();
+          event.stopPropagation();
+        }}
         onPointerUp={(event) => {
-          isSliderDraggingRef.current = false;
+          stopSliderDrag();
           event.stopPropagation();
         }}
       >
@@ -68,6 +99,7 @@ export function ReaderPageProgress({
           min={0}
           onChange={(event) => {
             const nextPage = Number(event.target.value);
+            onReaderActivity();
             setSliderPage(nextPage);
             onPageChange(Math.round(nextPage));
           }}
