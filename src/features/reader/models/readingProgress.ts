@@ -100,6 +100,18 @@ export function restoreReaderProgress(
   );
 }
 
+export function getReaderPageRestoreAppliedEvent(progressMode: ReaderProgressMode) {
+  if (progressMode === readerPageTurnMode) {
+    return 'reader-horizontal-page-restored';
+  }
+
+  if (progressMode === readerVerticalPageTurnMode) {
+    return 'reader-vertical-page-restored';
+  }
+
+  return null;
+}
+
 function getReaderPageProgress(readerElement: HTMLDivElement, flow: 'horizontal' | 'vertical') {
   const pageIndex = Number(
     flow === 'horizontal'

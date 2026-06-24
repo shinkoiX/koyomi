@@ -18,6 +18,7 @@ export interface ReaderPageTurnProps {
   getCachedChapterEntry: (chapterId: string) => CachedChapterEntry | null;
   isNextChapterAvailable: boolean;
   isPreviousChapterAvailable: boolean;
+  isRestoringProgress: boolean;
   nextChapterId: string | null;
   onNextChapter: () => void;
   onPreviousChapter: () => void;

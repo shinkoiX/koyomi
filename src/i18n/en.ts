@@ -107,7 +107,7 @@ export const en = {
     chapterHeadingFallback: 'Reading',
     chapterUnavailable: 'This book is not ready for reading yet.',
     emptyChapter: 'This chapter does not contain readable paragraph content.',
-    loading: 'Loading chapter...',
+    loading: 'Loading...',
     previous: 'Previous',
     nextChapter: 'Next Chapter',
     chapterPageProgress: (currentPage: number, pageCount: number) => `${currentPage}/${pageCount}`,

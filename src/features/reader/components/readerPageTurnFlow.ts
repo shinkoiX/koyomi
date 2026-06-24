@@ -10,6 +10,7 @@ export function getReaderPageDatasetKeys(flow: ReaderPageFlow) {
     fragmentEvent: `${eventPrefix}-page-fragment`,
     pageCount: `${prefix}PageCount`,
     pageIndex: `${prefix}PageIndex`,
+    restoreAppliedEvent: `${eventPrefix}-page-restored`,
     restoreEvent: `${eventPrefix}-page-restore`,
     restoreProgress: `${prefix}RestoreProgress`,
     targetFragment: `${prefix}TargetFragment`,
