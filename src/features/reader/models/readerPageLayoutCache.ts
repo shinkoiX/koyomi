@@ -1,32 +1,34 @@
 import type {ReaderAppearanceSettings} from '@/features/reader/config/appearanceSettings';
 import {
-  buildVerticalPageChapterHtml,
-  getVerticalPageContentStyle,
-} from '@/features/reader/models/readerVerticalPageHtml';
+  buildReaderPageChapterHtml,
+  getReaderPageContentStyle,
+} from '@/features/reader/models/readerPageHtml';
+import type {ReaderPageFlow} from '@/features/reader/models/readerPageFlow';
 import {
-  createVerticalPaginator,
-  type VerticalPaginator,
-} from '@/features/reader/models/verticalPaginator';
+  createReaderPaginator,
+  type ReaderPaginator,
+} from '@/features/reader/models/readerPaginator';
 
 const paginationFrameBudgetMs = 12;
 const paginationFrameDelayMs = 16;
 const retainedLayoutEntryLimit = 3;
 
-export interface ReaderVerticalLayoutChapter {
+export interface ReaderPageLayoutChapter {
   bookId: string;
   chapterId: string;
   chapterParagraphs: string[];
   chapterTitle: string;
 }
 
-export interface ReaderVerticalLayoutInput {
-  chapter: ReaderVerticalLayoutChapter;
+export interface ReaderPageLayoutInput {
+  chapter: ReaderPageLayoutChapter;
+  flow: ReaderPageFlow;
   pageHeight: number;
   pageWidth: number;
   readerAppearanceSettings: ReaderAppearanceSettings;
 }
 
-export interface ReaderVerticalLayoutSnapshot {
+export interface ReaderPageLayoutSnapshot {
   chapterId: string;
   isComplete: boolean;
   isPending: boolean;
@@ -34,38 +36,38 @@ export interface ReaderVerticalLayoutSnapshot {
   pages: string[];
 }
 
-interface ReaderVerticalLayoutEntry {
+interface ReaderPageLayoutEntry {
   chapterId: string;
   isComplete: boolean;
   key: string;
   lastUsed: number;
   pages: string[];
-  paginator: VerticalPaginator | null;
+  paginator: ReaderPaginator | null;
   timer: number | null;
 }
 
-export interface ReaderVerticalLayoutCache {
+export interface ReaderPageLayoutCache {
   dispose: () => void;
-  ensure: (input: ReaderVerticalLayoutInput, options?: {
+  ensure: (input: ReaderPageLayoutInput, options?: {
     minimumPageCount?: number;
     onChange?: () => void;
-  }) => ReaderVerticalLayoutSnapshot;
-  getKey: (input: ReaderVerticalLayoutInput) => string;
+  }) => ReaderPageLayoutSnapshot;
+  getKey: (input: ReaderPageLayoutInput) => string;
   trim: (retainedKeys: Set<string>) => void;
 }
 
-export function createReaderVerticalLayoutCache(): ReaderVerticalLayoutCache {
-  const entries = new Map<string, ReaderVerticalLayoutEntry>();
+export function createReaderPageLayoutCache(): ReaderPageLayoutCache {
+  const entries = new Map<string, ReaderPageLayoutEntry>();
   let usageClock = 0;
 
   function ensure(
-    input: ReaderVerticalLayoutInput,
+    input: ReaderPageLayoutInput,
     options: {
       minimumPageCount?: number;
       onChange?: () => void;
     } = {},
-  ): ReaderVerticalLayoutSnapshot {
-    const key = getReaderVerticalLayoutKey(input);
+  ): ReaderPageLayoutSnapshot {
+    const key = getReaderPageLayoutKey(input);
     let entry = entries.get(key);
 
     if (!entry) {
@@ -117,19 +119,21 @@ export function createReaderVerticalLayoutCache(): ReaderVerticalLayoutCache {
   return {
     dispose,
     ensure,
-    getKey: getReaderVerticalLayoutKey,
+    getKey: getReaderPageLayoutKey,
     trim,
   };
 }
 
 function createEntry(
   key: string,
-  input: ReaderVerticalLayoutInput,
+  input: ReaderPageLayoutInput,
   lastUsed: number,
-): ReaderVerticalLayoutEntry {
-  const contentStyle = getVerticalPageContentStyle(input.readerAppearanceSettings);
-  const paginator = createVerticalPaginator(
-    buildVerticalPageChapterHtml(
+): ReaderPageLayoutEntry {
+  const contentStyle = getReaderPageContentStyle(input.readerAppearanceSettings);
+  const paginator = createReaderPaginator(
+    input.flow,
+    buildReaderPageChapterHtml(
+      input.flow,
       input.chapter.chapterTitle,
       input.chapter.chapterParagraphs,
       input.readerAppearanceSettings,
@@ -139,10 +143,6 @@ function createEntry(
       fontSize: String(contentStyle.fontSize),
       letterSpacing: String(contentStyle.letterSpacing),
       lineHeight: contentStyle.lineHeight ?? 1.75,
-      marginBottom: `${input.readerAppearanceSettings.verticalMarginBottom}rem`,
-      marginLeft: `${input.readerAppearanceSettings.horizontalMarginLeft}rem`,
-      marginRight: `${input.readerAppearanceSettings.horizontalMarginRight}rem`,
-      marginTop: `${input.readerAppearanceSettings.verticalMarginTop}rem`,
     },
     input.pageWidth,
     input.pageHeight,
@@ -159,13 +159,13 @@ function createEntry(
   };
 }
 
-function appendPagesUntil(entry: ReaderVerticalLayoutEntry, pageCount: number) {
+function appendPagesUntil(entry: ReaderPageLayoutEntry, pageCount: number) {
   while (!entry.isComplete && entry.pages.length < pageCount) {
     appendNextPage(entry);
   }
 }
 
-function appendNextPage(entry: ReaderVerticalLayoutEntry) {
+function appendNextPage(entry: ReaderPageLayoutEntry) {
   if (!entry.paginator || entry.isComplete) {
     return false;
   }
@@ -186,7 +186,7 @@ function appendNextPage(entry: ReaderVerticalLayoutEntry) {
   return true;
 }
 
-function schedulePagination(entry: ReaderVerticalLayoutEntry, onChange?: () => void) {
+function schedulePagination(entry: ReaderPageLayoutEntry, onChange?: () => void) {
   if (entry.isComplete || entry.timer !== null) {
     return;
   }
@@ -208,7 +208,7 @@ function schedulePagination(entry: ReaderVerticalLayoutEntry, onChange?: () => v
   }, paginationFrameDelayMs);
 }
 
-function completeEntry(entry: ReaderVerticalLayoutEntry) {
+function completeEntry(entry: ReaderPageLayoutEntry) {
   entry.isComplete = true;
   entry.paginator?.dispose();
   entry.paginator = null;
@@ -219,7 +219,7 @@ function completeEntry(entry: ReaderVerticalLayoutEntry) {
   }
 }
 
-function disposeEntry(entry: ReaderVerticalLayoutEntry) {
+function disposeEntry(entry: ReaderPageLayoutEntry) {
   if (entry.timer !== null) {
     window.clearTimeout(entry.timer);
     entry.timer = null;
@@ -229,7 +229,7 @@ function disposeEntry(entry: ReaderVerticalLayoutEntry) {
   entry.paginator = null;
 }
 
-function toSnapshot(entry: ReaderVerticalLayoutEntry): ReaderVerticalLayoutSnapshot {
+function toSnapshot(entry: ReaderPageLayoutEntry): ReaderPageLayoutSnapshot {
   return {
     chapterId: entry.chapterId,
     isComplete: entry.isComplete,
@@ -239,10 +239,11 @@ function toSnapshot(entry: ReaderVerticalLayoutEntry): ReaderVerticalLayoutSnaps
   };
 }
 
-export function getReaderVerticalLayoutKey(input: ReaderVerticalLayoutInput) {
+export function getReaderPageLayoutKey(input: ReaderPageLayoutInput) {
   return [
     input.chapter.bookId,
     input.chapter.chapterId,
+    input.flow,
     hashText([
       input.chapter.chapterTitle,
       ...input.chapter.chapterParagraphs,

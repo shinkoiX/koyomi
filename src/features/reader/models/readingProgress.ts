@@ -1,10 +1,5 @@
 import type {ReaderBookPayload, UpdateReadingProgressRequest} from '@/features/library/models/types';
 import {
-  getReaderPageProgress,
-  getReaderPageCount,
-  getReaderPageMaxOffset,
-  getReaderPageWidth,
-  scrollReaderToPage,
   type ReaderPageTurnMode,
   readerPageTurnMode,
 } from './readerPageTurn';
@@ -39,9 +34,9 @@ export function captureReaderProgress(
     ? null
     : getCurrentReaderParagraphPosition(readerElement, progressMode);
   const chapterProgress = progressMode === readerPageTurnMode
-    ? getReaderPageProgress(readerElement)
+    ? getReaderPageProgress(readerElement, 'horizontal')
     : progressMode === readerVerticalPageTurnMode
-      ? getReaderVerticalPageProgress(readerElement)
+      ? getReaderPageProgress(readerElement, 'vertical')
       : getReaderScrollProgress(readerElement, progressMode);
 
   return {
@@ -66,16 +61,8 @@ export function restoreReaderProgress(
   progressMode: ReaderProgressMode,
 ) {
   if (progressMode === readerPageTurnMode) {
-    const chapterProgress = clampUnitInterval(input.chapterProgress);
-    const pageCount = getReaderPageCount(readerElement);
-    const pageIndex = chapterProgress >= 1
-      ? pageCount - 1
-      : Math.round(getReaderPageMaxOffset(readerElement) * chapterProgress / getReaderPageWidth(readerElement));
-
-    scrollReaderToPage(
-      readerElement,
-      pageIndex,
-    );
+    readerElement.dataset.readerHorizontalRestoreProgress = String(clampUnitInterval(input.chapterProgress));
+    readerElement.dispatchEvent(new CustomEvent('reader-horizontal-page-restore'));
     return;
   }
 
@@ -113,9 +100,17 @@ export function restoreReaderProgress(
   );
 }
 
-function getReaderVerticalPageProgress(readerElement: HTMLDivElement) {
-  const pageIndex = Number(readerElement.dataset.readerVerticalPageIndex);
-  const pageCount = Number(readerElement.dataset.readerVerticalPageCount);
+function getReaderPageProgress(readerElement: HTMLDivElement, flow: 'horizontal' | 'vertical') {
+  const pageIndex = Number(
+    flow === 'horizontal'
+      ? readerElement.dataset.readerHorizontalPageIndex
+      : readerElement.dataset.readerVerticalPageIndex,
+  );
+  const pageCount = Number(
+    flow === 'horizontal'
+      ? readerElement.dataset.readerHorizontalPageCount
+      : readerElement.dataset.readerVerticalPageCount,
+  );
 
   if (!Number.isFinite(pageIndex) || !Number.isFinite(pageCount) || pageCount <= 1) {
     return 0;

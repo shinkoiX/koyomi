@@ -7,9 +7,11 @@ import {
   getReaderParagraphStyle,
   getReaderSectionHeadingStyle,
 } from '@/features/reader/models/readerAppearanceSettings';
+import type {ReaderPageFlow} from '@/features/reader/models/readerPageFlow';
 import {messages} from '@/i18n';
 
-export function buildVerticalPageChapterHtml(
+export function buildReaderPageChapterHtml(
+  flow: ReaderPageFlow,
   chapterTitle: string,
   chapterParagraphs: string[],
   settings: ReaderAppearanceSettings,
@@ -17,9 +19,9 @@ export function buildVerticalPageChapterHtml(
   const hasBodyChapterTitle = chapterParagraphs[0]
     ? isReaderHeadingParagraph(chapterParagraphs[0], chapterTitle)
     : false;
-  const headingStyle = getReaderHeadingStyle(settings);
-  const paragraphStyle = getReaderParagraphStyle(settings);
-  const sectionHeadingStyle = getReaderSectionHeadingStyle(settings);
+  const headingStyle = getReaderPageHeadingStyle(flow, settings);
+  const paragraphStyle = getReaderPageParagraphStyle(flow, settings);
+  const sectionHeadingStyle = getReaderPageSectionHeadingStyle(flow, settings);
   const body = chapterParagraphs.length > 0
     ? chapterParagraphs.map((paragraph, index) => renderReaderParagraph({
       chapterTitle,
@@ -39,8 +41,53 @@ export function buildVerticalPageChapterHtml(
   ].join('');
 }
 
-export function getVerticalPageContentStyle(settings: ReaderAppearanceSettings) {
+export function getReaderPageContentStyle(settings: ReaderAppearanceSettings) {
   return getReaderContentStyle(settings);
+}
+
+function getReaderPageParagraphStyle(
+  flow: ReaderPageFlow,
+  settings: ReaderAppearanceSettings,
+): CSSProperties {
+  if (flow === 'vertical') {
+    return {
+      marginBottom: 0,
+      marginLeft: `${settings.paragraphSpacing}rem`,
+    };
+  }
+
+  return getReaderParagraphStyle(settings);
+}
+
+function getReaderPageHeadingStyle(
+  flow: ReaderPageFlow,
+  settings: ReaderAppearanceSettings,
+): CSSProperties {
+  if (flow === 'vertical') {
+    const headingSpacing = Math.max(settings.paragraphSpacing + 1, 2);
+
+    return {
+      ...getReaderHeadingStyle(settings),
+      marginBottom: 0,
+      marginLeft: `${headingSpacing}rem`,
+    };
+  }
+
+  return getReaderHeadingStyle(settings);
+}
+
+function getReaderPageSectionHeadingStyle(
+  flow: ReaderPageFlow,
+  settings: ReaderAppearanceSettings,
+): CSSProperties {
+  if (flow === 'vertical') {
+    return {
+      marginBottom: 0,
+      marginLeft: `${Math.max(settings.paragraphSpacing, 1.5)}rem`,
+    };
+  }
+
+  return getReaderSectionHeadingStyle(settings);
 }
 
 function renderReaderParagraph({

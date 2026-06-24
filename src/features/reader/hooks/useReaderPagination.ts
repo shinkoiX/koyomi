@@ -3,26 +3,29 @@ import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import type {ReaderAppearanceSettings} from '@/features/reader/config/appearanceSettings';
 import type {CachedChapterEntry} from '@/features/reader/models/readerChapterCache';
 import {
-  createReaderVerticalLayoutCache,
-  type ReaderVerticalLayoutChapter,
-  type ReaderVerticalLayoutInput,
-  type ReaderVerticalLayoutSnapshot,
-} from '@/features/reader/models/readerVerticalLayoutCache';
+  createReaderPageLayoutCache,
+  type ReaderPageLayoutChapter,
+  type ReaderPageLayoutInput,
+  type ReaderPageLayoutSnapshot,
+} from '@/features/reader/models/readerPageLayoutCache';
+import type {
+  ReaderPageFlow,
+  ReaderPagePosition,
+} from '@/features/reader/models/readerPageFlow';
 
 const initialPageWindow = 2;
 
-type PendingPagePosition = 'first' | 'last' | 'keep';
-
-interface UseVerticalPaginationInput {
+interface UseReaderPaginationInput {
   bookId: string;
   chapterCacheVersion: number;
   chapterId: string;
   chapterParagraphs: string[];
   chapterTitle: string;
+  flow: ReaderPageFlow;
   frameElement: HTMLDivElement | null;
   getCachedChapterEntry: (chapterId: string) => CachedChapterEntry | null;
   nextChapterId: string | null;
-  pagePosition: PendingPagePosition;
+  pagePosition: ReaderPagePosition;
   previousChapterId: string | null;
   readerAppearanceSettings: ReaderAppearanceSettings;
 }
@@ -32,19 +35,20 @@ interface PageFrameSize {
   width: number;
 }
 
-export function useVerticalPagination({
+export function useReaderPagination({
   bookId,
   chapterCacheVersion,
   chapterId,
   chapterParagraphs,
   chapterTitle,
+  flow,
   frameElement,
   getCachedChapterEntry,
   nextChapterId,
   pagePosition,
   previousChapterId,
   readerAppearanceSettings,
-}: UseVerticalPaginationInput) {
+}: UseReaderPaginationInput) {
   const [currentPage, setCurrentPage] = useState(0);
   const [frameSize, setFrameSize] = useState<PageFrameSize | null>(null);
   const [isPaginationComplete, setIsPaginationComplete] = useState(true);
@@ -52,10 +56,10 @@ export function useVerticalPagination({
   const [pages, setPages] = useState<string[]>([]);
   const [revision, setRevision] = useState(0);
   const activeChapterIdRef = useRef(chapterId);
-  const activeInputRef = useRef<ReaderVerticalLayoutInput | null>(null);
-  const cacheRef = useRef(createReaderVerticalLayoutCache());
+  const activeInputRef = useRef<ReaderPageLayoutInput | null>(null);
+  const cacheRef = useRef(createReaderPageLayoutCache());
   const currentPageRef = useRef(0);
-  const pagePositionRef = useRef<PendingPagePosition>(pagePosition);
+  const pagePositionRef = useRef<ReaderPagePosition>(pagePosition);
   const publishRevision = useCallback(() => setRevision((current) => current + 1), []);
   const currentChapter = useMemo(() => ({
     bookId,
@@ -121,19 +125,22 @@ export function useVerticalPagination({
 
   const currentInput = useMemo(() => createLayoutInput(
     currentChapter,
+    flow,
     frameSize,
     readerAppearanceSettings,
-  ), [currentChapter, frameSize, readerAppearanceSettings]);
+  ), [currentChapter, flow, frameSize, readerAppearanceSettings]);
   const previousInput = useMemo(() => createLayoutInput(
     previousChapter,
+    flow,
     frameSize,
     readerAppearanceSettings,
-  ), [previousChapter, frameSize, readerAppearanceSettings]);
+  ), [flow, frameSize, previousChapter, readerAppearanceSettings]);
   const nextInput = useMemo(() => createLayoutInput(
     nextChapter,
+    flow,
     frameSize,
     readerAppearanceSettings,
-  ), [nextChapter, frameSize, readerAppearanceSettings]);
+  ), [flow, frameSize, nextChapter, readerAppearanceSettings]);
 
   useEffect(() => {
     if (!currentInput) {
@@ -208,7 +215,7 @@ export function useVerticalPagination({
     return true;
   }
 
-  function publishActiveSnapshot(snapshot: ReaderVerticalLayoutSnapshot) {
+  function publishActiveSnapshot(snapshot: ReaderPageLayoutSnapshot) {
     const targetPosition = pagePositionRef.current;
     setPages(snapshot.pages);
     setIsPaginationComplete(snapshot.isComplete);
@@ -251,8 +258,8 @@ export function useVerticalPagination({
   }
 
   function precomputeAdjacentLayouts(
-    previousInput: ReaderVerticalLayoutInput | null,
-    nextInput: ReaderVerticalLayoutInput | null,
+    previousInput: ReaderPageLayoutInput | null,
+    nextInput: ReaderPageLayoutInput | null,
     onChange: () => void,
   ) {
     if (previousInput) {
@@ -265,9 +272,9 @@ export function useVerticalPagination({
   }
 
   function trimLayoutCache(
-    currentInput: ReaderVerticalLayoutInput,
-    previousInput: ReaderVerticalLayoutInput | null,
-    nextInput: ReaderVerticalLayoutInput | null,
+    currentInput: ReaderPageLayoutInput,
+    previousInput: ReaderPageLayoutInput | null,
+    nextInput: ReaderPageLayoutInput | null,
   ) {
     cacheRef.current.trim(new Set([
       cacheRef.current.getKey(currentInput),
@@ -291,7 +298,7 @@ function getAdjacentChapter(
   bookId: string,
   chapterId: string | null,
   getCachedChapterEntry: (chapterId: string) => CachedChapterEntry | null,
-): ReaderVerticalLayoutChapter | null {
+): ReaderPageLayoutChapter | null {
   if (!chapterId) {
     return null;
   }
@@ -311,23 +318,25 @@ function getAdjacentChapter(
 }
 
 function createLayoutInput(
-  chapter: ReaderVerticalLayoutChapter | null,
+  chapter: ReaderPageLayoutChapter | null,
+  flow: ReaderPageFlow,
   frameSize: PageFrameSize | null,
   readerAppearanceSettings: ReaderAppearanceSettings,
-): ReaderVerticalLayoutInput | null {
+): ReaderPageLayoutInput | null {
   if (!chapter || !frameSize) {
     return null;
   }
 
   return {
     chapter,
+    flow,
     pageHeight: frameSize.height,
     pageWidth: frameSize.width,
     readerAppearanceSettings,
   };
 }
 
-function getMinimumPageCount(pagePosition: PendingPagePosition, currentPage: number) {
+function getMinimumPageCount(pagePosition: ReaderPagePosition, currentPage: number) {
   if (pagePosition === 'last') {
     return 0;
   }

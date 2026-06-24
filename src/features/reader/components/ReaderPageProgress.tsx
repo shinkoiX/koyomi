@@ -1,7 +1,10 @@
 import {useEffect, useRef, useState} from 'react';
 
-interface ReaderVerticalPageProgressProps {
+import type {ReaderPageFlow} from '@/features/reader/models/readerPageFlow';
+
+interface ReaderPageProgressProps {
   currentPage: number;
+  flow: ReaderPageFlow;
   isPagePending: boolean;
   isPaginationComplete: boolean;
   onPageChange: (pageIndex: number) => void;
@@ -9,14 +12,15 @@ interface ReaderVerticalPageProgressProps {
   totalPages: number;
 }
 
-export function ReaderVerticalPageProgress({
+export function ReaderPageProgress({
   currentPage,
+  flow,
   isPagePending,
   isPaginationComplete,
   onPageChange,
   pageCount,
   totalPages,
-}: ReaderVerticalPageProgressProps) {
+}: ReaderPageProgressProps) {
   const knownPageCount = Math.max(1, pageCount);
   const displayTotalPages = isPagePending ? knownPageCount : Math.max(totalPages, currentPage + 1);
   const pageSliderMax = Math.max(0, pageCount - 1);
@@ -67,7 +71,7 @@ export function ReaderVerticalPageProgress({
             setSliderPage(nextPage);
             onPageChange(Math.round(nextPage));
           }}
-          style={{direction: 'rtl'}}
+          style={{direction: flow === 'vertical' ? 'rtl' : 'ltr'}}
           type="range"
           value={clampPageSliderValue(sliderPage, pageSliderMax)}
         />
