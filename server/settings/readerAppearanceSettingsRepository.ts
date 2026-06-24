@@ -79,13 +79,6 @@ function normalizeReaderAppearanceSettings(
 function normalizeSupportedReaderAppearanceMode(
   settings: ReaderAppearanceSettingsRecord,
 ): ReaderAppearanceSettingsRecord {
-  if (settings.readingDirection === 'vertical' && settings.readingMode === 'pageTurn') {
-    return {
-      ...settings,
-      readingMode: 'scroll',
-    };
-  }
-
   return settings;
 }
 

@@ -23,6 +23,7 @@ import {
   isReaderPageTurnTransitioning,
   settleReaderPageTurnDrag,
   snapReaderToCurrentPage,
+  scrollReaderToPage,
 } from '@/features/reader/models/readerPageTurn';
 import {hasActiveReaderTextSelection} from '@/features/reader/models/textSelection';
 
@@ -32,6 +33,7 @@ import {ReaderNextPullIndicator, ReaderPreviousPullIndicator} from './ReaderPull
 import {ReaderSelectionContextMenu} from './ReaderSelectionContextMenu';
 import {ReaderSettingsSheet} from './ReaderSettingsSheet';
 import {ReaderTocDrawer} from './ReaderTocDrawer';
+import {ReaderVerticalPageTurn} from './ReaderVerticalPageTurn';
 import {useReaderPageTurnProgress} from './useReaderPageTurnProgress';
 import {useReaderPullNavigation} from './readerPullNavigation';
 import {useReaderDesktopSidebar} from './useReaderDesktopSidebar';
@@ -45,6 +47,7 @@ interface ReaderOverlayProps {
   isOpen: boolean;
   isLoading: boolean;
   isPageTurnMode: boolean;
+  isVerticalPageTurnMode: boolean;
   isSettingsOpen: boolean;
   isTocOpen: boolean;
   isNextChapterAvailable: boolean;
@@ -63,6 +66,7 @@ interface ReaderOverlayProps {
   onPreviousChapter: () => void;
   onPreviousPageTurn: () => void;
   onReaderScroll: (event: UIEvent<HTMLDivElement>) => void;
+  onReaderProgressChange: () => void;
   onReaderLinkClick: (input: {chapterId: string; fragmentId: string | null}) => void;
   onResetReaderAppearanceSettings: () => void;
   onRetry: () => void;
@@ -72,6 +76,7 @@ interface ReaderOverlayProps {
     key: K,
     value: ReaderAppearanceSettings[K],
   ) => void;
+  verticalPagePosition: 'first' | 'last' | 'keep';
 }
 
 export function ReaderOverlay({
@@ -83,6 +88,7 @@ export function ReaderOverlay({
   isOpen,
   isLoading,
   isPageTurnMode,
+  isVerticalPageTurnMode,
   isSettingsOpen,
   isTocOpen,
   isNextChapterAvailable,
@@ -101,15 +107,18 @@ export function ReaderOverlay({
   onPreviousChapter,
   onPreviousPageTurn,
   onReaderScroll,
+  onReaderProgressChange,
   onReaderLinkClick,
   onResetReaderAppearanceSettings,
   onRetry,
   onSelectChapter,
   onShowReaderUI,
   onUpdateReaderAppearanceSetting,
+  verticalPagePosition,
 }: ReaderOverlayProps) {
   const readerTitle = activeBook?.title ?? messages.header.brand;
   const isVerticalScroll = isVerticalScrollReader(readerAppearanceSettings);
+  const hasPageTurnMode = isPageTurnMode || isVerticalPageTurnMode;
   const readerPullAxis = isVerticalScroll ? 'horizontal' : 'vertical';
   const contentContainerRef = useRef<HTMLDivElement | null>(null);
   const pageTurnPointerDragRef = useRef<{
@@ -147,6 +156,7 @@ export function ReaderOverlay({
   const {
     measurePageTurnProgress,
     pageTurnProgress,
+    previewPageTurnProgress,
     schedulePageTurnProgressUpdate,
   } = useReaderPageTurnProgress({
     chapterParagraphs,
@@ -285,6 +295,8 @@ export function ReaderOverlay({
     event.preventDefault();
 
     if (deltaX === 0) {
+      cancelReaderPageTurnDrag(event.currentTarget);
+      previewPageTurnProgress(event.currentTarget, dragState.startPageIndex, dragState.startPageIndex, 0);
       return;
     }
 
@@ -294,10 +306,13 @@ export function ReaderOverlay({
 
     if (targetPageIndex < 0 || targetPageIndex >= getReaderPageCount(event.currentTarget)) {
       cancelReaderPageTurnDrag(event.currentTarget);
+      previewPageTurnProgress(event.currentTarget, dragState.startPageIndex, dragState.startPageIndex, 0);
       return;
     }
 
-    dragReaderPageTurn(event.currentTarget, dragState.startPageIndex, targetPageIndex, deltaX);
+    if (dragReaderPageTurn(event.currentTarget, dragState.startPageIndex, targetPageIndex, deltaX)) {
+      previewPageTurnProgress(event.currentTarget, dragState.startPageIndex, targetPageIndex, deltaX);
+    }
   };
 
   const handlePageTurnPointerUp = (event: PointerEvent<HTMLDivElement>) => {
@@ -318,6 +333,7 @@ export function ReaderOverlay({
       }
 
       pageTurnPointerDragRef.current = null;
+      previewPageTurnProgress(event.currentTarget, dragState.startPageIndex, dragState.startPageIndex, 0);
       cancelReaderPageTurnDrag(event.currentTarget);
       return;
     }
@@ -344,6 +360,7 @@ export function ReaderOverlay({
         return;
       }
 
+      previewPageTurnProgress(event.currentTarget, dragState.startPageIndex, dragState.startPageIndex + 1, -event.currentTarget.clientWidth);
       settleReaderPageTurnDrag(event.currentTarget, true);
       schedulePageTurnProgressUpdate(event.currentTarget);
       return;
@@ -356,11 +373,13 @@ export function ReaderOverlay({
         return;
       }
 
+      previewPageTurnProgress(event.currentTarget, dragState.startPageIndex, dragState.startPageIndex - 1, event.currentTarget.clientWidth);
       settleReaderPageTurnDrag(event.currentTarget, true);
       schedulePageTurnProgressUpdate(event.currentTarget);
       return;
     }
 
+    previewPageTurnProgress(event.currentTarget, dragState.startPageIndex, dragState.startPageIndex, 0);
     settleReaderPageTurnDrag(event.currentTarget, false);
     schedulePageTurnProgressUpdate(event.currentTarget);
   };
@@ -379,6 +398,7 @@ export function ReaderOverlay({
       event.currentTarget.releasePointerCapture(event.pointerId);
     }
 
+    previewPageTurnProgress(event.currentTarget, dragState.startPageIndex, dragState.startPageIndex, 0);
     settleReaderPageTurnDrag(event.currentTarget, false);
     schedulePageTurnProgressUpdate(event.currentTarget);
   };
@@ -390,7 +410,7 @@ export function ReaderOverlay({
 
     const targetElement = document.elementFromPoint(event.clientX, event.clientY);
 
-    if (targetElement?.closest('a, button, [role="button"]')) {
+    if (targetElement?.closest('a, button, input, [role="button"]')) {
       event.currentTarget.style.cursor = 'default';
       return;
     }
@@ -425,7 +445,7 @@ export function ReaderOverlay({
 
     const targetElement = event.target instanceof Element ? event.target : null;
 
-    if (targetElement?.closest('a, button, [role="button"]')) {
+    if (targetElement?.closest('a, button, input, [role="button"]')) {
       return;
     }
 
@@ -450,6 +470,17 @@ export function ReaderOverlay({
     handlePageTurnMouseMove(event);
   };
 
+  const goToHorizontalPage = (pageIndex: number) => {
+    const readerElement = readerRef.current;
+
+    if (!readerElement || !isPageTurnMode) {
+      return;
+    }
+
+    scrollReaderToPage(readerElement, pageIndex);
+    measurePageTurnProgress(readerElement);
+  };
+
   return (
     <AnimatePresence>
       {isOpen && (
@@ -458,7 +489,9 @@ export function ReaderOverlay({
           ref={readerRef}
           animate={{opacity: 1, y: 0}}
           className={`reader-viewport fixed inset-0 z-[100] ${
-            isPageTurnMode
+            isVerticalPageTurnMode
+              ? 'overflow-hidden overscroll-none'
+              : isPageTurnMode
               ? 'reader-page-turn-horizontal overflow-x-hidden overflow-y-hidden overscroll-x-none overscroll-y-none'
               : isVerticalScroll
               ? 'reader-scroll-horizontal overflow-x-auto overflow-y-hidden overscroll-x-none overscroll-y-none'
@@ -477,10 +510,10 @@ export function ReaderOverlay({
           onPointerUp={handlePageTurnPointerUp}
           onScroll={onReaderScroll}
           onWheel={handleReaderWheel}
-          onTouchCancel={isPageTurnMode ? undefined : () => resetEdgePull(true)}
-          onTouchEnd={isPageTurnMode ? undefined : handleReaderTouchEnd}
-          onTouchMove={isPageTurnMode ? undefined : handleReaderTouchMove}
-          onTouchStart={isPageTurnMode ? undefined : handleReaderTouchStart}
+          onTouchCancel={hasPageTurnMode ? undefined : () => resetEdgePull(true)}
+          onTouchEnd={hasPageTurnMode ? undefined : handleReaderTouchEnd}
+          onTouchMove={hasPageTurnMode ? undefined : handleReaderTouchMove}
+          onTouchStart={hasPageTurnMode ? undefined : handleReaderTouchStart}
           transition={{type: 'spring', damping: 25, stiffness: 200}}
         >
           <AnimatePresence>
@@ -537,17 +570,21 @@ export function ReaderOverlay({
               >
                 <ReaderPageTurnProgressIndicator
                   currentPage={pageTurnProgress.currentPage}
+                  onPageChange={goToHorizontalPage}
                   pageCount={pageTurnProgress.pageCount}
+                  pageProgress={pageTurnProgress.pageProgress}
                 />
               </motion.div>
             )}
           </AnimatePresence>
 
-          <ReaderPreviousPullIndicator
-            axis={readerPullAxis}
-            indicatorRef={topPullIndicatorRef}
-            labelRef={topPullLabelRef}
-          />
+          {!isVerticalPageTurnMode && (
+            <ReaderPreviousPullIndicator
+              axis={readerPullAxis}
+              indicatorRef={topPullIndicatorRef}
+              labelRef={topPullLabelRef}
+            />
+          )}
 
           <motion.div
             animate={{opacity: 1}}
@@ -585,28 +622,46 @@ export function ReaderOverlay({
             </div>
           </motion.div>
 
-          <div
-            ref={contentContainerRef}
-            className={`reader-content-container relative mx-auto min-h-[100dvh] will-change-transform ${
-              isPageTurnMode ? '' : 'cursor-pointer'
-            }`}
-            onClick={(event) => {
-              if (hasActiveReaderTextSelection(event.currentTarget)) {
-                return;
-              }
+          {isVerticalPageTurnMode && !isLoading && !error ? (
+            <ReaderVerticalPageTurn
+              chapterParagraphs={chapterParagraphs}
+              chapterTitle={chapterTitle}
+              contentContainerRef={contentContainerRef}
+              isNextChapterAvailable={isNextChapterAvailable}
+              isPreviousChapterAvailable={isPreviousChapterAvailable}
+              onNextChapter={onNextChapter}
+              onPreviousChapter={onPreviousChapter}
+              onReaderLinkClick={onReaderLinkClick}
+              onReaderProgressChange={onReaderProgressChange}
+              onShowReaderUI={onShowReaderUI}
+              pagePosition={verticalPagePosition}
+              readerAppearanceSettings={readerAppearanceSettings}
+              readerRef={readerRef}
+              showReaderUI={showReaderUI}
+            />
+          ) : (
+            <div
+              ref={contentContainerRef}
+              className={`reader-content-container relative mx-auto min-h-[100dvh] will-change-transform ${
+                isPageTurnMode ? '' : 'cursor-pointer'
+              }`}
+              onClick={(event) => {
+                if (hasActiveReaderTextSelection(event.currentTarget)) {
+                  return;
+                }
 
-              if (isPageTurnMode) {
-                return;
-              }
+                if (isPageTurnMode) {
+                  return;
+                }
 
-              onShowReaderUI();
-            }}
-            style={{
-              ...getReaderContentContainerStyle(readerAppearanceSettings),
-              cursor: isPageTurnMode ? 'inherit' : undefined,
-            }}
-          >
-            {!isVerticalScroll && !isPageTurnMode && (
+                onShowReaderUI();
+              }}
+              style={{
+                ...getReaderContentContainerStyle(readerAppearanceSettings),
+                cursor: isPageTurnMode ? 'inherit' : undefined,
+              }}
+            >
+              {!isVerticalScroll && !isPageTurnMode && (
               <div className="mb-16 hidden items-center justify-between gap-6 md:flex">
                 <button
                   className="group flex items-center gap-2 text-sm font-semibold text-fg-secondary transition-colors hover:text-fg-primary"
@@ -633,13 +688,13 @@ export function ReaderOverlay({
                   {messages.reader.previous}
                 </button>
               </div>
-            )}
+              )}
 
-            {isLoading ? (
+              {isLoading ? (
               <div className="rounded-3xl border border-border-subtle bg-surface px-6 py-12 text-center text-fg-secondary shadow-sm">
                 {messages.reader.loading}
               </div>
-            ) : error ? (
+              ) : error ? (
               <div className="space-y-4 rounded-3xl border border-danger-border bg-danger-soft px-6 py-8 text-center">
                 <p className="text-sm text-danger">{error}</p>
                 <button
@@ -653,7 +708,7 @@ export function ReaderOverlay({
                   {messages.common.retry}
                 </button>
               </div>
-            ) : (
+              ) : (
               <ReaderParagraphs
                 afterContent={isVerticalScroll
                   ? renderVerticalChapterNavigation({
@@ -674,9 +729,9 @@ export function ReaderOverlay({
                 onReaderLinkClick={onReaderLinkClick}
                 readerAppearanceSettings={readerAppearanceSettings}
               />
-            )}
+              )}
 
-            {!isVerticalScroll && !isPageTurnMode && (
+              {!isVerticalScroll && !isPageTurnMode && (
               <div className="mt-16 hidden items-center justify-center border-t border-border-subtle pb-12 pt-12 md:flex">
                 <button
                   className="group flex items-center gap-2 rounded-full border border-border-subtle bg-surface px-6 py-3.5 text-sm font-bold text-fg-primary shadow-sm transition-all hover:border-accent hover:text-accent disabled:cursor-not-allowed disabled:opacity-40 sm:px-8"
@@ -691,18 +746,19 @@ export function ReaderOverlay({
                   <ChevronRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
                 </button>
               </div>
-            )}
+              )}
 
-            {!isVerticalScroll && !isPageTurnMode && (
+              {!isVerticalScroll && !isPageTurnMode && (
               <ReaderNextPullIndicator
                 axis={readerPullAxis}
                 indicatorRef={bottomPullIndicatorRef}
                 labelRef={bottomPullLabelRef}
               />
-            )}
-          </div>
+              )}
+            </div>
+          )}
 
-          {isVerticalScroll && (
+          {isVerticalScroll && !isVerticalPageTurnMode && (
             <ReaderNextPullIndicator
               axis={readerPullAxis}
               indicatorRef={bottomPullIndicatorRef}
