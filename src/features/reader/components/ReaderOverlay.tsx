@@ -294,6 +294,7 @@ export function ReaderOverlay({
               nextChapterId={nextChapterId}
               onNextChapter={onNextChapter}
               onPreviousChapter={onPreviousChapter}
+              onReaderActivity={onReaderActivity}
               onReaderLinkClick={onReaderLinkClick}
               onReaderProgressChange={onReaderProgressChange}
               onShowReaderUI={onShowReaderUI}
@@ -317,6 +318,7 @@ export function ReaderOverlay({
               nextChapterId={nextChapterId}
               onNextChapter={onNextChapter}
               onPreviousChapter={onPreviousChapter}
+              onReaderActivity={onReaderActivity}
               onReaderLinkClick={onReaderLinkClick}
               onReaderProgressChange={onReaderProgressChange}
               onShowReaderUI={onShowReaderUI}

@@ -21,6 +21,7 @@ export interface ReaderPageTurnProps {
   nextChapterId: string | null;
   onNextChapter: () => void;
   onPreviousChapter: () => void;
+  onReaderActivity: () => void;
   onReaderLinkClick: (input: {chapterId: string; fragmentId: string | null}) => void;
   onReaderProgressChange: () => void;
   onShowReaderUI: () => void;
