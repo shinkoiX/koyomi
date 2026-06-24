@@ -27,6 +27,8 @@ interface UseReaderViewModelOptions {
 }
 
 interface ReaderViewModel {
+  chapterCacheVersion: number;
+  getCachedChapterEntry: (chapterId: string) => CachedChapterEntry | null;
   goToChapter: (chapterId: string) => void;
   isReaderCacheSettingsReady: boolean;
   isReaderLoading: boolean;
@@ -37,6 +39,7 @@ interface ReaderViewModel {
 
 export function useReaderViewModel({bookId, enabled, initialChapterId}: UseReaderViewModelOptions): ReaderViewModel {
   const [activeChapterId, setActiveChapterId] = useState<string | null>(null);
+  const [chapterCacheVersion, setChapterCacheVersion] = useState(0);
   const [isReaderCacheSettingsReady, setIsReaderCacheSettingsReady] = useState(false);
   const [isReaderLoading, setIsReaderLoading] = useState(true);
   const [readerCacheSettings, setReaderCacheSettings] = useState<ReaderCacheSettings>(readerCacheSettingsDefaults);
@@ -63,6 +66,7 @@ export function useReaderViewModel({bookId, enabled, initialChapterId}: UseReade
     setReaderData(null);
     setReaderError(null);
     setRetryKey(0);
+    setChapterCacheVersion((current) => current + 1);
   }, [bookId, enabled, initialChapterId]);
 
   useEffect(() => {
@@ -130,6 +134,7 @@ export function useReaderViewModel({bookId, enabled, initialChapterId}: UseReade
         }
 
         chapterCacheRef.current.set(nextEntry.chapterId, nextEntry);
+        setChapterCacheVersion((current) => current + 1);
         setReaderData(nextEntry.payload);
 
         if (requestedChapterId && requestedChapterId !== nextEntry.chapterId) {
@@ -211,6 +216,7 @@ export function useReaderViewModel({bookId, enabled, initialChapterId}: UseReade
       generation,
       inflightBatchChapterIds: inflightBatchChapterIdsRef.current,
       maxTextBytes: toBudgetBytes(readerCacheSettings.textCacheLimitMb),
+      onCacheChange: () => setChapterCacheVersion((current) => current + 1),
       orderedIndexes: textPreloadIndexes,
       retainedAheadCount: readerCacheSettings.preloadAheadChapterCount,
       retainedBehindCount: readerCacheSettings.preloadBehindChapterCount,
@@ -250,6 +256,10 @@ export function useReaderViewModel({bookId, enabled, initialChapterId}: UseReade
     setReaderError(null);
   }, []);
 
+  const getCachedChapterEntry = useCallback((chapterId: string) => (
+    chapterCacheRef.current.get(chapterId) ?? null
+  ), []);
+
   function retryReader() {
     preloadGenerationRef.current += 1;
 
@@ -263,6 +273,8 @@ export function useReaderViewModel({bookId, enabled, initialChapterId}: UseReade
   }
 
   return {
+    chapterCacheVersion,
+    getCachedChapterEntry,
     goToChapter,
     isReaderCacheSettingsReady,
     isReaderLoading,

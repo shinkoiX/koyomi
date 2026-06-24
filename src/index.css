@@ -184,6 +184,20 @@ body {
   will-change: transform;
 }
 
+.reader-vertical-chapter-turn-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.reader-vertical-chapter-turn-clone {
+  position: absolute;
+  inset: 0;
+  will-change: transform;
+}
+
 .reader-vertical-page-content {
   box-sizing: border-box;
   overflow: hidden;
