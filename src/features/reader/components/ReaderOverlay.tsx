@@ -13,6 +13,7 @@ import {
   getReaderContentContainerStyle,
   getReaderSurfaceClassName,
 } from '@/features/reader/models/readerAppearanceSettings';
+import type {CachedChapterEntry} from '@/features/reader/models/readerChapterCache';
 import {isVerticalScrollReader, shiftHorizontalReaderScroll} from '@/features/reader/models/readerScrollAxis';
 import {
   cancelReaderPageTurnDrag,
@@ -34,16 +35,25 @@ import {ReaderSelectionContextMenu} from './ReaderSelectionContextMenu';
 import {ReaderSettingsSheet} from './ReaderSettingsSheet';
 import {ReaderTocDrawer} from './ReaderTocDrawer';
 import {ReaderVerticalPageTurn} from './ReaderVerticalPageTurn';
+import {
+  getReaderPageTurnPointerZone,
+  isReaderPageTurnControlTarget,
+  updateReaderPageTurnHoverCursor,
+} from './readerPageTurnPointer';
 import {useReaderPageTurnProgress} from './useReaderPageTurnProgress';
 import {useReaderPullNavigation} from './readerPullNavigation';
 import {useReaderDesktopSidebar} from './useReaderDesktopSidebar';
 
 interface ReaderOverlayProps {
   activeBook: SelectableBook | null;
+  bookId: string;
+  chapterCacheVersion: number;
+  chapterId: string;
   chapterParagraphs: string[];
   chapterTitle: string;
   chapters: TocChapter[];
   error: string | null;
+  getCachedChapterEntry: (chapterId: string) => CachedChapterEntry | null;
   isOpen: boolean;
   isLoading: boolean;
   isPageTurnMode: boolean;
@@ -52,8 +62,10 @@ interface ReaderOverlayProps {
   isTocOpen: boolean;
   isNextChapterAvailable: boolean;
   isPreviousChapterAvailable: boolean;
+  nextChapterId: string | null;
   readerRef: RefObject<HTMLDivElement | null>;
   readerAppearanceSettings: ReaderAppearanceSettings;
+  previousChapterId: string | null;
   showReaderUI: boolean;
   onReaderActivity: () => void;
   onCloseReader: () => void;
@@ -81,10 +93,14 @@ interface ReaderOverlayProps {
 
 export function ReaderOverlay({
   activeBook,
+  bookId,
+  chapterCacheVersion,
+  chapterId,
   chapterParagraphs,
   chapterTitle,
   chapters,
   error,
+  getCachedChapterEntry,
   isOpen,
   isLoading,
   isPageTurnMode,
@@ -93,8 +109,10 @@ export function ReaderOverlay({
   isTocOpen,
   isNextChapterAvailable,
   isPreviousChapterAvailable,
+  nextChapterId,
   readerRef,
   readerAppearanceSettings,
+  previousChapterId,
   showReaderUI,
   onReaderActivity,
   onCloseReader,
@@ -408,25 +426,7 @@ export function ReaderOverlay({
       return;
     }
 
-    const targetElement = document.elementFromPoint(event.clientX, event.clientY);
-
-    if (targetElement?.closest('a, button, input, [role="button"]')) {
-      event.currentTarget.style.cursor = 'default';
-      return;
-    }
-
-    const viewportWidth = window.innerWidth;
-    const centerStart = viewportWidth * readerPageTurnSideZoneRatio;
-    const centerEnd = viewportWidth * (1 - readerPageTurnSideZoneRatio);
-
-    if (event.clientX >= centerStart && event.clientX <= centerEnd) {
-      event.currentTarget.style.cursor = 'default';
-      return;
-    }
-
-    event.currentTarget.style.cursor = event.clientX > viewportWidth / 2
-      ? pageTurnNextCursor
-      : pageTurnPreviousCursor;
+    updateReaderPageTurnHoverCursor(event);
   };
 
   const handleReaderViewportClick = (event: MouseEvent<HTMLDivElement>) => {
@@ -445,18 +445,16 @@ export function ReaderOverlay({
 
     const targetElement = event.target instanceof Element ? event.target : null;
 
-    if (targetElement?.closest('a, button, input, [role="button"]')) {
+    if (isReaderPageTurnControlTarget(targetElement)) {
       return;
     }
 
-    const viewportWidth = window.innerWidth;
-    const centerStart = viewportWidth * readerPageTurnSideZoneRatio;
-    const centerEnd = viewportWidth * (1 - readerPageTurnSideZoneRatio);
+    const pointerZone = getReaderPageTurnPointerZone(event.clientX);
 
-    if (event.clientX >= centerStart && event.clientX <= centerEnd) {
+    if (pointerZone === 'center') {
       measurePageTurnProgress(event.currentTarget);
       onShowReaderUI();
-    } else if (event.clientX > viewportWidth / 2) {
+    } else if (pointerZone === 'right') {
       onNextPageTurn();
       schedulePageTurnProgressUpdate(event.currentTarget);
     } else {
@@ -624,17 +622,23 @@ export function ReaderOverlay({
 
           {isVerticalPageTurnMode && !isLoading && !error ? (
             <ReaderVerticalPageTurn
+              bookId={bookId}
+              chapterCacheVersion={chapterCacheVersion}
+              chapterId={chapterId}
               chapterParagraphs={chapterParagraphs}
               chapterTitle={chapterTitle}
               contentContainerRef={contentContainerRef}
+              getCachedChapterEntry={getCachedChapterEntry}
               isNextChapterAvailable={isNextChapterAvailable}
               isPreviousChapterAvailable={isPreviousChapterAvailable}
+              nextChapterId={nextChapterId}
               onNextChapter={onNextChapter}
               onPreviousChapter={onPreviousChapter}
               onReaderLinkClick={onReaderLinkClick}
               onReaderProgressChange={onReaderProgressChange}
               onShowReaderUI={onShowReaderUI}
               pagePosition={verticalPagePosition}
+              previousChapterId={previousChapterId}
               readerAppearanceSettings={readerAppearanceSettings}
               readerRef={readerRef}
               showReaderUI={showReaderUI}
@@ -797,10 +801,6 @@ function isTypingTarget(target: EventTarget | null) {
   return target instanceof HTMLElement &&
     (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable);
 }
-
-const pageTurnPreviousCursor = 'url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'24\' height=\'24\' viewBox=\'0 0 24 24\'%3E%3Cpath d=\'M14 6l-6 6 6 6\' fill=\'none\' stroke=\'black\' stroke-width=\'2.5\' stroke-linecap=\'round\' stroke-linejoin=\'round\'/%3E%3C/svg%3E") 12 12, w-resize';
-const pageTurnNextCursor = 'url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'24\' height=\'24\' viewBox=\'0 0 24 24\'%3E%3Cpath d=\'M10 6l6 6-6 6\' fill=\'none\' stroke=\'black\' stroke-width=\'2.5\' stroke-linecap=\'round\' stroke-linejoin=\'round\'/%3E%3C/svg%3E") 12 12, e-resize';
-const readerPageTurnSideZoneRatio = 0.35;
 
 function renderVerticalChapterNavigation({
   direction,

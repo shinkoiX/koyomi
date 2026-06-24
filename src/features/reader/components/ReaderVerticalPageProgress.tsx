@@ -17,13 +17,17 @@ export function ReaderVerticalPageProgress({
   pageCount,
   totalPages,
 }: ReaderVerticalPageProgressProps) {
-  const displayTotalPages = Math.max(totalPages, currentPage + 1);
+  const knownPageCount = Math.max(1, pageCount);
+  const displayTotalPages = isPagePending ? knownPageCount : Math.max(totalPages, currentPage + 1);
   const pageSliderMax = Math.max(0, pageCount - 1);
   const [sliderPage, setSliderPage] = useState(() => clampPageSliderValue(currentPage, pageSliderMax));
   const isSliderDraggingRef = useRef(false);
   const displayPage = Math.round(clampPageSliderValue(sliderPage, pageSliderMax));
-  const pageCountLabel = `${displayPage + 1} / ${displayTotalPages}${isPaginationComplete ? '' : '+'}`;
+  const pageCountLabel = isPagePending
+    ? `${knownPageCount}${isPaginationComplete ? '' : '+'}`
+    : `${displayPage + 1} / ${displayTotalPages}${isPaginationComplete ? '' : '+'}`;
   const progressPercent = Math.round(((displayPage + 1) / displayTotalPages) * 100);
+  const progressPercentLabel = isPagePending ? '--' : `${progressPercent}%`;
   const isPageSliderDisabled = isPagePending || pageCount <= 1;
 
   useEffect(() => {
@@ -67,7 +71,7 @@ export function ReaderVerticalPageProgress({
           type="range"
           value={clampPageSliderValue(sliderPage, pageSliderMax)}
         />
-        <span className="shrink-0 tabular-nums">{progressPercent}%</span>
+        <span className="shrink-0 tabular-nums">{progressPercentLabel}</span>
       </div>
     </div>
   );

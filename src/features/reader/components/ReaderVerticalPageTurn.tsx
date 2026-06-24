@@ -5,7 +5,6 @@ import {
   type CSSProperties,
   type MouseEvent,
   type PointerEvent,
-  type RefObject,
   type WheelEvent,
 } from 'react';
 
@@ -14,6 +13,7 @@ import {useVerticalPagination} from '@/features/reader/hooks/useVerticalPaginati
 import {getReaderContentStyle} from '@/features/reader/models/readerAppearanceSettings';
 import {hasActiveReaderTextSelection} from '@/features/reader/models/textSelection';
 import {messages} from '@/i18n';
+import type {ReaderVerticalPageTurnProps} from './ReaderVerticalPageTurnTypes';
 import {ReaderVerticalPageProgress} from './ReaderVerticalPageProgress';
 import {ReaderVerticalPageSurface} from './ReaderVerticalPageSurface';
 import {
@@ -21,41 +21,37 @@ import {
   type ReaderVerticalPageDirection,
 } from './useReaderVerticalPageSlide';
 import {useReaderVerticalPageKeys} from './useReaderVerticalPageKeys';
+import {useReaderVerticalChapterTurn} from './useReaderVerticalChapterTurn';
+import {
+  getReaderPageTurnPointerZone,
+  isReaderPageTurnControlTarget,
+  resetReaderPageTurnHoverCursor,
+  updateReaderPageTurnHoverCursor,
+} from './readerPageTurnPointer';
 import {
   clampVerticalPageOffset,
   pageHtmlContainsElementId,
   releaseVerticalPagePointer,
 } from './readerVerticalPageDom';
 
-interface ReaderVerticalPageTurnProps {
-  chapterParagraphs: string[];
-  chapterTitle: string;
-  contentContainerRef: RefObject<HTMLDivElement | null>;
-  isNextChapterAvailable: boolean;
-  isPreviousChapterAvailable: boolean;
-  onNextChapter: () => void;
-  onPreviousChapter: () => void;
-  onReaderLinkClick: (input: {chapterId: string; fragmentId: string | null}) => void;
-  onReaderProgressChange: () => void;
-  onShowReaderUI: () => void;
-  pagePosition: 'first' | 'last' | 'keep';
-  readerAppearanceSettings: ReaderAppearanceSettings;
-  readerRef: RefObject<HTMLDivElement | null>;
-  showReaderUI: boolean;
-}
-
 export function ReaderVerticalPageTurn({
+  bookId,
+  chapterCacheVersion,
+  chapterId,
   chapterParagraphs,
   chapterTitle,
   contentContainerRef,
+  getCachedChapterEntry,
   isNextChapterAvailable,
   isPreviousChapterAvailable,
+  nextChapterId,
   onNextChapter,
   onPreviousChapter,
   onReaderLinkClick,
   onReaderProgressChange,
   onShowReaderUI,
   pagePosition,
+  previousChapterId,
   readerAppearanceSettings,
   readerRef,
   showReaderUI,
@@ -80,10 +76,16 @@ export function ReaderVerticalPageTurn({
     pages,
     totalPages,
   } = useVerticalPagination({
+    bookId,
+    chapterCacheVersion,
+    chapterId,
     chapterParagraphs,
     chapterTitle,
     frameElement,
+    getCachedChapterEntry,
+    nextChapterId,
     pagePosition,
+    previousChapterId,
     readerAppearanceSettings,
   });
   const {
@@ -97,6 +99,7 @@ export function ReaderVerticalPageTurn({
   } = useReaderVerticalPageSlide({
     commitPage,
   });
+  const {isChapterTurnActive, turnToAdjacentChapter} = useReaderVerticalChapterTurn(frameElement);
   const contentStyle: CSSProperties = {
     ...getReaderContentStyle(readerAppearanceSettings),
     height: '100%',
@@ -181,7 +184,7 @@ export function ReaderVerticalPageTurn({
   };
 
   const goToNextPage = () => {
-    if (isPagePending) {
+    if (isPagePending || isChapterTurnActive()) {
       return;
     }
 
@@ -196,11 +199,11 @@ export function ReaderVerticalPageTurn({
       return;
     }
 
-    onNextChapter();
+    turnToAdjacentChapter('next', onNextChapter);
   };
 
   const goToPreviousPage = () => {
-    if (isPagePending) {
+    if (isPagePending || isChapterTurnActive()) {
       return;
     }
 
@@ -210,7 +213,7 @@ export function ReaderVerticalPageTurn({
     }
 
     if (isPreviousChapterAvailable) {
-      onPreviousChapter();
+      turnToAdjacentChapter('previous', onPreviousChapter);
     }
   };
 
@@ -220,7 +223,7 @@ export function ReaderVerticalPageTurn({
   });
 
   const handlePointerDown = (event: PointerEvent<HTMLDivElement>) => {
-    if (event.pointerType === 'mouse' || isPagePending) {
+    if (event.pointerType === 'mouse' || isPagePending || isChapterTurnActive()) {
       return;
     }
 
@@ -350,24 +353,23 @@ export function ReaderVerticalPageTurn({
 
     const targetElement = event.target instanceof Element ? event.target : null;
 
-    if (targetElement?.closest('a, button, input, [role="button"]')) {
+    if (isReaderPageTurnControlTarget(targetElement)) {
       return;
     }
 
-    const viewportWidth = window.innerWidth;
-    const centerStart = viewportWidth * 0.35;
-    const centerEnd = viewportWidth * 0.65;
-
-    if (event.clientX >= centerStart && event.clientX <= centerEnd) {
+    if (isPagePending) {
       onShowReaderUI();
       return;
     }
 
-    if (event.clientX < centerStart) {
-      goToNextPage();
-    } else {
-      goToPreviousPage();
+    const pointerZone = getReaderPageTurnPointerZone(event.clientX);
+
+    if (pointerZone === 'center') {
+      onShowReaderUI();
+      return;
     }
+
+    pointerZone === 'left' ? goToNextPage() : goToPreviousPage();
   };
 
   const handleWheel = (event: WheelEvent<HTMLDivElement>) => {
@@ -439,6 +441,8 @@ export function ReaderVerticalPageTurn({
       ref={setContentContainerElement}
       className="reader-content-container reader-vertical-page-turn relative h-[100dvh] min-h-[100dvh] w-[100dvw] overflow-hidden"
       onClick={handleClick}
+      onMouseLeave={resetReaderPageTurnHoverCursor}
+      onMouseMove={updateReaderPageTurnHoverCursor}
       onPointerCancel={handlePointerCancel}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}

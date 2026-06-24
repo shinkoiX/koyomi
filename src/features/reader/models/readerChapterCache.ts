@@ -27,6 +27,7 @@ export async function preloadChapterTextCache(input: {
   generation: number;
   inflightBatchChapterIds: Set<string>;
   maxTextBytes: number | null;
+  onCacheChange: () => void;
   orderedIndexes: number[];
   retainedAheadCount: number;
   retainedBehindCount: number;
@@ -78,6 +79,7 @@ export async function preloadChapterTextCache(input: {
         }
 
         input.cache.set(nextEntry.chapterId, nextEntry);
+        input.onCacheChange();
         trimChapterCache({
           cache: input.cache,
           chapters: input.chapters,
