@@ -1,30 +1,29 @@
-export interface VerticalPaginatorStyle {
+import type {ReaderPageFlow} from '@/features/reader/models/readerPageFlow';
+
+export interface ReaderPaginatorStyle {
   fontFamily: string;
   fontSize: string;
   letterSpacing: string;
   lineHeight: string | number;
-  marginBottom: string;
-  marginLeft: string;
-  marginRight: string;
-  marginTop: string;
 }
 
-export interface VerticalPaginator {
+export interface ReaderPaginator {
   dispose: () => void;
   isDone: () => boolean;
   nextPage: () => string | null;
 }
 
-export function createVerticalPaginator(
+export function createReaderPaginator(
+  flow: ReaderPageFlow,
   html: string,
-  contentStyle: VerticalPaginatorStyle,
+  contentStyle: ReaderPaginatorStyle,
   pageWidth: number,
   pageHeight: number,
-): VerticalPaginator {
+): ReaderPaginator {
   const source = document.createElement('div');
   source.innerHTML = html;
   const measureElement = document.createElement('div');
-  applyMeasureStyle(measureElement, contentStyle, pageWidth, pageHeight);
+  applyMeasureStyle(flow, measureElement, contentStyle, pageWidth, pageHeight);
   document.body.appendChild(measureElement);
 
   const queue = [...source.childNodes].map((node) => node.cloneNode(true));
@@ -99,12 +98,13 @@ export function createVerticalPaginator(
 }
 
 function applyMeasureStyle(
+  flow: ReaderPageFlow,
   element: HTMLElement,
-  contentStyle: VerticalPaginatorStyle,
+  contentStyle: ReaderPaginatorStyle,
   pageWidth: number,
   pageHeight: number,
 ) {
-  element.className = 'reader-content reader-vertical-page-content';
+  element.className = `reader-content reader-page-content reader-${flow}-page-content`;
   element.style.position = 'fixed';
   element.style.visibility = 'hidden';
   element.style.pointerEvents = 'none';
@@ -113,16 +113,12 @@ function applyMeasureStyle(
   element.style.width = `${pageWidth}px`;
   element.style.height = `${pageHeight}px`;
   element.style.overflow = 'visible';
-  element.style.writingMode = 'vertical-rl';
-  element.style.textOrientation = 'mixed';
+  element.style.writingMode = flow === 'vertical' ? 'vertical-rl' : 'horizontal-tb';
+  element.style.textOrientation = flow === 'vertical' ? 'mixed' : 'initial';
   element.style.fontSize = contentStyle.fontSize;
   element.style.lineHeight = String(contentStyle.lineHeight);
   element.style.fontFamily = contentStyle.fontFamily;
   element.style.letterSpacing = contentStyle.letterSpacing;
-  element.style.paddingBottom = contentStyle.marginBottom;
-  element.style.paddingLeft = contentStyle.marginLeft;
-  element.style.paddingRight = contentStyle.marginRight;
-  element.style.paddingTop = contentStyle.marginTop;
 }
 
 function measureFits(element: HTMLElement, pageWidth: number, pageHeight: number) {

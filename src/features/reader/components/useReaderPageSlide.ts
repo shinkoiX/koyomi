@@ -1,10 +1,15 @@
 import {useEffect, useRef, useState} from 'react';
 
-export type ReaderVerticalPageDirection = -1 | 1;
+import {
+  getReaderPageFlowSign,
+  type ReaderPageFlow,
+} from '@/features/reader/models/readerPageFlow';
 
-export type ReaderVerticalPageSlideState = {
+export type ReaderPageDirection = -1 | 1;
+
+export type ReaderPageSlideState = {
   basePage: number;
-  direction: ReaderVerticalPageDirection;
+  direction: ReaderPageDirection;
   id: number;
   offsetPx: number;
   phase: 'dragging' | 'settling';
@@ -12,28 +17,35 @@ export type ReaderVerticalPageSlideState = {
   targetPage: number;
 };
 
-interface UseReaderVerticalPageSlideInput {
+interface UseReaderPageSlideInput {
   commitPage: (pageIndex: number) => boolean;
+  flow: ReaderPageFlow;
 }
 
-export function useReaderVerticalPageSlide({
+export function useReaderPageSlide({
   commitPage,
-}: UseReaderVerticalPageSlideInput) {
-  const [slideState, setSlideState] = useState<ReaderVerticalPageSlideState | null>(null);
+  flow,
+}: UseReaderPageSlideInput) {
+  const [slideState, setSlideState] = useState<ReaderPageSlideState | null>(null);
   const commitPageRef = useRef(commitPage);
+  const flowRef = useRef(flow);
   const slideIdRef = useRef(0);
-  const slideStateRef = useRef<ReaderVerticalPageSlideState | null>(null);
+  const slideStateRef = useRef<ReaderPageSlideState | null>(null);
   const settleTimeoutRef = useRef<number | null>(null);
 
   useEffect(() => {
     commitPageRef.current = commitPage;
   }, [commitPage]);
 
+  useEffect(() => {
+    flowRef.current = flow;
+  }, [flow]);
+
   useEffect(() => () => {
     clearSettleTimeout();
   }, []);
 
-  function turnToPage(pageIndex: number, currentPage: number, direction: ReaderVerticalPageDirection) {
+  function turnToPage(pageIndex: number, currentPage: number, direction: ReaderPageDirection) {
     if (pageIndex === currentPage) {
       updateSlideState(null);
       return;
@@ -43,7 +55,7 @@ export function useReaderVerticalPageSlide({
     const slide = createSlide({
       basePage: currentPage,
       direction,
-      offsetPx: getVerticalPageSlideSettleOffset(direction),
+      offsetPx: getReaderPageSlideSettleOffset(flowRef.current, direction),
       phase: 'settling',
       settlePage: pageIndex,
       targetPage: pageIndex,
@@ -52,16 +64,16 @@ export function useReaderVerticalPageSlide({
     scheduleSlideSettle(slide);
   }
 
-  function settleSlide(slide: ReaderVerticalPageSlideState, shouldCommit: boolean) {
+  function settleSlide(slide: ReaderPageSlideState, shouldCommit: boolean) {
     clearSettleTimeout();
     const settlingSlide = {
       ...slide,
       offsetPx: shouldCommit
-        ? getVerticalPageSlideSettleOffset(slide.direction)
+        ? getReaderPageSlideSettleOffset(flowRef.current, slide.direction)
         : 0,
       phase: 'settling',
       settlePage: shouldCommit ? slide.targetPage : slide.basePage,
-    } satisfies ReaderVerticalPageSlideState;
+    } satisfies ReaderPageSlideState;
     updateSlideState(settlingSlide);
     scheduleSlideSettle(settlingSlide);
   }
@@ -69,9 +81,9 @@ export function useReaderVerticalPageSlide({
   function createDraggingSlide(
     basePage: number,
     targetPage: number,
-    direction: ReaderVerticalPageDirection,
+    direction: ReaderPageDirection,
     offsetPx: number,
-  ): ReaderVerticalPageSlideState {
+  ): ReaderPageSlideState {
     const activeSlide = slideStateRef.current;
 
     if (
@@ -96,7 +108,7 @@ export function useReaderVerticalPageSlide({
     });
   }
 
-  function updateSlideState(slide: ReaderVerticalPageSlideState | null) {
+  function updateSlideState(slide: ReaderPageSlideState | null) {
     slideStateRef.current = slide;
     setSlideState(slide);
   }
@@ -108,7 +120,7 @@ export function useReaderVerticalPageSlide({
     }
   }
 
-  function createSlide(slide: Omit<ReaderVerticalPageSlideState, 'id'>): ReaderVerticalPageSlideState {
+  function createSlide(slide: Omit<ReaderPageSlideState, 'id'>): ReaderPageSlideState {
     slideIdRef.current += 1;
     return {
       ...slide,
@@ -116,7 +128,7 @@ export function useReaderVerticalPageSlide({
     };
   }
 
-  function scheduleSlideSettle(slide: ReaderVerticalPageSlideState) {
+  function scheduleSlideSettle(slide: ReaderPageSlideState) {
     settleTimeoutRef.current = window.setTimeout(() => {
       if (slideStateRef.current?.id !== slide.id) {
         return;
@@ -139,6 +151,10 @@ export function useReaderVerticalPageSlide({
   };
 }
 
-function getVerticalPageSlideSettleOffset(direction: ReaderVerticalPageDirection) {
-  return direction * window.innerWidth;
+export function getReaderPageSlideSettleOffset(flow: ReaderPageFlow, direction: ReaderPageDirection) {
+  return direction * getReaderPageFlowSign(flow) * window.innerWidth;
+}
+
+export function getReaderPageSurfaceOffset(flow: ReaderPageFlow, direction: ReaderPageDirection) {
+  return getReaderPageFlowSign(flow) * direction === 1 ? '-100%' : '100%';
 }

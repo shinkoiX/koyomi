@@ -2,29 +2,37 @@ import type {CSSProperties, MouseEvent} from 'react';
 
 import type {ReaderAppearanceSettings} from '@/features/reader/config/appearanceSettings';
 import {getReaderSurfaceClassName} from '@/features/reader/models/readerAppearanceSettings';
+import type {ReaderPageFlow} from '@/features/reader/models/readerPageFlow';
 
-interface ReaderVerticalPageSurfaceProps {
+interface ReaderPageSurfaceProps {
+  flow: ReaderPageFlow;
   html: string;
   offset?: string;
   onReaderLinkClick: (input: {chapterId: string; fragmentId: string | null}) => void;
   readerAppearanceSettings: ReaderAppearanceSettings;
+  surfaceStyle: CSSProperties;
   style: CSSProperties;
 }
 
-export function ReaderVerticalPageSurface({
+export function ReaderPageSurface({
+  flow,
   html,
   offset = '0%',
   onReaderLinkClick,
   readerAppearanceSettings,
+  surfaceStyle,
   style,
-}: ReaderVerticalPageSurfaceProps) {
+}: ReaderPageSurfaceProps) {
   return (
     <div
       className={`absolute inset-0 ${getReaderSurfaceClassName(readerAppearanceSettings.backgroundColor)}`}
-      style={{transform: `translate3d(${offset}, 0, 0)`}}
+      style={{
+        ...surfaceStyle,
+        transform: `translate3d(${offset}, 0, 0)`,
+      }}
     >
       <div
-        className="reader-content reader-vertical-page-content h-full w-full"
+        className={`reader-content reader-page-content reader-${flow}-page-content h-full w-full`}
         dangerouslySetInnerHTML={{__html: html}}
         onClick={(event) => handleReaderContentClick(event, onReaderLinkClick)}
         style={style}
@@ -35,7 +43,7 @@ export function ReaderVerticalPageSurface({
 
 function handleReaderContentClick(
   event: MouseEvent<HTMLDivElement>,
-  onReaderLinkClick: ReaderVerticalPageSurfaceProps['onReaderLinkClick'],
+  onReaderLinkClick: ReaderPageSurfaceProps['onReaderLinkClick'],
 ) {
   const linkElement = (event.target instanceof Element
     ? event.target.closest('a[data-reader-target-chapter]')

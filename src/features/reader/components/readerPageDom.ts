@@ -1,10 +1,15 @@
 import type {PointerEvent} from 'react';
 
-export type ReaderVerticalChapterTurnDirection = 'next' | 'previous';
+import {
+  getReaderPageFlowSign,
+  type ReaderPageFlow,
+} from '@/features/reader/models/readerPageFlow';
 
-const readerVerticalChapterTurnDurationMs = 360;
+export type ReaderChapterTurnDirection = 'next' | 'previous';
 
-export function clampVerticalPageOffset(offset: number) {
+const readerChapterTurnDurationMs = 360;
+
+export function clampReaderPageOffset(offset: number) {
   const pageWidth = window.innerWidth;
   return Math.max(-pageWidth, Math.min(pageWidth, offset));
 }
@@ -16,18 +21,19 @@ export function pageHtmlContainsElementId(pageHtml: string, id: string) {
     .some((element) => element.id === id);
 }
 
-export function releaseVerticalPagePointer(event: PointerEvent<HTMLDivElement>) {
+export function releaseReaderPagePointer(event: PointerEvent<HTMLDivElement>) {
   if (event.currentTarget.hasPointerCapture(event.pointerId)) {
     event.currentTarget.releasePointerCapture(event.pointerId);
   }
 }
 
-export function animateVerticalChapterTurn(
+export function animateReaderChapterTurn(
   frameElement: HTMLDivElement,
-  direction: ReaderVerticalChapterTurnDirection,
+  flow: ReaderPageFlow,
+  direction: ReaderChapterTurnDirection,
   onTurnStarted: () => void,
 ) {
-  const trackElement = frameElement.querySelector<HTMLElement>('.reader-vertical-page-track');
+  const trackElement = frameElement.querySelector<HTMLElement>('.reader-page-track');
 
   if (!trackElement) {
     onTurnStarted();
@@ -36,20 +42,20 @@ export function animateVerticalChapterTurn(
 
   const overlayElement = document.createElement('div');
   const cloneElement = trackElement.cloneNode(true) as HTMLElement;
-  overlayElement.className = 'reader-vertical-chapter-turn-overlay';
-  cloneElement.classList.add('reader-vertical-chapter-turn-clone');
+  overlayElement.className = 'reader-chapter-turn-overlay';
+  cloneElement.classList.add('reader-chapter-turn-clone');
   cloneElement.style.transform = 'translate3d(0, 0, 0)';
   overlayElement.appendChild(cloneElement);
   frameElement.appendChild(overlayElement);
 
   const previousVisibility = trackElement.style.visibility;
   trackElement.style.visibility = 'hidden';
-  const offsetPx = (direction === 'next' ? 1 : -1) * Math.max(frameElement.clientWidth, 1);
+  const offsetPx = (direction === 'next' ? 1 : -1) * getReaderPageFlowSign(flow) * Math.max(frameElement.clientWidth, 1);
   const animation = cloneElement.animate([
     {transform: 'translate3d(0, 0, 0)'},
     {transform: `translate3d(${offsetPx}px, 0, 0)`},
   ], {
-    duration: readerVerticalChapterTurnDurationMs,
+    duration: readerChapterTurnDurationMs,
     easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
   });
   let hasStartedTurn = false;

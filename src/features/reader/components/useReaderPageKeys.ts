@@ -1,27 +1,31 @@
 import {useEffect} from 'react';
 
-interface UseReaderVerticalPageKeysInput {
+import type {ReaderPageFlow} from '@/features/reader/models/readerPageFlow';
+
+interface UseReaderPageKeysInput {
+  flow: ReaderPageFlow;
   onNextPage: () => void;
   onPreviousPage: () => void;
 }
 
-export function useReaderVerticalPageKeys({
+export function useReaderPageKeys({
+  flow,
   onNextPage,
   onPreviousPage,
-}: UseReaderVerticalPageKeysInput) {
+}: UseReaderPageKeysInput) {
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || isTypingTarget(event.target)) {
         return;
       }
 
-      if (event.key === 'ArrowLeft' || event.key === 'PageDown' || event.key === ' ') {
+      if (isNextPageKey(flow, event.key)) {
         event.preventDefault();
         onNextPage();
         return;
       }
 
-      if (event.key === 'ArrowRight' || event.key === 'PageUp') {
+      if (isPreviousPageKey(flow, event.key)) {
         event.preventDefault();
         onPreviousPage();
       }
@@ -32,7 +36,18 @@ export function useReaderVerticalPageKeys({
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
     };
-  });
+  }, [flow, onNextPage, onPreviousPage]);
+}
+
+function isNextPageKey(flow: ReaderPageFlow, key: string) {
+  return key === 'PageDown' ||
+    key === ' ' ||
+    (flow === 'horizontal' ? key === 'ArrowRight' : key === 'ArrowLeft');
+}
+
+function isPreviousPageKey(flow: ReaderPageFlow, key: string) {
+  return key === 'PageUp' ||
+    (flow === 'horizontal' ? key === 'ArrowLeft' : key === 'ArrowRight');
 }
 
 function isTypingTarget(target: EventTarget | null) {

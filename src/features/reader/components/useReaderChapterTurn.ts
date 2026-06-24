@@ -1,11 +1,12 @@
 import {useEffect, useRef} from 'react';
 
+import type {ReaderPageFlow} from '@/features/reader/models/readerPageFlow';
 import {
-  animateVerticalChapterTurn,
-  type ReaderVerticalChapterTurnDirection,
-} from './readerVerticalPageDom';
+  animateReaderChapterTurn,
+  type ReaderChapterTurnDirection,
+} from './readerPageDom';
 
-export function useReaderVerticalChapterTurn(frameElement: HTMLDivElement | null) {
+export function useReaderChapterTurn(frameElement: HTMLDivElement | null, flow: ReaderPageFlow) {
   const animationRef = useRef<Animation | null>(null);
 
   useEffect(() => () => {
@@ -17,7 +18,7 @@ export function useReaderVerticalChapterTurn(frameElement: HTMLDivElement | null
   }
 
   function turnToAdjacentChapter(
-    direction: ReaderVerticalChapterTurnDirection,
+    direction: ReaderChapterTurnDirection,
     onTurnStarted: () => void,
   ) {
     if (animationRef.current) {
@@ -29,7 +30,7 @@ export function useReaderVerticalChapterTurn(frameElement: HTMLDivElement | null
       return true;
     }
 
-    const animation = animateVerticalChapterTurn(frameElement, direction, onTurnStarted);
+    const animation = animateReaderChapterTurn(frameElement, flow, direction, onTurnStarted);
 
     if (!animation) {
       return true;
