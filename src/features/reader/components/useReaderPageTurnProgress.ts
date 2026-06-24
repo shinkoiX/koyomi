@@ -12,6 +12,7 @@ import {
 interface ReaderPageTurnProgress {
   currentPage: number;
   pageCount: number;
+  pageProgress: number;
 }
 
 interface ReaderPageTurnMetrics {
@@ -37,6 +38,7 @@ export function useReaderPageTurnProgress({
   const initialProgress: ReaderPageTurnProgress = {
     currentPage: 1,
     pageCount: 1,
+    pageProgress: 1,
   };
   const [pageTurnProgress, setPageTurnProgress] = useState<ReaderPageTurnProgress>(initialProgress);
   const pageTurnProgressRef = useRef(initialProgress);
@@ -51,7 +53,8 @@ export function useReaderPageTurnProgress({
 
     if (
       currentProgress.currentPage === nextProgress.currentPage &&
-      currentProgress.pageCount === nextProgress.pageCount
+      currentProgress.pageCount === nextProgress.pageCount &&
+      Math.abs(currentProgress.pageProgress - nextProgress.pageProgress) < 0.001
     ) {
       return;
     }
@@ -95,6 +98,27 @@ export function useReaderPageTurnProgress({
       updatePageTurnProgress(readerElement);
     });
   }, [readerRef, updatePageTurnProgress]);
+
+  const previewPageTurnProgress = useCallback((
+    readerElement: HTMLDivElement,
+    startPageIndex: number,
+    targetPageIndex: number,
+    offsetPx: number,
+  ) => {
+    const pageWidth = getReaderPageWidth(readerElement);
+    const pageCount = getReaderPageCount(readerElement);
+    const metrics = {pageCount, pageWidth};
+    const viewportWidth = Math.max(readerElement.clientWidth, 1);
+    const clampedOffset = Math.min(Math.max(offsetPx, -viewportWidth), viewportWidth);
+    const dragProgress = Math.min(Math.abs(clampedOffset) / viewportWidth, 1);
+    const pageProgress = startPageIndex + 1 + (targetPageIndex - startPageIndex) * dragProgress;
+    pageTurnMetricsRef.current = metrics;
+    commitPageTurnProgress({
+      currentPage: clampPageNumber(Math.round(pageProgress), pageCount),
+      pageCount,
+      pageProgress: clampPageProgress(pageProgress, pageCount),
+    });
+  }, [commitPageTurnProgress]);
 
   useEffect(() => {
     if (!isEnabled || isLoading) {
@@ -144,6 +168,7 @@ export function useReaderPageTurnProgress({
   return {
     measurePageTurnProgress,
     pageTurnProgress,
+    previewPageTurnProgress,
     schedulePageTurnProgressUpdate,
     updatePageTurnProgress,
   };
@@ -164,5 +189,14 @@ function getCurrentPageTurnProgress(
   return {
     currentPage,
     pageCount: metrics.pageCount,
+    pageProgress: currentPage,
   };
+}
+
+function clampPageNumber(pageNumber: number, pageCount: number) {
+  return Math.min(Math.max(pageNumber, 1), Math.max(pageCount, 1));
+}
+
+function clampPageProgress(pageProgress: number, pageCount: number) {
+  return Math.min(Math.max(pageProgress, 1), Math.max(pageCount, 1));
 }

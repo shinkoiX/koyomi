@@ -269,9 +269,7 @@ export function ReadingSettingsPanel() {
                 disabled={viewModel.isLoading}
                 onClick={() => viewModel.updateSettings({
                   readingDirection,
-                  readingMode: readingDirection === 'vertical' && viewModel.settings.readingMode === 'pageTurn'
-                    ? 'scroll'
-                    : viewModel.settings.readingMode,
+                  readingMode: viewModel.settings.readingMode,
                 })}
                 type="button"
               >
@@ -292,7 +290,7 @@ export function ReadingSettingsPanel() {
                     ? 'bg-accent-soft text-accent ring-1 ring-accent'
                     : 'bg-surface-muted text-fg-secondary hover:bg-surface disabled:cursor-not-allowed disabled:opacity-40'
                 }`}
-                disabled={viewModel.isLoading || (viewModel.settings.readingDirection === 'vertical' && readingMode === 'pageTurn')}
+                disabled={viewModel.isLoading}
                 onClick={() => viewModel.updateSetting('readingMode', readingMode)}
                 type="button"
               >

@@ -67,6 +67,10 @@ body {
   color: var(--color-fg-primary);
 }
 
+.reader-content {
+  overflow-wrap: break-word;
+}
+
 .reader-mobile-book-title {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -170,6 +174,54 @@ body {
 
 .reader-page-turn-horizontal .reader-content img.reader-image-block {
   max-height: calc(100dvh - 10rem);
+}
+
+.reader-vertical-page-turn {
+  touch-action: none;
+}
+
+.reader-vertical-page-track {
+  will-change: transform;
+}
+
+.reader-vertical-page-content {
+  box-sizing: border-box;
+  overflow: hidden;
+  padding-bottom: var(--reader-vertical-page-margin-bottom, 4rem);
+  padding-left: var(--reader-vertical-page-margin-left, 1.5rem);
+  padding-right: var(--reader-vertical-page-margin-right, 1.5rem);
+  padding-top: var(--reader-vertical-page-margin-top, 4rem);
+  text-orientation: mixed;
+  writing-mode: vertical-rl;
+}
+
+.reader-vertical-page-content .reader-chapter-heading,
+.reader-vertical-page-content .reader-section-heading,
+.reader-vertical-page-content img.reader-image-block {
+  break-inside: avoid;
+}
+
+.reader-vertical-page-content .reader-paragraph {
+  text-indent: 1em;
+}
+
+.reader-vertical-page-content .reader-paragraph:has(img.reader-image-block) {
+  text-indent: 0;
+}
+
+.reader-vertical-page-content br {
+  line-height: 1.8;
+}
+
+.reader-vertical-page-content img,
+.reader-vertical-page-content svg {
+  max-height: 100%;
+  max-width: 100%;
+}
+
+.reader-vertical-page-content img.reader-image-block {
+  max-height: 100%;
+  max-width: 100%;
 }
 
 .reader-settings-scroll {

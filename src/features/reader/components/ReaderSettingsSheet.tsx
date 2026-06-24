@@ -30,7 +30,7 @@ export function ReaderSettingsSheet({
   onUpdateSetting,
   settings,
 }: ReaderSettingsSheetProps) {
-  const usesFourWayMargins = settings.readingDirection === 'horizontal' && settings.readingMode === 'pageTurn';
+  const usesFourWayMargins = settings.readingMode === 'pageTurn';
 
   function updateHorizontalMargin(key: 'horizontalMarginLeft' | 'horizontalMarginRight', value: number) {
     onUpdateSetting(key, value);
@@ -235,10 +235,6 @@ export function ReaderSettingsSheet({
                       }`}
                       onClick={() => {
                         onUpdateSetting('readingDirection', readingDirection);
-
-                        if (readingDirection === 'vertical' && settings.readingMode === 'pageTurn') {
-                          onUpdateSetting('readingMode', 'scroll');
-                        }
                       }}
                       type="button"
                     >
@@ -261,7 +257,6 @@ export function ReaderSettingsSheet({
                           ? 'bg-accent-soft text-accent ring-1 ring-pink-200'
                           : 'bg-surface-muted text-fg-secondary hover:bg-surface disabled:cursor-not-allowed disabled:opacity-40'
                       }`}
-                      disabled={settings.readingDirection === 'vertical' && readingMode === 'pageTurn'}
                       onClick={() => onUpdateSetting('readingMode', readingMode)}
                       type="button"
                     >
@@ -357,6 +352,26 @@ export function ReaderSettingsSheet({
                         step={readerAppearanceRanges.verticalMargin.step}
                         value={settings.verticalMarginBottom}
                       />
+                      {usesFourWayMargins && (
+                        <>
+                          <SheetRangeSetting
+                            label={messages.reader.marginLeft}
+                            max={readerAppearanceRanges.horizontalMargin.max}
+                            min={readerAppearanceRanges.horizontalMargin.min}
+                            onChange={(value) => updateHorizontalMargin('horizontalMarginLeft', value)}
+                            step={readerAppearanceRanges.horizontalMargin.step}
+                            value={settings.horizontalMarginLeft}
+                          />
+                          <SheetRangeSetting
+                            label={messages.reader.marginRight}
+                            max={readerAppearanceRanges.horizontalMargin.max}
+                            min={readerAppearanceRanges.horizontalMargin.min}
+                            onChange={(value) => updateHorizontalMargin('horizontalMarginRight', value)}
+                            step={readerAppearanceRanges.horizontalMargin.step}
+                            value={settings.horizontalMarginRight}
+                          />
+                        </>
+                      )}
                     </>
                   )}
                 </div>

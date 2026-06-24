@@ -117,13 +117,6 @@ export function getTextColorForBackground(backgroundColor: ReaderBackgroundTheme
 export function normalizeSupportedReaderAppearanceMode(
   settings: ReaderAppearanceSettings,
 ): ReaderAppearanceSettings {
-  if (settings.readingDirection === 'vertical' && settings.readingMode === 'pageTurn') {
-    return {
-      ...settings,
-      readingMode: 'scroll',
-    };
-  }
-
   return settings;
 }
 
