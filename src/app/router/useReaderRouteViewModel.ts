@@ -298,6 +298,7 @@ export function useReaderRouteViewModel({
       isNextChapterAvailable: nextChapterId !== null,
       isOpen: true,
       isPageTurnMode: isHorizontalPageTurnMode,
+      isRestoringProgress: readingProgress.isRestoringProgress,
       isVerticalPageTurnMode,
       isPreviousChapterAvailable: previousChapterId !== null,
       isSettingsOpen,

@@ -3,6 +3,7 @@ import {useEffect, useRef, useState, type RefObject} from 'react';
 import type {ReaderBookPayload, ReadingProgress} from '@/features/library/models/types';
 import {
   captureReaderProgress,
+  getReaderPageRestoreAppliedEvent,
   restoreReaderProgress,
   type ReaderProgressMode,
 } from '@/features/reader/models/readingProgress';
@@ -32,6 +33,7 @@ export function useReadingProgress({
   onRestoreChapter,
 }: UseReadingProgressInput) {
   const [pendingRestoreProgress, setPendingRestoreProgress] = useState<ReadingProgress | null>(null);
+  const [isRestoringProgress, setIsRestoringProgress] = useState(() => enabled && restoreProgress);
   const hasLoadedRestoreProgressRef = useRef(false);
   const saveTimeoutRef = useRef<number | null>(null);
   const latestReaderDataRef = useRef<ReaderBookPayload | null>(readerData);
@@ -43,8 +45,9 @@ export function useReadingProgress({
   useEffect(() => {
     hasLoadedRestoreProgressRef.current = false;
     setPendingRestoreProgress(null);
+    setIsRestoringProgress(enabled && restoreProgress);
     clearScheduledSave();
-  }, [bookId]);
+  }, [bookId, enabled, restoreProgress]);
 
   useEffect(() => {
     if (!enabled || !restoreProgress || hasLoadedRestoreProgressRef.current) {
@@ -58,13 +61,21 @@ export function useReadingProgress({
       try {
         const progress = await libraryGateway.getReadingProgress(bookId);
 
-        if (isCancelled || !progress) {
+        if (isCancelled) {
+          return;
+        }
+
+        if (!progress) {
+          setIsRestoringProgress(false);
           return;
         }
 
         setPendingRestoreProgress(progress);
         onRestoreChapter(progress.chapterId);
       } catch {
+        if (!isCancelled) {
+          setIsRestoringProgress(false);
+        }
         // Progress restoration is best-effort; the reader should still open normally.
       }
     }
@@ -89,6 +100,7 @@ export function useReadingProgress({
 
     return restoreProgressAfterLayout(readerElement, pendingRestoreProgress, progressMode, () => {
       setPendingRestoreProgress(null);
+      setIsRestoringProgress(false);
     });
   }, [isReaderLoading, pendingRestoreProgress, readerData, readerRef, progressMode]);
 
@@ -113,7 +125,7 @@ export function useReadingProgress({
   }, [bookId, enabled]);
 
   function scheduleProgressSave() {
-    if (!enabled || isReaderLoading) {
+    if (!enabled || isReaderLoading || isRestoringProgress) {
       return;
     }
 
@@ -125,11 +137,19 @@ export function useReadingProgress({
   }
 
   function flushProgress() {
+    if (!enabled || isReaderLoading || isRestoringProgress) {
+      return;
+    }
+
     clearScheduledSave();
     void saveProgress();
   }
 
   async function saveProgress() {
+    if (!enabled || isReaderLoading || isRestoringProgress) {
+      return;
+    }
+
     const progress = captureReaderProgress(readerRef.current, latestReaderDataRef.current, progressMode);
 
     if (!progress) {
@@ -152,6 +172,7 @@ export function useReadingProgress({
 
   return {
     flushProgress,
+    isRestoringProgress,
     scheduleProgressSave,
   };
 }
@@ -163,10 +184,23 @@ function restoreProgressAfterLayout(
   onComplete: () => void,
 ) {
   let isCancelled = false;
+  let restoreAppliedEvent: string | null = null;
+  let handlePageRestoreApplied: (() => void) | null = null;
 
   const restore = () => {
     if (isCancelled) {
       return;
+    }
+
+    restoreAppliedEvent = getReaderPageRestoreAppliedEvent(progressMode);
+
+    if (restoreAppliedEvent) {
+      handlePageRestoreApplied = () => {
+        if (!isCancelled) {
+          onComplete();
+        }
+      };
+      readerElement.addEventListener(restoreAppliedEvent, handlePageRestoreApplied, {once: true});
     }
 
     restoreReaderProgress(
@@ -178,7 +212,10 @@ function restoreProgressAfterLayout(
       },
       progressMode,
     );
-    onComplete();
+
+    if (!restoreAppliedEvent) {
+      onComplete();
+    }
   };
 
   let timeoutId: number | null = null;
@@ -192,6 +229,10 @@ function restoreProgressAfterLayout(
 
     if (timeoutId !== null) {
       window.clearTimeout(timeoutId);
+    }
+
+    if (restoreAppliedEvent && handlePageRestoreApplied) {
+      readerElement.removeEventListener(restoreAppliedEvent, handlePageRestoreApplied);
     }
   };
 }

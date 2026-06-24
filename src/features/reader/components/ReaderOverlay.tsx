@@ -42,6 +42,7 @@ interface ReaderOverlayProps {
   isOpen: boolean;
   isLoading: boolean;
   isPageTurnMode: boolean;
+  isRestoringProgress: boolean;
   isVerticalPageTurnMode: boolean;
   isSettingsOpen: boolean;
   isTocOpen: boolean;
@@ -88,6 +89,7 @@ export function ReaderOverlay({
   isOpen,
   isLoading,
   isPageTurnMode,
+  isRestoringProgress,
   isVerticalPageTurnMode,
   isSettingsOpen,
   isTocOpen,
@@ -291,6 +293,7 @@ export function ReaderOverlay({
               getCachedChapterEntry={getCachedChapterEntry}
               isNextChapterAvailable={isNextChapterAvailable}
               isPreviousChapterAvailable={isPreviousChapterAvailable}
+              isRestoringProgress={isRestoringProgress}
               nextChapterId={nextChapterId}
               onNextChapter={onNextChapter}
               onPreviousChapter={onPreviousChapter}
@@ -315,6 +318,7 @@ export function ReaderOverlay({
               getCachedChapterEntry={getCachedChapterEntry}
               isNextChapterAvailable={isNextChapterAvailable}
               isPreviousChapterAvailable={isPreviousChapterAvailable}
+              isRestoringProgress={isRestoringProgress}
               nextChapterId={nextChapterId}
               onNextChapter={onNextChapter}
               onPreviousChapter={onPreviousChapter}

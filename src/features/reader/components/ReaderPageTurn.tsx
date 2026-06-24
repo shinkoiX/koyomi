@@ -35,6 +35,7 @@ export function ReaderPageTurn({
   getCachedChapterEntry,
   isNextChapterAvailable,
   isPreviousChapterAvailable,
+  isRestoringProgress,
   nextChapterId,
   onNextChapter,
   onPreviousChapter,
@@ -91,6 +92,7 @@ export function ReaderPageTurn({
   const {pageFrameStyle, pageSurfaceStyle} = getReaderPageMarginStyles(readerAppearanceSettings);
   const activePage = slideState?.basePage ?? currentPage;
   const datasetKeys = getReaderPageDatasetKeys(flow);
+  const isReaderPagePending = isPagePending || isRestoringProgress || restoreProgressRef.current !== null;
 
   useEffect(() => {
     const readerElement = readerRef.current;
@@ -119,6 +121,12 @@ export function ReaderPageTurn({
     const handleRestore = () => {
       const progress = Number(readerElement.dataset[datasetKeys.restoreProgress]);
       restoreProgressRef.current = Number.isFinite(progress) ? Math.min(Math.max(progress, 0), 1) : null;
+
+      if (restoreProgressRef.current === null) {
+        finishRestoreProgress();
+        return;
+      }
+
       applyRestoreProgress();
     };
 
@@ -219,7 +227,7 @@ export function ReaderPageTurn({
     goToNextPage,
     goToPreviousPage,
     isChapterTurnActive,
-    isPagePending,
+    isPagePending: isReaderPagePending,
     onReaderActivity,
     onShowReaderUI,
     pages,
@@ -233,15 +241,29 @@ export function ReaderPageTurn({
       return;
     }
 
-    if (!isPaginationComplete) {
+    if (restoreProgressRef.current > 0 && !isPaginationComplete) {
       return;
     }
 
-    const pageIndex = Math.round((Math.max(totalPages, 1) - 1) * restoreProgressRef.current);
+    const pageIndex = restoreProgressRef.current <= 0
+      ? 0
+      : Math.round((Math.max(totalPages, 1) - 1) * restoreProgressRef.current);
 
     if (commitPage(pageIndex)) {
-      restoreProgressRef.current = null;
+      finishRestoreProgress();
     }
+  }
+
+  function finishRestoreProgress() {
+    restoreProgressRef.current = null;
+    const readerElement = readerRef.current;
+
+    if (!readerElement) {
+      return;
+    }
+
+    delete readerElement.dataset[datasetKeys.restoreProgress];
+    readerElement.dispatchEvent(new CustomEvent(datasetKeys.restoreAppliedEvent));
   }
 
   function goToRequestedPage(pageIndex: number) {
@@ -296,7 +318,7 @@ export function ReaderPageTurn({
         className="pointer-events-none absolute"
         style={pageFrameStyle}
       />
-      {isPagePending || pages.length === 0 || activePage >= pages.length ? (
+      {isReaderPagePending || pages.length === 0 || activePage >= pages.length ? (
         <div className="flex h-full w-full items-center justify-center px-6 text-sm text-fg-secondary">
           {messages.reader.loading}
         </div>
@@ -330,7 +352,7 @@ export function ReaderPageTurn({
         </div>
       )}
 
-      {showReaderUI && (
+      {showReaderUI && !isReaderPagePending && (
         <ReaderPageProgress
           currentPage={currentPage}
           flow={flow}
