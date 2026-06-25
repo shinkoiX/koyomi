@@ -31,18 +31,17 @@ export function captureReaderProgress(
   }
 
   const paragraphPosition = progressMode === readerPageTurnMode || progressMode === readerVerticalPageTurnMode
-    ? null
+    ? getCurrentReaderPageParagraphPosition(readerElement)
     : getCurrentReaderParagraphPosition(readerElement, progressMode);
   const chapterProgress = progressMode === readerPageTurnMode
     ? getReaderPageProgress(readerElement, 'horizontal')
     : progressMode === readerVerticalPageTurnMode
       ? getReaderPageProgress(readerElement, 'vertical')
       : getReaderScrollProgress(readerElement, progressMode);
-  const pageProgress = progressMode === readerPageTurnMode
-    ? getReaderPageSnapshotProgress(readerElement, 'horizontal')
-    : progressMode === readerVerticalPageTurnMode
-      ? getReaderPageSnapshotProgress(readerElement, 'vertical')
-      : emptyReaderPageSnapshotProgress();
+
+  if (chapterProgress === null) {
+    return null;
+  }
 
   return {
     bookProgress: readerData.chapters.length > 0
@@ -51,7 +50,6 @@ export function captureReaderProgress(
     chapterId: readerData.selectedChapterId,
     chapterProgress,
     chapterTitle: readerData.selectedChapterTitle,
-    ...pageProgress,
     paragraphIndex: paragraphPosition?.paragraphIndex ?? 0,
     paragraphOffsetPx: paragraphPosition?.paragraphOffsetPx ?? 0,
   };
@@ -63,23 +61,19 @@ export function restoreReaderProgress(
     paragraphIndex: number;
     paragraphOffsetPx: number;
     chapterProgress: number;
-    pageCount: number | null;
-    pageFlow: 'horizontal' | 'vertical' | null;
-    pageIndex: number | null;
-    pageLayoutKey: string | null;
   },
   progressMode: ReaderProgressMode,
 ) {
   if (progressMode === readerPageTurnMode) {
     readerElement.dataset.readerHorizontalRestoreProgress = String(clampUnitInterval(input.chapterProgress));
-    setReaderPageRestoreSnapshot(readerElement, 'horizontal', input);
+    setReaderPageRestoreParagraphIndex(readerElement, 'horizontal', input);
     readerElement.dispatchEvent(new CustomEvent('reader-horizontal-page-restore'));
     return;
   }
 
   if (progressMode === readerVerticalPageTurnMode) {
     readerElement.dataset.readerVerticalRestoreProgress = String(clampUnitInterval(input.chapterProgress));
-    setReaderPageRestoreSnapshot(readerElement, 'vertical', input);
+    setReaderPageRestoreParagraphIndex(readerElement, 'vertical', input);
     readerElement.dispatchEvent(new CustomEvent('reader-vertical-page-restore'));
     return;
   }
@@ -112,37 +106,35 @@ export function restoreReaderProgress(
   );
 }
 
-function setReaderPageRestoreSnapshot(
+function setReaderPageRestoreParagraphIndex(
   readerElement: HTMLDivElement,
   flow: 'horizontal' | 'vertical',
   input: {
-    pageCount: number | null;
-    pageFlow: 'horizontal' | 'vertical' | null;
-    pageIndex: number | null;
-    pageLayoutKey: string | null;
+    chapterProgress: number;
+    paragraphIndex: number;
+    paragraphOffsetPx: number;
   },
 ) {
-  const prefix = flow === 'horizontal' ? 'readerHorizontal' : 'readerVertical';
-  const layoutKeyName = `${prefix}RestorePageLayoutKey`;
-  const pageIndexName = `${prefix}RestorePageIndex`;
-  const pageCountName = `${prefix}RestorePageCount`;
+  const key = flow === 'horizontal' ? 'readerHorizontalRestoreParagraphIndex' : 'readerVerticalRestoreParagraphIndex';
 
-  if (
-    input.pageFlow !== flow ||
-    !input.pageLayoutKey ||
-    input.pageIndex === null ||
-    input.pageCount === null ||
-    input.pageCount <= 0
-  ) {
-    delete readerElement.dataset[layoutKeyName];
-    delete readerElement.dataset[pageIndexName];
-    delete readerElement.dataset[pageCountName];
+  if (!hasRestorablePageParagraphIndex(input)) {
+    delete readerElement.dataset[key];
     return;
   }
 
-  readerElement.dataset[layoutKeyName] = input.pageLayoutKey;
-  readerElement.dataset[pageIndexName] = String(input.pageIndex);
-  readerElement.dataset[pageCountName] = String(input.pageCount);
+  readerElement.dataset[key] = String(input.paragraphIndex);
+}
+
+function hasRestorablePageParagraphIndex(input: {
+  chapterProgress: number;
+  paragraphIndex: number;
+  paragraphOffsetPx: number;
+}) {
+  if (!Number.isInteger(input.paragraphIndex) || input.paragraphIndex < 0) {
+    return false;
+  }
+
+  return input.paragraphIndex > 0 || input.paragraphOffsetPx !== 0 || input.chapterProgress <= 0;
 }
 
 export function getReaderPageRestoreAppliedEvent(progressMode: ReaderProgressMode) {
@@ -158,6 +150,11 @@ export function getReaderPageRestoreAppliedEvent(progressMode: ReaderProgressMod
 }
 
 function getReaderPageProgress(readerElement: HTMLDivElement, flow: 'horizontal' | 'vertical') {
+  const isPaginationComplete = (
+    flow === 'horizontal'
+      ? readerElement.dataset.readerHorizontalPaginationComplete
+      : readerElement.dataset.readerVerticalPaginationComplete
+  ) === 'true';
   const pageIndex = Number(
     flow === 'horizontal'
       ? readerElement.dataset.readerHorizontalPageIndex
@@ -168,54 +165,16 @@ function getReaderPageProgress(readerElement: HTMLDivElement, flow: 'horizontal'
       ? readerElement.dataset.readerHorizontalPageCount
       : readerElement.dataset.readerVerticalPageCount,
   );
+
+  if (!isPaginationComplete) {
+    return null;
+  }
 
   if (!Number.isFinite(pageIndex) || !Number.isFinite(pageCount) || pageCount <= 1) {
     return 0;
   }
 
   return clampUnitInterval(pageIndex / (pageCount - 1));
-}
-
-function getReaderPageSnapshotProgress(readerElement: HTMLDivElement, flow: 'horizontal' | 'vertical') {
-  const pageIndex = Number(
-    flow === 'horizontal'
-      ? readerElement.dataset.readerHorizontalPageIndex
-      : readerElement.dataset.readerVerticalPageIndex,
-  );
-  const pageCount = Number(
-    flow === 'horizontal'
-      ? readerElement.dataset.readerHorizontalPageCount
-      : readerElement.dataset.readerVerticalPageCount,
-  );
-  const pageLayoutKey = flow === 'horizontal'
-    ? readerElement.dataset.readerHorizontalPageLayoutKey
-    : readerElement.dataset.readerVerticalPageLayoutKey;
-
-  if (
-    !pageLayoutKey ||
-    !Number.isInteger(pageIndex) ||
-    !Number.isInteger(pageCount) ||
-    pageIndex < 0 ||
-    pageCount <= 0
-  ) {
-    return emptyReaderPageSnapshotProgress();
-  }
-
-  return {
-    pageCount,
-    pageFlow: flow,
-    pageIndex: Math.min(pageIndex, pageCount - 1),
-    pageLayoutKey,
-  };
-}
-
-function emptyReaderPageSnapshotProgress() {
-  return {
-    pageCount: null,
-    pageFlow: null,
-    pageIndex: null,
-    pageLayoutKey: null,
-  };
 }
 
 function getCurrentReaderParagraphPosition(readerElement: HTMLDivElement, scrollAxis: ReaderScrollAxis) {
@@ -260,6 +219,27 @@ function getCurrentReaderParagraphPosition(readerElement: HTMLDivElement, scroll
     paragraphOffsetPx: scrollAxis === 'horizontal'
       ? readerRect.right - currentElement.getBoundingClientRect().right
       : currentElement.getBoundingClientRect().top - readerRect.top,
+  };
+}
+
+function getCurrentReaderPageParagraphPosition(readerElement: HTMLDivElement) {
+  const currentElement = readerElement.querySelector<HTMLElement>(
+    `.reader-page-track .reader-page-content ${readerParagraphSelector}`,
+  );
+
+  if (!currentElement) {
+    return null;
+  }
+
+  const paragraphIndex = Number(currentElement.dataset.readerParagraphIndex);
+
+  if (!Number.isInteger(paragraphIndex) || paragraphIndex < 0) {
+    return null;
+  }
+
+  return {
+    paragraphIndex,
+    paragraphOffsetPx: 0,
   };
 }
 

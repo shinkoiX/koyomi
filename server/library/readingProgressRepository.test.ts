@@ -86,10 +86,6 @@ test('persists and lists reading progress for active books', async () => {
         chapterId: 'chapter-1',
         chapterTitle: 'Chapter One',
         chapterProgress: 0.5,
-        pageCount: null,
-        pageFlow: null,
-        pageIndex: null,
-        pageLayoutKey: null,
         paragraphIndex: 3,
         paragraphOffsetPx: -12,
       });
@@ -97,7 +93,6 @@ test('persists and lists reading progress for active books', async () => {
       assert.equal(firstProgress.bookId, activeBook.id);
       assert.equal(firstProgress.chapterId, 'chapter-1');
       assert.equal(firstProgress.chapterTitle, 'Chapter One');
-      assert.equal(firstProgress.pageLayoutKey, null);
       assert.equal(firstProgress.paragraphIndex, 3);
       assert.equal(getReadingProgress(activeBook.id)?.bookProgress, 0.25);
 
@@ -107,10 +102,6 @@ test('persists and lists reading progress for active books', async () => {
         chapterId: 'chapter-2',
         chapterTitle: 'Chapter Two',
         chapterProgress: 0.25,
-        pageCount: 24,
-        pageFlow: 'horizontal',
-        pageIndex: 6,
-        pageLayoutKey: 'layout-key',
         paragraphIndex: 9,
         paragraphOffsetPx: 4,
       });
@@ -120,10 +111,6 @@ test('persists and lists reading progress for active books', async () => {
         chapterId: 'chapter-hidden',
         chapterTitle: 'Hidden Chapter',
         chapterProgress: 0.5,
-        pageCount: null,
-        pageFlow: null,
-        pageIndex: null,
-        pageLayoutKey: null,
         paragraphIndex: 1,
         paragraphOffsetPx: 0,
       });
@@ -132,10 +119,6 @@ test('persists and lists reading progress for active books', async () => {
       const savedProgress = getReadingProgress(activeBook.id);
       assert.equal(savedProgress?.chapterId, 'chapter-2');
       assert.equal(savedProgress?.bookProgress, 0.75);
-      assert.equal(savedProgress?.pageFlow, 'horizontal');
-      assert.equal(savedProgress?.pageLayoutKey, 'layout-key');
-      assert.equal(savedProgress?.pageIndex, 6);
-      assert.equal(savedProgress?.pageCount, 24);
       assert.deepEqual(listRecentReadingProgress(10).map((progress) => progress.bookId), [activeBook.id]);
 
       markBookFileMissing(activeFile.id, new Date().toISOString());

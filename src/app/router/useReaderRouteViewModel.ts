@@ -85,6 +85,7 @@ export function useReaderRouteViewModel({
     initialChapterId,
   });
   const readerAppearance = useReaderAppearanceSettings(bookId, book?.shelfId ?? null, book !== null);
+  const isReaderLoading = reader.isReaderLoading || !readerAppearance.isReady;
   const readerScrollAxis = getReaderScrollAxis(readerAppearance.settings);
   const isHorizontalPageTurnMode = isHorizontalPageTurnReader(readerAppearance.settings);
   const isVerticalPageTurnMode = isVerticalPageTurnReader(readerAppearance.settings);
@@ -100,8 +101,8 @@ export function useReaderRouteViewModel({
   }, [reader.goToChapter]);
   const readingProgress = useReadingProgress({
     bookId,
-    enabled: book !== null,
-    isReaderLoading: reader.isReaderLoading,
+    enabled: book !== null && readerAppearance.isReady,
+    isReaderLoading,
     onRestoreChapter: restoreReaderChapter,
     readerData: reader.readerData,
     readerRef,
@@ -118,7 +119,7 @@ export function useReaderRouteViewModel({
   }, []);
 
   useEffect(() => {
-    if (!pendingReaderScrollTarget || reader.isReaderLoading) {
+    if (!pendingReaderScrollTarget || isReaderLoading) {
       return;
     }
 
@@ -167,12 +168,12 @@ export function useReaderRouteViewModel({
     return scrollReaderToEndAfterImagesSettle(readerElement, readerScrollAxis, () => {
       setPendingReaderScrollTarget(null);
     });
-  }, [isHorizontalPageTurnMode, isVerticalPageTurnMode, pendingReaderScrollTarget, reader.isReaderLoading, reader.readerData, readerProgressMode, readerScrollAxis]);
+  }, [isHorizontalPageTurnMode, isReaderLoading, isVerticalPageTurnMode, pendingReaderScrollTarget, reader.readerData, readerProgressMode, readerScrollAxis]);
 
   useEffect(() => {
     if (
       !pendingAppearanceRestoreProgress ||
-      reader.isReaderLoading ||
+      isReaderLoading ||
       reader.readerData?.selectedChapterId !== pendingAppearanceRestoreProgress.chapterId
     ) {
       return;
@@ -195,7 +196,7 @@ export function useReaderRouteViewModel({
     );
   }, [
     pendingAppearanceRestoreProgress,
-    reader.isReaderLoading,
+    isReaderLoading,
     reader.readerData,
     readerAppearance.settings,
     readerProgressMode,
@@ -317,7 +318,7 @@ export function useReaderRouteViewModel({
       error: reader.readerError,
       getCachedChapterEntry: reader.getCachedChapterEntry,
       horizontalPagePosition,
-      isLoading: reader.isReaderLoading,
+      isLoading: isReaderLoading,
       isNextChapterAvailable: nextChapterId !== null,
       isOpen: true,
       isPageTurnMode: isHorizontalPageTurnMode,
@@ -541,10 +542,6 @@ function restoreAppearanceProgressAfterLayout(
       readerElement,
       {
         chapterProgress: progress.chapterProgress,
-        pageCount: null,
-        pageFlow: null,
-        pageIndex: null,
-        pageLayoutKey: null,
         paragraphIndex: progress.paragraphIndex,
         paragraphOffsetPx: progress.paragraphOffsetPx,
       },

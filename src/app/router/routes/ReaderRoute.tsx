@@ -20,6 +20,8 @@ export default function ReaderRoute({refreshVersion}: RefreshableRouteProps) {
   const hasRouteState = hasBookRouteState(location.state);
   const backTo = getBackTarget(location.state, appRoutes.home);
   const closeTo = getCloseTarget(location.state) ?? (hasRouteState ? null : appRoutes.home);
+  const initialChapterId = getInitialChapterId(location.state);
+  const shouldRestoreProgress = !initialChapterId && (getRestoreProgress(location.state) || !hasRouteState);
   const bookDetail = useBookDetailRouteData(bookId, refreshVersion);
 
   useLayoutEffect(() => {
@@ -34,9 +36,9 @@ export default function ReaderRoute({refreshVersion}: RefreshableRouteProps) {
     book: bookDetail.data?.book ?? null,
     bookId,
     closeTo,
-    initialChapterId: getInitialChapterId(location.state),
+    initialChapterId,
     navigate,
-    restoreProgress: getRestoreProgress(location.state),
+    restoreProgress: shouldRestoreProgress,
   });
 
   if (bookDetail.error && !bookDetail.data) {

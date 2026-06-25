@@ -149,10 +149,6 @@ export interface ReadingProgress {
   paragraphOffsetPx: number;
   chapterProgress: number;
   bookProgress: number;
-  pageCount: number | null;
-  pageFlow: 'horizontal' | 'vertical' | null;
-  pageIndex: number | null;
-  pageLayoutKey: string | null;
   updatedAt: string;
 }
 
@@ -163,8 +159,4 @@ export interface UpdateReadingProgressRequest {
   paragraphOffsetPx: number;
   chapterProgress: number;
   bookProgress: number;
-  pageCount: number | null;
-  pageFlow: 'horizontal' | 'vertical' | null;
-  pageIndex: number | null;
-  pageLayoutKey: string | null;
 }

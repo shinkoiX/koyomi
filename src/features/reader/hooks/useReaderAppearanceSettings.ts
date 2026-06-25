@@ -28,7 +28,9 @@ export interface ReaderAppearanceScopeResetSummary {
 }
 
 export function useReaderAppearanceSettings(bookId: string, shelfId: string | null, enabled: boolean) {
+  const settingsKey = `${bookId}:${shelfId ?? ''}`;
   const [globalSettings, setGlobalSettings] = useState<ReaderAppearanceSettings>(readerAppearanceSettingsDefaults);
+  const [readySettingsKey, setReadySettingsKey] = useState<string | null>(null);
   const [shelfSettings, setShelfSettings] = useState<ReaderAppearanceSettings | null>(null);
   const [bookOverrides, setBookOverrides] = useState<ReaderAppearanceOverrides>({});
   const [scope, setScope] = useState<ReaderAppearanceScope>('global');
@@ -41,11 +43,13 @@ export function useReaderAppearanceSettings(bookId: string, shelfId: string | nu
       applyGlobalSettings(readerAppearanceSettingsDefaults);
       applyShelfSettings(null);
       applyBookOverrides({});
+      setReadySettingsKey(null);
       return;
     }
 
     let isCancelled = false;
 
+    setReadySettingsKey(null);
     applyBookOverrides(readBookReaderAppearanceOverrides(bookId));
 
     async function loadSettings() {
@@ -64,6 +68,10 @@ export function useReaderAppearanceSettings(bookId: string, shelfId: string | nu
           applyGlobalSettings(readerAppearanceSettingsDefaults);
           applyShelfSettings(null);
         }
+      } finally {
+        if (!isCancelled) {
+          setReadySettingsKey(settingsKey);
+        }
       }
     }
 
@@ -72,7 +80,7 @@ export function useReaderAppearanceSettings(bookId: string, shelfId: string | nu
     return () => {
       isCancelled = true;
     };
-  }, [bookId, enabled, shelfId]);
+  }, [bookId, enabled, settingsKey, shelfId]);
 
   const effectiveBaseSettings = shelfSettings ?? globalSettings;
   const settings = useMemo(
@@ -276,6 +284,7 @@ export function useReaderAppearanceSettings(bookId: string, shelfId: string | nu
     getNextEffectiveSettings,
     getNextEffectiveSettingsAfterReset,
     getScopeResetSummary,
+    isReady: !enabled || readySettingsKey === settingsKey,
     resetSettings,
     scope,
     settings,
