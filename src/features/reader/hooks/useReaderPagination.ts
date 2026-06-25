@@ -6,6 +6,7 @@ import {
   createReaderPageLayoutCache,
   type ReaderPageLayoutChapter,
   type ReaderPageLayoutInput,
+  type ReaderPageLayoutPriority,
   type ReaderPageLayoutSnapshot,
 } from '@/features/reader/models/readerPageLayoutCache';
 import type {
@@ -26,6 +27,7 @@ interface UseReaderPaginationInput {
   getCachedChapterEntry: (chapterId: string) => CachedChapterEntry | null;
   nextChapterId: string | null;
   pagePosition: ReaderPagePosition;
+  paginationPriority?: ReaderPageLayoutPriority;
   previousChapterId: string | null;
   readerAppearanceSettings: ReaderAppearanceSettings;
 }
@@ -46,6 +48,7 @@ export function useReaderPagination({
   getCachedChapterEntry,
   nextChapterId,
   pagePosition,
+  paginationPriority = 'normal',
   previousChapterId,
   readerAppearanceSettings,
 }: UseReaderPaginationInput) {
@@ -141,6 +144,7 @@ export function useReaderPagination({
     frameSize,
     readerAppearanceSettings,
   ), [flow, frameSize, nextChapter, readerAppearanceSettings]);
+  const layoutKey = currentInput ? cacheRef.current.getKey(currentInput) : null;
 
   useEffect(() => {
     if (!currentInput) {
@@ -152,6 +156,7 @@ export function useReaderPagination({
     const activeSnapshot = cacheRef.current.ensure(currentInput, {
       minimumPageCount: getMinimumPageCount(pagePositionRef.current, currentPageRef.current),
       onChange: publishRevision,
+      priority: paginationPriority,
     });
 
     publishActiveSnapshot(activeSnapshot);
@@ -161,6 +166,7 @@ export function useReaderPagination({
     currentInput,
     nextInput,
     pagePosition,
+    paginationPriority,
     previousInput,
     publishRevision,
     revision,
@@ -170,7 +176,7 @@ export function useReaderPagination({
     cacheRef.current.dispose();
   }, []);
 
-  function ensurePageSnapshot(pageCount: number) {
+  function ensurePageSnapshot(pageCount: number, priority: ReaderPageLayoutPriority = 'normal') {
     const activeInput = activeInputRef.current;
 
     if (!activeInput) {
@@ -180,13 +186,14 @@ export function useReaderPagination({
     const snapshot = cacheRef.current.ensure(activeInput, {
       minimumPageCount: pageCount,
       onChange: publishRevision,
+      priority,
     });
     publishActiveSnapshot(snapshot);
     return snapshot;
   }
 
-  function ensurePages(pageCount: number) {
-    const snapshot = ensurePageSnapshot(pageCount);
+  function ensurePages(pageCount: number, priority: ReaderPageLayoutPriority = 'normal') {
+    const snapshot = ensurePageSnapshot(pageCount, priority);
 
     return snapshot !== null && snapshot.pages.length >= pageCount;
   }
@@ -289,6 +296,7 @@ export function useReaderPagination({
     goToPage,
     isPagePending,
     isPaginationComplete,
+    layoutKey,
     pages,
     totalPages: Math.max(1, pages.length),
   };

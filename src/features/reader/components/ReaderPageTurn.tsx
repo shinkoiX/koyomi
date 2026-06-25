@@ -24,6 +24,13 @@ import {useReaderChapterTurn} from './useReaderChapterTurn';
 import {useReaderPageKeys} from './useReaderPageKeys';
 import {useReaderPageTurnInteraction} from './useReaderPageTurnInteraction';
 
+interface ReaderPageRestoreTarget {
+  chapterProgress: number;
+  pageCount: number | null;
+  pageIndex: number | null;
+  pageLayoutKey: string | null;
+}
+
 export function ReaderPageTurn({
   bookId,
   chapterCacheVersion,
@@ -51,7 +58,7 @@ export function ReaderPageTurn({
 }: ReaderPageTurnProps) {
   const [frameElement, setFrameElement] = useState<HTMLDivElement | null>(null);
   const [pageFrameElement, setPageFrameElement] = useState<HTMLDivElement | null>(null);
-  const restoreProgressRef = useRef<number | null>(null);
+  const restoreTargetRef = useRef<ReaderPageRestoreTarget | null>(null);
   const targetFragmentRef = useRef<string | null>(null);
   const {
     currentPage,
@@ -59,6 +66,7 @@ export function ReaderPageTurn({
     goToPage: commitPage,
     isPagePending,
     isPaginationComplete,
+    layoutKey,
     pages,
     totalPages,
   } = useReaderPagination({
@@ -72,6 +80,7 @@ export function ReaderPageTurn({
     getCachedChapterEntry,
     nextChapterId,
     pagePosition,
+    paginationPriority: isRestoringProgress ? 'restore' : 'normal',
     previousChapterId,
     readerAppearanceSettings,
   });
@@ -92,7 +101,7 @@ export function ReaderPageTurn({
   const {pageFrameStyle, pageSurfaceStyle} = getReaderPageMarginStyles(readerAppearanceSettings);
   const activePage = slideState?.basePage ?? currentPage;
   const datasetKeys = getReaderPageDatasetKeys(flow);
-  const isReaderPagePending = isPagePending || isRestoringProgress || restoreProgressRef.current !== null;
+  const isReaderPagePending = isPagePending || isRestoringProgress || restoreTargetRef.current !== null;
 
   useEffect(() => {
     const readerElement = readerRef.current;
@@ -103,13 +112,28 @@ export function ReaderPageTurn({
 
     readerElement.dataset[datasetKeys.pageIndex] = String(currentPage);
     readerElement.dataset[datasetKeys.pageCount] = String(Math.max(totalPages, currentPage + 1));
+    if (layoutKey) {
+      readerElement.dataset[datasetKeys.layoutKey] = layoutKey;
+    } else {
+      delete readerElement.dataset[datasetKeys.layoutKey];
+    }
     onReaderProgressChange();
 
     return () => {
+      delete readerElement.dataset[datasetKeys.layoutKey];
       delete readerElement.dataset[datasetKeys.pageIndex];
       delete readerElement.dataset[datasetKeys.pageCount];
     };
-  }, [currentPage, datasetKeys.pageCount, datasetKeys.pageIndex, onReaderProgressChange, readerRef, totalPages]);
+  }, [
+    currentPage,
+    datasetKeys.layoutKey,
+    datasetKeys.pageCount,
+    datasetKeys.pageIndex,
+    layoutKey,
+    onReaderProgressChange,
+    readerRef,
+    totalPages,
+  ]);
 
   useEffect(() => {
     const readerElement = readerRef.current;
@@ -119,10 +143,9 @@ export function ReaderPageTurn({
     }
 
     const handleRestore = () => {
-      const progress = Number(readerElement.dataset[datasetKeys.restoreProgress]);
-      restoreProgressRef.current = Number.isFinite(progress) ? Math.min(Math.max(progress, 0), 1) : null;
+      restoreTargetRef.current = readRestoreTarget(readerElement);
 
-      if (restoreProgressRef.current === null) {
+      if (restoreTargetRef.current === null) {
         finishRestoreProgress();
         return;
       }
@@ -160,7 +183,7 @@ export function ReaderPageTurn({
 
   useEffect(() => {
     applyRestoreProgress();
-  }, [pages.length, isPaginationComplete]);
+  }, [layoutKey, pages.length, isPaginationComplete]);
 
   useEffect(() => {
     applyTargetFragment();
@@ -237,31 +260,97 @@ export function ReaderPageTurn({
   });
 
   function applyRestoreProgress() {
-    if (restoreProgressRef.current === null || pages.length === 0) {
+    const restoreTarget = restoreTargetRef.current;
+
+    if (!restoreTarget || pages.length === 0) {
       return;
     }
 
-    if (restoreProgressRef.current > 0 && !isPaginationComplete) {
+    const exactPageIndex = getExactRestorePageIndex(restoreTarget);
+
+    if (exactPageIndex !== null) {
+      if (pages.length <= exactPageIndex && !ensurePages(exactPageIndex + 1, 'restore')) {
+        if (isPaginationComplete) {
+          restoreTarget.pageCount = null;
+          restoreTarget.pageIndex = null;
+          restoreTarget.pageLayoutKey = null;
+          applyRestoreProgress();
+        }
+
+        return;
+      }
+
+      if (commitPage(exactPageIndex)) {
+        finishRestoreProgress();
+      }
       return;
     }
 
-    const pageIndex = restoreProgressRef.current <= 0
+    if (restoreTarget.chapterProgress > 0 && !isPaginationComplete) {
+      return;
+    }
+
+    const pageIndex = restoreTarget.chapterProgress <= 0
       ? 0
-      : Math.round((Math.max(totalPages, 1) - 1) * restoreProgressRef.current);
+      : Math.round((Math.max(totalPages, 1) - 1) * restoreTarget.chapterProgress);
 
     if (commitPage(pageIndex)) {
       finishRestoreProgress();
     }
   }
 
+  function readRestoreTarget(readerElement: HTMLDivElement): ReaderPageRestoreTarget | null {
+    const chapterProgress = Number(readerElement.dataset[datasetKeys.restoreProgress]);
+
+    if (!Number.isFinite(chapterProgress)) {
+      return null;
+    }
+
+    const pageIndex = Number(readerElement.dataset[datasetKeys.restorePageIndex]);
+    const pageCount = Number(readerElement.dataset[datasetKeys.restorePageCount]);
+    const pageLayoutKey = readerElement.dataset[datasetKeys.restorePageLayoutKey] ?? null;
+    const hasValidPageSnapshot = (
+      pageLayoutKey !== null &&
+      Number.isInteger(pageIndex) &&
+      Number.isInteger(pageCount) &&
+      pageIndex >= 0 &&
+      pageCount > 0 &&
+      pageIndex < pageCount
+    );
+
+    return {
+      chapterProgress: Math.min(Math.max(chapterProgress, 0), 1),
+      pageCount: hasValidPageSnapshot ? pageCount : null,
+      pageIndex: hasValidPageSnapshot ? pageIndex : null,
+      pageLayoutKey: hasValidPageSnapshot ? pageLayoutKey : null,
+    };
+  }
+
+  function getExactRestorePageIndex(restoreTarget: ReaderPageRestoreTarget) {
+    if (
+      !layoutKey ||
+      !restoreTarget.pageLayoutKey ||
+      restoreTarget.pageLayoutKey !== layoutKey ||
+      restoreTarget.pageIndex === null ||
+      restoreTarget.pageCount === null
+    ) {
+      return null;
+    }
+
+    return restoreTarget.pageIndex;
+  }
+
   function finishRestoreProgress() {
-    restoreProgressRef.current = null;
+    restoreTargetRef.current = null;
     const readerElement = readerRef.current;
 
     if (!readerElement) {
       return;
     }
 
+    delete readerElement.dataset[datasetKeys.restorePageCount];
+    delete readerElement.dataset[datasetKeys.restorePageIndex];
+    delete readerElement.dataset[datasetKeys.restorePageLayoutKey];
     delete readerElement.dataset[datasetKeys.restoreProgress];
     readerElement.dispatchEvent(new CustomEvent(datasetKeys.restoreAppliedEvent));
   }
