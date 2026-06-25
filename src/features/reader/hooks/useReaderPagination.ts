@@ -37,6 +37,10 @@ interface PageFrameSize {
   width: number;
 }
 
+interface GoToPageOptions {
+  ignorePending?: boolean;
+}
+
 export function useReaderPagination({
   bookId,
   chapterCacheVersion,
@@ -144,7 +148,6 @@ export function useReaderPagination({
     frameSize,
     readerAppearanceSettings,
   ), [flow, frameSize, nextChapter, readerAppearanceSettings]);
-  const layoutKey = currentInput ? cacheRef.current.getKey(currentInput) : null;
 
   useEffect(() => {
     if (!currentInput) {
@@ -198,8 +201,8 @@ export function useReaderPagination({
     return snapshot !== null && snapshot.pages.length >= pageCount;
   }
 
-  function goToPage(pageIndex: number) {
-    if (isPagePending) {
+  function goToPage(pageIndex: number, options: GoToPageOptions = {}) {
+    if (isPagePending && !options.ignorePending) {
       return false;
     }
 
@@ -296,7 +299,6 @@ export function useReaderPagination({
     goToPage,
     isPagePending,
     isPaginationComplete,
-    layoutKey,
     pages,
     totalPages: Math.max(1, pages.length),
   };

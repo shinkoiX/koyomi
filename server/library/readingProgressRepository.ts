@@ -1,8 +1,6 @@
 import {database} from '../database.js';
 import type {ReadingProgressRecord, UpdateReadingProgressInput} from '../types.js';
 
-type PageProgressRecord = Pick<ReadingProgressRecord, 'pageCount' | 'pageFlow' | 'pageIndex' | 'pageLayoutKey'>;
-
 interface ReadingProgressRow {
   book_id: string;
   chapter_id: string;
@@ -11,10 +9,6 @@ interface ReadingProgressRow {
   paragraph_offset_px: number;
   chapter_progress: number;
   book_progress: number;
-  page_count: number | null;
-  page_flow: string | null;
-  page_index: number | null;
-  page_layout_key: string | null;
   updated_at: string;
 }
 
@@ -27,10 +21,6 @@ const selectReadingProgressByBookIdStatement = database.prepare(`
     paragraph_offset_px,
     chapter_progress,
     book_progress,
-    page_flow,
-    page_layout_key,
-    page_index,
-    page_count,
     updated_at
   FROM reading_progress
   WHERE book_id = ?
@@ -45,10 +35,6 @@ const selectRecentReadingProgressStatement = database.prepare(`
     rp.paragraph_offset_px,
     rp.chapter_progress,
     rp.book_progress,
-    rp.page_flow,
-    rp.page_layout_key,
-    rp.page_index,
-    rp.page_count,
     rp.updated_at
   FROM reading_progress rp
   WHERE EXISTS (
@@ -71,10 +57,6 @@ const upsertReadingProgressStatement = database.prepare(`
     paragraph_offset_px,
     chapter_progress,
     book_progress,
-    page_flow,
-    page_layout_key,
-    page_index,
-    page_count,
     updated_at
   )
   VALUES (
@@ -85,10 +67,6 @@ const upsertReadingProgressStatement = database.prepare(`
     @paragraph_offset_px,
     @chapter_progress,
     @book_progress,
-    @page_flow,
-    @page_layout_key,
-    @page_index,
-    @page_count,
     @updated_at
   )
   ON CONFLICT(book_id) DO UPDATE SET
@@ -98,10 +76,6 @@ const upsertReadingProgressStatement = database.prepare(`
     paragraph_offset_px = excluded.paragraph_offset_px,
     chapter_progress = excluded.chapter_progress,
     book_progress = excluded.book_progress,
-    page_flow = excluded.page_flow,
-    page_layout_key = excluded.page_layout_key,
-    page_index = excluded.page_index,
-    page_count = excluded.page_count,
     updated_at = excluded.updated_at
 `);
 
@@ -125,7 +99,6 @@ export function upsertReadingProgress(input: UpdateReadingProgressInput) {
     chapterId: input.chapterId,
     chapterTitle: input.chapterTitle,
     chapterProgress: clampProgress(input.chapterProgress),
-    ...normalizePageProgress(input),
     paragraphIndex: Math.max(0, Math.trunc(input.paragraphIndex)),
     paragraphOffsetPx: Number.isFinite(input.paragraphOffsetPx) ? input.paragraphOffsetPx : 0,
     updatedAt: new Date().toISOString(),
@@ -137,10 +110,6 @@ export function upsertReadingProgress(input: UpdateReadingProgressInput) {
     chapter_id: progress.chapterId,
     chapter_title: progress.chapterTitle,
     chapter_progress: progress.chapterProgress,
-    page_count: progress.pageCount,
-    page_flow: progress.pageFlow,
-    page_index: progress.pageIndex,
-    page_layout_key: progress.pageLayoutKey,
     paragraph_index: progress.paragraphIndex,
     paragraph_offset_px: progress.paragraphOffsetPx,
     updated_at: progress.updatedAt,
@@ -156,57 +125,9 @@ function mapReadingProgressRow(row: ReadingProgressRow): ReadingProgressRecord {
     chapterId: row.chapter_id,
     chapterTitle: row.chapter_title,
     chapterProgress: row.chapter_progress,
-    ...mapPageProgressRow(row),
     paragraphIndex: row.paragraph_index,
     paragraphOffsetPx: row.paragraph_offset_px,
     updatedAt: row.updated_at,
-  };
-}
-
-function normalizePageProgress(input: UpdateReadingProgressInput): PageProgressRecord {
-  if (
-    (input.pageFlow !== 'horizontal' && input.pageFlow !== 'vertical') ||
-    !input.pageLayoutKey ||
-    input.pageIndex === null ||
-    input.pageCount === null ||
-    input.pageCount <= 0
-  ) {
-    return emptyPageProgress();
-  }
-
-  return {
-    pageCount: Math.max(1, Math.trunc(input.pageCount)),
-    pageFlow: input.pageFlow,
-    pageIndex: Math.min(Math.max(0, Math.trunc(input.pageIndex)), Math.max(0, Math.trunc(input.pageCount) - 1)),
-    pageLayoutKey: input.pageLayoutKey,
-  };
-}
-
-function mapPageProgressRow(row: ReadingProgressRow): PageProgressRecord {
-  if (
-    (row.page_flow !== 'horizontal' && row.page_flow !== 'vertical') ||
-    !row.page_layout_key ||
-    row.page_index === null ||
-    row.page_count === null ||
-    row.page_count <= 0
-  ) {
-    return emptyPageProgress();
-  }
-
-  return {
-    pageCount: row.page_count,
-    pageFlow: row.page_flow,
-    pageIndex: row.page_index,
-    pageLayoutKey: row.page_layout_key,
-  };
-}
-
-function emptyPageProgress(): PageProgressRecord {
-  return {
-    pageCount: null,
-    pageFlow: null,
-    pageIndex: null,
-    pageLayoutKey: null,
   };
 }
 

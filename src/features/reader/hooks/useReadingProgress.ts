@@ -34,9 +34,18 @@ export function useReadingProgress({
 }: UseReadingProgressInput) {
   const [pendingRestoreProgress, setPendingRestoreProgress] = useState<ReadingProgress | null>(null);
   const [isRestoringProgress, setIsRestoringProgress] = useState(() => enabled && restoreProgress);
+  const enabledRef = useRef(enabled);
   const hasLoadedRestoreProgressRef = useRef(false);
+  const isReaderLoadingRef = useRef(isReaderLoading);
+  const isRestoringProgressRef = useRef(isRestoringProgress);
+  const progressModeRef = useRef(progressMode);
   const saveTimeoutRef = useRef<number | null>(null);
   const latestReaderDataRef = useRef<ReaderBookPayload | null>(readerData);
+
+  enabledRef.current = enabled;
+  isReaderLoadingRef.current = isReaderLoading;
+  isRestoringProgressRef.current = isRestoringProgress;
+  progressModeRef.current = progressMode;
 
   useEffect(() => {
     latestReaderDataRef.current = readerData;
@@ -125,7 +134,7 @@ export function useReadingProgress({
   }, [bookId, enabled]);
 
   function scheduleProgressSave() {
-    if (!enabled || isReaderLoading || isRestoringProgress) {
+    if (shouldSkipProgressSave()) {
       return;
     }
 
@@ -137,7 +146,7 @@ export function useReadingProgress({
   }
 
   function flushProgress() {
-    if (!enabled || isReaderLoading || isRestoringProgress) {
+    if (shouldSkipProgressSave()) {
       return;
     }
 
@@ -146,11 +155,11 @@ export function useReadingProgress({
   }
 
   async function saveProgress() {
-    if (!enabled || isReaderLoading || isRestoringProgress) {
+    if (shouldSkipProgressSave()) {
       return;
     }
 
-    const progress = captureReaderProgress(readerRef.current, latestReaderDataRef.current, progressMode);
+    const progress = captureReaderProgress(readerRef.current, latestReaderDataRef.current, progressModeRef.current);
 
     if (!progress) {
       return;
@@ -168,6 +177,10 @@ export function useReadingProgress({
       window.clearTimeout(saveTimeoutRef.current);
       saveTimeoutRef.current = null;
     }
+  }
+
+  function shouldSkipProgressSave() {
+    return !enabledRef.current || isReaderLoadingRef.current || isRestoringProgressRef.current;
   }
 
   return {
@@ -207,10 +220,6 @@ function restoreProgressAfterLayout(
       readerElement,
       {
         chapterProgress: progress.chapterProgress,
-        pageCount: progress.pageCount,
-        pageFlow: progress.pageFlow,
-        pageIndex: progress.pageIndex,
-        pageLayoutKey: progress.pageLayoutKey,
         paragraphIndex: progress.paragraphIndex,
         paragraphOffsetPx: progress.paragraphOffsetPx,
       },
