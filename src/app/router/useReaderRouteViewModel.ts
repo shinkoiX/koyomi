@@ -9,7 +9,12 @@ import type {
   ReaderAppearanceSettingKey,
   ReaderAppearanceSettings,
 } from '@/features/reader/config/appearanceSettings';
-import {useReaderAppearanceSettings} from '@/features/reader/hooks/useReaderAppearanceSettings';
+import {
+  useReaderAppearanceSettings,
+  type ReaderAppearanceScopeResetItem,
+  type ReaderAppearanceScopeResetSummary,
+} from '@/features/reader/hooks/useReaderAppearanceSettings';
+import type {ReaderAppearanceScope} from '@/features/reader/models/readerAppearanceSettings';
 import {useReadingProgress} from '@/features/reader/hooks/useReadingProgress';
 import {useReaderViewModel} from '@/features/reader/hooks/useReaderViewModel';
 import {
@@ -79,7 +84,7 @@ export function useReaderRouteViewModel({
     enabled: book !== null,
     initialChapterId,
   });
-  const readerAppearance = useReaderAppearanceSettings(bookId, book !== null);
+  const readerAppearance = useReaderAppearanceSettings(bookId, book?.shelfId ?? null, book !== null);
   const readerScrollAxis = getReaderScrollAxis(readerAppearance.settings);
   const isHorizontalPageTurnMode = isHorizontalPageTurnReader(readerAppearance.settings);
   const isVerticalPageTurnMode = isVerticalPageTurnReader(readerAppearance.settings);
@@ -250,21 +255,39 @@ export function useReaderRouteViewModel({
     key: K,
     value: ReaderAppearanceSettings[K],
   ) => {
-    const nextSettings = {
-      ...readerAppearance.settings,
-      [key]: value,
-    };
+    const nextSettings = readerAppearance.getNextEffectiveSettings(key, value);
 
     if (shouldRestoreReaderPositionAfterAppearanceChange(readerAppearance.settings, nextSettings)) {
       captureAppearanceRestoreProgress();
     }
 
-    readerAppearance.updateBookSetting(key, value);
+    readerAppearance.updateSetting(key, value);
   };
 
   const resetReaderAppearanceSettings = () => {
-    captureAppearanceRestoreProgress();
-    readerAppearance.resetBookSettings();
+    const nextSettings = readerAppearance.getNextEffectiveSettingsAfterReset();
+
+    if (shouldRestoreReaderPositionAfterAppearanceChange(readerAppearance.settings, nextSettings)) {
+      captureAppearanceRestoreProgress();
+    }
+
+    readerAppearance.resetSettings();
+  };
+
+  const updateReaderAppearanceScope = (nextScope: ReaderAppearanceScope) => {
+    const resetSummary = readerAppearance.getScopeResetSummary(nextScope);
+
+    if (resetSummary && !globalThis.confirm(formatReaderAppearanceScopeResetConfirmation(resetSummary))) {
+      return;
+    }
+
+    const nextSettings = readerAppearance.getNextEffectiveSettingsAfterScopeChange(nextScope);
+
+    if (shouldRestoreReaderPositionAfterAppearanceChange(readerAppearance.settings, nextSettings)) {
+      captureAppearanceRestoreProgress();
+    }
+
+    readerAppearance.updateScope(nextScope);
   };
 
   const chapters = reader.readerData?.chapters.map((chapter) => ({
@@ -349,6 +372,7 @@ export function useReaderRouteViewModel({
       onReaderProgressChange: readingProgress.scheduleProgressSave,
       onRetry: reader.retryReader,
       onResetReaderAppearanceSettings: resetReaderAppearanceSettings,
+      onUpdateReaderAppearanceScope: updateReaderAppearanceScope,
       onSelectChapter: (chapterId: string) => {
         setIsTocOpen(false);
         setPendingReaderScrollTarget({type: 'top'});
@@ -373,6 +397,8 @@ export function useReaderRouteViewModel({
       },
       onUpdateReaderAppearanceSetting: updateReaderAppearanceSetting,
       previousChapterId,
+      readerAppearanceEditorSettings: readerAppearance.editorSettings,
+      readerAppearanceScope: readerAppearance.scope,
       readerAppearanceSettings: readerAppearance.settings,
       readerRef,
       showReaderUI,
@@ -413,21 +439,89 @@ export function useReaderRouteViewModel({
   }
 }
 
+function formatReaderAppearanceScopeResetConfirmation(summary: ReaderAppearanceScopeResetSummary) {
+  const targetScopeLabel = getReaderAppearanceScopeLabel(summary.targetScope);
+
+  return [
+    messages.reader.scopeChangeConfirmTitle(targetScopeLabel),
+    messages.reader.scopeChangeConfirmIntro(targetScopeLabel),
+    '',
+    ...summary.items.map(formatReaderAppearanceScopeResetItem),
+    '',
+    messages.reader.scopeChangeConfirmAction(targetScopeLabel),
+  ].join('\n');
+}
+
+function formatReaderAppearanceScopeResetItem(item: ReaderAppearanceScopeResetItem) {
+  const settingLabels = item.settingKeys.length > 0
+    ? item.settingKeys.map(getReaderAppearanceSettingLabel).join(', ')
+    : messages.reader.scopeChangeNoDifferentSettings;
+
+  return `${getReaderAppearanceResetScopeLabel(item.scope)}: ${settingLabels}`;
+}
+
+function getReaderAppearanceScopeLabel(scope: ReaderAppearanceScope) {
+  if (scope === 'global') {
+    return messages.reader.scopeGlobal;
+  }
+
+  if (scope === 'shelf') {
+    return messages.reader.scopeCurrentShelf;
+  }
+
+  return messages.reader.scopeThisBook;
+}
+
+function getReaderAppearanceResetScopeLabel(scope: ReaderAppearanceScopeResetItem['scope']) {
+  return scope === 'shelf'
+    ? messages.reader.scopeCurrentShelf
+    : messages.reader.scopeThisBook;
+}
+
+function getReaderAppearanceSettingLabel(key: ReaderAppearanceSettingKey) {
+  return messages.reader.appearanceSettingLabels[key];
+}
+
 function shouldRestoreReaderPositionAfterAppearanceChange(
   currentSettings: ReaderAppearanceSettings,
   nextSettings: ReaderAppearanceSettings,
 ) {
+  const currentMarginLayoutValues = getReaderMarginLayoutValues(currentSettings);
+  const nextMarginLayoutValues = getReaderMarginLayoutValues(nextSettings);
+
   return currentSettings.readingDirection !== nextSettings.readingDirection ||
     currentSettings.readingMode !== nextSettings.readingMode ||
     currentSettings.fontFamily !== nextSettings.fontFamily ||
     currentSettings.fontSize !== nextSettings.fontSize ||
-    currentSettings.horizontalMarginLeft !== nextSettings.horizontalMarginLeft ||
-    currentSettings.horizontalMarginRight !== nextSettings.horizontalMarginRight ||
     currentSettings.letterSpacing !== nextSettings.letterSpacing ||
     currentSettings.lineHeight !== nextSettings.lineHeight ||
     currentSettings.paragraphSpacing !== nextSettings.paragraphSpacing ||
-    currentSettings.verticalMarginBottom !== nextSettings.verticalMarginBottom ||
-    currentSettings.verticalMarginTop !== nextSettings.verticalMarginTop;
+    JSON.stringify(currentMarginLayoutValues) !== JSON.stringify(nextMarginLayoutValues);
+}
+
+function getReaderMarginLayoutValues(settings: ReaderAppearanceSettings) {
+  return {
+    horizontalPageTurnMargins: {
+      bottom: settings.horizontalPageTurnMargins.bottom,
+      left: settings.horizontalPageTurnMargins.left,
+      right: settings.horizontalPageTurnMargins.right,
+      top: settings.horizontalPageTurnMargins.top,
+    },
+    horizontalScrollMargins: {
+      left: settings.horizontalScrollMargins.left,
+      right: settings.horizontalScrollMargins.right,
+    },
+    verticalPageTurnMargins: {
+      bottom: settings.verticalPageTurnMargins.bottom,
+      left: settings.verticalPageTurnMargins.left,
+      right: settings.verticalPageTurnMargins.right,
+      top: settings.verticalPageTurnMargins.top,
+    },
+    verticalScrollMargins: {
+      bottom: settings.verticalScrollMargins.bottom,
+      top: settings.verticalScrollMargins.top,
+    },
+  };
 }
 
 function restoreAppearanceProgressAfterLayout(

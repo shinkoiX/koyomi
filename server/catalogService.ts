@@ -165,6 +165,7 @@ function buildCatalogView(): LibraryCatalogPayload {
     recentlyReading: getRecentlyReadingBooks(recentProgress, 5),
     recentlyAdded: listRecentCatalogBooks(8).map((book) => ({
       id: book.id,
+      shelfId: book.shelfId,
       title: book.title,
       author: book.author,
       cover: book.cover,

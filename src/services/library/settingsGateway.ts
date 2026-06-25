@@ -14,12 +14,18 @@ export interface SettingsGateway {
   getPluginConfig(pluginId: string): Promise<PluginConfigStatus>;
   getPluginSettings(): Promise<PluginSettings>;
   getReaderAppearanceSettings(): Promise<ReaderAppearanceSettings>;
+  getShelfReaderAppearanceSettings(shelfId: string): Promise<ReaderAppearanceSettings | null>;
   getReaderCacheSettings(): Promise<ReaderCacheSettings>;
   getReaderSelectionMenuSettings(): Promise<ReaderSelectionMenuSettings>;
   getTranslationSettings(): Promise<TranslationSettings>;
+  deleteShelfReaderAppearanceSettings(shelfId: string): Promise<void>;
   updatePluginConfig(pluginId: string, input: UpdatePluginConfigRequest): Promise<PluginConfigStatus>;
   updatePluginSettings(input: {enabledPluginIds: string[]}): Promise<PluginSettings>;
   updateReaderAppearanceSettings(input: ReaderAppearanceSettings): Promise<ReaderAppearanceSettings>;
+  updateShelfReaderAppearanceSettings(
+    shelfId: string,
+    input: ReaderAppearanceSettings,
+  ): Promise<ReaderAppearanceSettings>;
   updateReaderCacheSettings(input: ReaderCacheSettings): Promise<ReaderCacheSettings>;
   updateReaderSelectionMenuSettings(input: ReaderSelectionMenuSettings): Promise<ReaderSelectionMenuSettings>;
   updateTranslationSettings(input: UpdateTranslationSettingsRequest): Promise<TranslationSettings>;
@@ -38,6 +44,12 @@ export const settingsGateway: SettingsGateway = {
     return apiRequest<ReaderAppearanceSettings>('/api/settings/reader-appearance');
   },
 
+  async getShelfReaderAppearanceSettings(shelfId) {
+    return apiRequest<ReaderAppearanceSettings | null>(
+      `/api/settings/reader-appearance/shelves/${encodeURIComponent(shelfId)}`,
+    );
+  },
+
   async getReaderCacheSettings() {
     return apiRequest<ReaderCacheSettings>('/api/settings/reader-cache');
   },
@@ -48,6 +60,12 @@ export const settingsGateway: SettingsGateway = {
 
   async getTranslationSettings() {
     return apiRequest<TranslationSettings>('/api/settings/translation');
+  },
+
+  async deleteShelfReaderAppearanceSettings(shelfId) {
+    await apiRequest(`/api/settings/reader-appearance/shelves/${encodeURIComponent(shelfId)}`, {
+      method: 'DELETE',
+    });
   },
 
   async updatePluginConfig(pluginId, input) {
@@ -69,6 +87,16 @@ export const settingsGateway: SettingsGateway = {
       body: JSON.stringify(input),
       method: 'PUT',
     });
+  },
+
+  async updateShelfReaderAppearanceSettings(shelfId, input) {
+    return apiRequest<ReaderAppearanceSettings>(
+      `/api/settings/reader-appearance/shelves/${encodeURIComponent(shelfId)}`,
+      {
+        body: JSON.stringify(input),
+        method: 'PUT',
+      },
+    );
   },
 
   async updateReaderCacheSettings(input) {

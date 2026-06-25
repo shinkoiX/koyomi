@@ -1,5 +1,6 @@
 export interface BookBase {
   id: string;
+  shelfId: string;
   title: string;
   author: string;
   cover: string;

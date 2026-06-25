@@ -1,9 +1,13 @@
 import type {Express} from 'express';
 
 import {
+  deleteShelfReaderAppearanceSettings,
   getReaderAppearanceSettings,
+  getShelfReaderAppearanceSettings,
   updateReaderAppearanceSettings,
+  updateShelfReaderAppearanceSettings,
 } from '../../settings/readerAppearanceSettingsRepository.js';
+import {getShelfById} from '../../library/shelfRepository.js';
 import {
   getReaderCacheSettings,
   updateReaderCacheSettings,
@@ -50,6 +54,41 @@ export function registerSettingsRoutes(app: Express) {
     }
 
     response.json(updateReaderAppearanceSettings(parsedInput.data));
+  });
+
+  app.get('/api/settings/reader-appearance/shelves/:shelfId', (request, response) => {
+    if (!getShelfById(request.params.shelfId)) {
+      response.status(404).json({error: 'Shelf not found.'});
+      return;
+    }
+
+    response.json(getShelfReaderAppearanceSettings(request.params.shelfId));
+  });
+
+  app.put('/api/settings/reader-appearance/shelves/:shelfId', (request, response) => {
+    if (!getShelfById(request.params.shelfId)) {
+      response.status(404).json({error: 'Shelf not found.'});
+      return;
+    }
+
+    const parsedInput = parseReaderAppearanceSettingsInput(request.body);
+
+    if (parsedInput.success === false) {
+      response.status(400).json({error: parsedInput.error});
+      return;
+    }
+
+    response.json(updateShelfReaderAppearanceSettings(request.params.shelfId, parsedInput.data));
+  });
+
+  app.delete('/api/settings/reader-appearance/shelves/:shelfId', (request, response) => {
+    if (!getShelfById(request.params.shelfId)) {
+      response.status(404).json({error: 'Shelf not found.'});
+      return;
+    }
+
+    deleteShelfReaderAppearanceSettings(request.params.shelfId);
+    response.status(204).end();
   });
 
   app.get('/api/settings/reader-cache', (_request, response) => {

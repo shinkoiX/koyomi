@@ -96,7 +96,7 @@ export function SettingsView({
   }
 
   if (activeTab === 'reading') {
-    content = <ReadingSettingsPanel />;
+    content = <ReadingSettingsPanel shelves={shelves} />;
   }
 
   if (activeTab === 'reader-cache') {

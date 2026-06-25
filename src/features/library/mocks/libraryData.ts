@@ -26,6 +26,7 @@ export const mockToc: TocChapter[] = Array.from({length: 24}, (_, index) => ({
 
 export const currentlyReading: ReadingBook = {
   id: '1',
+  shelfId: 'mock-shelf',
   title: 'The Quantum Thief',
   author: 'Hannu Rajaniemi',
   progress: 68,
@@ -42,6 +43,7 @@ export const currentlyReading: ReadingBook = {
 export const recentlyAdded: RecentBook[] = [
   {
     id: '6',
+    shelfId: 'mock-shelf',
     title: 'Hyperion',
     author: 'Dan Simmons',
     added: 'Yesterday',
@@ -50,6 +52,7 @@ export const recentlyAdded: RecentBook[] = [
   },
   {
     id: '7',
+    shelfId: 'mock-shelf',
     title: 'The Left Hand of Darkness',
     author: 'Ursula K. Le Guin',
     added: '3 days ago',
@@ -58,6 +61,7 @@ export const recentlyAdded: RecentBook[] = [
   },
   {
     id: '8',
+    shelfId: 'mock-shelf',
     title: 'Do Androids Dream of Electric Sheep?',
     author: 'Philip K. Dick',
     added: '1 week ago',

@@ -1,9 +1,12 @@
 import type {
   ReaderAppearanceSettingsRecord,
+  ReaderHorizontalScrollMarginsRecord,
+  ReaderPageTurnMarginsRecord,
   PluginSettingsRecord,
   ReaderCacheSettingsRecord,
   ReaderSelectionMenuActionId,
   ReaderSelectionMenuSettingsRecord,
+  ReaderVerticalScrollMarginsRecord,
 } from '../types.js';
 
 export function parseReaderAppearanceSettingsInput(body: unknown):
@@ -18,31 +21,28 @@ export function parseReaderAppearanceSettingsInput(body: unknown):
   const paragraphSpacing = parseNumberSettingValue(body.paragraphSpacing, 0.75, 4);
   const letterSpacing = parseNumberSettingValue(body.letterSpacing, 0, 0.12);
   const contentWidth = parseNumberSettingValue(body.contentWidth, 30, 56);
-  const horizontalMarginLeft = parseNumberSettingValue(body.horizontalMarginLeft, 0, 8);
-  const horizontalMarginRight = parseNumberSettingValue(body.horizontalMarginRight, 0, 8);
-  const verticalMarginBottom = parseNumberSettingValue(body.verticalMarginBottom, 0, 10);
-  const verticalMarginTop = parseNumberSettingValue(body.verticalMarginTop, 0, 10);
+  const horizontalPageTurnMargins = parseReaderPageTurnMargins(body.horizontalPageTurnMargins);
+  const horizontalScrollMargins = parseReaderHorizontalScrollMargins(body.horizontalScrollMargins);
+  const verticalPageTurnMargins = parseReaderPageTurnMargins(body.verticalPageTurnMargins);
+  const verticalScrollMargins = parseReaderVerticalScrollMargins(body.verticalScrollMargins);
 
   if (
     fontSize === null ||
     lineHeight === null ||
     paragraphSpacing === null ||
     letterSpacing === null ||
-    contentWidth === null ||
-    horizontalMarginLeft === null ||
-    horizontalMarginRight === null ||
-    verticalMarginBottom === null ||
-    verticalMarginTop === null
+    contentWidth === null
   ) {
     return {success: false, error: 'Reader appearance numeric settings are out of range.'};
   }
 
-  if (typeof body.horizontalMarginsLocked !== 'boolean') {
-    return {success: false, error: 'Reader horizontal margin lock value is invalid.'};
-  }
-
-  if (typeof body.verticalMarginsLocked !== 'boolean') {
-    return {success: false, error: 'Reader vertical margin lock value is invalid.'};
+  if (
+    horizontalPageTurnMargins === null ||
+    horizontalScrollMargins === null ||
+    verticalPageTurnMargins === null ||
+    verticalScrollMargins === null
+  ) {
+    return {success: false, error: 'Reader margin settings are invalid.'};
   }
 
   if (!isReaderFontFamily(body.fontFamily)) {
@@ -72,18 +72,16 @@ export function parseReaderAppearanceSettingsInput(body: unknown):
       contentWidth,
       fontFamily: body.fontFamily,
       fontSize,
-      horizontalMarginLeft,
-      horizontalMarginRight,
-      horizontalMarginsLocked: body.horizontalMarginsLocked,
+      horizontalPageTurnMargins,
+      horizontalScrollMargins,
       letterSpacing,
       lineHeight,
       paragraphSpacing,
       readingDirection: body.readingDirection,
       readingMode: body.readingMode,
       textColor: body.textColor,
-      verticalMarginBottom,
-      verticalMarginsLocked: body.verticalMarginsLocked,
-      verticalMarginTop,
+      verticalPageTurnMargins,
+      verticalScrollMargins,
     },
   };
 }
@@ -205,7 +203,7 @@ export function parsePluginSettingsInput(body: unknown):
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null;
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function parseReaderCacheSettingValue(value: unknown) {
@@ -222,6 +220,58 @@ function parseNumberSettingValue(value: unknown, min: number, max: number) {
   }
 
   return value;
+}
+
+function parseReaderHorizontalScrollMargins(value: unknown): ReaderHorizontalScrollMarginsRecord | null {
+  if (!isRecord(value) || typeof value.locked !== 'boolean') {
+    return null;
+  }
+
+  const left = parseNumberSettingValue(value.left, 0, 8);
+  const right = parseNumberSettingValue(value.right, 0, 8);
+
+  return left === null || right === null
+    ? null
+    : {left, locked: value.locked, right};
+}
+
+function parseReaderVerticalScrollMargins(value: unknown): ReaderVerticalScrollMarginsRecord | null {
+  if (!isRecord(value) || typeof value.locked !== 'boolean') {
+    return null;
+  }
+
+  const bottom = parseNumberSettingValue(value.bottom, 0, 10);
+  const top = parseNumberSettingValue(value.top, 0, 10);
+
+  return bottom === null || top === null
+    ? null
+    : {bottom, locked: value.locked, top};
+}
+
+function parseReaderPageTurnMargins(value: unknown): ReaderPageTurnMarginsRecord | null {
+  if (
+    !isRecord(value) ||
+    typeof value.horizontalLocked !== 'boolean' ||
+    typeof value.verticalLocked !== 'boolean'
+  ) {
+    return null;
+  }
+
+  const bottom = parseNumberSettingValue(value.bottom, 0, 10);
+  const left = parseNumberSettingValue(value.left, 0, 8);
+  const right = parseNumberSettingValue(value.right, 0, 8);
+  const top = parseNumberSettingValue(value.top, 0, 10);
+
+  return bottom === null || left === null || right === null || top === null
+    ? null
+    : {
+      bottom,
+      horizontalLocked: value.horizontalLocked,
+      left,
+      right,
+      top,
+      verticalLocked: value.verticalLocked,
+    };
 }
 
 function isReaderFontFamily(value: unknown): value is ReaderAppearanceSettingsRecord['fontFamily'] {

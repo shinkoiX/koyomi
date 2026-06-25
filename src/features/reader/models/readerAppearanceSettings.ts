@@ -3,14 +3,22 @@ import type {CSSProperties} from 'react';
 import {
   isReaderAppearanceSettingKey,
   normalizeReaderAppearanceSettings,
+  readerHorizontalMarginDefault,
+  readerVerticalMarginDefault,
   readerAppearanceSettingsDefaults,
   type ReaderAppearanceOverrides,
   type ReaderAppearanceSettingKey,
   type ReaderAppearanceSettings,
 } from '@/features/reader/config/appearanceSettings';
+import {
+  getReaderHorizontalScrollMargins,
+  getReaderVerticalScrollMargins,
+} from '@/features/reader/models/readerMargins';
 import {isVerticalScrollReader} from './readerScrollAxis';
 
 const bookAppearanceOverridesStorageKey = 'koyomi.reader.bookAppearanceOverrides.v1';
+
+export type ReaderAppearanceScope = 'book' | 'global' | 'shelf';
 
 const fontFamilyValues: Record<ReaderAppearanceSettings['fontFamily'], string> = {
   mono: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
@@ -54,6 +62,28 @@ export function clearBookReaderAppearanceOverrides(bookId: string) {
   window.localStorage.setItem(bookAppearanceOverridesStorageKey, JSON.stringify(overridesByBookId));
 }
 
+export function clearBookReaderAppearanceOverride<K extends ReaderAppearanceSettingKey>(
+  bookId: string,
+  key: K,
+) {
+  const overridesByBookId = readBookReaderAppearanceOverridesByBookId();
+  const nextBookOverrides = {
+    ...(overridesByBookId[bookId] ?? {}),
+  };
+
+  delete nextBookOverrides[key];
+
+  if (Object.keys(nextBookOverrides).length > 0) {
+    overridesByBookId[bookId] = normalizeReaderAppearanceOverrides(nextBookOverrides);
+  } else {
+    delete overridesByBookId[bookId];
+  }
+
+  window.localStorage.setItem(bookAppearanceOverridesStorageKey, JSON.stringify(overridesByBookId));
+
+  return overridesByBookId[bookId] ?? {};
+}
+
 export function getReaderSurfaceClassName(backgroundColor: ReaderAppearanceSettings['backgroundColor']) {
   if (backgroundColor === 'warm') {
     return 'bg-surface-reader-warm';
@@ -68,16 +98,18 @@ export function getReaderSurfaceClassName(backgroundColor: ReaderAppearanceSetti
 
 export function getReaderContentContainerStyle(settings: ReaderAppearanceSettings): CSSProperties {
   if (isVerticalScrollReader(settings)) {
+    const margins = getReaderVerticalScrollMargins(settings);
+
     return {
       marginLeft: '0',
       marginRight: '0',
       maxWidth: 'none',
       minHeight: '100dvh',
       minWidth: '100dvw',
-      paddingBottom: `${settings.verticalMarginBottom}rem`,
-      paddingLeft: '1.5rem',
-      paddingRight: '1.5rem',
-      paddingTop: `${settings.verticalMarginTop}rem`,
+      paddingBottom: `${margins.bottom}rem`,
+      paddingLeft: `${readerHorizontalMarginDefault}rem`,
+      paddingRight: `${readerHorizontalMarginDefault}rem`,
+      paddingTop: `${margins.top}rem`,
       transform: 'translateY(0)',
       transitionDuration: '0ms',
       transitionProperty: 'transform',
@@ -85,12 +117,14 @@ export function getReaderContentContainerStyle(settings: ReaderAppearanceSetting
     };
   }
 
+  const margins = getReaderHorizontalScrollMargins(settings);
+
   return {
     maxWidth: `${settings.contentWidth}rem`,
-    paddingBottom: '4rem',
-    paddingLeft: `${settings.horizontalMarginLeft}rem`,
-    paddingRight: `${settings.horizontalMarginRight}rem`,
-    paddingTop: '4rem',
+    paddingBottom: `${readerVerticalMarginDefault}rem`,
+    paddingLeft: `${margins.left}rem`,
+    paddingRight: `${margins.right}rem`,
+    paddingTop: `${readerVerticalMarginDefault}rem`,
     transform: 'translateY(0)',
     transitionDuration: '0ms',
     transitionProperty: 'transform',
@@ -99,7 +133,9 @@ export function getReaderContentContainerStyle(settings: ReaderAppearanceSetting
 
 export function getReaderContentStyle(settings: ReaderAppearanceSettings): CSSProperties {
   const isVerticalScroll = isVerticalScrollReader(settings);
-  const verticalContentHeight = `max(12rem, calc(100dvh - ${settings.verticalMarginTop + settings.verticalMarginBottom}rem))`;
+  const verticalScrollMargins = getReaderVerticalScrollMargins(settings);
+  const verticalContentHeight =
+    `max(12rem, calc(100dvh - ${verticalScrollMargins.top + verticalScrollMargins.bottom}rem))`;
 
   return {
     WebkitTouchCallout: 'none',
@@ -167,12 +203,20 @@ export function normalizeReaderAppearanceOverrides(value: ReaderAppearanceOverri
       continue;
     }
 
-    if (normalizedSettings[key] === settingValue) {
-      overrides[key] = settingValue as never;
+    const normalizedValue = normalizedSettings[key];
+
+    if (isMatchingSettingValue(settingValue, normalizedValue)) {
+      overrides[key] = normalizedValue as never;
     }
   }
 
   return overrides;
+}
+
+function isMatchingSettingValue(value: unknown, normalizedValue: unknown) {
+  return typeof normalizedValue === 'object' && normalizedValue !== null
+    ? JSON.stringify(value) === JSON.stringify(normalizedValue)
+    : value === normalizedValue;
 }
 
 function readBookReaderAppearanceOverridesByBookId() {

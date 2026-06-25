@@ -1,20 +1,13 @@
-import {useRef, type MouseEvent, type RefObject, type UIEvent, type WheelEvent} from 'react';
+import {useRef, type MouseEvent, type WheelEvent} from 'react';
 
 import {ArrowLeft, ChevronLeft, ChevronRight, ChevronUp, List, Settings} from 'lucide-react';
 import {AnimatePresence, motion} from 'motion/react';
 
 import {messages} from '@/i18n';
-import type {SelectableBook, TocChapter} from '@/features/library/models/types';
-import type {
-  ReaderAppearanceSettingKey,
-  ReaderAppearanceSettings,
-} from '@/features/reader/config/appearanceSettings';
 import {
   getReaderContentContainerStyle,
   getReaderSurfaceClassName,
 } from '@/features/reader/models/readerAppearanceSettings';
-import type {CachedChapterEntry} from '@/features/reader/models/readerChapterCache';
-import type {ReaderPagePosition} from '@/features/reader/models/readerPageFlow';
 import {isVerticalScrollReader, shiftHorizontalReaderScroll} from '@/features/reader/models/readerScrollAxis';
 import {hasActiveReaderTextSelection} from '@/features/reader/models/textSelection';
 
@@ -25,55 +18,9 @@ import {ReaderSelectionContextMenu} from './ReaderSelectionContextMenu';
 import {ReaderSettingsSheet} from './ReaderSettingsSheet';
 import {ReaderTocDrawer} from './ReaderTocDrawer';
 import {ReaderVerticalPageTurn} from './ReaderVerticalPageTurn';
+import type {ReaderOverlayProps} from './ReaderOverlayTypes';
 import {useReaderPullNavigation} from './readerPullNavigation';
 import {useReaderDesktopSidebar} from './useReaderDesktopSidebar';
-
-interface ReaderOverlayProps {
-  activeBook: SelectableBook | null;
-  bookId: string;
-  chapterCacheVersion: number;
-  chapterId: string;
-  chapterParagraphs: string[];
-  chapterTitle: string;
-  chapters: TocChapter[];
-  error: string | null;
-  getCachedChapterEntry: (chapterId: string) => CachedChapterEntry | null;
-  horizontalPagePosition: ReaderPagePosition;
-  isOpen: boolean;
-  isLoading: boolean;
-  isPageTurnMode: boolean;
-  isRestoringProgress: boolean;
-  isVerticalPageTurnMode: boolean;
-  isSettingsOpen: boolean;
-  isTocOpen: boolean;
-  isNextChapterAvailable: boolean;
-  isPreviousChapterAvailable: boolean;
-  nextChapterId: string | null;
-  readerRef: RefObject<HTMLDivElement | null>;
-  readerAppearanceSettings: ReaderAppearanceSettings;
-  previousChapterId: string | null;
-  showReaderUI: boolean;
-  onReaderActivity: () => void;
-  onCloseReader: () => void;
-  onCloseSettings: () => void;
-  onCloseToc: () => void;
-  onNextChapter: () => void;
-  onOpenSettings: () => void;
-  onOpenToc: () => void;
-  onPreviousChapter: () => void;
-  onReaderScroll: (event: UIEvent<HTMLDivElement>) => void;
-  onReaderProgressChange: () => void;
-  onReaderLinkClick: (input: {chapterId: string; fragmentId: string | null}) => void;
-  onResetReaderAppearanceSettings: () => void;
-  onRetry: () => void;
-  onSelectChapter: (chapterId: string) => void;
-  onShowReaderUI: () => void;
-  onUpdateReaderAppearanceSetting: <K extends ReaderAppearanceSettingKey>(
-    key: K,
-    value: ReaderAppearanceSettings[K],
-  ) => void;
-  verticalPagePosition: ReaderPagePosition;
-}
 
 export function ReaderOverlay({
   activeBook,
@@ -97,6 +44,8 @@ export function ReaderOverlay({
   isPreviousChapterAvailable,
   nextChapterId,
   readerRef,
+  readerAppearanceEditorSettings,
+  readerAppearanceScope,
   readerAppearanceSettings,
   previousChapterId,
   showReaderUI,
@@ -115,6 +64,7 @@ export function ReaderOverlay({
   onRetry,
   onSelectChapter,
   onShowReaderUI,
+  onUpdateReaderAppearanceScope,
   onUpdateReaderAppearanceSetting,
   verticalPagePosition,
 }: ReaderOverlayProps) {
@@ -464,13 +414,15 @@ export function ReaderOverlay({
             onSelectChapter={onSelectChapter}
           />
 
-          <ReaderSettingsSheet
-            isOpen={isSettingsOpen}
-            onClose={onCloseSettings}
-            onResetSettings={onResetReaderAppearanceSettings}
-            onUpdateSetting={onUpdateReaderAppearanceSetting}
-            settings={readerAppearanceSettings}
-          />
+            <ReaderSettingsSheet
+              isOpen={isSettingsOpen}
+              onClose={onCloseSettings}
+              onResetSettings={onResetReaderAppearanceSettings}
+              onUpdateScope={onUpdateReaderAppearanceScope}
+              onUpdateSetting={onUpdateReaderAppearanceSetting}
+              scope={readerAppearanceScope}
+              settings={readerAppearanceEditorSettings}
+            />
         </motion.div>
       )}
     </AnimatePresence>

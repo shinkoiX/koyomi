@@ -156,6 +156,7 @@ export function listRecentCatalogBooks(limit: number) {
 export function toCatalogLibraryBookRecord(book: CatalogBookRecord): CatalogLibraryBookRecord {
   return {
     id: book.id,
+    shelfId: book.shelfId,
     title: book.title,
     author: book.author,
     cover: book.cover,

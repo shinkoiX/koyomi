@@ -1,5 +1,3 @@
-import {Lock, Unlock} from 'lucide-react';
-
 import {DropdownSelect} from '@/components/shared/DropdownSelect';
 import {
   getTextColorForBackground,
@@ -10,249 +8,157 @@ import {
   readerReadingDirections,
   readerReadingModes,
 } from '@/features/reader/config/appearanceSettings';
-import {useReadingSettingsViewModel} from '@/features/settings/hooks/useReadingSettingsViewModel';
+import type {SettingsShelfCard} from '@/features/library/models/types';
+import {
+  readingSettingsGlobalTargetId,
+  toReadingSettingsShelfTargetId,
+  useReadingSettingsViewModel,
+  type ReadingSettingsTargetId,
+} from '@/features/settings/hooks/useReadingSettingsViewModel';
 import {messages} from '@/i18n';
 import {themeClasses} from '@/theme/tokens';
 
+import {ReadingMarginSettingsSection} from './ReadingMarginSettingsSection';
 import {SectionLabel, SectionTitle} from './SettingsPrimitives';
 
-export function ReadingSettingsPanel() {
+interface ReadingSettingsPanelProps {
+  shelves: SettingsShelfCard[];
+}
+
+export function ReadingSettingsPanel({shelves}: ReadingSettingsPanelProps) {
   const viewModel = useReadingSettingsViewModel();
-
-  function updateHorizontalMargin(key: 'horizontalMarginLeft' | 'horizontalMarginRight', value: number) {
-    if (viewModel.settings.horizontalMarginsLocked) {
-      viewModel.updateSettings({
-        horizontalMarginLeft: value,
-        horizontalMarginRight: value,
-      });
-      return;
-    }
-
-    viewModel.updateSetting(key, value);
-  }
-
-  function toggleHorizontalMarginsLock() {
-    const nextLocked = !viewModel.settings.horizontalMarginsLocked;
-
-    viewModel.updateSettings({
-      horizontalMarginRight: nextLocked
-        ? viewModel.settings.horizontalMarginLeft
-        : viewModel.settings.horizontalMarginRight,
-      horizontalMarginsLocked: nextLocked,
-    });
-  }
-
-  function updateVerticalMargin(key: 'verticalMarginTop' | 'verticalMarginBottom', value: number) {
-    if (viewModel.settings.verticalMarginsLocked) {
-      viewModel.updateSettings({
-        verticalMarginBottom: value,
-        verticalMarginTop: value,
-      });
-      return;
-    }
-
-    viewModel.updateSetting(key, value);
-  }
-
-  function toggleVerticalMarginsLock() {
-    const nextLocked = !viewModel.settings.verticalMarginsLocked;
-
-    viewModel.updateSettings({
-      verticalMarginBottom: nextLocked
-        ? viewModel.settings.verticalMarginTop
-        : viewModel.settings.verticalMarginBottom,
-      verticalMarginsLocked: nextLocked,
-    });
-  }
+  const targetOptions = [
+    {label: messages.reader.scopeGlobal, value: readingSettingsGlobalTargetId},
+    ...shelves.map((shelf) => ({
+      label: shelf.name,
+      value: toReadingSettingsShelfTargetId(shelf.id),
+    })),
+  ];
 
   return (
     <div className="max-w-2xl space-y-8">
       <SectionTitle>{messages.settings.readingTitle}</SectionTitle>
       <p className={`text-sm ${themeClasses.textSecondary}`}>{messages.settings.readingDescription}</p>
 
-      <div className="space-y-6">
-        <RangeSetting
-          disabled={viewModel.isLoading}
-          label={messages.settings.fontSize}
-          max={readerAppearanceRanges.fontSize.max}
-          min={readerAppearanceRanges.fontSize.min}
-          onChange={(value) => viewModel.updateSetting('fontSize', value)}
-          step={readerAppearanceRanges.fontSize.step}
-          value={viewModel.settings.fontSize}
-        />
-
-        <RangeSetting
-          disabled={viewModel.isLoading}
-          label={messages.settings.readingForm.lineHeight}
-          max={readerAppearanceRanges.lineHeight.max}
-          min={readerAppearanceRanges.lineHeight.min}
-          onChange={(value) => viewModel.updateSetting('lineHeight', value)}
-          step={readerAppearanceRanges.lineHeight.step}
-          value={viewModel.settings.lineHeight}
-        />
-
-        <RangeSetting
-          disabled={viewModel.isLoading}
-          label={messages.settings.readingForm.paragraphSpacing}
-          max={readerAppearanceRanges.paragraphSpacing.max}
-          min={readerAppearanceRanges.paragraphSpacing.min}
-          onChange={(value) => viewModel.updateSetting('paragraphSpacing', value)}
-          step={readerAppearanceRanges.paragraphSpacing.step}
-          value={viewModel.settings.paragraphSpacing}
-        />
-
-        <RangeSetting
-          disabled={viewModel.isLoading}
-          label={messages.settings.readingForm.letterSpacing}
-          max={readerAppearanceRanges.letterSpacing.max}
-          min={readerAppearanceRanges.letterSpacing.min}
-          onChange={(value) => viewModel.updateSetting('letterSpacing', value)}
-          step={readerAppearanceRanges.letterSpacing.step}
-          value={viewModel.settings.letterSpacing}
-        />
-
-        <RangeSetting
-          disabled={viewModel.isLoading}
-          label={messages.settings.readingForm.contentWidth}
-          max={readerAppearanceRanges.contentWidth.max}
-          min={readerAppearanceRanges.contentWidth.min}
-          onChange={(value) => viewModel.updateSetting('contentWidth', value)}
-          step={readerAppearanceRanges.contentWidth.step}
-          value={viewModel.settings.contentWidth}
-        />
-
-        <div className="space-y-4">
-          <div className="flex items-center justify-between gap-4">
-            <SectionLabel>{messages.settings.readingForm.horizontalMargins}</SectionLabel>
-            <button
-              className={`flex h-9 w-9 items-center justify-center rounded-full transition-colors ${
-                viewModel.settings.horizontalMarginsLocked
-                  ? 'bg-accent-soft text-accent'
-                  : 'bg-surface-muted text-fg-secondary hover:text-accent'
-              }`}
-              disabled={viewModel.isLoading}
-              onClick={toggleHorizontalMarginsLock}
-              title={viewModel.settings.horizontalMarginsLocked
-                ? messages.reader.unlockHorizontalMargins
-                : messages.reader.lockHorizontalMargins}
-              type="button"
-            >
-              {viewModel.settings.horizontalMarginsLocked ? <Lock className="h-4 w-4" /> : <Unlock className="h-4 w-4" />}
-            </button>
-          </div>
-          <RangeSetting
-            disabled={viewModel.isLoading}
-            label={messages.reader.marginLeft}
-            max={readerAppearanceRanges.horizontalMargin.max}
-            min={readerAppearanceRanges.horizontalMargin.min}
-            onChange={(value) => updateHorizontalMargin('horizontalMarginLeft', value)}
-            step={readerAppearanceRanges.horizontalMargin.step}
-            value={viewModel.settings.horizontalMarginLeft}
-          />
-          <RangeSetting
-            disabled={viewModel.isLoading}
-            label={messages.reader.marginRight}
-            max={readerAppearanceRanges.horizontalMargin.max}
-            min={readerAppearanceRanges.horizontalMargin.min}
-            onChange={(value) => updateHorizontalMargin('horizontalMarginRight', value)}
-            step={readerAppearanceRanges.horizontalMargin.step}
-            value={viewModel.settings.horizontalMarginRight}
-          />
-        </div>
-
-        <div className="space-y-4">
-          <div className="flex items-center justify-between gap-4">
-            <SectionLabel>{messages.settings.readingForm.verticalMargins}</SectionLabel>
-            <button
-              className={`flex h-9 w-9 items-center justify-center rounded-full transition-colors ${
-                viewModel.settings.verticalMarginsLocked
-                  ? 'bg-accent-soft text-accent'
-                  : 'bg-surface-muted text-fg-secondary hover:text-accent'
-              }`}
-              disabled={viewModel.isLoading}
-              onClick={toggleVerticalMarginsLock}
-              title={viewModel.settings.verticalMarginsLocked
-                ? messages.reader.unlockVerticalMargins
-                : messages.reader.lockVerticalMargins}
-              type="button"
-            >
-              {viewModel.settings.verticalMarginsLocked ? <Lock className="h-4 w-4" /> : <Unlock className="h-4 w-4" />}
-            </button>
-          </div>
-          <RangeSetting
-            disabled={viewModel.isLoading}
-            label={messages.reader.marginTop}
-            max={readerAppearanceRanges.verticalMargin.max}
-            min={readerAppearanceRanges.verticalMargin.min}
-            onChange={(value) => updateVerticalMargin('verticalMarginTop', value)}
-            step={readerAppearanceRanges.verticalMargin.step}
-            value={viewModel.settings.verticalMarginTop}
-          />
-          <RangeSetting
-            disabled={viewModel.isLoading}
-            label={messages.reader.marginBottom}
-            max={readerAppearanceRanges.verticalMargin.max}
-            min={readerAppearanceRanges.verticalMargin.min}
-            onChange={(value) => updateVerticalMargin('verticalMarginBottom', value)}
-            step={readerAppearanceRanges.verticalMargin.step}
-            value={viewModel.settings.verticalMarginBottom}
-          />
-        </div>
-
+      <div className="space-y-8">
         <div>
-          <SectionLabel>{messages.settings.readingForm.fontFamily}</SectionLabel>
+          <SectionLabel>{messages.settings.readingForm.settingsTarget}</SectionLabel>
           <DropdownSelect
             buttonClassName="mt-3 px-4 py-2"
-            className="w-48"
+            className="w-64 max-w-full"
             disabled={viewModel.isLoading}
-            onChange={(value) => viewModel.updateSetting('fontFamily', value as typeof viewModel.settings.fontFamily)}
+            onChange={(value) => viewModel.updateTargetId(value as ReadingSettingsTargetId)}
             optionClassName="px-4 py-2 font-semibold"
-            options={readerFontFamilies.map((fontFamily) => ({
-              label: getFontFamilyLabel(fontFamily),
-              value: fontFamily,
-            }))}
-            value={viewModel.settings.fontFamily}
+            options={targetOptions}
+            value={viewModel.targetId}
             valueClassName="font-bold text-fg-primary"
           />
         </div>
 
-        <div>
-          <SectionLabel>{messages.settings.defaultTheme}</SectionLabel>
-          <div className="mt-4 flex gap-4">
-            {readerBackgroundThemes.map((backgroundColor) => (
-              <button
-                key={backgroundColor}
-                className={`h-12 w-12 rounded-full border transition-shadow ${getBackgroundClassName(backgroundColor)} ${
-                  viewModel.settings.backgroundColor === backgroundColor ? 'ring-2 ring-accent ring-offset-2' : ''
-                }`}
-                disabled={viewModel.isLoading}
-                onClick={() => {
-                  viewModel.updateSettings({
-                    backgroundColor,
-                    textColor: getTextColorForBackground(backgroundColor),
-                  });
-                }}
-                type="button"
-              />
-            ))}
+        <div className="space-y-6">
+          <SectionLabel>{messages.reader.typographyAndColors}</SectionLabel>
+          <RangeSetting
+            disabled={viewModel.isLoading}
+            label={messages.settings.fontSize}
+            max={readerAppearanceRanges.fontSize.max}
+            min={readerAppearanceRanges.fontSize.min}
+            onChange={(value) => viewModel.updateSetting('fontSize', value)}
+            step={readerAppearanceRanges.fontSize.step}
+            value={viewModel.settings.fontSize}
+          />
+          <div>
+            <SectionLabel>{messages.settings.readingForm.fontFamily}</SectionLabel>
+            <DropdownSelect
+              buttonClassName="mt-3 px-4 py-2"
+              className="w-48"
+              disabled={viewModel.isLoading}
+              onChange={(value) => viewModel.updateSetting('fontFamily', value as typeof viewModel.settings.fontFamily)}
+              optionClassName="px-4 py-2 font-semibold"
+              options={readerFontFamilies.map((fontFamily) => ({
+                label: getFontFamilyLabel(fontFamily),
+                value: fontFamily,
+              }))}
+              value={viewModel.settings.fontFamily}
+              valueClassName="font-bold text-fg-primary"
+            />
+          </div>
+          <div>
+            <SectionLabel>{messages.settings.defaultTheme}</SectionLabel>
+            <div className="mt-4 flex gap-4">
+              {readerBackgroundThemes.map((backgroundColor) => (
+                <button
+                  key={backgroundColor}
+                  className={`h-12 w-12 rounded-full border transition-shadow ${getBackgroundClassName(backgroundColor)} ${
+                    viewModel.settings.backgroundColor === backgroundColor ? 'ring-2 ring-accent ring-offset-2' : ''
+                  }`}
+                  disabled={viewModel.isLoading}
+                  onClick={() => {
+                    viewModel.updateSettings({
+                      backgroundColor,
+                      textColor: getTextColorForBackground(backgroundColor),
+                    });
+                  }}
+                  type="button"
+                />
+              ))}
+            </div>
+          </div>
+          <div>
+            <SectionLabel>{messages.settings.readingForm.textColor}</SectionLabel>
+            <div className="mt-4 flex gap-4">
+              {readerColorThemes.map((textColor) => (
+                <button
+                  key={textColor}
+                  className={`h-12 w-12 rounded-full transition-shadow ${getTextColorClassName(textColor)} ${
+                    viewModel.settings.textColor === textColor ? 'ring-2 ring-accent ring-offset-2' : ''
+                  }`}
+                  disabled={viewModel.isLoading}
+                  onClick={() => viewModel.updateSetting('textColor', textColor)}
+                  type="button"
+                />
+              ))}
+            </div>
           </div>
         </div>
 
-        <div>
-          <SectionLabel>{messages.settings.readingForm.textColor}</SectionLabel>
-          <div className="mt-4 flex gap-4">
-            {readerColorThemes.map((textColor) => (
-              <button
-                key={textColor}
-                className={`h-12 w-12 rounded-full transition-shadow ${getTextColorClassName(textColor)} ${
-                  viewModel.settings.textColor === textColor ? 'ring-2 ring-accent ring-offset-2' : ''
-                }`}
-                disabled={viewModel.isLoading}
-                onClick={() => viewModel.updateSetting('textColor', textColor)}
-                type="button"
-              />
-            ))}
-          </div>
+        <div className="space-y-6">
+          <SectionLabel>{messages.reader.spacing}</SectionLabel>
+          <RangeSetting
+            disabled={viewModel.isLoading}
+            label={messages.settings.readingForm.lineHeight}
+            max={readerAppearanceRanges.lineHeight.max}
+            min={readerAppearanceRanges.lineHeight.min}
+            onChange={(value) => viewModel.updateSetting('lineHeight', value)}
+            step={readerAppearanceRanges.lineHeight.step}
+            value={viewModel.settings.lineHeight}
+          />
+          <RangeSetting
+            disabled={viewModel.isLoading}
+            label={messages.settings.readingForm.paragraphSpacing}
+            max={readerAppearanceRanges.paragraphSpacing.max}
+            min={readerAppearanceRanges.paragraphSpacing.min}
+            onChange={(value) => viewModel.updateSetting('paragraphSpacing', value)}
+            step={readerAppearanceRanges.paragraphSpacing.step}
+            value={viewModel.settings.paragraphSpacing}
+          />
+          <RangeSetting
+            disabled={viewModel.isLoading}
+            label={messages.settings.readingForm.letterSpacing}
+            max={readerAppearanceRanges.letterSpacing.max}
+            min={readerAppearanceRanges.letterSpacing.min}
+            onChange={(value) => viewModel.updateSetting('letterSpacing', value)}
+            step={readerAppearanceRanges.letterSpacing.step}
+            value={viewModel.settings.letterSpacing}
+          />
+          <RangeSetting
+            disabled={viewModel.isLoading}
+            label={messages.settings.readingForm.contentWidth}
+            max={readerAppearanceRanges.contentWidth.max}
+            min={readerAppearanceRanges.contentWidth.min}
+            onChange={(value) => viewModel.updateSetting('contentWidth', value)}
+            step={readerAppearanceRanges.contentWidth.step}
+            value={viewModel.settings.contentWidth}
+          />
         </div>
 
         <div>
@@ -298,6 +204,15 @@ export function ReadingSettingsPanel() {
               </button>
             ))}
           </div>
+        </div>
+
+        <div className="space-y-4">
+          <SectionLabel>{messages.reader.margins}</SectionLabel>
+          <ReadingMarginSettingsSection
+            disabled={viewModel.isLoading}
+            onUpdateSettings={viewModel.updateSettings}
+            settings={viewModel.settings}
+          />
         </div>
       </div>
 

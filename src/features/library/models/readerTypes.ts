@@ -61,23 +61,42 @@ export type ReaderBackgroundTheme = 'light' | 'warm' | 'dark';
 export type ReaderReadingDirection = 'horizontal' | 'vertical';
 export type ReaderReadingMode = 'scroll' | 'pageTurn';
 
+export interface ReaderHorizontalScrollMargins {
+  left: number;
+  right: number;
+  locked: boolean;
+}
+
+export interface ReaderVerticalScrollMargins {
+  bottom: number;
+  locked: boolean;
+  top: number;
+}
+
+export interface ReaderPageTurnMargins {
+  bottom: number;
+  horizontalLocked: boolean;
+  left: number;
+  right: number;
+  top: number;
+  verticalLocked: boolean;
+}
+
 export interface ReaderAppearanceSettings {
   backgroundColor: ReaderBackgroundTheme;
   contentWidth: number;
   fontFamily: ReaderFontFamily;
   fontSize: number;
-  horizontalMarginLeft: number;
-  horizontalMarginRight: number;
-  horizontalMarginsLocked: boolean;
+  horizontalPageTurnMargins: ReaderPageTurnMargins;
+  horizontalScrollMargins: ReaderHorizontalScrollMargins;
   letterSpacing: number;
   lineHeight: number;
   paragraphSpacing: number;
   readingDirection: ReaderReadingDirection;
   readingMode: ReaderReadingMode;
   textColor: ReaderColorTheme;
-  verticalMarginBottom: number;
-  verticalMarginsLocked: boolean;
-  verticalMarginTop: number;
+  verticalPageTurnMargins: ReaderPageTurnMargins;
+  verticalScrollMargins: ReaderVerticalScrollMargins;
 }
 
 export type ReaderSelectionMenuActionId = 'copy' | 'search' | 'chatgpt' | 'share' | 'translate';
