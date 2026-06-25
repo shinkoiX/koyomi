@@ -24,6 +24,9 @@ test('reads default app settings and persists updates in the database', async ()
         parseReaderAppearanceSettingsInput,
       } = await import('../http/settingsRequestParsers.js');
       const {
+        upsertAppSettingJson,
+      } = await import('./appSettingsStore.js');
+      const {
         getReaderSelectionMenuSettings,
         updateReaderSelectionMenuSettings,
       } = await import('./readerSelectionMenuSettingsRepository.js');
@@ -50,27 +53,47 @@ test('reads default app settings and persists updates in the database', async ()
         contentWidth: 42,
         fontFamily: 'serif',
         fontSize: 18,
-        horizontalMarginLeft: 1.5,
-        horizontalMarginRight: 1.5,
-        horizontalMarginsLocked: true,
+        horizontalPageTurnMargins: {
+          bottom: 4,
+          horizontalLocked: true,
+          left: 1.5,
+          right: 1.5,
+          top: 4,
+          verticalLocked: true,
+        },
+        horizontalScrollMargins: {
+          left: 1.5,
+          locked: true,
+          right: 1.5,
+        },
         letterSpacing: 0,
         lineHeight: 1.75,
         paragraphSpacing: 2,
         readingDirection: 'horizontal',
         readingMode: 'scroll',
         textColor: 'primary',
-        verticalMarginBottom: 4,
-        verticalMarginsLocked: true,
-        verticalMarginTop: 4,
+        verticalPageTurnMargins: {
+          bottom: 4,
+          horizontalLocked: true,
+          left: 1.5,
+          right: 1.5,
+          top: 4,
+          verticalLocked: true,
+        },
+        verticalScrollMargins: {
+          bottom: 4,
+          locked: true,
+          top: 4,
+        },
       });
 
-      const updatedAppearanceSettings = updateReaderAppearanceSettings({
+      upsertAppSettingJson('reader_appearance_settings', {
         backgroundColor: 'warm',
         contentWidth: 48,
         fontFamily: 'sans',
-        fontSize: 20,
-        horizontalMarginLeft: 2,
-        horizontalMarginRight: 3,
+        fontSize: 22,
+        horizontalMarginLeft: 7,
+        horizontalMarginRight: 8,
         horizontalMarginsLocked: false,
         letterSpacing: 0.04,
         lineHeight: 1.9,
@@ -78,29 +101,83 @@ test('reads default app settings and persists updates in the database', async ()
         readingDirection: 'vertical',
         readingMode: 'pageTurn',
         textColor: 'secondary',
-        verticalMarginBottom: 5,
+        verticalMarginBottom: 9,
         verticalMarginsLocked: false,
-        verticalMarginTop: 6,
+        verticalMarginTop: 10,
       });
 
-      assert.deepEqual(updatedAppearanceSettings, {
+      const normalizedLegacyAppearanceSettings = getReaderAppearanceSettings();
+      assert.equal(normalizedLegacyAppearanceSettings.fontSize, 22);
+      assert.equal(normalizedLegacyAppearanceSettings.readingDirection, 'vertical');
+      assert.equal(normalizedLegacyAppearanceSettings.readingMode, 'pageTurn');
+      assert.deepEqual(normalizedLegacyAppearanceSettings.horizontalScrollMargins, {
+        left: 1.5,
+        locked: true,
+        right: 1.5,
+      });
+      assert.deepEqual(normalizedLegacyAppearanceSettings.horizontalPageTurnMargins, {
+        bottom: 4,
+        horizontalLocked: true,
+        left: 1.5,
+        right: 1.5,
+        top: 4,
+        verticalLocked: true,
+      });
+      assert.deepEqual(normalizedLegacyAppearanceSettings.verticalPageTurnMargins, {
+        bottom: 4,
+        horizontalLocked: true,
+        left: 1.5,
+        right: 1.5,
+        top: 4,
+        verticalLocked: true,
+      });
+      assert.deepEqual(normalizedLegacyAppearanceSettings.verticalScrollMargins, {
+        bottom: 4,
+        locked: true,
+        top: 4,
+      });
+
+      const nextAppearanceSettings = {
         backgroundColor: 'warm',
         contentWidth: 48,
         fontFamily: 'sans',
         fontSize: 20,
-        horizontalMarginLeft: 2,
-        horizontalMarginRight: 3,
-        horizontalMarginsLocked: false,
+        horizontalPageTurnMargins: {
+          bottom: 4,
+          horizontalLocked: false,
+          left: 1,
+          right: 2,
+          top: 3,
+          verticalLocked: false,
+        },
+        horizontalScrollMargins: {
+          left: 2,
+          locked: false,
+          right: 3,
+        },
         letterSpacing: 0.04,
         lineHeight: 1.9,
         paragraphSpacing: 2.5,
         readingDirection: 'vertical',
         readingMode: 'pageTurn',
         textColor: 'secondary',
-        verticalMarginBottom: 5,
-        verticalMarginsLocked: false,
-        verticalMarginTop: 6,
-      });
+        verticalPageTurnMargins: {
+          bottom: 8,
+          horizontalLocked: true,
+          left: 5,
+          right: 6,
+          top: 7,
+          verticalLocked: false,
+        },
+        verticalScrollMargins: {
+          bottom: 5,
+          locked: false,
+          top: 6,
+        },
+      } as const;
+      const updatedAppearanceSettings = updateReaderAppearanceSettings(nextAppearanceSettings);
+
+      assert.deepEqual(updatedAppearanceSettings, nextAppearanceSettings);
       assert.deepEqual(getReaderAppearanceSettings(), updatedAppearanceSettings);
 
       assert.deepEqual(parseReaderAppearanceSettingsInput({
@@ -125,6 +202,28 @@ test('reads default app settings and persists updates in the database', async ()
       }), {
         success: false,
         error: 'Reader reading mode is invalid.',
+      });
+
+      assert.deepEqual(parseReaderAppearanceSettingsInput({
+        backgroundColor: 'warm',
+        contentWidth: 48,
+        fontFamily: 'sans',
+        fontSize: 20,
+        horizontalMarginLeft: 2,
+        horizontalMarginRight: 3,
+        horizontalMarginsLocked: false,
+        letterSpacing: 0.04,
+        lineHeight: 1.9,
+        paragraphSpacing: 2.5,
+        readingDirection: 'vertical',
+        readingMode: 'pageTurn',
+        textColor: 'secondary',
+        verticalMarginBottom: 5,
+        verticalMarginsLocked: false,
+        verticalMarginTop: 6,
+      }), {
+        success: false,
+        error: 'Reader margin settings are invalid.',
       });
 
       const updatedCacheSettings = updateReaderCacheSettings({

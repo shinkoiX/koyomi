@@ -4,6 +4,7 @@ import {
   getReaderPageContentStyle,
 } from '@/features/reader/models/readerPageHtml';
 import type {ReaderPageFlow} from '@/features/reader/models/readerPageFlow';
+import {getReaderPageTurnMargins} from '@/features/reader/models/readerMargins';
 import {
   createReaderPaginator,
   type ReaderPaginator,
@@ -278,23 +279,27 @@ export function getReaderPageLayoutKey(input: ReaderPageLayoutInput) {
     ].join('\n')),
     input.pageWidth,
     input.pageHeight,
-    hashText(JSON.stringify(getLayoutAffectingSettings(input.readerAppearanceSettings))),
+    hashText(JSON.stringify(getLayoutAffectingSettings(input.readerAppearanceSettings, input.flow))),
   ].join(':');
 }
 
-function getLayoutAffectingSettings(settings: ReaderAppearanceSettings) {
+function getLayoutAffectingSettings(settings: ReaderAppearanceSettings, flow: ReaderPageFlow) {
+  const margins = getReaderPageTurnMargins(settings, flow);
+
   return {
     fontFamily: settings.fontFamily,
     fontSize: settings.fontSize,
-    horizontalMarginLeft: settings.horizontalMarginLeft,
-    horizontalMarginRight: settings.horizontalMarginRight,
     letterSpacing: settings.letterSpacing,
     lineHeight: settings.lineHeight,
+    margins: {
+      bottom: margins.bottom,
+      left: margins.left,
+      right: margins.right,
+      top: margins.top,
+    },
     paragraphSpacing: settings.paragraphSpacing,
     readingDirection: settings.readingDirection,
     readingMode: settings.readingMode,
-    verticalMarginBottom: settings.verticalMarginBottom,
-    verticalMarginTop: settings.verticalMarginTop,
   };
 }
 

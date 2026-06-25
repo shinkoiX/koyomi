@@ -12,6 +12,7 @@ import {
   updateShelf,
 } from '../../library/shelfRepository.js';
 import {scanShelf, UnsupportedShelfScanError} from '../../scanning/shelfScanner.js';
+import {deleteShelfReaderAppearanceSettings} from '../../settings/readerAppearanceSettingsRepository.js';
 import {
   EmptyUploadBodyError,
   parseUploadRelativePath,
@@ -307,6 +308,7 @@ export function registerShelfRoutes(app: Express) {
     const requestLogger = getRequestLogger(response).child({shelfId: request.params.shelfId});
     try {
       deleteShelf(request.params.shelfId);
+      deleteShelfReaderAppearanceSettings(request.params.shelfId);
       requestLogger.info('Deleted shelf');
       response.status(204).end();
     } catch (error) {

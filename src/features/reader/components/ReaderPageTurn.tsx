@@ -98,7 +98,7 @@ export function ReaderPageTurn({
   });
   const {isChapterTurnActive, turnToAdjacentChapter} = useReaderChapterTurn(frameElement, flow);
   const contentStyle = getReaderPageContentStyle(readerAppearanceSettings);
-  const {pageFrameStyle, pageSurfaceStyle} = getReaderPageMarginStyles(readerAppearanceSettings);
+  const {pageFrameStyle, pageSurfaceStyle} = getReaderPageMarginStyles(readerAppearanceSettings, flow);
   const activePage = slideState?.basePage ?? currentPage;
   const datasetKeys = getReaderPageDatasetKeys(flow);
   const isReaderPagePending = isPagePending || isRestoringProgress || restoreTargetRef.current !== null;

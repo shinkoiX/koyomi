@@ -4,23 +4,42 @@ export type ReaderBackgroundTheme = 'light' | 'warm' | 'dark';
 export type ReaderReadingDirection = 'horizontal' | 'vertical';
 export type ReaderReadingMode = 'scroll' | 'pageTurn';
 
+export interface ReaderHorizontalScrollMargins {
+  left: number;
+  right: number;
+  locked: boolean;
+}
+
+export interface ReaderVerticalScrollMargins {
+  bottom: number;
+  locked: boolean;
+  top: number;
+}
+
+export interface ReaderPageTurnMargins {
+  bottom: number;
+  horizontalLocked: boolean;
+  left: number;
+  right: number;
+  top: number;
+  verticalLocked: boolean;
+}
+
 export interface ReaderAppearanceSettings {
   backgroundColor: ReaderBackgroundTheme;
   contentWidth: number;
   fontFamily: ReaderFontFamily;
   fontSize: number;
-  horizontalMarginLeft: number;
-  horizontalMarginRight: number;
-  horizontalMarginsLocked: boolean;
+  horizontalPageTurnMargins: ReaderPageTurnMargins;
+  horizontalScrollMargins: ReaderHorizontalScrollMargins;
   letterSpacing: number;
   lineHeight: number;
   paragraphSpacing: number;
   readingDirection: ReaderReadingDirection;
   readingMode: ReaderReadingMode;
   textColor: ReaderColorTheme;
-  verticalMarginBottom: number;
-  verticalMarginsLocked: boolean;
-  verticalMarginTop: number;
+  verticalPageTurnMargins: ReaderPageTurnMargins;
+  verticalScrollMargins: ReaderVerticalScrollMargins;
 }
 
 export type ReaderAppearanceSettingKey = keyof ReaderAppearanceSettings;
@@ -32,23 +51,46 @@ export const readerBackgroundThemes = ['light', 'warm', 'dark'] as const satisfi
 export const readerReadingDirections = ['horizontal', 'vertical'] as const satisfies readonly ReaderReadingDirection[];
 export const readerReadingModes = ['scroll', 'pageTurn'] as const satisfies readonly ReaderReadingMode[];
 
+export const readerHorizontalMarginDefault = 1.5;
+export const readerVerticalMarginDefault = 4;
+
 export const readerAppearanceSettingsDefaults: ReaderAppearanceSettings = {
   backgroundColor: 'light',
   contentWidth: 42,
   fontFamily: 'serif',
   fontSize: 18,
-  horizontalMarginLeft: 1.5,
-  horizontalMarginRight: 1.5,
-  horizontalMarginsLocked: true,
+  horizontalPageTurnMargins: {
+    bottom: readerVerticalMarginDefault,
+    horizontalLocked: true,
+    left: readerHorizontalMarginDefault,
+    right: readerHorizontalMarginDefault,
+    top: readerVerticalMarginDefault,
+    verticalLocked: true,
+  },
+  horizontalScrollMargins: {
+    left: readerHorizontalMarginDefault,
+    locked: true,
+    right: readerHorizontalMarginDefault,
+  },
   letterSpacing: 0,
   lineHeight: 1.75,
   paragraphSpacing: 2,
   readingDirection: 'horizontal',
   readingMode: 'scroll',
   textColor: 'primary',
-  verticalMarginBottom: 4,
-  verticalMarginsLocked: true,
-  verticalMarginTop: 4,
+  verticalPageTurnMargins: {
+    bottom: readerVerticalMarginDefault,
+    horizontalLocked: true,
+    left: readerHorizontalMarginDefault,
+    right: readerHorizontalMarginDefault,
+    top: readerVerticalMarginDefault,
+    verticalLocked: true,
+  },
+  verticalScrollMargins: {
+    bottom: readerVerticalMarginDefault,
+    locked: true,
+    top: readerVerticalMarginDefault,
+  },
 };
 
 export const readerAppearanceRanges = {
@@ -81,11 +123,14 @@ export function normalizeReaderAppearanceSettings(value: ReaderAppearanceOverrid
       ? value.fontFamily as ReaderFontFamily
       : readerAppearanceSettingsDefaults.fontFamily,
     fontSize: normalizeNumberSetting(value.fontSize, readerAppearanceSettingsDefaults.fontSize, readerAppearanceRanges.fontSize.min, readerAppearanceRanges.fontSize.max),
-    horizontalMarginLeft: normalizeNumberSetting(value.horizontalMarginLeft, readerAppearanceSettingsDefaults.horizontalMarginLeft, readerAppearanceRanges.horizontalMargin.min, readerAppearanceRanges.horizontalMargin.max),
-    horizontalMarginRight: normalizeNumberSetting(value.horizontalMarginRight, readerAppearanceSettingsDefaults.horizontalMarginRight, readerAppearanceRanges.horizontalMargin.min, readerAppearanceRanges.horizontalMargin.max),
-    horizontalMarginsLocked: typeof value.horizontalMarginsLocked === 'boolean'
-      ? value.horizontalMarginsLocked
-      : readerAppearanceSettingsDefaults.horizontalMarginsLocked,
+    horizontalPageTurnMargins: normalizeReaderPageTurnMargins(
+      value.horizontalPageTurnMargins,
+      readerAppearanceSettingsDefaults.horizontalPageTurnMargins,
+    ),
+    horizontalScrollMargins: normalizeReaderHorizontalScrollMargins(
+      value.horizontalScrollMargins,
+      readerAppearanceSettingsDefaults.horizontalScrollMargins,
+    ),
     letterSpacing: normalizeNumberSetting(value.letterSpacing, readerAppearanceSettingsDefaults.letterSpacing, readerAppearanceRanges.letterSpacing.min, readerAppearanceRanges.letterSpacing.max),
     lineHeight: normalizeNumberSetting(value.lineHeight, readerAppearanceSettingsDefaults.lineHeight, readerAppearanceRanges.lineHeight.min, readerAppearanceRanges.lineHeight.max),
     paragraphSpacing: normalizeNumberSetting(value.paragraphSpacing, readerAppearanceSettingsDefaults.paragraphSpacing, readerAppearanceRanges.paragraphSpacing.min, readerAppearanceRanges.paragraphSpacing.max),
@@ -98,11 +143,14 @@ export function normalizeReaderAppearanceSettings(value: ReaderAppearanceOverrid
     textColor: readerColorThemes.includes(value.textColor as ReaderColorTheme)
       ? value.textColor as ReaderColorTheme
       : readerAppearanceSettingsDefaults.textColor,
-    verticalMarginBottom: normalizeNumberSetting(value.verticalMarginBottom, readerAppearanceSettingsDefaults.verticalMarginBottom, readerAppearanceRanges.verticalMargin.min, readerAppearanceRanges.verticalMargin.max),
-    verticalMarginsLocked: typeof value.verticalMarginsLocked === 'boolean'
-      ? value.verticalMarginsLocked
-      : readerAppearanceSettingsDefaults.verticalMarginsLocked,
-    verticalMarginTop: normalizeNumberSetting(value.verticalMarginTop, readerAppearanceSettingsDefaults.verticalMarginTop, readerAppearanceRanges.verticalMargin.min, readerAppearanceRanges.verticalMargin.max),
+    verticalPageTurnMargins: normalizeReaderPageTurnMargins(
+      value.verticalPageTurnMargins,
+      readerAppearanceSettingsDefaults.verticalPageTurnMargins,
+    ),
+    verticalScrollMargins: normalizeReaderVerticalScrollMargins(
+      value.verticalScrollMargins,
+      readerAppearanceSettingsDefaults.verticalScrollMargins,
+    ),
   });
 }
 
@@ -122,4 +170,50 @@ export function normalizeSupportedReaderAppearanceMode(
 
 function normalizeNumberSetting(value: unknown, fallback: number, min: number, max: number) {
   return typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max ? value : fallback;
+}
+
+function normalizeReaderHorizontalScrollMargins(
+  value: unknown,
+  fallback: ReaderHorizontalScrollMargins,
+): ReaderHorizontalScrollMargins {
+  const margins = isRecord(value) ? value : {};
+
+  return {
+    left: normalizeNumberSetting(margins.left, fallback.left, readerAppearanceRanges.horizontalMargin.min, readerAppearanceRanges.horizontalMargin.max),
+    locked: typeof margins.locked === 'boolean' ? margins.locked : fallback.locked,
+    right: normalizeNumberSetting(margins.right, fallback.right, readerAppearanceRanges.horizontalMargin.min, readerAppearanceRanges.horizontalMargin.max),
+  };
+}
+
+function normalizeReaderVerticalScrollMargins(
+  value: unknown,
+  fallback: ReaderVerticalScrollMargins,
+): ReaderVerticalScrollMargins {
+  const margins = isRecord(value) ? value : {};
+
+  return {
+    bottom: normalizeNumberSetting(margins.bottom, fallback.bottom, readerAppearanceRanges.verticalMargin.min, readerAppearanceRanges.verticalMargin.max),
+    locked: typeof margins.locked === 'boolean' ? margins.locked : fallback.locked,
+    top: normalizeNumberSetting(margins.top, fallback.top, readerAppearanceRanges.verticalMargin.min, readerAppearanceRanges.verticalMargin.max),
+  };
+}
+
+function normalizeReaderPageTurnMargins(
+  value: unknown,
+  fallback: ReaderPageTurnMargins,
+): ReaderPageTurnMargins {
+  const margins = isRecord(value) ? value : {};
+
+  return {
+    bottom: normalizeNumberSetting(margins.bottom, fallback.bottom, readerAppearanceRanges.verticalMargin.min, readerAppearanceRanges.verticalMargin.max),
+    horizontalLocked: typeof margins.horizontalLocked === 'boolean' ? margins.horizontalLocked : fallback.horizontalLocked,
+    left: normalizeNumberSetting(margins.left, fallback.left, readerAppearanceRanges.horizontalMargin.min, readerAppearanceRanges.horizontalMargin.max),
+    right: normalizeNumberSetting(margins.right, fallback.right, readerAppearanceRanges.horizontalMargin.min, readerAppearanceRanges.horizontalMargin.max),
+    top: normalizeNumberSetting(margins.top, fallback.top, readerAppearanceRanges.verticalMargin.min, readerAppearanceRanges.verticalMargin.max),
+    verticalLocked: typeof margins.verticalLocked === 'boolean' ? margins.verticalLocked : fallback.verticalLocked,
+  };
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
