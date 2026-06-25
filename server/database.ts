@@ -106,6 +106,10 @@ function initializeDatabase() {
         paragraph_offset_px REAL NOT NULL,
         chapter_progress REAL NOT NULL,
         book_progress REAL NOT NULL,
+        page_flow TEXT,
+        page_layout_key TEXT,
+        page_index INTEGER,
+        page_count INTEGER,
         updated_at TEXT NOT NULL,
         FOREIGN KEY (book_id) REFERENCES books(id) ON DELETE CASCADE
       );
@@ -320,6 +324,10 @@ function ensureReadingProgressTableColumns(database: Database.Database) {
 
   const requiredColumns = [
     {name: 'chapter_title', definition: "TEXT NOT NULL DEFAULT ''"},
+    {name: 'page_flow', definition: 'TEXT'},
+    {name: 'page_layout_key', definition: 'TEXT'},
+    {name: 'page_index', definition: 'INTEGER'},
+    {name: 'page_count', definition: 'INTEGER'},
   ] as const;
   const addedColumns: string[] = [];
 

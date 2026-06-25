@@ -8,10 +8,14 @@ export function getReaderPageDatasetKeys(flow: ReaderPageFlow) {
 
   return {
     fragmentEvent: `${eventPrefix}-page-fragment`,
+    layoutKey: `${prefix}PageLayoutKey`,
     pageCount: `${prefix}PageCount`,
     pageIndex: `${prefix}PageIndex`,
     restoreAppliedEvent: `${eventPrefix}-page-restored`,
     restoreEvent: `${eventPrefix}-page-restore`,
+    restorePageCount: `${prefix}RestorePageCount`,
+    restorePageIndex: `${prefix}RestorePageIndex`,
+    restorePageLayoutKey: `${prefix}RestorePageLayoutKey`,
     restoreProgress: `${prefix}RestoreProgress`,
     targetFragment: `${prefix}TargetFragment`,
   };

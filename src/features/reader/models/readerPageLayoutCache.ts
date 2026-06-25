@@ -11,7 +11,11 @@ import {
 
 const paginationFrameBudgetMs = 12;
 const paginationFrameDelayMs = 16;
+const restorePaginationFrameBudgetMs = 32;
+const restorePaginationFrameDelayMs = 0;
 const retainedLayoutEntryLimit = 3;
+
+export type ReaderPageLayoutPriority = 'normal' | 'restore';
 
 export interface ReaderPageLayoutChapter {
   bookId: string;
@@ -44,6 +48,7 @@ interface ReaderPageLayoutEntry {
   pages: string[];
   paginator: ReaderPaginator | null;
   timer: number | null;
+  timerPriority: ReaderPageLayoutPriority | null;
 }
 
 export interface ReaderPageLayoutCache {
@@ -51,6 +56,7 @@ export interface ReaderPageLayoutCache {
   ensure: (input: ReaderPageLayoutInput, options?: {
     minimumPageCount?: number;
     onChange?: () => void;
+    priority?: ReaderPageLayoutPriority;
   }) => ReaderPageLayoutSnapshot;
   getKey: (input: ReaderPageLayoutInput) => string;
   trim: (retainedKeys: Set<string>) => void;
@@ -65,6 +71,7 @@ export function createReaderPageLayoutCache(): ReaderPageLayoutCache {
     options: {
       minimumPageCount?: number;
       onChange?: () => void;
+      priority?: ReaderPageLayoutPriority;
     } = {},
   ): ReaderPageLayoutSnapshot {
     const key = getReaderPageLayoutKey(input);
@@ -81,7 +88,7 @@ export function createReaderPageLayoutCache(): ReaderPageLayoutCache {
       appendPagesUntil(entry, options.minimumPageCount);
     }
 
-    schedulePagination(entry, options.onChange);
+    schedulePagination(entry, options.onChange, options.priority ?? 'normal');
     return toSnapshot(entry);
   }
 
@@ -156,6 +163,7 @@ function createEntry(
     pages: [],
     paginator,
     timer: null,
+    timerPriority: null,
   };
 }
 
@@ -186,26 +194,44 @@ function appendNextPage(entry: ReaderPageLayoutEntry) {
   return true;
 }
 
-function schedulePagination(entry: ReaderPageLayoutEntry, onChange?: () => void) {
-  if (entry.isComplete || entry.timer !== null) {
+function schedulePagination(
+  entry: ReaderPageLayoutEntry,
+  onChange?: () => void,
+  priority: ReaderPageLayoutPriority = 'normal',
+) {
+  if (entry.isComplete) {
     return;
   }
 
+  if (entry.timer !== null) {
+    if (entry.timerPriority === priority) {
+      return;
+    }
+
+    window.clearTimeout(entry.timer);
+    entry.timer = null;
+    entry.timerPriority = null;
+  }
+
+  const frameBudgetMs = priority === 'restore' ? restorePaginationFrameBudgetMs : paginationFrameBudgetMs;
+  const frameDelayMs = priority === 'restore' ? restorePaginationFrameDelayMs : paginationFrameDelayMs;
+  entry.timerPriority = priority;
   entry.timer = window.setTimeout(() => {
     entry.timer = null;
+    entry.timerPriority = null;
     const startedAt = performance.now();
     let didChange = false;
 
     do {
       didChange = appendNextPage(entry) || didChange;
-    } while (!entry.isComplete && performance.now() - startedAt < paginationFrameBudgetMs);
+    } while (!entry.isComplete && performance.now() - startedAt < frameBudgetMs);
 
     if (didChange || entry.isComplete) {
       onChange?.();
     }
 
-    schedulePagination(entry, onChange);
-  }, paginationFrameDelayMs);
+    schedulePagination(entry, onChange, priority);
+  }, frameDelayMs);
 }
 
 function completeEntry(entry: ReaderPageLayoutEntry) {
@@ -216,6 +242,7 @@ function completeEntry(entry: ReaderPageLayoutEntry) {
   if (entry.timer !== null) {
     window.clearTimeout(entry.timer);
     entry.timer = null;
+    entry.timerPriority = null;
   }
 }
 
@@ -223,6 +250,7 @@ function disposeEntry(entry: ReaderPageLayoutEntry) {
   if (entry.timer !== null) {
     window.clearTimeout(entry.timer);
     entry.timer = null;
+    entry.timerPriority = null;
   }
 
   entry.paginator?.dispose();

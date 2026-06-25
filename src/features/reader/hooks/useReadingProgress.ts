@@ -207,6 +207,10 @@ function restoreProgressAfterLayout(
       readerElement,
       {
         chapterProgress: progress.chapterProgress,
+        pageCount: progress.pageCount,
+        pageFlow: progress.pageFlow,
+        pageIndex: progress.pageIndex,
+        pageLayoutKey: progress.pageLayoutKey,
         paragraphIndex: progress.paragraphIndex,
         paragraphOffsetPx: progress.paragraphOffsetPx,
       },
