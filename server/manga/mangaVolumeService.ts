@@ -5,16 +5,33 @@ import {listBookFilesByBookId} from '../books/bookFileRepository.js';
 import {getCoverThumbnailAssetPaths} from '../epub/coverAssetProcessor.js';
 import {resolveStoredShelfPath} from '../pathUtils.js';
 import {compareNaturalText} from '../sortUtils.js';
-import type {BookChaptersPayload, BookFileRecord} from '../types.js';
+import type {BookChaptersPayload, BookFileRecord, ReaderChapterRecord} from '../types.js';
 import {extractMangaArchiveCoverAssets, readMangaArchiveImageEntries} from './mangaArchiveScanner.js';
 
+export interface MangaBookVolumeRecord extends ReaderChapterRecord {
+  bookFile: BookFileRecord;
+  coverThumbnail: string;
+  pageCount: number;
+}
+
 export async function getMangaBookVolumes(bookId: string): Promise<BookChaptersPayload> {
+  const volumes = await getMangaBookVolumeRecords(bookId);
+
+  return {
+    bookId,
+    chapters: volumes.map(({bookFile: _bookFile, ...volume}) => volume),
+  };
+}
+
+export async function getMangaBookVolumeRecords(bookId: string): Promise<MangaBookVolumeRecord[]> {
   const bookFiles = getSortedActiveVolumeFiles(listBookFilesByBookId(bookId));
-  const volumes = await Promise.all(bookFiles.map(async (bookFile, index) => {
+
+  return Promise.all(bookFiles.map(async (bookFile, index) => {
     const filePath = resolveStoredShelfPath(bookFile.storedPath);
     const imageEntries = await readMangaArchiveImageEntries(filePath);
 
     return {
+      bookFile,
       coverThumbnail: await getMangaVolumeCoverThumbnail(bookFile, filePath, imageEntries),
       id: bookFile.id,
       order: index,
@@ -22,11 +39,6 @@ export async function getMangaBookVolumes(bookId: string): Promise<BookChaptersP
       title: getVolumeTitle(bookFile.fileName),
     };
   }));
-
-  return {
-    bookId,
-    chapters: volumes,
-  };
 }
 
 async function getMangaVolumeCoverThumbnail(

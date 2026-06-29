@@ -3,6 +3,7 @@ export interface TocChapter {
   title: string;
   majorTitle?: string;
   isActive: boolean;
+  pageCount?: number;
 }
 
 export interface ReaderBookPayload {
@@ -46,6 +47,22 @@ export interface BookChapter {
 export interface BookChaptersPayload {
   bookId: string;
   chapters: BookChapter[];
+}
+
+export interface MangaReaderPage {
+  imageUrl: string;
+  index: number;
+}
+
+export interface MangaReaderPayload {
+  author: string;
+  bookId: string;
+  pages: MangaReaderPage[];
+  readerKind: 'manga';
+  selectedVolumeId: string;
+  selectedVolumeTitle: string;
+  title: string;
+  volumes: BookChapter[];
 }
 
 export interface ReaderCacheSettings {

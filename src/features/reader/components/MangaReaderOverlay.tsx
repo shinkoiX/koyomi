@@ -1,0 +1,254 @@
+import {type RefObject, type UIEvent} from 'react';
+
+import {ArrowLeft, ChevronDown, ChevronUp, List} from 'lucide-react';
+import {AnimatePresence, motion} from 'motion/react';
+
+import type {MangaReaderPayload, SelectableBook, TocChapter} from '@/features/library/models/types';
+import {messages} from '@/i18n';
+
+import {ReaderTocDrawer} from './ReaderTocDrawer';
+
+interface MangaReaderOverlayProps {
+  activeBook: SelectableBook | null;
+  currentPageIndex: number;
+  error: string | null;
+  isLoading: boolean;
+  isNextVolumeAvailable: boolean;
+  isOpen: boolean;
+  isPreviousVolumeAvailable: boolean;
+  isTocOpen: boolean;
+  onCloseReader: () => void;
+  onCloseToc: () => void;
+  onNextVolume: () => void;
+  onOpenToc: () => void;
+  onPageImageLoad: (pageIndex: number) => void;
+  onPreviousVolume: () => void;
+  onReaderActivity: () => void;
+  onReaderScroll: (event: UIEvent<HTMLDivElement>) => void;
+  onRetry: () => void;
+  onSelectVolume: (volumeId: string) => void;
+  onShowReaderUI: () => void;
+  readerData: MangaReaderPayload | null;
+  readerRef: RefObject<HTMLDivElement | null>;
+  showReaderUI: boolean;
+  volumes: TocChapter[];
+}
+
+export function MangaReaderOverlay({
+  activeBook,
+  currentPageIndex,
+  error,
+  isLoading,
+  isNextVolumeAvailable,
+  isOpen,
+  isPreviousVolumeAvailable,
+  isTocOpen,
+  onCloseReader,
+  onCloseToc,
+  onNextVolume,
+  onOpenToc,
+  onPageImageLoad,
+  onPreviousVolume,
+  onReaderActivity,
+  onReaderScroll,
+  onRetry,
+  onSelectVolume,
+  onShowReaderUI,
+  readerData,
+  readerRef,
+  showReaderUI,
+  volumes,
+}: MangaReaderOverlayProps) {
+  const readerTitle = activeBook?.title ?? messages.header.brand;
+  const pageCount = readerData?.pages.length ?? 0;
+  const pageProgressLabel = pageCount > 0
+    ? messages.reader.mangaPageProgress(currentPageIndex + 1, pageCount)
+    : '';
+
+  return (
+    <AnimatePresence>
+      {isOpen && (
+        <motion.div
+          key="manga-reader-view"
+          ref={readerRef}
+          animate={{opacity: 1, y: 0}}
+          className="reader-viewport fixed inset-0 z-[100] overflow-y-auto overscroll-y-none bg-surface text-fg-primary"
+          exit={{opacity: 0, y: '100%'}}
+          initial={{opacity: 0, y: '100%'}}
+          onMouseMove={onReaderActivity}
+          onScroll={onReaderScroll}
+          onTouchStart={onReaderActivity}
+          transition={{type: 'spring', damping: 25, stiffness: 200}}
+        >
+          <AnimatePresence>
+            {showReaderUI && (
+              <motion.div
+                animate={{y: 0}}
+                className="fixed left-0 right-0 top-0 z-50 flex items-center justify-between border-b border-border-subtle bg-surface/95 px-6 py-4 shadow-sm backdrop-blur-sm md:hidden"
+                exit={{y: '-100%'}}
+                initial={{y: '-100%'}}
+                transition={{duration: 0.2}}
+              >
+                <button
+                  className="shrink-0 rounded-full p-2 text-fg-secondary transition-colors hover:bg-surface-muted hover:text-fg-primary"
+                  onClick={onCloseReader}
+                  type="button"
+                >
+                  <ArrowLeft className="h-5 w-5" />
+                </button>
+
+                <div className="min-w-0 flex-1 px-4 text-center">
+                  <div className="truncate text-xs font-semibold uppercase text-fg-tertiary">
+                    {readerTitle}
+                  </div>
+                  <div className="mt-0.5 truncate text-sm font-bold text-fg-primary">
+                    {readerData?.selectedVolumeTitle ?? messages.reader.chapterTitleFallback}
+                  </div>
+                  {pageProgressLabel ? (
+                    <div className="mt-0.5 text-xs font-medium text-fg-tertiary">{pageProgressLabel}</div>
+                  ) : null}
+                </div>
+
+                <button
+                  className="shrink-0 rounded-full p-2 text-fg-secondary transition-colors hover:bg-surface-muted hover:text-fg-primary"
+                  onClick={onOpenToc}
+                  type="button"
+                >
+                  <List className="h-5 w-5" />
+                </button>
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          <motion.div
+            animate={{opacity: 1}}
+            className="fixed inset-y-0 right-0 z-50 hidden items-end pb-24 md:flex"
+            exit={{opacity: 0}}
+            initial={{opacity: 0}}
+            transition={{duration: 0.2}}
+          >
+            <div className="relative flex h-full items-end">
+              <div className={`relative flex flex-col gap-3 py-4 transition-all duration-300 ease-out ${
+                showReaderUI ? '-translate-x-4 opacity-100' : 'translate-x-[calc(100%-20px)] opacity-75'
+              }`}>
+                {[
+                  {label: messages.common.back, icon: ArrowLeft, action: onCloseReader},
+                  {label: messages.reader.volumes, icon: List, action: onOpenToc},
+                ].map(({label, icon: Icon, action}) => (
+                  <button
+                    key={label}
+                    className="flex h-14 w-14 items-center justify-center rounded-2xl border border-border-subtle bg-surface text-fg-secondary shadow-lg transition-colors hover:text-accent"
+                    onClick={action}
+                    title={label}
+                    type="button"
+                  >
+                    <Icon className="h-6 w-6" />
+                  </button>
+                ))}
+              </div>
+            </div>
+          </motion.div>
+
+          <div
+            className="mx-auto min-h-[100dvh] w-full max-w-5xl cursor-pointer px-0 pb-16 pt-20 md:px-6 md:pt-10"
+            onClick={onShowReaderUI}
+          >
+            {isLoading ? (
+              <div className="mx-auto mt-20 max-w-md rounded-3xl border border-border-subtle bg-surface px-6 py-12 text-center text-fg-secondary shadow-sm">
+                {messages.reader.loading}
+              </div>
+            ) : error ? (
+              <div className="mx-auto mt-20 max-w-md space-y-4 rounded-3xl border border-danger-border bg-danger-soft px-6 py-8 text-center">
+                <p className="text-sm text-danger">{error}</p>
+                <button
+                  className="rounded-full bg-surface px-5 py-2.5 text-sm font-semibold text-fg-primary shadow-sm"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    onRetry();
+                  }}
+                  type="button"
+                >
+                  {messages.common.retry}
+                </button>
+              </div>
+            ) : readerData ? (
+              <>
+                <VolumeNavigationButton
+                  disabled={!isPreviousVolumeAvailable}
+                  direction="previous"
+                  onClick={onPreviousVolume}
+                />
+
+                <div className="mx-auto w-full max-w-4xl">
+                  {readerData.pages.map((page, index) => (
+                    <div
+                      className="min-h-[60vh] w-full bg-surface-muted"
+                      data-manga-page-index={page.index}
+                      key={page.index}
+                    >
+                      <img
+                        alt={`${readerData.selectedVolumeTitle} ${messages.reader.pageLabel} ${index + 1}`}
+                        className="block h-auto w-full"
+                        decoding="async"
+                        loading={index < 2 ? 'eager' : 'lazy'}
+                        onLoad={() => onPageImageLoad(page.index)}
+                        src={page.imageUrl}
+                      />
+                    </div>
+                  ))}
+                </div>
+
+                <VolumeNavigationButton
+                  disabled={!isNextVolumeAvailable}
+                  direction="next"
+                  onClick={onNextVolume}
+                />
+              </>
+            ) : null}
+          </div>
+
+          <ReaderTocDrawer
+            chapters={volumes}
+            isOpen={isTocOpen}
+            itemPluralLabel={messages.book.volumes}
+            onClose={onCloseToc}
+            onSelectChapter={onSelectVolume}
+            title={messages.reader.volumes}
+          />
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
+
+function VolumeNavigationButton({
+  direction,
+  disabled,
+  onClick,
+}: {
+  direction: 'next' | 'previous';
+  disabled: boolean;
+  onClick: () => void;
+}) {
+  const isNext = direction === 'next';
+  const Icon = isNext ? ChevronDown : ChevronUp;
+  const label = isNext ? messages.reader.nextVolume : messages.reader.previousVolume;
+
+  return (
+    <div className="flex justify-center px-6 py-8">
+      <button
+        className="group inline-flex items-center gap-2 rounded-full border border-border-subtle bg-surface px-6 py-3 text-sm font-bold text-fg-primary shadow-sm transition-all hover:border-accent hover:text-accent disabled:cursor-not-allowed disabled:opacity-40"
+        disabled={disabled}
+        onClick={(event) => {
+          event.stopPropagation();
+          onClick();
+        }}
+        type="button"
+      >
+        {!isNext && <Icon className="h-4 w-4 transition-transform group-hover:-translate-y-1" />}
+        {label}
+        {isNext && <Icon className="h-4 w-4 transition-transform group-hover:translate-y-1" />}
+      </button>
+    </div>
+  );
+}

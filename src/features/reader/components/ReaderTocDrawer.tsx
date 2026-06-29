@@ -7,16 +7,20 @@ import type {TocChapter} from '@/features/library/models/types';
 
 interface ReaderTocDrawerProps {
   chapters: TocChapter[];
+  itemPluralLabel?: string;
   isOpen: boolean;
   onClose: () => void;
   onSelectChapter: (chapterId: string) => void;
+  title?: string;
 }
 
 export function ReaderTocDrawer({
   chapters,
+  itemPluralLabel = messages.book.chapters,
   isOpen,
   onClose,
   onSelectChapter,
+  title = messages.reader.tableOfContents,
 }: ReaderTocDrawerProps) {
   return (
     <AnimatePresence>
@@ -38,7 +42,7 @@ export function ReaderTocDrawer({
             transition={{type: 'spring', damping: 25, stiffness: 200}}
           >
             <div className="flex items-center justify-between border-b border-border-subtle bg-surface p-6">
-              <h3 className="text-lg font-bold text-fg-primary">{messages.reader.tableOfContents}</h3>
+              <h3 className="text-lg font-bold text-fg-primary">{title}</h3>
               <button
                 className="rounded-full p-2 text-fg-tertiary transition-colors hover:bg-surface-muted hover:text-fg-primary"
                 onClick={onClose}
@@ -52,7 +56,7 @@ export function ReaderTocDrawer({
               <ChapterDirectoryList
                 chapters={chapters}
                 defaultExpandedGroups="active"
-                itemPluralLabel={messages.book.chapters}
+                itemPluralLabel={itemPluralLabel}
                 onSelectChapter={onSelectChapter}
                 variant="drawer"
               />

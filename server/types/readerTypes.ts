@@ -36,6 +36,22 @@ export interface BookChaptersPayload {
   chapters: ReaderChapterRecord[];
 }
 
+export interface MangaReaderPageRecord {
+  imageUrl: string;
+  index: number;
+}
+
+export interface MangaReaderPayload {
+  author: string;
+  bookId: string;
+  pages: MangaReaderPageRecord[];
+  readerKind: 'manga';
+  selectedVolumeId: string;
+  selectedVolumeTitle: string;
+  title: string;
+  volumes: ReaderChapterRecord[];
+}
+
 export interface ReaderCacheSettingsRecord {
   imageCacheLimitMb: number;
   textCacheLimitMb: number;
