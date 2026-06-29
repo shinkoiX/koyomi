@@ -7,12 +7,14 @@ import {ChapterDirectoryList} from '@/features/library/components/ChapterDirecto
 import {messages} from '@/i18n';
 import {themeClasses} from '@/theme/tokens';
 
+import type {BookContentLabels} from '../models/bookContentLabels';
 import type {BookChapter, ReadingBook, SelectableBook} from '../models/types';
 
 interface BookDetailViewProps {
   book: SelectableBook;
   chapters: BookChapter[];
   chapterError: string | null;
+  contentLabels: BookContentLabels;
   deleteError: string | null;
   isChapterLoading: boolean;
   isDeletingBook: boolean;
@@ -30,6 +32,7 @@ export function BookDetailView({
   book,
   chapters,
   chapterError,
+  contentLabels,
   deleteError,
   isChapterLoading,
   isDeletingBook,
@@ -142,7 +145,7 @@ export function BookDetailView({
                 </span>
                 <span className="flex items-center gap-1.5">
                   <BookOpen className="h-4 w-4" />
-                  {isChapterLoading ? messages.book.chaptersLoading : `${chapters.length} ${messages.book.chapters}`}
+                  {isChapterLoading ? contentLabels.loading : `${chapters.length} ${contentLabels.itemPlural}`}
                 </span>
               </div>
 
@@ -204,7 +207,7 @@ export function BookDetailView({
 
         <div className="border-t border-border-subtle pt-8">
           <div className="mb-6 flex items-center justify-between gap-4">
-            <h3 className="text-lg font-bold text-fg-primary">{messages.book.allChapters}</h3>
+            <h3 className="text-lg font-bold text-fg-primary">{contentLabels.allItems}</h3>
             {chapterError && (
               <button
                 className={`rounded-full px-4 py-2 text-xs font-semibold ${themeClasses.secondaryButton}`}
@@ -217,13 +220,14 @@ export function BookDetailView({
           </div>
 
           {chapterError ? (
-            <p className={`text-sm ${themeClasses.textSecondary}`}>{chapterError || messages.book.chaptersUnavailable}</p>
+            <p className={`text-sm ${themeClasses.textSecondary}`}>{chapterError || contentLabels.unavailable}</p>
           ) : isChapterLoading ? (
-            <p className={`text-sm ${themeClasses.textSecondary}`}>{messages.book.chaptersLoading}</p>
+            <p className={`text-sm ${themeClasses.textSecondary}`}>{contentLabels.loading}</p>
           ) : (
             <ChapterDirectoryList
               chapters={chapters}
               defaultExpandedGroups="none"
+              itemPluralLabel={contentLabels.itemPlural}
               onSelectChapter={onSelectChapter}
               variant="detail"
             />

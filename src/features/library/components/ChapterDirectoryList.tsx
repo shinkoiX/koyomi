@@ -2,7 +2,6 @@ import {useEffect, useMemo, useState} from 'react';
 
 import {ChevronDown, ChevronRight} from 'lucide-react';
 
-import {messages} from '@/i18n';
 import {themeClasses} from '@/theme/tokens';
 import {
   getActiveChapterGroupIds,
@@ -13,6 +12,7 @@ import {
 interface ChapterDirectoryListProps {
   chapters: GroupableChapter[];
   defaultExpandedGroups: 'active' | 'none';
+  itemPluralLabel: string;
   onSelectChapter: (chapterId: string) => void;
   variant: 'detail' | 'drawer';
 }
@@ -20,6 +20,7 @@ interface ChapterDirectoryListProps {
 export function ChapterDirectoryList({
   chapters,
   defaultExpandedGroups,
+  itemPluralLabel,
   onSelectChapter,
   variant,
 }: ChapterDirectoryListProps) {
@@ -102,7 +103,7 @@ export function ChapterDirectoryList({
               <span className="min-w-0 flex-1">
                 <span className="line-clamp-2 text-sm font-bold text-fg-primary">{item.title}</span>
                 <span className={`mt-0.5 block text-xs font-medium ${themeClasses.textSecondary}`}>
-                  {item.chapters.length} {messages.book.chapters}
+                  {item.chapters.length} {itemPluralLabel}
                 </span>
               </span>
               <GroupIcon className="h-4 w-4 shrink-0 text-fg-tertiary" />

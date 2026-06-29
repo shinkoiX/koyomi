@@ -52,6 +52,7 @@ export function ReaderTocDrawer({
               <ChapterDirectoryList
                 chapters={chapters}
                 defaultExpandedGroups="active"
+                itemPluralLabel={messages.book.chapters}
                 onSelectChapter={onSelectChapter}
                 variant="drawer"
               />

@@ -8,6 +8,7 @@ import {getRouteErrorMessage, hasReadingProgress} from '@/app/router/routeStateH
 import type {BookRouteProps} from '@/app/router/routeTypes';
 import {useBookDetailRouteData} from '@/app/router/useCatalogRouteData';
 import {useBookChapters} from '@/features/library/hooks/useBookChapters';
+import {getBookContentLabels} from '@/features/library/models/bookContentLabels';
 import {BookDetailView} from '@/features/library/pages/BookDetailView';
 import {messages} from '@/i18n';
 
@@ -25,9 +26,11 @@ export default function BookRoute({
   const backTo = getBackTarget(location.state, appRoutes.home);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const bookDetail = useBookDetailRouteData(bookId, refreshVersion);
+  const bookContentLabels = getBookContentLabels(bookDetail.data?.book.bookType ?? 'NovelPublished');
   const bookChapters = useBookChapters({
     bookId,
     enabled: Boolean(bookDetail.data?.book),
+    loadFailedMessage: bookContentLabels.loadFailed,
   });
 
   if (bookDetail.error && !bookDetail.data) {
@@ -57,6 +60,7 @@ export default function BookRoute({
       book={book}
       chapterError={bookChapters.error}
       chapters={bookChapters.chapters}
+      contentLabels={bookContentLabels}
       deleteError={deleteError}
       isChapterLoading={bookChapters.isLoading}
       isDeletingBook={deletingBookId === book.id}

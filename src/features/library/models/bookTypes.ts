@@ -1,6 +1,9 @@
+import type {ShelfBookType} from './shelfTypes';
+
 export interface BookBase {
   id: string;
   shelfId: string;
+  bookType: ShelfBookType;
   title: string;
   author: string;
   cover: string;
