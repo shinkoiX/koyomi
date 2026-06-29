@@ -1,8 +1,10 @@
 import type {UploadPreviewItem} from '@/features/library/models/types';
 import {messages} from '@/i18n';
+import {ApiError} from '@/services/http/apiClient';
+import type {UploadProgress} from '@/services/http/uploadRequest';
 import {libraryGateway} from '@/services/library/libraryGateway';
 
-import type {UploadCandidate} from './shelfUpload';
+import {defaultShelfUploadMaxAttempts, type UploadCandidate} from './shelfUpload';
 
 export interface UploadRunResult {
   failedCount: number;
@@ -14,6 +16,7 @@ export async function runPreviewedUploads({
   concurrency,
   isRunActive,
   onFailure,
+  onProgress,
   onStart,
   onSuccess,
   shelfId,
@@ -22,7 +25,8 @@ export async function runPreviewedUploads({
   concurrency: number;
   isRunActive: () => boolean;
   onFailure: (index: number, errorMessage: string) => void;
-  onStart: (index: number) => void;
+  onProgress: (index: number, progress: UploadProgress) => void;
+  onStart: (index: number, attempt: number, maxAttempts: number) => void;
   onSuccess: (
     index: number,
     result: Awaited<ReturnType<typeof libraryGateway.uploadShelfFile>>,
@@ -85,6 +89,7 @@ export async function runPreviewedUploads({
     concurrency,
     isRunActive,
     onFailure,
+    onProgress,
     onStart,
     onSuccess,
     shelfId,
@@ -118,6 +123,7 @@ async function runConcurrentUploads({
   concurrency,
   isRunActive,
   onFailure,
+  onProgress,
   onStart,
   onSuccess,
   shelfId,
@@ -126,7 +132,8 @@ async function runConcurrentUploads({
   concurrency: number;
   isRunActive: () => boolean;
   onFailure: (index: number, errorMessage: string) => void;
-  onStart: (index: number) => void;
+  onProgress: (index: number, progress: UploadProgress) => void;
+  onStart: (index: number, attempt: number, maxAttempts: number) => void;
   onSuccess: (
     index: number,
     result: Awaited<ReturnType<typeof libraryGateway.uploadShelfFile>>,
@@ -148,12 +155,15 @@ async function runConcurrentUploads({
       }
 
       const {candidate, index} = candidates[candidateIndex];
-      onStart(index);
 
       try {
-        const result = await libraryGateway.uploadShelfFile(shelfId, candidate.file, {
-          deferScan: true,
-          relativePath: candidate.sourcePath,
+        const result = await uploadShelfFileWithRetries({
+          candidate,
+          index,
+          isRunActive,
+          onProgress,
+          onStart,
+          shelfId,
         });
 
         if (!isRunActive()) {
@@ -187,6 +197,54 @@ async function runConcurrentUploads({
   await Promise.all(Array.from({length: workerCount}, () => worker()));
 
   return {failedCount, successCount, uploadedIndices};
+}
+
+async function uploadShelfFileWithRetries(input: {
+  candidate: UploadCandidate;
+  index: number;
+  isRunActive: () => boolean;
+  onProgress: (index: number, progress: UploadProgress) => void;
+  onStart: (index: number, attempt: number, maxAttempts: number) => void;
+  shelfId: string;
+}) {
+  let lastError: unknown = null;
+
+  for (let attempt = 1; attempt <= defaultShelfUploadMaxAttempts; attempt += 1) {
+    if (!input.isRunActive()) {
+      throw lastError ?? new Error(messages.settings.shelfUpload.failed);
+    }
+
+    input.onStart(input.index, attempt, defaultShelfUploadMaxAttempts);
+
+    try {
+      return await libraryGateway.uploadShelfFile(input.shelfId, input.candidate.file, {
+        deferScan: true,
+        onProgress: (progress) => input.onProgress(input.index, progress),
+        relativePath: input.candidate.sourcePath,
+      });
+    } catch (error) {
+      lastError = error;
+
+      if (attempt === defaultShelfUploadMaxAttempts || !isRetryableUploadError(error)) {
+        throw error;
+      }
+
+      input.onStart(input.index, attempt + 1, defaultShelfUploadMaxAttempts);
+      await waitForRetry(attempt);
+    }
+  }
+
+  throw lastError ?? new Error(messages.settings.shelfUpload.failed);
+}
+
+function isRetryableUploadError(error: unknown) {
+  return !(error instanceof ApiError) || error.status >= 500;
+}
+
+function waitForRetry(attempt: number) {
+  return new Promise((resolve) => {
+    window.setTimeout(resolve, attempt * 750);
+  });
 }
 
 function toSkippedUploadResult(previewItem: UploadPreviewItem) {

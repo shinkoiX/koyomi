@@ -11,7 +11,7 @@ import {
   ShelfNotFoundError,
   updateShelf,
 } from '../../library/shelfRepository.js';
-import {scanShelf, UnsupportedShelfScanError} from '../../scanning/shelfScanner.js';
+import {scanShelf} from '../../scanning/shelfScanner.js';
 import {deleteShelfReaderAppearanceSettings} from '../../settings/readerAppearanceSettingsRepository.js';
 import {
   EmptyUploadBodyError,
@@ -20,6 +20,10 @@ import {
   saveUploadedShelfFile,
   UploadPathError,
 } from '../../library/uploadService.js';
+import {
+  getShelfFileCompatibilityError,
+  isShelfFileCompatible,
+} from '../../library/shelfFileCompatibility.js';
 import {
   createShelfScanFailedNotificationInput,
   createShelfScanNotificationInput,
@@ -102,6 +106,22 @@ export function registerShelfRoutes(app: Express) {
         return;
       }
 
+      const incompatibleItem = parsedInput.data.find((item) => (
+        !isShelfFileCompatible(shelf.bookType, item.relativePath)
+      ));
+
+      if (incompatibleItem) {
+        requestLogger.warn(
+          {
+            bookType: shelf.bookType,
+            relativePath: incompatibleItem.relativePath,
+          },
+          'Rejected shelf upload preview because the file type is incompatible with the shelf',
+        );
+        response.status(400).json({error: getShelfFileCompatibilityError(shelf.bookType)});
+        return;
+      }
+
       try {
         const preview = await previewShelfUploads({
           candidates: parsedInput.data,
@@ -154,6 +174,18 @@ export function registerShelfRoutes(app: Express) {
           'Rejected shelf upload because the upload path is invalid',
         );
         response.status(400).json({error: uploadPath.error});
+        return;
+      }
+
+      if (!isShelfFileCompatible(shelf.bookType, uploadPath.relativePath)) {
+        requestLogger.warn(
+          {
+            bookType: shelf.bookType,
+            requestedRelativePath: uploadPath.relativePath,
+          },
+          'Rejected shelf upload because the file type is incompatible with the shelf',
+        );
+        response.status(400).json({error: getShelfFileCompatibilityError(shelf.bookType)});
         return;
       }
 
@@ -236,12 +268,6 @@ export function registerShelfRoutes(app: Express) {
       }
       response.json(scanResult);
     } catch (error) {
-      if (error instanceof UnsupportedShelfScanError) {
-        requestLogger.warn({bookType: shelf.bookType}, 'Rejected scan request for unsupported shelf type');
-        response.status(409).json({error: error.message});
-        return;
-      }
-
       requestLogger.error({bookType: shelf.bookType, err: error}, 'Failed to scan shelf');
       createNotificationRecord(createShelfScanFailedNotificationInput(shelf, 'Failed to scan shelf.'));
       response.status(500).json({error: 'Failed to scan shelf.'});

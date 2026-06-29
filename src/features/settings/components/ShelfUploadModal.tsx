@@ -2,6 +2,7 @@ import {AnimatePresence, LayoutGroup, motion} from 'motion/react';
 import {X} from 'lucide-react';
 
 import type {SettingsShelfCard} from '@/features/library/models/types';
+import {getShelfUploadAccept} from '@/features/library/models/shelfFileCompatibility';
 import {messages} from '@/i18n';
 import {themeClasses} from '@/theme/tokens';
 
@@ -49,6 +50,7 @@ export function ShelfUploadModal({
     isOpen,
     onCatalogRefresh,
     onNotificationCreated,
+    shelfBookType: shelf?.bookType ?? null,
     shelfId: shelf?.id ?? null,
     shelfName: shelf?.name ?? null,
   });
@@ -112,6 +114,7 @@ export function ShelfUploadModal({
             <div className="flex h-[520px] min-h-0 flex-col md:h-[440px] md:flex-row">
               <input
                 ref={fileInputRef}
+                accept={getShelfUploadAccept(shelf.bookType)}
                 className="hidden"
                 onChange={handleFileInputChange}
                 type="file"
@@ -120,6 +123,7 @@ export function ShelfUploadModal({
 
               <input
                 ref={collectionInputRef}
+                accept={getShelfUploadAccept(shelf.bookType)}
                 className="hidden"
                 directory=""
                 onChange={handleCollectionInputChange}

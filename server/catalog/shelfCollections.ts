@@ -1,6 +1,7 @@
 import path from 'node:path';
 
 import {listBookFilesByShelfId} from '../books/bookFileRepository.js';
+import {describeMangaBookFile} from '../manga/mangaBookGrouping.js';
 import {resolveStoredShelfPath} from '../pathUtils.js';
 import {compareNaturalText} from '../sortUtils.js';
 import type {
@@ -151,6 +152,25 @@ function describeCollectionMembership(
   }
 
   const absoluteFilePath = resolveStoredShelfPath(bookFile.storedPath);
+
+  if (shelf.bookType === 'Manga') {
+    const mangaDescriptor = describeMangaBookFile({
+      absolutePath: absoluteFilePath,
+      rootPath,
+      sourceType: bookFile.sourceType,
+    });
+
+    if (!mangaDescriptor?.collectionName) {
+      return null;
+    }
+
+    return {
+      id: buildCollectionId(bookFile.sourceType, mangaDescriptor.collectionName),
+      name: mangaDescriptor.collectionName,
+      sourceType: bookFile.sourceType,
+    };
+  }
+
   const relativePath = path.relative(rootPath, absoluteFilePath);
 
   if (!relativePath || relativePath.startsWith('..') || path.isAbsolute(relativePath)) {

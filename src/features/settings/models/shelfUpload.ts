@@ -1,4 +1,5 @@
 export const defaultShelfUploadConcurrency = 5;
+export const defaultShelfUploadMaxAttempts = 3;
 
 export type ShelfUploadTarget = 'files' | 'collection';
 export type UploadBatchStatus = 'pending' | 'uploading' | 'success' | 'skipped' | 'failed';
@@ -10,10 +11,14 @@ export interface UploadCandidate {
 
 export interface UploadBatchItem {
   error: string | null;
+  maxUploadAttempts: number;
   size: number;
   sourcePath: string;
   status: UploadBatchStatus;
   storedPath: string | null;
+  uploadedBytes: number;
+  uploadAttempt: number;
+  uploadProgress: number;
 }
 
 export interface UploadBatchSummary {
@@ -23,15 +28,22 @@ export interface UploadBatchSummary {
   skippedCount: number;
   successCount: number;
   tone: 'muted' | 'success';
+  totalBytes: number;
+  transferredBytes: number;
+  uploadProgress: number;
 }
 
 export function createUploadBatch(candidates: UploadCandidate[]): UploadBatchItem[] {
   return candidates.map((candidate) => ({
     error: null,
+    maxUploadAttempts: defaultShelfUploadMaxAttempts,
     size: candidate.file.size,
     sourcePath: candidate.sourcePath,
     status: 'pending',
     storedPath: null,
+    uploadedBytes: 0,
+    uploadAttempt: 0,
+    uploadProgress: 0,
   }));
 }
 
@@ -46,6 +58,15 @@ export function getUploadBatchSummary(
   const remainingCount = uploadBatch.length - completedCount;
   const skippedCount = uploadBatch.filter((item) => item.status === 'skipped').length;
   const successCount = uploadBatch.filter((item) => item.status === 'success').length;
+  const totalBytes = uploadBatch.reduce((sum, item) => sum + item.size, 0);
+  const transferredBytes = uploadBatch.reduce((sum, item) => {
+    if (item.status === 'success' || item.status === 'skipped') {
+      return sum + item.size;
+    }
+
+    return sum + Math.min(item.uploadedBytes, item.size);
+  }, 0);
+  const uploadProgress = totalBytes > 0 ? transferredBytes / totalBytes : 0;
 
   return {
     completedCount,
@@ -54,6 +75,9 @@ export function getUploadBatchSummary(
     skippedCount,
     successCount,
     tone: isUploading || failedCount > 0 ? 'muted' : 'success',
+    totalBytes,
+    transferredBytes,
+    uploadProgress,
   };
 }
 
@@ -71,6 +95,10 @@ export function formatUploadFileSize(size: number) {
   }
 
   return `${(size / (1024 * 1024 * 1024)).toFixed(1)} GB`;
+}
+
+export function formatUploadPercent(progress: number) {
+  return `${Math.round(Math.max(0, Math.min(1, progress)) * 100)}%`;
 }
 
 export function getUploadSourcePath(file: File) {

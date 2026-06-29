@@ -1,6 +1,10 @@
 import {useEffect, useRef, useState, type ChangeEvent, type DragEvent, type RefObject} from 'react';
 
-import type {ShelfCollectionSummary} from '@/features/library/models/types';
+import type {ShelfBookType, ShelfCollectionSummary} from '@/features/library/models/types';
+import {
+  getAllowedShelfFileExtensions,
+  isShelfFileCompatible,
+} from '@/features/library/models/shelfFileCompatibility';
 import {messages} from '@/i18n';
 import {libraryGateway} from '@/services/library/libraryGateway';
 
@@ -10,6 +14,7 @@ import {runPreviewedUploads, type UploadRunResult} from '../models/shelfUploadRu
 import {
   createUploadBatch,
   defaultShelfUploadConcurrency,
+  defaultShelfUploadMaxAttempts,
   getUploadBatchSummary,
   getUploadSourcePath,
   type ShelfUploadTarget,
@@ -23,6 +28,7 @@ interface UseShelfUploadViewModelOptions {
   isOpen: boolean;
   onCatalogRefresh: () => Promise<void>;
   onNotificationCreated?: () => void;
+  shelfBookType: ShelfBookType | null;
   shelfId: string | null;
   shelfName: string | null;
 }
@@ -31,6 +37,7 @@ export function useShelfUploadViewModel({
   isOpen,
   onCatalogRefresh,
   onNotificationCreated,
+  shelfBookType,
   shelfId,
   shelfName,
 }: UseShelfUploadViewModelOptions) {
@@ -106,7 +113,7 @@ export function useShelfUploadViewModel({
   const summary = getUploadBatchSummary(uploadBatch, isUploading);
 
   async function startUpload(target: ShelfUploadTarget, candidates: UploadCandidate[]) {
-    if (!shelfId || candidates.length === 0 || isUploading) {
+    if (!shelfId || !shelfBookType || candidates.length === 0 || isUploading) {
       return;
     }
 
@@ -124,30 +131,83 @@ export function useShelfUploadViewModel({
     setUploadBatch(createUploadBatch(uploadCandidates));
 
     let uploadResult: UploadRunResult | null = null;
+    const compatibleUploadItems = uploadCandidates
+      .map((candidate, index) => ({candidate, index}))
+      .filter((item) => isShelfFileCompatible(shelfBookType, item.candidate.sourcePath));
+    const incompatibleUploadItems = uploadCandidates
+      .map((candidate, index) => ({candidate, index}))
+      .filter((item) => !isShelfFileCompatible(shelfBookType, item.candidate.sourcePath));
+    const incompatibleError = messages.settings.shelfUpload.unsupportedFileType(
+      getAllowedShelfFileExtensions(shelfBookType).map((extension) => extension.toUpperCase()).join(', '),
+    );
 
     try {
-      uploadResult = await runPreviewedUploads({
-        candidates: uploadCandidates,
-        concurrency: defaultShelfUploadConcurrency,
-        isRunActive: () => uploadRunIdRef.current === runId,
-        onFailure: (index, uploadErrorMessage) => {
-          setUploadBatch((current) => updateUploadBatchItem(current, index, {
-            error: uploadErrorMessage,
-            status: 'failed',
-          }));
-        },
-        onStart: (index) => {
-          setUploadBatch((current) => updateUploadBatchItem(current, index, {status: 'uploading'}));
-        },
-        onSuccess: (index, result) => {
-          setUploadBatch((current) => updateUploadBatchItem(current, index, {
-            size: result.size,
-            status: result.status === 'skipped' ? 'skipped' : 'success',
-            storedPath: result.storedPath,
-          }));
-        },
-        shelfId,
-      });
+      for (const item of incompatibleUploadItems) {
+        setUploadBatch((current) => updateUploadBatchItem(current, item.index, {
+          error: incompatibleError,
+          status: 'failed',
+        }));
+      }
+
+      if (compatibleUploadItems.length === 0) {
+        uploadResult = {
+          failedCount: incompatibleUploadItems.length,
+          successCount: 0,
+        };
+      } else {
+        const compatibleUploadResult = await runPreviewedUploads({
+          candidates: compatibleUploadItems.map((item) => item.candidate),
+          concurrency: defaultShelfUploadConcurrency,
+          isRunActive: () => uploadRunIdRef.current === runId,
+          onFailure: (index, uploadErrorMessage) => {
+            setUploadBatch((current) => updateUploadBatchItem(current, compatibleUploadItems[index].index, {
+              error: uploadErrorMessage,
+              status: 'failed',
+            }));
+          },
+          onProgress: (index, progress) => {
+            const sourceIndex = compatibleUploadItems[index].index;
+            const uploadProgress = progress.totalBytes > 0
+              ? progress.loadedBytes / progress.totalBytes
+              : 0;
+
+            setUploadBatch((current) => updateUploadBatchItem(current, sourceIndex, {
+              uploadedBytes: progress.loadedBytes,
+              uploadProgress,
+            }));
+          },
+          onStart: (index, attempt, maxAttempts) => {
+            setUploadBatch((current) => updateUploadBatchItem(
+              current,
+              compatibleUploadItems[index].index,
+              {
+                error: null,
+                maxUploadAttempts: maxAttempts,
+                status: 'uploading',
+                uploadedBytes: 0,
+                uploadAttempt: attempt,
+                uploadProgress: 0,
+              },
+            ));
+          },
+          onSuccess: (index, result) => {
+            setUploadBatch((current) => updateUploadBatchItem(current, compatibleUploadItems[index].index, {
+              maxUploadAttempts: defaultShelfUploadMaxAttempts,
+              size: result.size,
+              status: result.status === 'skipped' ? 'skipped' : 'success',
+              storedPath: result.storedPath,
+              uploadedBytes: result.size,
+              uploadProgress: 1,
+            }));
+          },
+          shelfId,
+        });
+
+        uploadResult = {
+          failedCount: compatibleUploadResult.failedCount + incompatibleUploadItems.length,
+          successCount: compatibleUploadResult.successCount,
+        };
+      }
     } finally {
       if (uploadRunIdRef.current !== runId) {
         return;

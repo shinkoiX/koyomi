@@ -56,15 +56,16 @@ export function applyPreparedScanResult(input: {
   }
 
   const existingPathBook = preparedScanResult.existingBookFile
-    ? input.booksByFingerprint.get(preparedScanResult.existingBookFile.contentFingerprint) ?? null
+    ? findBookById(input.booksByFingerprint, preparedScanResult.existingBookFile.bookId)
     : null;
-  let book = existingPathBook ?? input.booksByFingerprint.get(preparedScanResult.contentFingerprint) ?? null;
+  let book = existingPathBook ?? input.booksByFingerprint.get(preparedScanResult.bookFingerprint) ?? null;
   const bookExisted = book !== null;
+  const shouldUpdateBookMetadata = input.shelf.bookType !== 'Manga' || preparedScanResult.shouldUpdateBookMetadata;
 
   if (!book) {
     book = createBook({
       author: preparedScanResult.metadata.author,
-      contentFingerprint: preparedScanResult.contentFingerprint,
+      contentFingerprint: preparedScanResult.bookFingerprint,
       cover: preparedScanResult.metadata.cover,
       coverThumbnail: preparedScanResult.metadata.coverThumbnail,
       description: preparedScanResult.metadata.description,
@@ -79,13 +80,13 @@ export function applyPreparedScanResult(input: {
       shelfId: input.shelf.id,
       title: preparedScanResult.metadata.title,
     });
-    input.booksByFingerprint.set(preparedScanResult.contentFingerprint, book);
+    input.booksByFingerprint.set(preparedScanResult.bookFingerprint, book);
     input.result.importedBookCount += 1;
-  } else {
+  } else if (shouldUpdateBookMetadata) {
     const updatedBook = {
       ...book,
       ...preparedScanResult.metadata,
-      contentFingerprint: preparedScanResult.contentFingerprint,
+      contentFingerprint: preparedScanResult.bookFingerprint,
       serialStartedAt: preparedScanResult.metadata.serialStartedAt || book.serialStartedAt,
       serialUpdatedAt: preparedScanResult.metadata.serialUpdatedAt || book.serialUpdatedAt,
       serialUrl: preparedScanResult.metadata.serialUrl || book.serialUrl,
@@ -93,13 +94,13 @@ export function applyPreparedScanResult(input: {
 
     updateBookFromScan(book.id, {
       ...preparedScanResult.metadata,
-      contentFingerprint: preparedScanResult.contentFingerprint,
+      contentFingerprint: preparedScanResult.bookFingerprint,
       serialStartedAt: preparedScanResult.metadata.serialStartedAt || book.serialStartedAt,
       serialUpdatedAt: preparedScanResult.metadata.serialUpdatedAt || book.serialUpdatedAt,
       serialUrl: preparedScanResult.metadata.serialUrl || book.serialUrl,
     });
     input.booksByFingerprint.delete(book.contentFingerprint);
-    input.booksByFingerprint.set(preparedScanResult.contentFingerprint, updatedBook);
+    input.booksByFingerprint.set(preparedScanResult.bookFingerprint, updatedBook);
     book = updatedBook;
   }
 
@@ -111,7 +112,7 @@ export function applyPreparedScanResult(input: {
   if (preparedScanResult.existingBookFile) {
     updateBookFileFromScan(preparedScanResult.existingBookFile.id, {
       bookId: book.id,
-      contentFingerprint: preparedScanResult.contentFingerprint,
+      contentFingerprint: preparedScanResult.fileFingerprint,
       fileMtime: preparedScanResult.fileMtime,
       fileName: preparedScanResult.fileName,
       fileSize: preparedScanResult.fileSize,
@@ -121,7 +122,7 @@ export function applyPreparedScanResult(input: {
     input.existingBookFilesByStoredPath.set(preparedScanResult.storedPath, {
       ...preparedScanResult.existingBookFile,
       bookId: book.id,
-      contentFingerprint: preparedScanResult.contentFingerprint,
+      contentFingerprint: preparedScanResult.fileFingerprint,
       fileMtime: preparedScanResult.fileMtime,
       fileName: preparedScanResult.fileName,
       fileSize: preparedScanResult.fileSize,
@@ -146,7 +147,7 @@ export function applyPreparedScanResult(input: {
 
   const createdBookFile = createBookFile({
     bookId: book.id,
-    contentFingerprint: preparedScanResult.contentFingerprint,
+    contentFingerprint: preparedScanResult.fileFingerprint,
     fileMtime: preparedScanResult.fileMtime,
     fileName: preparedScanResult.fileName,
     fileSize: preparedScanResult.fileSize,
@@ -158,7 +159,10 @@ export function applyPreparedScanResult(input: {
   input.existingBookFilesByStoredPath.set(preparedScanResult.storedPath, createdBookFile);
 
   if (bookExisted) {
-    input.result.duplicateFileCount += 1;
+    if (input.shelf.bookType !== 'Manga') {
+      input.result.duplicateFileCount += 1;
+    }
+
     input.logger.info(
       {
         bookFileId: createdBookFile.id,
@@ -167,7 +171,7 @@ export function applyPreparedScanResult(input: {
         storedPath: preparedScanResult.storedPath,
         title: preparedScanResult.metadata.title,
       },
-      'Linked duplicate scanned book file',
+      input.shelf.bookType === 'Manga' ? 'Linked scanned manga volume file' : 'Linked duplicate scanned book file',
     );
     return;
   }
@@ -183,4 +187,14 @@ export function applyPreparedScanResult(input: {
     },
     'Imported scanned book',
   );
+}
+
+function findBookById(booksByFingerprint: Map<string, BookRecord>, bookId: string) {
+  for (const book of booksByFingerprint.values()) {
+    if (book.id === bookId) {
+      return book;
+    }
+  }
+
+  return null;
 }

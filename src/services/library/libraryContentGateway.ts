@@ -25,6 +25,7 @@ import type {
 } from '@/features/library/models/types';
 import {mapLibraryCatalogPayload} from '@/features/library/models/catalogMapper';
 import {apiRequest} from '@/services/http/apiClient';
+import {uploadBinaryRequest, type UploadProgress} from '@/services/http/uploadRequest';
 import {readRouteDataCache, writeRouteDataCache} from '@/services/library/routeDataCache';
 
 export interface LibraryContentGateway {
@@ -65,7 +66,7 @@ export interface LibraryContentGateway {
   uploadShelfFile(
     shelfId: string,
     file: File,
-    options?: {deferScan?: boolean; relativePath?: string},
+    options?: {deferScan?: boolean; onProgress?: (progress: UploadProgress) => void; relativePath?: string},
   ): Promise<UploadedShelfFile>;
 }
 
@@ -257,7 +258,7 @@ export function createLibraryContentGateway(): LibraryContentGateway {
     },
 
     async uploadShelfFile(shelfId, file, options) {
-      const uploadedFile = await apiRequest<UploadedShelfFile>(`/api/shelves/${shelfId}/upload`, {
+      const uploadedFile = await uploadBinaryRequest<UploadedShelfFile>(`/api/shelves/${shelfId}/upload`, {
         body: file,
         headers: {
           'Content-Type': 'application/octet-stream',
@@ -268,6 +269,7 @@ export function createLibraryContentGateway(): LibraryContentGateway {
             : {}),
         },
         method: 'POST',
+        onProgress: options?.onProgress,
       });
 
       clearShelfCollectionDetailCache();

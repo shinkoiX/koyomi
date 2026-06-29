@@ -10,8 +10,11 @@ import {
   listBookFilesByShelfId,
   markBookFileMissing,
 } from '../books/bookFileRepository.js';
+import {getAllowedShelfFileExtensions} from '../library/shelfFileCompatibility.js';
 import {createLogger} from '../logger.js';
+import {describeMangaBookFile, type MangaBookFileDescriptor} from '../manga/mangaBookGrouping.js';
 import {isPathWithinDirectory, resolveStoredShelfPath, toClientPath} from '../pathUtils.js';
+import {compareNaturalText} from '../sortUtils.js';
 import {applyPreparedScanResult} from './shelfScanMerge.js';
 import {
   collectSupportedFiles,
@@ -21,27 +24,25 @@ import {
 } from './shelfScanPreparation.js';
 import type {BookFileRecord, BookFileSourceType, BookRecord, ShelfRecord, ShelfScanResult} from '../types.js';
 
-export class UnsupportedShelfScanError extends Error {
-  constructor() {
-    super('Scanning is only available for published and web novel shelves in this version.');
-    this.name = 'UnsupportedShelfScanError';
-  }
-}
-
 interface ScanRoot {
   absolutePath: string;
   sourceType: BookFileSourceType;
+}
+
+interface PendingFileScanCandidate {
+  absolutePath: string;
+  existingBookFile: BookFileRecord | null;
+  mangaDescriptor: MangaBookFileDescriptor | null;
+  sourceType: BookFileSourceType;
+  storedPath: string;
 }
 
 const shelfScannerLogger = createLogger({component: 'shelfScanner'});
 const scanConcurrency = resolveScanConcurrency(process.env.SCAN_CONCURRENCY);
 
 export async function scanShelf(shelf: ShelfRecord): Promise<ShelfScanResult> {
-  if (shelf.bookType !== 'NovelPublished' && shelf.bookType !== 'NovelWeb') {
-    throw new UnsupportedShelfScanError();
-  }
-
   const scanRoots = getScanRoots(shelf);
+  const supportedExtensions = getAllowedShelfFileExtensions(shelf.bookType);
   const logger = shelfScannerLogger.child({
     bookType: shelf.bookType,
     shelfId: shelf.id,
@@ -82,7 +83,7 @@ export async function scanShelf(shelf: ShelfRecord): Promise<ShelfScanResult> {
   );
 
   try {
-    const candidates: FileScanCandidate[] = [];
+    const pendingCandidates: PendingFileScanCandidate[] = [];
 
     for (const scanRoot of scanRoots) {
       if (!fs.existsSync(scanRoot.absolutePath)) {
@@ -110,25 +111,42 @@ export async function scanShelf(shelf: ShelfRecord): Promise<ShelfScanResult> {
         continue;
       }
 
-      const files = collectSupportedFiles(scanRoot.absolutePath, seenFilePaths);
+      const files = collectSupportedFiles(scanRoot.absolutePath, seenFilePaths, supportedExtensions);
       result.skippedFileCount += files.skippedFileCount;
 
       for (const absolutePath of files.files) {
         const storedPath = toClientPath(absolutePath);
         const sourceType = resolveSourceType(scanRoots, absolutePath);
+        const sourceRootPath = getSourceRootPath(scanRoots, sourceType);
         const existingBookFile = existingBookFilesByStoredPath.get(storedPath) ?? null;
+        const mangaDescriptor = shelf.bookType === 'Manga'
+          ? describeMangaBookFile({absolutePath, rootPath: sourceRootPath, sourceType})
+          : null;
 
         encounteredPaths.add(storedPath);
         result.scannedFileCount += 1;
-        candidates.push({
+        pendingCandidates.push({
           absolutePath,
           existingBookFile,
-          shouldRescanMetadata: shouldRescanExistingMetadata(shelf, existingBookFile, existingBooksById),
+          mangaDescriptor,
           sourceType,
           storedPath,
         });
       }
     }
+
+    const primaryMangaStoredPaths = getPrimaryMangaStoredPaths(pendingCandidates);
+    const candidates: FileScanCandidate[] = pendingCandidates.map((candidate) => ({
+      absolutePath: candidate.absolutePath,
+      bookFingerprint: candidate.mangaDescriptor?.bookFingerprint,
+      bookTitle: candidate.mangaDescriptor?.bookTitle,
+      bookType: shelf.bookType,
+      existingBookFile: candidate.existingBookFile,
+      shouldRescanMetadata: shouldRescanExistingMetadata(shelf, candidate.existingBookFile, existingBooksById),
+      shouldUpdateBookMetadata: shelf.bookType !== 'Manga' || primaryMangaStoredPaths.has(candidate.storedPath),
+      sourceType: candidate.sourceType,
+      storedPath: candidate.storedPath,
+    }));
 
     const preparedScanResults = await prepareFileScans({
       candidates,
@@ -233,6 +251,47 @@ function resolveSourceType(scanRoots: ScanRoot[], absolutePath: string): BookFil
   }
 
   return 'watch';
+}
+
+function getSourceRootPath(scanRoots: ScanRoot[], sourceType: BookFileSourceType) {
+  return scanRoots.find((root) => root.sourceType === sourceType)?.absolutePath ?? scanRoots[0].absolutePath;
+}
+
+function getPrimaryMangaStoredPaths(candidates: PendingFileScanCandidate[]) {
+  const primaryPaths = new Set<string>();
+  const candidatesByBookFingerprint = new Map<string, PendingFileScanCandidate[]>();
+
+  for (const candidate of candidates) {
+    if (!candidate.mangaDescriptor) {
+      continue;
+    }
+
+    const entries = candidatesByBookFingerprint.get(candidate.mangaDescriptor.bookFingerprint) ?? [];
+    entries.push(candidate);
+    candidatesByBookFingerprint.set(candidate.mangaDescriptor.bookFingerprint, entries);
+  }
+
+  for (const entries of candidatesByBookFingerprint.values()) {
+    entries.sort((left, right) => {
+      const leftDescriptor = left.mangaDescriptor;
+      const rightDescriptor = right.mangaDescriptor;
+
+      if (!leftDescriptor || !rightDescriptor) {
+        return 0;
+      }
+
+      return compareNaturalText(leftDescriptor.volumeTitle, rightDescriptor.volumeTitle)
+        || compareNaturalText(leftDescriptor.relativePath, rightDescriptor.relativePath);
+    });
+
+    const [primaryCandidate] = entries;
+
+    if (primaryCandidate) {
+      primaryPaths.add(primaryCandidate.storedPath);
+    }
+  }
+
+  return primaryPaths;
 }
 
 function shouldRescanExistingMetadata(
