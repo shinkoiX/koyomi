@@ -87,6 +87,11 @@ test('skips unchanged EPUB files on subsequent scans', async () => {
       assert.equal(mangaBookFiles.length, 2);
       assert.ok(mangaBookFiles.every((bookFile) => bookFile.bookId === mangaBooks[0].id));
       assert.ok(mangaBookFiles.every((bookFile) => bookFile.contentFingerprint !== mangaBooks[0].contentFingerprint));
+      for (const bookFile of mangaBookFiles) {
+        const thumbnailPath = path.join(tempDirectoryPath, 'data/covers', `${bookFile.contentFingerprint}.thumb.webp`);
+
+        assert.ok((await fs.promises.stat(thumbnailPath)).size > 0);
+      }
       assert.equal(mangaCatalogPage?.collections.length, 0);
       assert.equal(mangaCatalogPage?.books.items.length, 1);
       assert.equal(mangaCatalogPage?.books.items[0].title, 'OnePiece');

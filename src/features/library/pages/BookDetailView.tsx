@@ -3,7 +3,9 @@ import {ArrowLeft, BookOpen, Clock, Gauge, Heart, HeartOff, Trash2} from 'lucide
 import {AnimatePresence, motion} from 'motion/react';
 
 import {CoverImage} from '@/components/shared/CoverImage';
+import {BookContentViewToggle, type BookContentView} from '@/features/library/components/BookContentViewToggle';
 import {ChapterDirectoryList} from '@/features/library/components/ChapterDirectoryList';
+import {VolumeCoverGrid} from '@/features/library/components/VolumeCoverGrid';
 import {messages} from '@/i18n';
 import {themeClasses} from '@/theme/tokens';
 
@@ -55,9 +57,11 @@ export function BookDetailView({
   const [deleteSourceFiles, setDeleteSourceFiles] = useState(false);
   const [isDescriptionExpanded, setIsDescriptionExpanded] = useState(false);
   const [isDescriptionFoldable, setIsDescriptionFoldable] = useState(false);
+  const [contentView, setContentView] = useState<BookContentView>('covers');
   const descriptionContentRef = useRef<HTMLParagraphElement | null>(null);
   const descriptionMeasureRef = useRef<HTMLParagraphElement | null>(null);
   const descriptionText = book.description ?? messages.book.defaultDescription;
+  const isManga = book.bookType === 'Manga';
   const descriptionClassName = [
     'max-w-2xl leading-relaxed',
     themeClasses.textSecondary,
@@ -70,6 +74,10 @@ export function BookDetailView({
     setIsDescriptionExpanded(false);
     setIsDescriptionFoldable(false);
   }, [descriptionText]);
+
+  useEffect(() => {
+    setContentView('covers');
+  }, [book.id]);
 
   useEffect(() => {
     function updateDescriptionOverflow() {
@@ -206,23 +214,36 @@ export function BookDetailView({
         </div>
 
         <div className="border-t border-border-subtle pt-8">
-          <div className="mb-6 flex items-center justify-between gap-4">
+          <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
             <h3 className="text-lg font-bold text-fg-primary">{contentLabels.allItems}</h3>
-            {chapterError && (
-              <button
-                className={`rounded-full px-4 py-2 text-xs font-semibold ${themeClasses.secondaryButton}`}
-                onClick={onRetryChapters}
-                type="button"
-              >
-                {messages.common.retry}
-              </button>
-            )}
+            <div className="flex items-center gap-2">
+              {isManga ? (
+                <BookContentViewToggle
+                  onChange={setContentView}
+                  value={contentView}
+                />
+              ) : null}
+              {chapterError && (
+                <button
+                  className={`rounded-full px-4 py-2 text-xs font-semibold ${themeClasses.secondaryButton}`}
+                  onClick={onRetryChapters}
+                  type="button"
+                >
+                  {messages.common.retry}
+                </button>
+              )}
+            </div>
           </div>
 
           {chapterError ? (
             <p className={`text-sm ${themeClasses.textSecondary}`}>{chapterError || contentLabels.unavailable}</p>
           ) : isChapterLoading ? (
             <p className={`text-sm ${themeClasses.textSecondary}`}>{contentLabels.loading}</p>
+          ) : isManga && contentView === 'covers' ? (
+            <VolumeCoverGrid
+              onSelectVolume={onSelectChapter}
+              volumes={chapters}
+            />
           ) : (
             <ChapterDirectoryList
               chapters={chapters}

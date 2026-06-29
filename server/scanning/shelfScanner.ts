@@ -142,6 +142,7 @@ export async function scanShelf(shelf: ShelfRecord): Promise<ShelfScanResult> {
       bookTitle: candidate.mangaDescriptor?.bookTitle,
       bookType: shelf.bookType,
       existingBookFile: candidate.existingBookFile,
+      shouldExtractMangaCover: shelf.bookType === 'Manga',
       shouldRescanMetadata: shouldRescanExistingMetadata(shelf, candidate.existingBookFile, existingBooksById),
       shouldUpdateBookMetadata: shelf.bookType !== 'Manga' || primaryMangaStoredPaths.has(candidate.storedPath),
       sourceType: candidate.sourceType,

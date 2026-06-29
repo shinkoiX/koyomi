@@ -3,6 +3,7 @@ export interface GroupableChapter {
   isActive?: boolean;
   majorTitle?: string;
   order?: number;
+  pageCount?: number;
   title: string;
 }
 

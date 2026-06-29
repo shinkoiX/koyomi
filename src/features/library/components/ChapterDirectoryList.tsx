@@ -2,6 +2,7 @@ import {useEffect, useMemo, useState} from 'react';
 
 import {ChevronDown, ChevronRight} from 'lucide-react';
 
+import {messages} from '@/i18n';
 import {themeClasses} from '@/theme/tokens';
 import {
   getActiveChapterGroupIds,
@@ -141,7 +142,7 @@ function ChapterButton({
   if (variant === 'drawer') {
     return (
       <button
-        className={`w-full rounded-xl px-4 py-3 text-left text-sm transition-colors ${
+        className={`flex w-full items-baseline gap-2 rounded-xl px-4 py-3 text-left text-sm transition-colors ${
           chapter.isActive
             ? 'bg-accent-soft font-semibold text-accent'
             : 'text-fg-secondary hover:bg-surface-muted hover:text-fg-primary'
@@ -149,20 +150,30 @@ function ChapterButton({
         onClick={() => onSelectChapter(chapter.id)}
         type="button"
       >
-        {chapter.title}
+        <span className="min-w-0 flex-1 truncate">{chapter.title}</span>
+        {chapter.pageCount !== undefined ? (
+          <span className={`shrink-0 text-xs font-medium ${themeClasses.textSecondary}`}>
+            {messages.book.pageCount(chapter.pageCount)}
+          </span>
+        ) : null}
       </button>
     );
   }
 
   return (
     <button
-      className="group flex w-full flex-col items-start rounded-lg px-4 py-1.5 text-left transition-colors hover:bg-surface-muted"
+      className="group flex w-full items-baseline gap-2 rounded-lg px-4 py-1.5 text-left transition-colors hover:bg-surface-muted"
       onClick={() => onSelectChapter(chapter.id)}
       type="button"
     >
-      <span className="w-full truncate font-medium leading-snug text-fg-primary transition-colors group-hover:text-accent">
+      <span className="min-w-0 flex-1 truncate font-medium leading-snug text-fg-primary transition-colors group-hover:text-accent">
         {chapter.title}
       </span>
+      {chapter.pageCount !== undefined ? (
+        <span className={`shrink-0 text-xs font-medium ${themeClasses.textSecondary}`}>
+          {messages.book.pageCount(chapter.pageCount)}
+        </span>
+      ) : null}
     </button>
   );
 }

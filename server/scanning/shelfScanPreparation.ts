@@ -17,6 +17,7 @@ export interface FileScanCandidate {
   bookTitle?: string;
   bookType: ShelfBookType;
   existingBookFile: BookFileRecord | null;
+  shouldExtractMangaCover: boolean;
   shouldRescanMetadata: boolean;
   shouldUpdateBookMetadata: boolean;
   sourceType: BookFileSourceType;
@@ -171,7 +172,7 @@ async function prepareFileScan(
       fileFingerprint,
       fallbackMetadata,
       logger,
-      shouldExtractMangaCover: candidate.shouldUpdateBookMetadata,
+      shouldExtractMangaCover: candidate.shouldExtractMangaCover,
       storedPath: candidate.storedPath,
     });
 

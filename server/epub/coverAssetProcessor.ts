@@ -21,7 +21,7 @@ export async function writeCoverAssets(input: {
   const coverDirectoryPath = input.coverDirectoryPath ?? coverAssetsDirectoryPath;
   const coverPublicBasePath = input.coverPublicBasePath ?? coverAssetsPublicPath;
   const originalFileName = `${input.contentFingerprint}.${extension}`;
-  const thumbnailFileName = `${input.contentFingerprint}.thumb.webp`;
+  const thumbnailFileName = getCoverThumbnailFileName(input.contentFingerprint);
   const originalPath = path.join(coverDirectoryPath, originalFileName);
   const thumbnailPath = path.join(coverDirectoryPath, thumbnailFileName);
 
@@ -50,6 +50,21 @@ export async function writeCoverAssets(input: {
   };
 }
 
+export function getCoverThumbnailAssetPaths(input: {
+  contentFingerprint: string;
+  coverDirectoryPath?: string;
+  coverPublicBasePath?: string;
+}) {
+  const fileName = getCoverThumbnailFileName(input.contentFingerprint);
+  const coverDirectoryPath = input.coverDirectoryPath ?? coverAssetsDirectoryPath;
+  const coverPublicBasePath = input.coverPublicBasePath ?? coverAssetsPublicPath;
+
+  return {
+    filePath: path.join(coverDirectoryPath, fileName),
+    publicPath: toPublicAssetPath(coverPublicBasePath, fileName),
+  };
+}
+
 function normalizeExtension(extension: string) {
   const normalized = extension.replace(/^\./, '').toLowerCase();
 
@@ -58,6 +73,10 @@ function normalizeExtension(extension: string) {
   }
 
   return normalized || 'jpg';
+}
+
+function getCoverThumbnailFileName(contentFingerprint: string) {
+  return `${contentFingerprint}.thumb.webp`;
 }
 
 function toPublicAssetPath(basePath: string, fileName: string) {
