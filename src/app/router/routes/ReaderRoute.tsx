@@ -9,7 +9,9 @@ import {getBackTarget, hasBookRouteState} from '@/app/router/routeNavigation';
 import {getCloseTarget, getInitialChapterId, getRestoreProgress} from '@/app/router/routeStateHelpers';
 import type {RefreshableRouteProps} from '@/app/router/routeTypes';
 import {useBookDetailRouteData} from '@/app/router/useCatalogRouteData';
+import {useMangaReaderRouteViewModel} from '@/app/router/useMangaReaderRouteViewModel';
 import {useReaderRouteViewModel} from '@/app/router/useReaderRouteViewModel';
+import {MangaReaderOverlay} from '@/features/reader/components/MangaReaderOverlay';
 import {ReaderOverlay} from '@/features/reader/components/ReaderOverlay';
 
 export default function ReaderRoute({refreshVersion}: RefreshableRouteProps) {
@@ -23,6 +25,9 @@ export default function ReaderRoute({refreshVersion}: RefreshableRouteProps) {
   const initialChapterId = getInitialChapterId(location.state);
   const shouldRestoreProgress = !initialChapterId && (getRestoreProgress(location.state) || !hasRouteState);
   const bookDetail = useBookDetailRouteData(bookId, refreshVersion);
+  const book = bookDetail.data?.book ?? null;
+  const mangaBook = book?.bookType === 'Manga' ? book : null;
+  const textBook = book && book.bookType !== 'Manga' ? book : null;
 
   useLayoutEffect(() => {
     if (!hasRouteState && !hasSeededHomeFallbackRef.current) {
@@ -33,10 +38,19 @@ export default function ReaderRoute({refreshVersion}: RefreshableRouteProps) {
 
   const readerRouteViewModel = useReaderRouteViewModel({
     backTo,
-    book: bookDetail.data?.book ?? null,
+    book: textBook,
     bookId,
     closeTo,
     initialChapterId,
+    navigate,
+    restoreProgress: shouldRestoreProgress,
+  });
+  const mangaReaderRouteViewModel = useMangaReaderRouteViewModel({
+    backTo,
+    book: mangaBook,
+    bookId,
+    closeTo,
+    initialVolumeId: initialChapterId,
     navigate,
     restoreProgress: shouldRestoreProgress,
   });
@@ -46,6 +60,10 @@ export default function ReaderRoute({refreshVersion}: RefreshableRouteProps) {
   }
   if (bookDetail.isLoading || !bookDetail.data) {
     return <LoadingPanel />;
+  }
+
+  if (bookDetail.data.book.bookType === 'Manga') {
+    return <MangaReaderOverlay {...mangaReaderRouteViewModel.mangaReaderOverlayProps} />;
   }
 
   return <ReaderOverlay {...readerRouteViewModel.readerOverlayProps} />;

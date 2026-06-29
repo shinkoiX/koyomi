@@ -1,4 +1,5 @@
 import type {
+  MangaReaderPayload,
   ReaderBookChaptersPayload,
   ReaderBookPayload,
   ReadingProgress,
@@ -8,6 +9,7 @@ import {toAuthenticatedReaderResourceHtml} from '@/features/auth/models/authSess
 import {apiRequest} from '@/services/http/apiClient';
 
 export interface ReaderGateway {
+  getMangaReaderBook(bookId: string, options?: {volumeId?: string}): Promise<MangaReaderPayload>;
   getReaderBook(bookId: string, options?: {chapterId?: string}): Promise<ReaderBookPayload>;
   getReaderBookChapters(bookId: string, input: {chapterIds: string[]}): Promise<ReaderBookChaptersPayload>;
   getReadingProgress(bookId: string): Promise<ReadingProgress | null>;
@@ -15,6 +17,18 @@ export interface ReaderGateway {
 }
 
 export const readerGateway: ReaderGateway = {
+  async getMangaReaderBook(bookId, options) {
+    const searchParams = new URLSearchParams();
+
+    if (options?.volumeId) {
+      searchParams.set('volume', options.volumeId);
+    }
+
+    const query = searchParams.size > 0 ? `?${searchParams.toString()}` : '';
+
+    return apiRequest<MangaReaderPayload>(`/api/books/${bookId}/manga/reader${query}`);
+  },
+
   async getReaderBook(bookId, options) {
     const searchParams = new URLSearchParams();
 
