@@ -3,7 +3,12 @@ import {X} from 'lucide-react';
 import {messages} from '@/i18n';
 import {themeClasses} from '@/theme/tokens';
 
-import {formatUploadFileSize, type UploadBatchItem, type UploadBatchSummary} from '../models/shelfUpload';
+import {
+  formatUploadFileSize,
+  formatUploadPercent,
+  type UploadBatchItem,
+  type UploadBatchSummary,
+} from '../models/shelfUpload';
 
 import {InlineNotice} from './SettingsPrimitives';
 
@@ -37,6 +42,18 @@ export function ShelfUploadQueuePanel({
             {messages.settings.shelfUpload.failedCountLabel} · {summary.remainingCount}{' '}
             {messages.settings.shelfUpload.remainingCountLabel}
           </div>
+          {isUploading ? (
+            <div className="mt-3">
+              <div className="flex items-center justify-between gap-3 text-xs">
+                <span>{messages.settings.shelfUpload.overallProgress}</span>
+                <span>
+                  {formatUploadFileSize(summary.transferredBytes)} / {formatUploadFileSize(summary.totalBytes)} ·{' '}
+                  {formatUploadPercent(summary.uploadProgress)}
+                </span>
+              </div>
+              <ProgressBar progress={summary.uploadProgress} />
+            </div>
+          ) : null}
         </InlineNotice>
 
         {!isUploading ? (
@@ -58,7 +75,7 @@ export function ShelfUploadQueuePanel({
             className="rounded-2xl border border-border-subtle bg-surface-muted px-3 py-2.5 md:px-4 md:py-3"
           >
             <div className="flex items-start justify-between gap-4">
-              <div className="min-w-0">
+              <div className="min-w-0 flex-1">
                 <div className="truncate text-sm font-semibold text-fg-primary" title={item.sourcePath}>{item.sourcePath}</div>
                 <div className="mt-1 text-xs text-fg-secondary">
                   {messages.settings.shelfUpload.sizeLabel}: {formatUploadFileSize(item.size)}
@@ -71,10 +88,22 @@ export function ShelfUploadQueuePanel({
                   </div>
                 ) : null}
                 {item.error ? <div className={`mt-1 text-xs ${themeClasses.errorText}`}>{item.error}</div> : null}
+                {shouldShowProgress(item) ? (
+                  <div className="mt-2">
+                    <div className="flex items-center justify-between gap-3 text-xs text-fg-tertiary">
+                      <span>
+                        {formatUploadFileSize(Math.min(item.uploadedBytes, item.size))} /{' '}
+                        {formatUploadFileSize(item.size)}
+                      </span>
+                      <span>{formatUploadPercent(item.uploadProgress)}</span>
+                    </div>
+                    <ProgressBar progress={item.uploadProgress} />
+                  </div>
+                ) : null}
               </div>
 
-              <div className="shrink-0 text-xs font-medium text-fg-secondary">
-                {item.status === 'uploading' ? messages.settings.shelfUpload.uploadingStatus : null}
+              <div className="shrink-0 text-right text-xs font-medium text-fg-secondary">
+                {item.status === 'uploading' ? getUploadingStatus(item) : null}
                 {item.status === 'success' ? messages.settings.shelfUpload.successStatus : null}
                 {item.status === 'skipped' ? messages.settings.shelfUpload.skippedStatus : null}
                 {item.status === 'failed' ? messages.settings.shelfUpload.failedStatus : null}
@@ -84,5 +113,28 @@ export function ShelfUploadQueuePanel({
         ))}
       </div>
     </aside>
+  );
+}
+
+function shouldShowProgress(item: UploadBatchItem) {
+  return item.status === 'uploading' || item.uploadProgress > 0;
+}
+
+function getUploadingStatus(item: UploadBatchItem) {
+  if (item.uploadAttempt > 1) {
+    return messages.settings.shelfUpload.retryingStatus(item.uploadAttempt, item.maxUploadAttempts);
+  }
+
+  return messages.settings.shelfUpload.uploadingStatus;
+}
+
+function ProgressBar({progress}: {progress: number}) {
+  return (
+    <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-surface">
+      <div
+        className="h-full rounded-full bg-accent transition-[width] duration-150"
+        style={{width: formatUploadPercent(progress)}}
+      />
+    </div>
   );
 }

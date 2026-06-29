@@ -13,8 +13,11 @@ test('skips unchanged EPUB files on subsequent scans', async () => {
     try {
       process.chdir(tempDirectoryPath);
 
+      const {listBookFilesByShelfId} = await import('../books/bookFileRepository.js');
+      const {listBooksByShelfId} = await import('../books/bookRepository.js');
+      const {getShelfCatalogPage, getShelfCollectionDetail} = await import('../catalogService.js');
       const {createShelf} = await import('../library/shelfRepository.js');
-      const {scanShelf, UnsupportedShelfScanError} = await import('./shelfScanner.js');
+      const {scanShelf} = await import('./shelfScanner.js');
 
       const uploadsDirectoryPath = path.join(tempDirectoryPath, 'uploads');
       const epubPath = path.join(uploadsDirectoryPath, 'book.epub');
@@ -53,14 +56,87 @@ test('skips unchanged EPUB files on subsequent scans', async () => {
       assert.equal(secondResult.unchangedFileCount, 1);
       assert.deepEqual(secondResult.errors, []);
 
+      const mangaUploadsDirectoryPath = path.join(tempDirectoryPath, 'manga-uploads');
+      await writeMangaArchive(path.join(mangaUploadsDirectoryPath, 'OnePiece', 'onepiece-v2.cbz'), {
+        '002.png': onePixelPngBuffer,
+      });
+      await writeMangaArchive(path.join(mangaUploadsDirectoryPath, 'OnePiece', 'onepiece-v1.cbz'), {
+        '001.png': onePixelPngBuffer,
+      });
+      await fs.promises.writeFile(path.join(mangaUploadsDirectoryPath, 'notes.txt'), 'not a manga archive');
+
       const mangaShelf = createShelf({
         bookType: 'Manga',
         name: `Manga Scan ${Date.now()}`,
         uploadsPath: './manga-uploads',
         watchedPath: '',
       });
+      const mangaScanResult = await scanShelf(mangaShelf);
+      const mangaBooks = listBooksByShelfId(mangaShelf.id);
+      const mangaBookFiles = listBookFilesByShelfId(mangaShelf.id);
+      const mangaCatalogPage = getShelfCatalogPage(mangaShelf.id, 0, 20);
 
-      await assert.rejects(() => scanShelf(mangaShelf), UnsupportedShelfScanError);
+      assert.equal(mangaScanResult.scannedFileCount, 2);
+      assert.equal(mangaScanResult.skippedFileCount, 1);
+      assert.equal(mangaScanResult.importedBookCount, 1);
+      assert.equal(mangaScanResult.duplicateFileCount, 0);
+      assert.deepEqual(mangaScanResult.errors, []);
+      assert.equal(mangaBooks.length, 1);
+      assert.equal(mangaBooks[0].title, 'OnePiece');
+      assert.notEqual(mangaBooks[0].cover, '');
+      assert.equal(mangaBookFiles.length, 2);
+      assert.ok(mangaBookFiles.every((bookFile) => bookFile.bookId === mangaBooks[0].id));
+      assert.ok(mangaBookFiles.every((bookFile) => bookFile.contentFingerprint !== mangaBooks[0].contentFingerprint));
+      assert.equal(mangaCatalogPage?.collections.length, 0);
+      assert.equal(mangaCatalogPage?.books.items.length, 1);
+      assert.equal(mangaCatalogPage?.books.items[0].title, 'OnePiece');
+
+      const nestedMangaDirectoryPath = path.join(tempDirectoryPath, 'nested-manga-uploads');
+      await writeMangaArchive(path.join(nestedMangaDirectoryPath, 'Jump', 'OnePiece', 'onepiece-v1.cbz'), {
+        '001.png': onePixelPngBuffer,
+      });
+      await writeMangaArchive(path.join(nestedMangaDirectoryPath, 'Root.cbz'), {
+        '001.png': onePixelPngBuffer,
+      });
+      const nestedMangaShelf = createShelf({
+        bookType: 'Manga',
+        name: `Nested Manga Scan ${Date.now()}`,
+        uploadsPath: './nested-manga-uploads',
+        watchedPath: '',
+      });
+      await scanShelf(nestedMangaShelf);
+      const nestedCatalogPage = getShelfCatalogPage(nestedMangaShelf.id, 0, 20);
+      const collection = nestedCatalogPage?.collections[0];
+      const collectionDetail = collection
+        ? getShelfCollectionDetail(nestedMangaShelf.id, collection.id)
+        : null;
+
+      assert.equal(nestedCatalogPage?.collections.length, 1);
+      assert.equal(collection?.name, 'Jump');
+      assert.equal(collectionDetail?.books.length, 1);
+      assert.equal(collectionDetail?.books[0].title, 'OnePiece');
+      assert.equal(nestedCatalogPage?.books.items.length, 1);
+      assert.equal(nestedCatalogPage?.books.items[0].title, 'Root');
+
+      const badMangaDirectoryPath = path.join(tempDirectoryPath, 'bad-manga-uploads');
+      await writeMangaArchive(path.join(badMangaDirectoryPath, 'Broken.cbz'), {
+        'readme.txt': Buffer.from('no images'),
+      });
+      const badMangaShelf = createShelf({
+        bookType: 'Manga',
+        name: `Bad Manga Scan ${Date.now()}`,
+        uploadsPath: './bad-manga-uploads',
+        watchedPath: '',
+      });
+      const badMangaScanResult = await scanShelf(badMangaShelf);
+      const badMangaBooks = listBooksByShelfId(badMangaShelf.id);
+
+      assert.equal(badMangaScanResult.scannedFileCount, 1);
+      assert.equal(badMangaScanResult.importedBookCount, 1);
+      assert.equal(badMangaScanResult.errors.length, 1);
+      assert.equal(badMangaBooks.length, 1);
+      assert.equal(badMangaBooks[0].title, 'Broken');
+      assert.equal(badMangaBooks[0].cover, '');
     } finally {
       process.chdir(originalCwd);
     }
@@ -100,3 +176,19 @@ async function writeEpub(
 
   await fs.promises.writeFile(epubPath, await zip.generateAsync({type: 'nodebuffer'}));
 }
+
+async function writeMangaArchive(mangaPath: string, entries: Record<string, Buffer>) {
+  const zip = new JSZip();
+
+  for (const [entryPath, content] of Object.entries(entries)) {
+    zip.file(entryPath, content);
+  }
+
+  await fs.promises.mkdir(path.dirname(mangaPath), {recursive: true});
+  await fs.promises.writeFile(mangaPath, await zip.generateAsync({type: 'nodebuffer'}));
+}
+
+const onePixelPngBuffer = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/p9sAAAAASUVORK5CYII=',
+  'base64',
+);

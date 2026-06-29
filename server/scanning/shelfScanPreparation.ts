@@ -5,14 +5,20 @@ import path from 'node:path';
 
 import type {Logger} from 'pino';
 
-import type {EpubBookMetadata} from '../epub/epubMetadataScanner.js';
 import {scanEpubMetadata} from '../epub/epubMetadataScanner.js';
-import type {BookFileRecord, BookFileSourceType} from '../types.js';
+import {scanMangaArchiveMetadata} from '../manga/mangaArchiveScanner.js';
+import {compareNaturalText} from '../sortUtils.js';
+import type {BookFileRecord, BookFileSourceType, ShelfBookType} from '../types.js';
+import type {ScannedBookMetadata} from './scannedBookMetadata.js';
 
 export interface FileScanCandidate {
   absolutePath: string;
+  bookFingerprint?: string;
+  bookTitle?: string;
+  bookType: ShelfBookType;
   existingBookFile: BookFileRecord | null;
   shouldRescanMetadata: boolean;
+  shouldUpdateBookMetadata: boolean;
   sourceType: BookFileSourceType;
   storedPath: string;
 }
@@ -39,29 +45,36 @@ export type PreparedFileScanResult =
     }
   | {
       kind: 'scanned';
-      contentFingerprint: string;
+      bookFingerprint: string;
       errorMessages: string[];
       existingBookFile: BookFileRecord | null;
+      fileFingerprint: string;
       fileMtime: number;
       fileName: string;
       fileSize: number;
-      metadata: EpubBookMetadata;
+      metadata: ScannedBookMetadata;
       scannedAt: string;
+      shouldUpdateBookMetadata: boolean;
       sourceType: BookFileSourceType;
       storedPath: string;
     }
   | {kind: 'unchanged'; errorMessages: string[]; storedPath: string};
 
-export function collectSupportedFiles(directoryPath: string, seenFilePaths: Set<string>) {
+export function collectSupportedFiles(
+  directoryPath: string,
+  seenFilePaths: Set<string>,
+  supportedExtensions: readonly string[],
+) {
   const files: string[] = [];
   let skippedFileCount = 0;
-  const entries = fs.readdirSync(directoryPath, {withFileTypes: true});
+  const entries = fs.readdirSync(directoryPath, {withFileTypes: true})
+    .sort((left, right) => compareNaturalText(left.name, right.name));
 
   for (const entry of entries) {
     const absolutePath = path.join(directoryPath, entry.name);
 
     if (entry.isDirectory()) {
-      const nestedFiles = collectSupportedFiles(absolutePath, seenFilePaths);
+      const nestedFiles = collectSupportedFiles(absolutePath, seenFilePaths, supportedExtensions);
       files.push(...nestedFiles.files);
       skippedFileCount += nestedFiles.skippedFileCount;
       continue;
@@ -79,7 +92,7 @@ export function collectSupportedFiles(directoryPath: string, seenFilePaths: Set<
 
     seenFilePaths.add(resolvedPath);
 
-    if (path.extname(entry.name).toLowerCase() !== '.epub') {
+    if (!supportedExtensions.includes(path.extname(entry.name).toLowerCase())) {
       skippedFileCount += 1;
       continue;
     }
@@ -147,26 +160,33 @@ async function prepareFileScan(
       };
     }
 
-    const contentFingerprint = await hashFile(candidate.absolutePath);
-    const fallbackMetadata = buildFallbackBookMetadata(path.parse(candidate.absolutePath).name);
+    const fileFingerprint = await hashFile(candidate.absolutePath);
+    const bookFingerprint = candidate.bookFingerprint ?? fileFingerprint;
+    const fallbackMetadata = buildFallbackBookMetadata(
+      candidate.bookTitle ?? path.parse(candidate.absolutePath).name,
+    );
     const metadataResult = await scanBookMetadata({
       absolutePath: candidate.absolutePath,
-      contentFingerprint,
+      bookType: candidate.bookType,
+      fileFingerprint,
       fallbackMetadata,
       logger,
+      shouldExtractMangaCover: candidate.shouldUpdateBookMetadata,
       storedPath: candidate.storedPath,
     });
 
     return {
       kind: 'scanned',
-      contentFingerprint,
+      bookFingerprint,
       errorMessages: metadataResult.errorMessages,
       existingBookFile: candidate.existingBookFile,
+      fileFingerprint,
       fileMtime,
       fileName,
       fileSize,
       metadata: metadataResult.metadata,
       scannedAt,
+      shouldUpdateBookMetadata: candidate.shouldUpdateBookMetadata,
       sourceType: candidate.sourceType,
       storedPath: candidate.storedPath,
     };
@@ -185,20 +205,34 @@ async function prepareFileScan(
 async function scanBookMetadata(input: {
   absolutePath: string;
   storedPath: string;
-  contentFingerprint: string;
+  bookType: ShelfBookType;
+  fileFingerprint: string;
   fallbackMetadata: ReturnType<typeof buildFallbackBookMetadata>;
   logger: Logger;
+  shouldExtractMangaCover: boolean;
 }) {
   try {
+    if (input.bookType === 'Manga') {
+      return {
+        errorMessages: [],
+        metadata: await scanMangaArchiveMetadata({
+          bookTitle: input.fallbackMetadata.title,
+          fileFingerprint: input.fileFingerprint,
+          filePath: input.absolutePath,
+          shouldExtractCover: input.shouldExtractMangaCover,
+        }),
+      };
+    }
+
     return {
       errorMessages: [],
       metadata: await scanEpubMetadata({
-        contentFingerprint: input.contentFingerprint,
+        contentFingerprint: input.fileFingerprint,
         fallbackTitle: input.fallbackMetadata.title,
         filePath: input.absolutePath,
         logger: input.logger.child({
           absolutePath: input.absolutePath,
-          contentFingerprint: input.contentFingerprint,
+          contentFingerprint: input.fileFingerprint,
           storedPath: input.storedPath,
         }),
       }),
@@ -211,7 +245,7 @@ async function scanBookMetadata(input: {
         fallbackTitle: input.fallbackMetadata.title,
         storedPath: input.storedPath,
       },
-      'Failed to read EPUB metadata; using fallback metadata',
+      'Failed to read book metadata; using fallback metadata',
     );
 
     return {

@@ -37,7 +37,7 @@ export async function apiRequest<T>(input: RequestInfo | URL, init?: RequestInit
     : await response.text();
 
   if (!response.ok) {
-    throw new ApiError(extractErrorMessage(payload), response.status);
+    throw new ApiError(extractApiErrorMessage(payload), response.status);
   }
 
   return payload as T;
@@ -47,7 +47,7 @@ function isUnsafeMethod(method: string) {
   return !['GET', 'HEAD', 'OPTIONS'].includes(method);
 }
 
-function extractErrorMessage(payload: unknown) {
+export function extractApiErrorMessage(payload: unknown) {
   if (typeof payload === 'string' && payload) {
     return payload;
   }

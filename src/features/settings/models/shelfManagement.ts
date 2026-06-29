@@ -55,7 +55,7 @@ export function buildShelfUploadsPath(name: string) {
 }
 
 export function isShelfScanSupported(bookType: ShelfBookType) {
-  return bookType === 'NovelPublished' || bookType === 'NovelWeb';
+  return bookType === 'NovelPublished' || bookType === 'NovelWeb' || bookType === 'Manga';
 }
 
 export function getShelfBookTypeLabel(bookType: ShelfBookType) {
