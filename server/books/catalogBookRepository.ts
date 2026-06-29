@@ -16,6 +16,7 @@ export function listCatalogBooks() {
       SELECT
         b.id,
         b.shelf_id,
+        s.book_type,
         b.title,
         b.author,
         b.cover,
@@ -31,6 +32,7 @@ export function listCatalogBooks() {
         b.subjects_json,
         b.updated_at
       FROM books b
+      JOIN shelves s ON s.id = b.shelf_id
       WHERE EXISTS (
         SELECT 1
         FROM book_files f
@@ -50,6 +52,7 @@ export function getCatalogBookById(bookId: string) {
       SELECT
         b.id,
         b.shelf_id,
+        s.book_type,
         b.title,
         b.author,
         b.cover,
@@ -65,6 +68,7 @@ export function getCatalogBookById(bookId: string) {
         b.subjects_json,
         b.updated_at
       FROM books b
+      JOIN shelves s ON s.id = b.shelf_id
       WHERE b.id = ?
         AND EXISTS (
           SELECT 1
@@ -95,6 +99,7 @@ export function searchCatalogBooks(query: string, limit: number) {
       SELECT
         b.id,
         b.shelf_id,
+        s.book_type,
         b.title,
         b.author,
         b.cover,
@@ -110,6 +115,7 @@ export function searchCatalogBooks(query: string, limit: number) {
         b.subjects_json,
         b.updated_at
       FROM books b
+      JOIN shelves s ON s.id = b.shelf_id
       WHERE EXISTS (
         SELECT 1
         FROM book_files f
@@ -157,6 +163,7 @@ export function toCatalogLibraryBookRecord(book: CatalogBookRecord): CatalogLibr
   return {
     id: book.id,
     shelfId: book.shelfId,
+    bookType: book.bookType,
     title: book.title,
     author: book.author,
     cover: book.cover,

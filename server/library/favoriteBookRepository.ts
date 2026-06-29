@@ -6,6 +6,7 @@ import type {CatalogLibraryBookRecord} from '../types.js';
 interface FavoriteBookRow {
   id: string;
   shelf_id: string;
+  book_type: CatalogLibraryBookRecord['bookType'];
   title: string;
   author: string;
   cover: string;
@@ -31,6 +32,7 @@ interface FavoriteBookRecord extends CatalogLibraryBookRecord {
 const favoriteBookColumns = `
   b.id,
   b.shelf_id,
+  s.book_type,
   b.title,
   b.author,
   b.cover,
@@ -52,6 +54,7 @@ const listFavoriteBooksStatement = database.prepare(`
   SELECT ${favoriteBookColumns}
   FROM favorite_books fb
   JOIN books b ON b.id = fb.book_id
+  JOIN shelves s ON s.id = b.shelf_id
   WHERE EXISTS (
     SELECT 1
     FROM book_files f
@@ -107,6 +110,7 @@ function mapFavoriteBookRow(row: FavoriteBookRow): FavoriteBookRecord {
       author: row.author || 'Unknown author',
       cover: row.cover,
       coverThumbnail: row.cover_thumbnail || undefined,
+      bookType: row.book_type,
       description: row.description || undefined,
       id: row.id,
       isbn: row.isbn || undefined,

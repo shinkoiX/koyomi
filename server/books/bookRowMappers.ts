@@ -3,6 +3,7 @@ import type {
   BookFileSourceType,
   BookRecord,
   CatalogBookRecord,
+  ShelfRecord,
 } from '../types.js';
 
 export interface BookRow {
@@ -45,6 +46,7 @@ export interface BookFileRow {
 export interface CatalogBookRow {
   id: string;
   shelf_id: string;
+  book_type: ShelfRecord['bookType'];
   title: string;
   author: string;
   cover: string;
@@ -106,6 +108,7 @@ export function mapCatalogBookRow(row: CatalogBookRow): CatalogBookRecord {
   return {
     id: row.id,
     shelfId: row.shelf_id,
+    bookType: row.book_type,
     title: row.title,
     author: row.author || 'Unknown author',
     cover: row.cover,

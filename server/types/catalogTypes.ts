@@ -4,6 +4,7 @@ import type {ShelfRecord} from './shelfTypes.js';
 export interface CatalogLibraryBookRecord {
   id: string;
   shelfId: string;
+  bookType: ShelfRecord['bookType'];
   title: string;
   author: string;
   cover: string;
@@ -28,6 +29,7 @@ export interface CatalogLibraryBookRecord {
 export interface CatalogBookRecord {
   id: string;
   shelfId: string;
+  bookType: ShelfRecord['bookType'];
   title: string;
   author: string;
   cover: string;
@@ -85,6 +87,7 @@ export interface LibraryCatalogPayload {
   recentlyAdded: Array<{
     id: string;
     shelfId: string;
+    bookType: ShelfRecord['bookType'];
     title: string;
     author: string;
     cover: string;

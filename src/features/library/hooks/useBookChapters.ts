@@ -1,7 +1,6 @@
 import {useEffect, useState} from 'react';
 
 import type {BookChapter} from '@/features/library/models/types';
-import {messages} from '@/i18n';
 import {libraryGateway} from '@/services/library/libraryGateway';
 
 const bookChaptersCacheTtlMs = 5 * 60 * 1000;
@@ -10,6 +9,7 @@ const bookChaptersCache = new Map<string, CachedBookChapters>();
 interface UseBookChaptersOptions {
   bookId: string;
   enabled: boolean;
+  loadFailedMessage: string;
 }
 
 interface CachedBookChapters {
@@ -17,7 +17,7 @@ interface CachedBookChapters {
   cachedAt: number;
 }
 
-export function useBookChapters({bookId, enabled}: UseBookChaptersOptions) {
+export function useBookChapters({bookId, enabled, loadFailedMessage}: UseBookChaptersOptions) {
   const [chapters, setChapters] = useState<BookChapter[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -63,7 +63,7 @@ export function useBookChapters({bookId, enabled}: UseBookChaptersOptions) {
         }
 
         setChapters([]);
-        setError(getErrorMessage(loadError));
+        setError(getErrorMessage(loadError, loadFailedMessage));
       } finally {
         if (!isCancelled) {
           setIsLoading(false);
@@ -76,7 +76,7 @@ export function useBookChapters({bookId, enabled}: UseBookChaptersOptions) {
     return () => {
       isCancelled = true;
     };
-  }, [bookId, enabled, retryKey]);
+  }, [bookId, enabled, loadFailedMessage, retryKey]);
 
   return {
     chapters,
@@ -104,10 +104,10 @@ function getCachedBookChapters(bookId: string) {
   return cachedEntry;
 }
 
-function getErrorMessage(error: unknown) {
+function getErrorMessage(error: unknown, fallbackMessage: string) {
   if (error instanceof Error && error.message) {
     return error.message;
   }
 
-  return messages.book.chaptersLoadFailed;
+  return fallbackMessage;
 }

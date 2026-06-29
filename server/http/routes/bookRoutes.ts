@@ -17,6 +17,7 @@ import {addFavoriteBook, removeFavoriteBook} from '../../library/favoriteBookRep
 import {getRequestLogger} from '../../logger.js';
 import {getReadingProgress, upsertReadingProgress} from '../../library/readingProgressRepository.js';
 import {parseReadingProgressInput} from '../../library/readingProgressRequest.js';
+import {getMangaBookVolumes} from '../../manga/mangaVolumeService.js';
 
 export function registerBookRoutes(app: Express) {
   app.get('/api/books/search', (request, response) => {
@@ -90,13 +91,17 @@ export function registerBookRoutes(app: Express) {
     const requestLogger = getRequestLogger(response).child({bookId: request.params.bookId});
 
     try {
-      const chapters = await getBookChapters(request.params.bookId);
+      const book = getCatalogBookById(request.params.bookId);
 
-      if (!chapters) {
+      if (!book) {
         requestLogger.warn('Book chapters not found');
         response.status(404).json({error: 'Book not found.'});
         return;
       }
+
+      const chapters = book.bookType === 'Manga'
+        ? getMangaBookVolumes(book.id)
+        : await getBookChapters(book.id);
 
       response.json(chapters);
     } catch (error) {
