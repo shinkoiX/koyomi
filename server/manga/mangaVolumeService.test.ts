@@ -4,6 +4,8 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 
+import JSZip from 'jszip';
+
 test('builds manga volumes from active book files in natural title order', async () => {
   await withTempDirectory(async (tempDirectoryPath) => {
     const originalCwd = process.cwd();
@@ -38,36 +40,41 @@ test('builds manga volumes from active book files in natural title order', async
         subjects: [],
         title: 'Series',
       });
-      const volume10 = createVolumeFile(createBookFile, shelf.id, book.id, 'Series Vol 10.cbz');
-      const volume2 = createVolumeFile(createBookFile, shelf.id, book.id, 'Series Vol 2.cbz');
-      const volume1 = createVolumeFile(createBookFile, shelf.id, book.id, 'Series Vol 1.cbz');
-      const missingVolume = createVolumeFile(createBookFile, shelf.id, book.id, 'Series Vol 3.cbz');
+      const volume10 = await createVolumeFile(createBookFile, shelf.id, book.id, 'Series Vol 10.cbz', 'series-vol-10', 10);
+      const volume2 = await createVolumeFile(createBookFile, shelf.id, book.id, 'Series Vol 2.cbz', 'series-vol-2', 2);
+      const volume1 = await createVolumeFile(createBookFile, shelf.id, book.id, 'Series Vol 1.cbz', 'series-vol-1', 1);
+      const missingVolume = await createVolumeFile(createBookFile, shelf.id, book.id, 'Series Vol 3.cbz', 'series-vol-3', 3);
 
       markBookFileMissing(missingVolume.id, new Date().toISOString());
 
-      assert.deepEqual(getMangaBookVolumes(book.id), {
+      assert.deepEqual(await getMangaBookVolumes(book.id), {
         bookId: book.id,
         chapters: [
-          {id: volume1.id, order: 0, title: 'Series Vol 1'},
-          {id: volume2.id, order: 1, title: 'Series Vol 2'},
-          {id: volume10.id, order: 2, title: 'Series Vol 10'},
+          {coverThumbnail: '/api/assets/covers/series-vol-1.thumb.webp', id: volume1.id, order: 0, pageCount: 1, title: 'Series Vol 1'},
+          {coverThumbnail: '/api/assets/covers/series-vol-2.thumb.webp', id: volume2.id, order: 1, pageCount: 2, title: 'Series Vol 2'},
+          {coverThumbnail: '/api/assets/covers/series-vol-10.thumb.webp', id: volume10.id, order: 2, pageCount: 10, title: 'Series Vol 10'},
         ],
       });
+      assert.ok((await fs.promises.stat(path.join(tempDirectoryPath, 'data/covers/series-vol-1.thumb.webp'))).size > 0);
     } finally {
       process.chdir(originalCwd);
     }
   });
 });
 
-function createVolumeFile(
+async function createVolumeFile(
   createBookFile: typeof import('../books/bookFileRepository.js').createBookFile,
   shelfId: string,
   bookId: string,
   fileName: string,
+  contentFingerprint: string,
+  pageCount: number,
 ) {
+  await writeMangaArchive(path.join(process.cwd(), 'library/uploads', fileName), createMangaEntries(pageCount));
+
   return createBookFile({
     bookId,
-    contentFingerprint: `${fileName}-fingerprint`,
+    contentFingerprint,
     fileMtime: Date.now(),
     fileName,
     fileSize: 1024,
@@ -76,6 +83,26 @@ function createVolumeFile(
     sourceType: 'upload',
     storedPath: `./library/uploads/${fileName}`,
   });
+}
+
+function createMangaEntries(pageCount: number) {
+  return Object.fromEntries(
+    Array.from({length: pageCount}, (_, index) => [
+      `${String(index + 1).padStart(3, '0')}.png`,
+      onePixelPngBuffer,
+    ]),
+  );
+}
+
+async function writeMangaArchive(mangaPath: string, entries: Record<string, Buffer>) {
+  const zip = new JSZip();
+
+  for (const [entryPath, content] of Object.entries(entries)) {
+    zip.file(entryPath, content);
+  }
+
+  await fs.promises.mkdir(path.dirname(mangaPath), {recursive: true});
+  await fs.promises.writeFile(mangaPath, await zip.generateAsync({type: 'nodebuffer'}));
 }
 
 async function withTempDirectory(callback: (tempDirectoryPath: string) => Promise<void>) {
@@ -87,3 +114,8 @@ async function withTempDirectory(callback: (tempDirectoryPath: string) => Promis
     await fs.promises.rm(tempDirectoryPath, {force: true, recursive: true});
   }
 }
+
+const onePixelPngBuffer = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/p9sAAAAASUVORK5CYII=',
+  'base64',
+);

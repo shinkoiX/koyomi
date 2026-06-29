@@ -1,8 +1,10 @@
 export interface ReaderChapterRecord {
+  coverThumbnail?: string;
   id: string;
   majorTitle?: string;
   title: string;
   order: number;
+  pageCount?: number;
 }
 
 export interface ReaderBookPayload {

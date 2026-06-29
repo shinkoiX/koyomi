@@ -100,7 +100,7 @@ export function registerBookRoutes(app: Express) {
       }
 
       const chapters = book.bookType === 'Manga'
-        ? getMangaBookVolumes(book.id)
+        ? await getMangaBookVolumes(book.id)
         : await getBookChapters(book.id);
 
       response.json(chapters);

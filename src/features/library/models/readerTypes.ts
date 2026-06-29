@@ -35,10 +35,12 @@ export interface ReaderBookChaptersPayload {
 }
 
 export interface BookChapter {
+  coverThumbnail?: string;
   id: string;
   majorTitle?: string;
   title: string;
   order: number;
+  pageCount?: number;
 }
 
 export interface BookChaptersPayload {

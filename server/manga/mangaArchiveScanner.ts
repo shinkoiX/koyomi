@@ -15,20 +15,13 @@ export async function scanMangaArchiveMetadata(input: {
   fileFingerprint: string;
   shouldExtractCover: boolean;
 }): Promise<ScannedBookMetadata> {
-  const zip = await JSZip.loadAsync(await fs.promises.readFile(input.filePath));
-  const imageEntries = Object.values(zip.files)
-    .filter((entry) => !entry.dir && mangaImageExtensions.has(path.posix.extname(entry.name).toLowerCase()))
-    .sort((left, right) => compareNaturalText(left.name, right.name));
-
-  if (imageEntries.length === 0) {
-    throw new Error('Manga archive does not contain readable image pages.');
-  }
+  const imageEntries = await readMangaArchiveImageEntries(input.filePath);
 
   const coverAssets = input.shouldExtractCover
-    ? await writeCoverAssets({
-      buffer: await imageEntries[0].async('nodebuffer'),
+    ? await extractMangaArchiveCoverAssets({
       contentFingerprint: input.fileFingerprint,
-      extension: path.posix.extname(imageEntries[0].name),
+      filePath: input.filePath,
+      imageEntries,
     })
     : {cover: '', coverThumbnail: ''};
 
@@ -47,4 +40,32 @@ export async function scanMangaArchiveMetadata(input: {
     subjects: [],
     title: input.bookTitle,
   };
+}
+
+export async function extractMangaArchiveCoverAssets(input: {
+  contentFingerprint: string;
+  filePath: string;
+  imageEntries?: JSZip.JSZipObject[];
+}) {
+  const imageEntries = input.imageEntries ?? await readMangaArchiveImageEntries(input.filePath);
+  const coverEntry = imageEntries[0];
+
+  return writeCoverAssets({
+    buffer: await coverEntry.async('nodebuffer'),
+    contentFingerprint: input.contentFingerprint,
+    extension: path.posix.extname(coverEntry.name),
+  });
+}
+
+export async function readMangaArchiveImageEntries(filePath: string) {
+  const zip = await JSZip.loadAsync(await fs.promises.readFile(filePath));
+  const imageEntries = Object.values(zip.files)
+    .filter((entry) => !entry.dir && mangaImageExtensions.has(path.posix.extname(entry.name).toLowerCase()))
+    .sort((left, right) => compareNaturalText(left.name, right.name));
+
+  if (imageEntries.length === 0) {
+    throw new Error('Manga archive does not contain readable image pages.');
+  }
+
+  return imageEntries;
 }
