@@ -1,5 +1,10 @@
 import {createLogger} from '../logger.js';
-import type {MangaReaderAppearanceSettingsRecord, MangaReaderBackgroundColor} from '../types.js';
+import type {
+  MangaReaderAppearanceSettingsRecord,
+  MangaReaderBackgroundColor,
+  MangaReaderPageTurnDirection,
+  MangaReaderReadingMode,
+} from '../types.js';
 import {getAppSettingJson, upsertAppSettingJson} from './appSettingsStore.js';
 
 const mangaReaderAppearanceSettingsKey = 'manga_reader_appearance_settings';
@@ -7,8 +12,10 @@ const mangaReaderAppearanceSettingsByShelfIdKey = 'manga_reader_appearance_setti
 const mangaReaderAppearanceSettingsLogger = createLogger({component: 'mangaReaderAppearanceSettingsRepository'});
 
 const mangaReaderAppearanceSettingsDefaults: MangaReaderAppearanceSettingsRecord = {
-  backgroundColor: 'white',
+  backgroundColor: 'black',
   pageScale: 100,
+  pageTurnDirection: 'rightToLeft',
+  readingMode: 'pageTurn',
 };
 
 export function getMangaReaderAppearanceSettings() {
@@ -95,6 +102,8 @@ function normalizeMangaReaderAppearanceSettings(
   return {
     backgroundColor: normalizeMangaReaderBackgroundColor(settings.backgroundColor),
     pageScale: normalizeNumberSetting(settings.pageScale, mangaReaderAppearanceSettingsDefaults.pageScale, 60, 160),
+    pageTurnDirection: normalizeMangaReaderPageTurnDirection(settings.pageTurnDirection),
+    readingMode: normalizeMangaReaderReadingMode(settings.readingMode),
   };
 }
 
@@ -106,6 +115,18 @@ function normalizeMangaReaderBackgroundColor(value: unknown): MangaReaderBackgro
   return value === 'gray' || value === 'black' || value === 'white'
     ? value
     : mangaReaderAppearanceSettingsDefaults.backgroundColor;
+}
+
+function normalizeMangaReaderPageTurnDirection(value: unknown): MangaReaderPageTurnDirection {
+  return value === 'leftToRight' || value === 'rightToLeft'
+    ? value
+    : mangaReaderAppearanceSettingsDefaults.pageTurnDirection;
+}
+
+function normalizeMangaReaderReadingMode(value: unknown): MangaReaderReadingMode {
+  return value === 'scroll' || value === 'pageTurn'
+    ? value
+    : mangaReaderAppearanceSettingsDefaults.readingMode;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

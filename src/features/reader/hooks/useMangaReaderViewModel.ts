@@ -18,27 +18,44 @@ interface MangaReaderViewModel {
   retryReader: () => void;
 }
 
+interface MangaReaderRequest {
+  bookId: string;
+  initialVolumeId: string | null;
+  retryKey: number;
+  volumeId: string | null;
+}
+
 export function useMangaReaderViewModel({
   bookId,
   enabled,
   initialVolumeId,
 }: UseMangaReaderViewModelOptions): MangaReaderViewModel {
-  const [activeVolumeId, setActiveVolumeId] = useState<string | null>(null);
-  const [isReaderLoading, setIsReaderLoading] = useState(true);
+  const requestedInitialVolumeId = initialVolumeId ?? null;
+  const [readerRequest, setReaderRequest] = useState<MangaReaderRequest>(() => createMangaReaderRequest(
+    bookId,
+    requestedInitialVolumeId,
+  ));
+  const [isReaderLoading, setIsReaderLoading] = useState(enabled);
   const [readerData, setReaderData] = useState<MangaReaderPayload | null>(null);
   const [readerError, setReaderError] = useState<string | null>(null);
-  const [retryKey, setRetryKey] = useState(0);
 
   useEffect(() => {
-    setActiveVolumeId(initialVolumeId ?? null);
+    setReaderRequest((current) => {
+      const nextRequest = createMangaReaderRequest(bookId, requestedInitialVolumeId);
+
+      return isSameMangaReaderRequest(current, nextRequest) ? current : nextRequest;
+    });
     setIsReaderLoading(enabled);
     setReaderData(null);
     setReaderError(null);
-    setRetryKey(0);
-  }, [bookId, enabled, initialVolumeId]);
+  }, [bookId, enabled, requestedInitialVolumeId]);
 
   useEffect(() => {
-    if (!enabled) {
+    if (
+      !enabled ||
+      readerRequest.bookId !== bookId ||
+      readerRequest.initialVolumeId !== requestedInitialVolumeId
+    ) {
       return;
     }
 
@@ -50,7 +67,7 @@ export function useMangaReaderViewModel({
 
       try {
         const payload = await libraryGateway.getMangaReaderBook(bookId, {
-          volumeId: activeVolumeId ?? undefined,
+          volumeId: readerRequest.volumeId ?? undefined,
         });
 
         if (isCancelled) {
@@ -58,10 +75,6 @@ export function useMangaReaderViewModel({
         }
 
         setReaderData(payload);
-
-        if (activeVolumeId && activeVolumeId !== payload.selectedVolumeId) {
-          setActiveVolumeId(payload.selectedVolumeId);
-        }
       } catch (loadError) {
         if (!isCancelled) {
           setReaderError(getErrorMessage(loadError));
@@ -78,15 +91,21 @@ export function useMangaReaderViewModel({
     return () => {
       isCancelled = true;
     };
-  }, [activeVolumeId, bookId, enabled, retryKey]);
+  }, [bookId, enabled, readerRequest, requestedInitialVolumeId]);
 
   const goToVolume = useCallback((volumeId: string) => {
-    setActiveVolumeId(volumeId);
+    setReaderRequest((current) => ({
+      ...current,
+      volumeId,
+    }));
     setReaderError(null);
   }, []);
 
   function retryReader() {
-    setRetryKey((current) => current + 1);
+    setReaderRequest((current) => ({
+      ...current,
+      retryKey: current.retryKey + 1,
+    }));
   }
 
   return {
@@ -96,6 +115,24 @@ export function useMangaReaderViewModel({
     readerError,
     retryReader,
   };
+}
+
+function createMangaReaderRequest(bookId: string, initialVolumeId: string | null): MangaReaderRequest {
+  return {
+    bookId,
+    initialVolumeId,
+    retryKey: 0,
+    volumeId: initialVolumeId,
+  };
+}
+
+function isSameMangaReaderRequest(left: MangaReaderRequest, right: MangaReaderRequest) {
+  return (
+    left.bookId === right.bookId &&
+    left.initialVolumeId === right.initialVolumeId &&
+    left.retryKey === right.retryKey &&
+    left.volumeId === right.volumeId
+  );
 }
 
 function getErrorMessage(error: unknown) {

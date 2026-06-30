@@ -1,18 +1,26 @@
 export type MangaReaderBackgroundColor = 'white' | 'gray' | 'black';
+export type MangaReaderReadingMode = 'scroll' | 'pageTurn';
+export type MangaReaderPageTurnDirection = 'rightToLeft' | 'leftToRight';
 
 export interface MangaReaderAppearanceSettings {
   backgroundColor: MangaReaderBackgroundColor;
   pageScale: number;
+  pageTurnDirection: MangaReaderPageTurnDirection;
+  readingMode: MangaReaderReadingMode;
 }
 
 export type MangaReaderAppearanceSettingKey = keyof MangaReaderAppearanceSettings;
 export type MangaReaderAppearanceOverrides = Partial<MangaReaderAppearanceSettings>;
 
 export const mangaReaderBackgroundColors = ['white', 'gray', 'black'] as const satisfies readonly MangaReaderBackgroundColor[];
+export const mangaReaderReadingModes = ['scroll', 'pageTurn'] as const satisfies readonly MangaReaderReadingMode[];
+export const mangaReaderPageTurnDirections = ['rightToLeft', 'leftToRight'] as const satisfies readonly MangaReaderPageTurnDirection[];
 
 export const mangaReaderAppearanceSettingsDefaults: MangaReaderAppearanceSettings = {
-  backgroundColor: 'white',
+  backgroundColor: 'black',
   pageScale: 100,
+  pageTurnDirection: 'rightToLeft',
+  readingMode: 'pageTurn',
 };
 
 export const mangaReaderAppearanceRanges = {
@@ -42,6 +50,14 @@ export function normalizeMangaReaderAppearanceSettings(
       mangaReaderAppearanceRanges.pageScale.min,
       mangaReaderAppearanceRanges.pageScale.max,
     ),
+    pageTurnDirection: mangaReaderPageTurnDirections.includes(
+      value.pageTurnDirection as MangaReaderPageTurnDirection,
+    )
+      ? value.pageTurnDirection as MangaReaderPageTurnDirection
+      : mangaReaderAppearanceSettingsDefaults.pageTurnDirection,
+    readingMode: mangaReaderReadingModes.includes(value.readingMode as MangaReaderReadingMode)
+      ? value.readingMode as MangaReaderReadingMode
+      : mangaReaderAppearanceSettingsDefaults.readingMode,
   };
 }
 

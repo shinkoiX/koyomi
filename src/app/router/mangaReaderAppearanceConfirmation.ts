@@ -28,7 +28,8 @@ export function shouldRestoreMangaPagePositionAfterAppearanceChange(
   currentSettings: MangaReaderAppearanceSettings,
   nextSettings: MangaReaderAppearanceSettings,
 ) {
-  return currentSettings.pageScale !== nextSettings.pageScale;
+  return currentSettings.pageScale !== nextSettings.pageScale ||
+    currentSettings.readingMode !== nextSettings.readingMode;
 }
 
 function formatMangaReaderAppearanceScopeResetItem(item: MangaReaderAppearanceScopeResetItem) {

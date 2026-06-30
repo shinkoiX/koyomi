@@ -5,6 +5,7 @@ import type {ReaderPageFlow} from '@/features/reader/models/readerPageFlow';
 interface ReaderPageProgressProps {
   currentPage: number;
   flow: ReaderPageFlow;
+  isSliderReversed?: boolean;
   isPagePending: boolean;
   isPaginationComplete: boolean;
   onPageChange: (pageIndex: number) => void;
@@ -16,6 +17,7 @@ interface ReaderPageProgressProps {
 export function ReaderPageProgress({
   currentPage,
   flow,
+  isSliderReversed = flow === 'vertical',
   isPagePending,
   isPaginationComplete,
   onPageChange,
@@ -103,7 +105,7 @@ export function ReaderPageProgress({
             setSliderPage(nextPage);
             onPageChange(Math.round(nextPage));
           }}
-          style={{direction: flow === 'vertical' ? 'rtl' : 'ltr'}}
+          style={{direction: isSliderReversed ? 'rtl' : 'ltr'}}
           type="range"
           value={clampPageSliderValue(sliderPage, pageSliderMax)}
         />

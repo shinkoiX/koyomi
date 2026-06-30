@@ -19,16 +19,33 @@ test('persists shelf manga reader appearance settings independently from global 
         updateMangaReaderAppearanceSettings,
         updateShelfMangaReaderAppearanceSettings,
       } = await import('./mangaReaderAppearanceSettingsRepository.js');
+      const {upsertAppSettingJson} = await import('./appSettingsStore.js');
 
       assert.deepEqual(getMangaReaderAppearanceSettings(), {
-        backgroundColor: 'white',
+        backgroundColor: 'black',
         pageScale: 100,
+        pageTurnDirection: 'rightToLeft',
+        readingMode: 'pageTurn',
       });
       assert.equal(getShelfMangaReaderAppearanceSettings('shelf-a'), null);
+
+      upsertAppSettingJson('manga_reader_appearance_settings', {
+        backgroundColor: 'gray',
+        pageScale: 90,
+      });
+
+      assert.deepEqual(getMangaReaderAppearanceSettings(), {
+        backgroundColor: 'gray',
+        pageScale: 90,
+        pageTurnDirection: 'rightToLeft',
+        readingMode: 'pageTurn',
+      });
 
       const shelfSettings = {
         backgroundColor: 'black',
         pageScale: 125,
+        pageTurnDirection: 'leftToRight',
+        readingMode: 'scroll',
       } as const;
 
       assert.deepEqual(updateShelfMangaReaderAppearanceSettings('shelf-a', shelfSettings), shelfSettings);
@@ -38,6 +55,8 @@ test('persists shelf manga reader appearance settings independently from global 
       updateMangaReaderAppearanceSettings({
         backgroundColor: 'gray',
         pageScale: 90,
+        pageTurnDirection: 'rightToLeft',
+        readingMode: 'pageTurn',
       });
 
       assert.deepEqual(getShelfMangaReaderAppearanceSettings('shelf-a'), shelfSettings);
