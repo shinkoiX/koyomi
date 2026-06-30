@@ -125,6 +125,11 @@ export const en = {
     pageLabel: 'Page',
     chapterPageProgress: (currentPage: number, pageCount: number) => `${currentPage}/${pageCount}`,
     mangaPageProgress: (currentPage: number, pageCount: number) => `${currentPage}/${pageCount}`,
+    mangaPageLoadFailed: (pageNumber: number) => `Page ${pageNumber} failed to load.`,
+    mangaPageLoadPercent: (percent: number) => `${percent}%`,
+    mangaPageLoadTransfer: (loadedSize: string, speed: string | null) =>
+      speed ? `${loadedSize} · ${speed}` : loadedSize,
+    mangaPageLoading: (pageNumber: number) => `Loading page ${pageNumber}`,
     tableOfContents: 'Table of Contents',
     volumes: 'Volumes',
     readingSettings: 'Reading Settings',

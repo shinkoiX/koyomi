@@ -198,7 +198,7 @@ export function ReaderOverlay({
 
           <motion.div
             animate={{opacity: 1}}
-            className="fixed inset-y-0 right-0 z-50 hidden md:flex items-end pb-24"
+            className="pointer-events-none fixed inset-y-0 right-0 z-50 hidden items-end pb-24 md:flex"
             exit={{opacity: 0}}
             initial={{opacity: 0}}
             transition={{duration: 0.2}}
@@ -207,10 +207,10 @@ export function ReaderOverlay({
               <div
                 className={`relative flex flex-col gap-3 py-4 transition-all duration-300 ease-out ${
                   desktopSidebarState === 'full'
-                    ? '-translate-x-4 opacity-100'
+                    ? 'pointer-events-auto -translate-x-4 opacity-100'
                     : desktopSidebarState === 'peek'
-                      ? 'translate-x-[calc(100%-20px)] opacity-75'
-                      : 'translate-x-[calc(100%-4px)] opacity-30'
+                      ? 'pointer-events-auto translate-x-[calc(100%-20px)] opacity-75'
+                      : 'pointer-events-none translate-x-full opacity-0'
                 }`}
               >
                 {[
