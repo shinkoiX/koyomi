@@ -1,4 +1,5 @@
 import type {
+  MangaReaderAppearanceSettings,
   PluginConfigStatus,
   PluginSettings,
   ReaderAppearanceSettings,
@@ -13,12 +14,20 @@ import {apiRequest} from '@/services/http/apiClient';
 export interface SettingsGateway {
   getPluginConfig(pluginId: string): Promise<PluginConfigStatus>;
   getPluginSettings(): Promise<PluginSettings>;
+  getMangaReaderAppearanceSettings(): Promise<MangaReaderAppearanceSettings>;
+  getShelfMangaReaderAppearanceSettings(shelfId: string): Promise<MangaReaderAppearanceSettings | null>;
   getReaderAppearanceSettings(): Promise<ReaderAppearanceSettings>;
   getShelfReaderAppearanceSettings(shelfId: string): Promise<ReaderAppearanceSettings | null>;
   getReaderCacheSettings(): Promise<ReaderCacheSettings>;
   getReaderSelectionMenuSettings(): Promise<ReaderSelectionMenuSettings>;
   getTranslationSettings(): Promise<TranslationSettings>;
+  deleteShelfMangaReaderAppearanceSettings(shelfId: string): Promise<void>;
   deleteShelfReaderAppearanceSettings(shelfId: string): Promise<void>;
+  updateMangaReaderAppearanceSettings(input: MangaReaderAppearanceSettings): Promise<MangaReaderAppearanceSettings>;
+  updateShelfMangaReaderAppearanceSettings(
+    shelfId: string,
+    input: MangaReaderAppearanceSettings,
+  ): Promise<MangaReaderAppearanceSettings>;
   updatePluginConfig(pluginId: string, input: UpdatePluginConfigRequest): Promise<PluginConfigStatus>;
   updatePluginSettings(input: {enabledPluginIds: string[]}): Promise<PluginSettings>;
   updateReaderAppearanceSettings(input: ReaderAppearanceSettings): Promise<ReaderAppearanceSettings>;
@@ -38,6 +47,16 @@ export const settingsGateway: SettingsGateway = {
 
   async getPluginSettings() {
     return apiRequest<PluginSettings>('/api/settings/plugins');
+  },
+
+  async getMangaReaderAppearanceSettings() {
+    return apiRequest<MangaReaderAppearanceSettings>('/api/settings/manga-reader-appearance');
+  },
+
+  async getShelfMangaReaderAppearanceSettings(shelfId) {
+    return apiRequest<MangaReaderAppearanceSettings | null>(
+      `/api/settings/manga-reader-appearance/shelves/${encodeURIComponent(shelfId)}`,
+    );
   },
 
   async getReaderAppearanceSettings() {
@@ -62,6 +81,12 @@ export const settingsGateway: SettingsGateway = {
     return apiRequest<TranslationSettings>('/api/settings/translation');
   },
 
+  async deleteShelfMangaReaderAppearanceSettings(shelfId) {
+    await apiRequest(`/api/settings/manga-reader-appearance/shelves/${encodeURIComponent(shelfId)}`, {
+      method: 'DELETE',
+    });
+  },
+
   async deleteShelfReaderAppearanceSettings(shelfId) {
     await apiRequest(`/api/settings/reader-appearance/shelves/${encodeURIComponent(shelfId)}`, {
       method: 'DELETE',
@@ -80,6 +105,23 @@ export const settingsGateway: SettingsGateway = {
       body: JSON.stringify(input),
       method: 'PUT',
     });
+  },
+
+  async updateMangaReaderAppearanceSettings(input) {
+    return apiRequest<MangaReaderAppearanceSettings>('/api/settings/manga-reader-appearance', {
+      body: JSON.stringify(input),
+      method: 'PUT',
+    });
+  },
+
+  async updateShelfMangaReaderAppearanceSettings(shelfId, input) {
+    return apiRequest<MangaReaderAppearanceSettings>(
+      `/api/settings/manga-reader-appearance/shelves/${encodeURIComponent(shelfId)}`,
+      {
+        body: JSON.stringify(input),
+        method: 'PUT',
+      },
+    );
   },
 
   async updateReaderAppearanceSettings(input) {

@@ -6,6 +6,12 @@ import {
   type ReaderAppearanceSettingKey,
   type ReaderAppearanceSettings,
 } from '@/features/reader/config/appearanceSettings';
+import {
+  mangaReaderAppearanceSettingsDefaults,
+  normalizeMangaReaderAppearanceSettings,
+  type MangaReaderAppearanceSettingKey,
+  type MangaReaderAppearanceSettings,
+} from '@/features/reader/config/mangaAppearanceSettings';
 import {messages} from '@/i18n';
 import {libraryGateway} from '@/services/library/libraryGateway';
 
@@ -19,11 +25,16 @@ export function toReadingSettingsShelfTargetId(shelfId: string): ReadingSettings
 
 export function useReadingSettingsViewModel() {
   const [settings, setSettings] = useState<ReaderAppearanceSettings>(readerAppearanceSettingsDefaults);
+  const [mangaSettings, setMangaSettings] = useState<MangaReaderAppearanceSettings>(
+    mangaReaderAppearanceSettingsDefaults,
+  );
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [isSaving, setIsSaving] = useState(false);
+  const [isMangaSaving, setIsMangaSaving] = useState(false);
+  const [isReaderSaving, setIsReaderSaving] = useState(false);
   const [targetId, setTargetId] = useState<ReadingSettingsTargetId>(readingSettingsGlobalTargetId);
-  const saveRequestIdRef = useRef(0);
+  const mangaSaveRequestIdRef = useRef(0);
+  const readerSaveRequestIdRef = useRef(0);
 
   useEffect(() => {
     let isCancelled = false;
@@ -32,13 +43,17 @@ export function useReadingSettingsViewModel() {
       setIsLoading(true);
 
       try {
-        const nextSettings = await loadTargetSettings(targetId);
+        const [nextSettings, nextMangaSettings] = await Promise.all([
+          loadTargetSettings(targetId),
+          loadMangaTargetSettings(targetId),
+        ]);
 
         if (isCancelled) {
           return;
         }
 
         setSettings(nextSettings);
+        setMangaSettings(nextMangaSettings);
         setErrorMessage(null);
       } catch (error) {
         if (isCancelled) {
@@ -82,65 +97,148 @@ export function useReadingSettingsViewModel() {
     void persistSettings(nextSettings);
   }
 
-  function resetToDefault() {
+  function updateMangaSetting<K extends MangaReaderAppearanceSettingKey>(
+    key: K,
+    value: MangaReaderAppearanceSettings[K],
+  ) {
+    const nextSettings = normalizeMangaReaderAppearanceSettings({
+      ...mangaSettings,
+      [key]: value,
+    });
+
+    setMangaSettings(nextSettings);
     setErrorMessage(null);
-    void resetTargetSettings();
+    void persistMangaSettings(nextSettings);
+  }
+
+  function updateMangaSettings(values: Partial<MangaReaderAppearanceSettings>) {
+    const nextSettings = normalizeMangaReaderAppearanceSettings({
+      ...mangaSettings,
+      ...values,
+    });
+
+    setMangaSettings(nextSettings);
+    setErrorMessage(null);
+    void persistMangaSettings(nextSettings);
+  }
+
+  function resetReaderToDefault() {
+    setErrorMessage(null);
+    void resetReaderTargetSettings();
+  }
+
+  function resetMangaToDefault() {
+    setErrorMessage(null);
+    void resetMangaTargetSettings();
   }
 
   function updateTargetId(nextTargetId: ReadingSettingsTargetId) {
-    saveRequestIdRef.current += 1;
+    mangaSaveRequestIdRef.current += 1;
+    readerSaveRequestIdRef.current += 1;
     setTargetId(nextTargetId);
     setErrorMessage(null);
   }
 
   async function persistSettings(nextSettings: ReaderAppearanceSettings) {
-    const requestId = ++saveRequestIdRef.current;
-    setIsSaving(true);
+    const requestId = ++readerSaveRequestIdRef.current;
+    setIsReaderSaving(true);
 
     try {
       const savedSettings = await updateTargetSettings(targetId, nextSettings);
 
-      if (saveRequestIdRef.current !== requestId) {
+      if (readerSaveRequestIdRef.current !== requestId) {
         return;
       }
 
       setSettings(savedSettings);
       setErrorMessage(null);
     } catch (error) {
-      if (saveRequestIdRef.current !== requestId) {
+      if (readerSaveRequestIdRef.current !== requestId) {
         return;
       }
 
       setErrorMessage(error instanceof Error ? error.message : messages.settings.readingForm.saveFailed);
     } finally {
-      if (saveRequestIdRef.current === requestId) {
-        setIsSaving(false);
+      if (readerSaveRequestIdRef.current === requestId) {
+        setIsReaderSaving(false);
       }
     }
   }
 
-  async function resetTargetSettings() {
-    const requestId = ++saveRequestIdRef.current;
-    setIsSaving(true);
+  async function persistMangaSettings(nextSettings: MangaReaderAppearanceSettings) {
+    const requestId = ++mangaSaveRequestIdRef.current;
+    setIsMangaSaving(true);
+
+    try {
+      const savedSettings = await updateMangaTargetSettings(targetId, nextSettings);
+
+      if (mangaSaveRequestIdRef.current !== requestId) {
+        return;
+      }
+
+      setMangaSettings(savedSettings);
+      setErrorMessage(null);
+    } catch (error) {
+      if (mangaSaveRequestIdRef.current !== requestId) {
+        return;
+      }
+
+      setErrorMessage(error instanceof Error ? error.message : messages.settings.readingForm.saveFailed);
+    } finally {
+      if (mangaSaveRequestIdRef.current === requestId) {
+        setIsMangaSaving(false);
+      }
+    }
+  }
+
+  async function resetReaderTargetSettings() {
+    const requestId = ++readerSaveRequestIdRef.current;
+    setIsReaderSaving(true);
 
     try {
       const nextSettings = await resetTarget(targetId);
 
-      if (saveRequestIdRef.current !== requestId) {
+      if (readerSaveRequestIdRef.current !== requestId) {
         return;
       }
 
       setSettings(nextSettings);
       setErrorMessage(null);
     } catch (error) {
-      if (saveRequestIdRef.current !== requestId) {
+      if (readerSaveRequestIdRef.current !== requestId) {
         return;
       }
 
       setErrorMessage(error instanceof Error ? error.message : messages.settings.readingForm.saveFailed);
     } finally {
-      if (saveRequestIdRef.current === requestId) {
-        setIsSaving(false);
+      if (readerSaveRequestIdRef.current === requestId) {
+        setIsReaderSaving(false);
+      }
+    }
+  }
+
+  async function resetMangaTargetSettings() {
+    const requestId = ++mangaSaveRequestIdRef.current;
+    setIsMangaSaving(true);
+
+    try {
+      const nextSettings = await resetMangaTarget(targetId);
+
+      if (mangaSaveRequestIdRef.current !== requestId) {
+        return;
+      }
+
+      setMangaSettings(nextSettings);
+      setErrorMessage(null);
+    } catch (error) {
+      if (mangaSaveRequestIdRef.current !== requestId) {
+        return;
+      }
+
+      setErrorMessage(error instanceof Error ? error.message : messages.settings.readingForm.saveFailed);
+    } finally {
+      if (mangaSaveRequestIdRef.current === requestId) {
+        setIsMangaSaving(false);
       }
     }
   }
@@ -148,14 +246,30 @@ export function useReadingSettingsViewModel() {
   return {
     errorMessage,
     isLoading,
-    isSaving,
-    resetToDefault,
+    isSaving: isReaderSaving || isMangaSaving,
+    mangaSettings,
+    resetMangaToDefault,
+    resetReaderToDefault,
     settings,
     targetId,
+    updateMangaSetting,
+    updateMangaSettings,
     updateSetting,
     updateSettings,
     updateTargetId,
   };
+}
+
+async function loadMangaTargetSettings(targetId: ReadingSettingsTargetId) {
+  const globalSettings = await libraryGateway.getMangaReaderAppearanceSettings();
+
+  if (targetId === readingSettingsGlobalTargetId) {
+    return globalSettings;
+  }
+
+  const shelfSettings = await libraryGateway.getShelfMangaReaderAppearanceSettings(getShelfIdFromTargetId(targetId));
+
+  return shelfSettings ?? globalSettings;
 }
 
 async function loadTargetSettings(targetId: ReadingSettingsTargetId) {
@@ -178,6 +292,17 @@ async function updateTargetSettings(targetId: ReadingSettingsTargetId, settings:
   return libraryGateway.updateShelfReaderAppearanceSettings(getShelfIdFromTargetId(targetId), settings);
 }
 
+async function updateMangaTargetSettings(
+  targetId: ReadingSettingsTargetId,
+  settings: MangaReaderAppearanceSettings,
+) {
+  if (targetId === readingSettingsGlobalTargetId) {
+    return libraryGateway.updateMangaReaderAppearanceSettings(settings);
+  }
+
+  return libraryGateway.updateShelfMangaReaderAppearanceSettings(getShelfIdFromTargetId(targetId), settings);
+}
+
 async function resetTarget(targetId: ReadingSettingsTargetId) {
   if (targetId === readingSettingsGlobalTargetId) {
     return libraryGateway.updateReaderAppearanceSettings(readerAppearanceSettingsDefaults);
@@ -186,6 +311,16 @@ async function resetTarget(targetId: ReadingSettingsTargetId) {
   await libraryGateway.deleteShelfReaderAppearanceSettings(getShelfIdFromTargetId(targetId));
 
   return libraryGateway.getReaderAppearanceSettings();
+}
+
+async function resetMangaTarget(targetId: ReadingSettingsTargetId) {
+  if (targetId === readingSettingsGlobalTargetId) {
+    return libraryGateway.updateMangaReaderAppearanceSettings(mangaReaderAppearanceSettingsDefaults);
+  }
+
+  await libraryGateway.deleteShelfMangaReaderAppearanceSettings(getShelfIdFromTargetId(targetId));
+
+  return libraryGateway.getMangaReaderAppearanceSettings();
 }
 
 function getShelfIdFromTargetId(targetId: ReadingSettingsTargetId) {

@@ -8,6 +8,10 @@ import {
   readerReadingDirections,
   readerReadingModes,
 } from '@/features/reader/config/appearanceSettings';
+import {
+  mangaReaderAppearanceRanges,
+  mangaReaderBackgroundColors,
+} from '@/features/reader/config/mangaAppearanceSettings';
 import type {SettingsShelfCard} from '@/features/library/models/types';
 import {
   readingSettingsGlobalTargetId,
@@ -53,6 +57,10 @@ export function ReadingSettingsPanel({shelves}: ReadingSettingsPanelProps) {
             value={viewModel.targetId}
             valueClassName="font-bold text-fg-primary"
           />
+        </div>
+
+        <div className="border-t border-border-subtle pt-8">
+          <SectionLabel>{messages.settings.readingForm.textReader}</SectionLabel>
         </div>
 
         <div className="space-y-6">
@@ -214,20 +222,64 @@ export function ReadingSettingsPanel({shelves}: ReadingSettingsPanelProps) {
             settings={viewModel.settings}
           />
         </div>
+
+        <div>
+          <button
+            className={themeClasses.controlButton}
+            disabled={viewModel.isLoading || viewModel.isSaving}
+            onClick={viewModel.resetReaderToDefault}
+            type="button"
+          >
+            {messages.common.default}
+          </button>
+        </div>
+
+        <div className="space-y-6 border-t border-border-subtle pt-8">
+          <SectionLabel>{messages.settings.readingForm.mangaReader}</SectionLabel>
+
+          <div>
+            <SectionLabel>{messages.reader.background}</SectionLabel>
+            <div className="mt-4 flex gap-4">
+              {mangaReaderBackgroundColors.map((backgroundColor, index) => (
+                <button
+                  key={backgroundColor}
+                  aria-label={messages.reader.mangaBackgroundOptions[index]}
+                  className={`h-12 w-12 rounded-full border transition-shadow ${
+                    getMangaBackgroundClassName(backgroundColor)
+                  } ${viewModel.mangaSettings.backgroundColor === backgroundColor ? 'ring-2 ring-accent ring-offset-2' : ''}`}
+                  disabled={viewModel.isLoading}
+                  onClick={() => viewModel.updateMangaSetting('backgroundColor', backgroundColor)}
+                  type="button"
+                />
+              ))}
+            </div>
+          </div>
+
+          <RangeSetting
+            disabled={viewModel.isLoading}
+            label={messages.settings.readingForm.pageScale}
+            max={mangaReaderAppearanceRanges.pageScale.max}
+            min={mangaReaderAppearanceRanges.pageScale.min}
+            onChange={(value) => viewModel.updateMangaSetting('pageScale', value)}
+            step={mangaReaderAppearanceRanges.pageScale.step}
+            suffix="%"
+            value={viewModel.mangaSettings.pageScale}
+          />
+
+          <div>
+            <button
+              className={themeClasses.controlButton}
+              disabled={viewModel.isLoading || viewModel.isSaving}
+              onClick={viewModel.resetMangaToDefault}
+              type="button"
+            >
+              {messages.common.default}
+            </button>
+          </div>
+        </div>
       </div>
 
       {viewModel.errorMessage ? <p className={`text-sm ${themeClasses.errorText}`}>{viewModel.errorMessage}</p> : null}
-
-      <div>
-        <button
-          className={themeClasses.controlButton}
-          disabled={viewModel.isLoading || viewModel.isSaving}
-          onClick={viewModel.resetToDefault}
-          type="button"
-        >
-          {messages.common.default}
-        </button>
-      </div>
     </div>
   );
 }
@@ -239,6 +291,7 @@ function RangeSetting({
   min,
   onChange,
   step,
+  suffix = '',
   value,
 }: {
   disabled: boolean;
@@ -247,6 +300,7 @@ function RangeSetting({
   min: number;
   onChange: (value: number) => void;
   step: number;
+  suffix?: string;
   value: number;
 }) {
   const previousValue = getSteppedSettingValue(value, step, min, max, -1);
@@ -265,7 +319,7 @@ function RangeSetting({
           >
             -
           </button>
-          <span className="w-12 text-center text-sm font-semibold text-fg-primary">{value}</span>
+          <span className="w-12 text-center text-sm font-semibold text-fg-primary">{value}{suffix}</span>
           <button
             className="flex h-8 w-8 items-center justify-center rounded-full bg-surface-muted text-fg-secondary transition-colors hover:text-accent disabled:cursor-not-allowed disabled:opacity-40"
             disabled={disabled || value >= max}
@@ -328,4 +382,16 @@ function getTextColorClassName(textColor: string) {
   }
 
   return 'bg-fg-primary';
+}
+
+function getMangaBackgroundClassName(backgroundColor: string) {
+  if (backgroundColor === 'gray') {
+    return 'border-border-subtle bg-surface-manga-gray';
+  }
+
+  if (backgroundColor === 'black') {
+    return 'border-fg-primary bg-surface-manga-black';
+  }
+
+  return 'border-border-subtle bg-surface-manga-white';
 }

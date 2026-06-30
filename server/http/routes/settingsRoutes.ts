@@ -7,6 +7,13 @@ import {
   updateReaderAppearanceSettings,
   updateShelfReaderAppearanceSettings,
 } from '../../settings/readerAppearanceSettingsRepository.js';
+import {
+  deleteShelfMangaReaderAppearanceSettings,
+  getMangaReaderAppearanceSettings,
+  getShelfMangaReaderAppearanceSettings,
+  updateMangaReaderAppearanceSettings,
+  updateShelfMangaReaderAppearanceSettings,
+} from '../../settings/mangaReaderAppearanceSettingsRepository.js';
 import {getShelfById} from '../../library/shelfRepository.js';
 import {
   getReaderCacheSettings,
@@ -33,6 +40,7 @@ import {
   updateTranslationSettings,
 } from '../../settings/translationSettingsRepository.js';
 import {
+  parseMangaReaderAppearanceSettingsInput,
   parseReaderAppearanceSettingsInput,
   parsePluginSettingsInput,
   parseReaderCacheSettingsInput,
@@ -88,6 +96,56 @@ export function registerSettingsRoutes(app: Express) {
     }
 
     deleteShelfReaderAppearanceSettings(request.params.shelfId);
+    response.status(204).end();
+  });
+
+  app.get('/api/settings/manga-reader-appearance', (_request, response) => {
+    response.json(getMangaReaderAppearanceSettings());
+  });
+
+  app.put('/api/settings/manga-reader-appearance', (request, response) => {
+    const parsedInput = parseMangaReaderAppearanceSettingsInput(request.body);
+
+    if (parsedInput.success === false) {
+      response.status(400).json({error: parsedInput.error});
+      return;
+    }
+
+    response.json(updateMangaReaderAppearanceSettings(parsedInput.data));
+  });
+
+  app.get('/api/settings/manga-reader-appearance/shelves/:shelfId', (request, response) => {
+    if (!getShelfById(request.params.shelfId)) {
+      response.status(404).json({error: 'Shelf not found.'});
+      return;
+    }
+
+    response.json(getShelfMangaReaderAppearanceSettings(request.params.shelfId));
+  });
+
+  app.put('/api/settings/manga-reader-appearance/shelves/:shelfId', (request, response) => {
+    if (!getShelfById(request.params.shelfId)) {
+      response.status(404).json({error: 'Shelf not found.'});
+      return;
+    }
+
+    const parsedInput = parseMangaReaderAppearanceSettingsInput(request.body);
+
+    if (parsedInput.success === false) {
+      response.status(400).json({error: parsedInput.error});
+      return;
+    }
+
+    response.json(updateShelfMangaReaderAppearanceSettings(request.params.shelfId, parsedInput.data));
+  });
+
+  app.delete('/api/settings/manga-reader-appearance/shelves/:shelfId', (request, response) => {
+    if (!getShelfById(request.params.shelfId)) {
+      response.status(404).json({error: 'Shelf not found.'});
+      return;
+    }
+
+    deleteShelfMangaReaderAppearanceSettings(request.params.shelfId);
     response.status(204).end();
   });
 
