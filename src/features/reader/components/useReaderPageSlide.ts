@@ -22,6 +22,8 @@ interface UseReaderPageSlideInput {
   flow: ReaderPageFlow;
 }
 
+export const readerPageSlideDurationMs = 360;
+
 export function useReaderPageSlide({
   commitPage,
   flow,
@@ -137,7 +139,7 @@ export function useReaderPageSlide({
       commitPageRef.current(slide.settlePage);
       updateSlideState(null);
       settleTimeoutRef.current = null;
-    }, 220);
+    }, readerPageSlideDurationMs);
   }
 
   return {

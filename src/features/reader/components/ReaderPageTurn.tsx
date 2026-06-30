@@ -7,6 +7,7 @@ import {
 import {useReaderPagination} from '@/features/reader/hooks/useReaderPagination';
 import {
   getReaderPageSurfaceOffset,
+  readerPageSlideDurationMs,
   useReaderPageSlide,
 } from '@/features/reader/components/useReaderPageSlide';
 import {messages} from '@/i18n';
@@ -396,7 +397,7 @@ export function ReaderPageTurn({
           className="reader-page-track absolute inset-0"
           style={{
             transform: slideState ? `translate3d(${slideState.offsetPx}px, 0, 0)` : undefined,
-            transition: slideState?.phase === 'settling' ? 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)' : undefined,
+            transition: slideState?.phase === 'settling' ? `transform ${readerPageSlideDurationMs}ms cubic-bezier(0.22, 1, 0.36, 1)` : undefined,
           }}
         >
           <ReaderPageSurface

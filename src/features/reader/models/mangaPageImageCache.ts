@@ -212,7 +212,7 @@ export async function loadMangaReaderPageImage(
     const objectUrl = URL.createObjectURL(blob);
 
     try {
-      const decodedImage = await ensureMangaReaderPageImageDecoded(objectUrl, signal);
+      const decodedImage = await ensureMangaReaderPageImageDecoded(imageUrl, signal);
 
       return {
         estimatedBytes: estimateDecodedImageBytes(decodedImage),
@@ -269,7 +269,7 @@ export async function loadMangaReaderPageImage(
   }));
 
   try {
-    const decodedImage = await ensureMangaReaderPageImageDecoded(objectUrl, signal);
+    const decodedImage = await ensureMangaReaderPageImageDecoded(imageUrl, signal);
 
     return {
       estimatedBytes: estimateDecodedImageBytes(decodedImage),
@@ -355,11 +355,18 @@ function ensureMangaReaderPageImageDecoded(objectUrl: string, signal: AbortSigna
     };
 
     image.onload = () => {
-      cleanup();
-      resolve({
-        naturalHeight: image.naturalHeight,
-        naturalWidth: image.naturalWidth,
-      });
+      void image.decode()
+        .then(() => {
+          cleanup();
+          resolve({
+            naturalHeight: image.naturalHeight,
+            naturalWidth: image.naturalWidth,
+          });
+        })
+        .catch((error) => {
+          cleanup();
+          reject(error);
+        });
     };
     image.onerror = () => {
       cleanup();
