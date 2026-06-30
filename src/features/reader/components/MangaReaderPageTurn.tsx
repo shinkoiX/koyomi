@@ -1,4 +1,4 @@
-import {useState} from 'react';
+import {Fragment, useState} from 'react';
 
 import type {MangaReaderPage, ReaderCacheSettings} from '@/features/library/models/types';
 import type {MangaReaderAppearanceSettings} from '@/features/reader/config/mangaAppearanceSettings';
@@ -20,6 +20,7 @@ import {ReaderPageProgress} from './ReaderPageProgress';
 import {useReaderChapterTurn} from './useReaderChapterTurn';
 import {
   getReaderPageSurfaceOffset,
+  readerPageSlideDurationMs,
   useReaderPageSlide,
 } from './useReaderPageSlide';
 import {
@@ -80,6 +81,7 @@ export function MangaReaderPageTurn({
   const {isChapterTurnActive, turnToAdjacentChapter} = useReaderChapterTurn(frameElement, turnFlow);
   const activePage = slideState?.basePage ?? currentPage;
   const isPagePending = pages.length === 0 || activePage >= pages.length;
+  const warmPageIndexes = slideState ? [] : getMangaReaderWarmPageIndexes(currentPage, pages.length);
   const {getPageImageLoadState} = useMangaReaderPageImageLoader({
     activePageIndexes: slideState ? [activePage, slideState.targetPage] : [activePage],
     currentPageIndex: currentPage,
@@ -196,28 +198,45 @@ export function MangaReaderPageTurn({
           className="reader-page-track absolute inset-0"
           style={{
             transform: slideState ? `translate3d(${slideState.offsetPx}px, 0, 0)` : undefined,
-            transition: slideState?.phase === 'settling' ? 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)' : undefined,
+            transition: slideState?.phase === 'settling' ? `transform ${readerPageSlideDurationMs}ms cubic-bezier(0.22, 1, 0.36, 1)` : undefined,
           }}
         >
-          <MangaReaderPageSurface
-            imageLoadState={getPageImageLoadState(pages[activePage])}
-            page={pages[activePage]}
-            pageIndex={activePage}
-            readerAppearanceSettings={readerAppearanceSettings}
-            selectedVolumeTitle={selectedVolumeTitle}
-            onPageImageLoad={onPageImageLoad}
-          />
-          {slideState ? (
+          <Fragment key={activePage}>
             <MangaReaderPageSurface
-              imageLoadState={getPageImageLoadState(pages[slideState.targetPage])}
-              offset={getReaderPageSurfaceOffset(turnFlow, slideState.direction)}
-              page={pages[slideState.targetPage]}
-              pageIndex={slideState.targetPage}
+              imageLoadState={getPageImageLoadState(pages[activePage])}
+              page={pages[activePage]}
+              pageIndex={activePage}
               readerAppearanceSettings={readerAppearanceSettings}
               selectedVolumeTitle={selectedVolumeTitle}
               onPageImageLoad={onPageImageLoad}
             />
-          ) : null}
+          </Fragment>
+          {slideState ? (
+            <Fragment key={slideState.targetPage}>
+              <MangaReaderPageSurface
+                imageLoadState={getPageImageLoadState(pages[slideState.targetPage])}
+                offset={getReaderPageSurfaceOffset(turnFlow, slideState.direction)}
+                page={pages[slideState.targetPage]}
+                pageIndex={slideState.targetPage}
+                readerAppearanceSettings={readerAppearanceSettings}
+                selectedVolumeTitle={selectedVolumeTitle}
+                onPageImageLoad={onPageImageLoad}
+              />
+            </Fragment>
+          ) : warmPageIndexes.map((pageIndex) => (
+            <Fragment key={pageIndex}>
+              <MangaReaderPageSurface
+                imageLoadState={getPageImageLoadState(pages[pageIndex])}
+                isWarmSurface
+                offset={getReaderPageSurfaceOffset(turnFlow, pageIndex > currentPage ? 1 : -1)}
+                page={pages[pageIndex]}
+                pageIndex={pageIndex}
+                readerAppearanceSettings={readerAppearanceSettings}
+                selectedVolumeTitle={selectedVolumeTitle}
+                onPageImageLoad={onPageImageLoad}
+              />
+            </Fragment>
+          ))}
         </div>
       )}
 
@@ -240,6 +259,7 @@ export function MangaReaderPageTurn({
 
 function MangaReaderPageSurface({
   imageLoadState,
+  isWarmSurface = false,
   offset,
   onPageImageLoad,
   page,
@@ -248,6 +268,7 @@ function MangaReaderPageSurface({
   selectedVolumeTitle,
 }: {
   imageLoadState: MangaReaderPageImageLoadState;
+  isWarmSurface?: boolean;
   offset?: string;
   onPageImageLoad: (pageIndex: number) => void;
   page: MangaReaderPage | undefined;
@@ -259,8 +280,13 @@ function MangaReaderPageSurface({
     return null;
   }
 
+  if (isWarmSurface && imageLoadState.status !== 'loaded') {
+    return null;
+  }
+
   return (
     <div
+      aria-hidden={isWarmSurface ? true : undefined}
       className="absolute inset-0 flex items-center justify-center px-0 py-0 md:px-6"
       style={{transform: offset ? `translateX(${offset})` : undefined}}
     >
@@ -270,12 +296,12 @@ function MangaReaderPageSurface({
       >
         {imageLoadState.status === 'loaded' ? (
           <img
-            alt={`${selectedVolumeTitle} ${messages.reader.pageLabel} ${pageIndex + 1}`}
+            alt={isWarmSurface ? '' : `${selectedVolumeTitle} ${messages.reader.pageLabel} ${pageIndex + 1}`}
             className="block h-auto max-h-[100dvh] w-full object-contain"
             decoding="async"
             loading="eager"
-            onLoad={() => onPageImageLoad(page.index)}
-            src={imageLoadState.objectUrl}
+            onLoad={isWarmSurface ? undefined : () => onPageImageLoad(page.index)}
+            src={page.imageUrl}
           />
         ) : (
           <MangaReaderPageLoadingState
@@ -286,6 +312,11 @@ function MangaReaderPageSurface({
       </div>
     </div>
   );
+}
+
+function getMangaReaderWarmPageIndexes(currentPageIndex: number, pageCount: number) {
+  return [currentPageIndex - 1, currentPageIndex + 1]
+    .filter((pageIndex) => pageIndex >= 0 && pageIndex < pageCount);
 }
 
 function clampMangaReaderPageIndex(pageIndex: number, pageCount: number) {
