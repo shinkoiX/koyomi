@@ -66,7 +66,11 @@ export function useMangaReaderRouteViewModel({
   const mangaReaderAppearance = useMangaReaderAppearanceSettings(bookId, book?.shelfId ?? null, book !== null);
   const isReaderPayloadPending = book !== null && reader.readerData === null && reader.readerError === null;
   const isReaderLoading =
-    reader.isReaderLoading || isReaderPayloadPending || !mangaReaderAppearance.isReady || !initialProgressRestore.isReady;
+    reader.isReaderLoading ||
+    isReaderPayloadPending ||
+    !reader.isReaderCacheSettingsReady ||
+    !mangaReaderAppearance.isReady ||
+    !initialProgressRestore.isReady;
   const activeVolumeIndex = reader.readerData
     ? reader.readerData.volumes.findIndex((volume) => volume.id === reader.readerData?.selectedVolumeId)
     : -1;
@@ -433,6 +437,7 @@ export function useMangaReaderRouteViewModel({
       readerAppearanceEditorSettings: mangaReaderAppearance.editorSettings,
       readerAppearanceScope: mangaReaderAppearance.scope,
       readerAppearanceSettings: mangaReaderAppearance.settings,
+      readerCacheSettings: reader.readerCacheSettings,
       readerData: reader.readerData,
       readerRef,
       showReaderUI,

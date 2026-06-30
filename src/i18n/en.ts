@@ -291,6 +291,8 @@ export const en = {
       preloadBehindChapterCount: 'Keep Previous Chapters',
       imageWarmAheadChapterCount: 'Warm Images Ahead',
       imageKeepBehindChapterCount: 'Keep Images Behind',
+      mangaPreloadAheadPageCount: 'Preload Manga Pages Ahead',
+      mangaKeepBehindPageCount: 'Keep Manga Pages Behind',
       invalidValue: 'Use -1 or a non-negative integer.',
       loadFailed: 'Failed to load reader cache settings.',
       saveFailed: 'Failed to save reader cache settings.',

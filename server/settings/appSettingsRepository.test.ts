@@ -46,6 +46,28 @@ test('reads default app settings and persists updates in the database', async ()
         preloadBehindChapterCount: 5,
         imageWarmAheadChapterCount: 4,
         imageKeepBehindChapterCount: 2,
+        mangaPreloadAheadPageCount: 6,
+        mangaKeepBehindPageCount: 2,
+      });
+
+      upsertAppSettingJson('reader_cache_settings', {
+        imageCacheLimitMb: 64,
+        textCacheLimitMb: 24,
+        preloadAheadChapterCount: 8,
+        preloadBehindChapterCount: 4,
+        imageWarmAheadChapterCount: 3,
+        imageKeepBehindChapterCount: 1,
+      });
+
+      assert.deepEqual(getReaderCacheSettings(), {
+        imageCacheLimitMb: 64,
+        textCacheLimitMb: 24,
+        preloadAheadChapterCount: 8,
+        preloadBehindChapterCount: 4,
+        imageWarmAheadChapterCount: 3,
+        imageKeepBehindChapterCount: 1,
+        mangaPreloadAheadPageCount: 6,
+        mangaKeepBehindPageCount: 2,
       });
 
       assert.deepEqual(getReaderAppearanceSettings(), {
@@ -233,6 +255,8 @@ test('reads default app settings and persists updates in the database', async ()
         preloadBehindChapterCount: 6,
         imageWarmAheadChapterCount: 5,
         imageKeepBehindChapterCount: 3,
+        mangaPreloadAheadPageCount: 8,
+        mangaKeepBehindPageCount: 4,
       });
 
       assert.deepEqual(updatedCacheSettings, {
@@ -242,6 +266,8 @@ test('reads default app settings and persists updates in the database', async ()
         preloadBehindChapterCount: 6,
         imageWarmAheadChapterCount: 5,
         imageKeepBehindChapterCount: 3,
+        mangaPreloadAheadPageCount: 8,
+        mangaKeepBehindPageCount: 4,
       });
       assert.deepEqual(getReaderCacheSettings(), updatedCacheSettings);
 

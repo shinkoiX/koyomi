@@ -3,8 +3,8 @@ import type {MutableRefObject} from 'react';
 import type {ReaderBookPayload} from '@/features/library/models/types';
 import {estimateDecodedImageBytes} from '@/features/reader/models/cacheMetrics';
 import {
-  buildRetainedReaderChapterIndexSet,
-  sortReaderIndexesForEviction,
+  buildRetainedIndexSet,
+  sortIndexesForEviction,
 } from '@/features/reader/models/preloadScheduler';
 
 import type {CachedChapterEntry} from './readerChapterCache';
@@ -118,7 +118,7 @@ export function trimWarmedImageCache(input: {
   retainedAheadCount: number;
   retainedBehindCount: number;
 }) {
-  const retainedIndexes = buildRetainedReaderChapterIndexSet(
+  const retainedIndexes = buildRetainedIndexSet(
     input.chapters.length,
     input.currentChapterIndex,
     input.retainedAheadCount,
@@ -258,7 +258,7 @@ function findFarthestWarmedChapter(
   const candidateIndexes = Array.from(cache.values())
     .filter((entry) => entry.chapterId !== currentChapterId)
     .map((entry) => entry.chapterIndex);
-  const [selectedIndex] = sortReaderIndexesForEviction(candidateIndexes, currentChapterIndex);
+  const [selectedIndex] = sortIndexesForEviction(candidateIndexes, currentChapterIndex);
 
   if (selectedIndex === undefined) {
     return null;

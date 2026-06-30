@@ -1,28 +1,34 @@
-export function buildReaderPreloadIndexSequence(
-  totalChapterCount: number,
-  currentChapterIndex: number,
+export function buildPreloadIndexSequence(
+  totalCount: number,
+  currentIndex: number,
   aheadLimit: number,
   behindLimit: number,
 ) {
   const sequence: number[] = [];
-  const maximumAheadCount = aheadLimit === -1 ? totalChapterCount - currentChapterIndex - 1 : Math.max(aheadLimit, 0);
-  const maximumBehindCount = behindLimit === -1 ? currentChapterIndex : Math.max(behindLimit, 0);
+  const availableAheadCount = totalCount - currentIndex - 1;
+  const availableBehindCount = currentIndex;
+  const maximumAheadCount = aheadLimit === -1
+    ? availableAheadCount
+    : Math.min(Math.max(aheadLimit, 0), availableAheadCount);
+  const maximumBehindCount = behindLimit === -1
+    ? availableBehindCount
+    : Math.min(Math.max(behindLimit, 0), availableBehindCount);
   let nextAheadOffset = 1;
   let nextBehindOffset = 1;
 
   while (nextAheadOffset <= maximumAheadCount || nextBehindOffset <= maximumBehindCount) {
     if (nextAheadOffset <= maximumAheadCount) {
-      sequence.push(currentChapterIndex + nextAheadOffset);
+      sequence.push(currentIndex + nextAheadOffset);
       nextAheadOffset += 1;
     }
 
     if (nextBehindOffset <= maximumBehindCount) {
-      sequence.push(currentChapterIndex - nextBehindOffset);
+      sequence.push(currentIndex - nextBehindOffset);
       nextBehindOffset += 1;
     }
 
     if (nextAheadOffset <= maximumAheadCount) {
-      sequence.push(currentChapterIndex + nextAheadOffset);
+      sequence.push(currentIndex + nextAheadOffset);
       nextAheadOffset += 1;
     }
   }
@@ -30,31 +36,37 @@ export function buildReaderPreloadIndexSequence(
   return sequence;
 }
 
-export function buildRetainedReaderChapterIndexSet(
-  totalChapterCount: number,
-  currentChapterIndex: number,
+export function buildRetainedIndexSet(
+  totalCount: number,
+  currentIndex: number,
   aheadLimit: number,
   behindLimit: number,
 ) {
-  const retainedIndexes = new Set<number>([currentChapterIndex]);
-  const maximumAheadCount = aheadLimit === -1 ? totalChapterCount - currentChapterIndex - 1 : Math.max(aheadLimit, 0);
-  const maximumBehindCount = behindLimit === -1 ? currentChapterIndex : Math.max(behindLimit, 0);
+  const retainedIndexes = new Set<number>([currentIndex]);
+  const availableAheadCount = totalCount - currentIndex - 1;
+  const availableBehindCount = currentIndex;
+  const maximumAheadCount = aheadLimit === -1
+    ? availableAheadCount
+    : Math.min(Math.max(aheadLimit, 0), availableAheadCount);
+  const maximumBehindCount = behindLimit === -1
+    ? availableBehindCount
+    : Math.min(Math.max(behindLimit, 0), availableBehindCount);
 
   for (let offset = 1; offset <= maximumAheadCount; offset += 1) {
-    retainedIndexes.add(currentChapterIndex + offset);
+    retainedIndexes.add(currentIndex + offset);
   }
 
   for (let offset = 1; offset <= maximumBehindCount; offset += 1) {
-    retainedIndexes.add(currentChapterIndex - offset);
+    retainedIndexes.add(currentIndex - offset);
   }
 
   return retainedIndexes;
 }
 
-export function sortReaderIndexesForEviction(indexes: number[], currentChapterIndex: number) {
+export function sortIndexesForEviction(indexes: number[], currentIndex: number) {
   return [...indexes].sort((left, right) => {
-    const leftDistance = Math.abs(left - currentChapterIndex);
-    const rightDistance = Math.abs(right - currentChapterIndex);
+    const leftDistance = Math.abs(left - currentIndex);
+    const rightDistance = Math.abs(right - currentIndex);
 
     if (leftDistance !== rightDistance) {
       return rightDistance - leftDistance;

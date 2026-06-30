@@ -36,6 +36,14 @@ export const readerCacheSettingDefinitions: ReaderCacheSettingDefinition[] = [
     key: 'imageKeepBehindChapterCount',
     label: messages.settings.readerCacheForm.imageKeepBehindChapterCount,
   },
+  {
+    key: 'mangaPreloadAheadPageCount',
+    label: messages.settings.readerCacheForm.mangaPreloadAheadPageCount,
+  },
+  {
+    key: 'mangaKeepBehindPageCount',
+    label: messages.settings.readerCacheForm.mangaKeepBehindPageCount,
+  },
 ];
 
 export function toReaderCacheSettingsDraft(settings: ReaderCacheSettings): ReaderCacheSettingsDraft {
@@ -46,6 +54,8 @@ export function toReaderCacheSettingsDraft(settings: ReaderCacheSettings): Reade
     preloadBehindChapterCount: String(settings.preloadBehindChapterCount),
     imageWarmAheadChapterCount: String(settings.imageWarmAheadChapterCount),
     imageKeepBehindChapterCount: String(settings.imageKeepBehindChapterCount),
+    mangaPreloadAheadPageCount: String(settings.mangaPreloadAheadPageCount),
+    mangaKeepBehindPageCount: String(settings.mangaKeepBehindPageCount),
   };
 }
 
