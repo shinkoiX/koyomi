@@ -105,6 +105,13 @@ export interface ReaderAppearanceSettingsRecord {
   verticalScrollMargins: ReaderVerticalScrollMarginsRecord;
 }
 
+export type MangaReaderBackgroundColor = 'white' | 'gray' | 'black';
+
+export interface MangaReaderAppearanceSettingsRecord {
+  backgroundColor: MangaReaderBackgroundColor;
+  pageScale: number;
+}
+
 export type ReaderSelectionMenuActionId = 'copy' | 'search' | 'chatgpt' | 'share' | 'translate';
 
 export interface ReaderSelectionMenuActionSettingsRecord {

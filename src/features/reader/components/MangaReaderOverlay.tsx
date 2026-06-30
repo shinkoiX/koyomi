@@ -1,11 +1,22 @@
 import {type RefObject, type UIEvent} from 'react';
 
-import {ArrowLeft, ChevronDown, ChevronUp, List} from 'lucide-react';
+import {ArrowLeft, ChevronDown, ChevronUp, List, Settings} from 'lucide-react';
 import {AnimatePresence, motion} from 'motion/react';
 
 import type {MangaReaderPayload, SelectableBook, TocChapter} from '@/features/library/models/types';
+import type {
+  MangaReaderAppearanceSettingKey,
+  MangaReaderAppearanceSettings,
+} from '@/features/reader/config/mangaAppearanceSettings';
+import {
+  getMangaReaderPageStackStyle,
+  getMangaReaderSurfaceClassName,
+} from '@/features/reader/models/mangaReaderAppearanceSettings';
+import type {ReaderAppearanceScope} from '@/features/reader/models/readerAppearanceSettings';
 import {messages} from '@/i18n';
 
+import {MangaReaderSettingsSheet} from './MangaReaderSettingsSheet';
+import {ReaderPageProgress} from './ReaderPageProgress';
 import {ReaderTocDrawer} from './ReaderTocDrawer';
 
 interface MangaReaderOverlayProps {
@@ -16,18 +27,31 @@ interface MangaReaderOverlayProps {
   isNextVolumeAvailable: boolean;
   isOpen: boolean;
   isPreviousVolumeAvailable: boolean;
+  isSettingsOpen: boolean;
   isTocOpen: boolean;
   onCloseReader: () => void;
+  onCloseSettings: () => void;
   onCloseToc: () => void;
   onNextVolume: () => void;
+  onOpenSettings: () => void;
   onOpenToc: () => void;
   onPageImageLoad: (pageIndex: number) => void;
   onPreviousVolume: () => void;
   onReaderActivity: () => void;
   onReaderScroll: (event: UIEvent<HTMLDivElement>) => void;
+  onResetMangaReaderAppearanceSettings: () => void;
   onRetry: () => void;
+  onSelectPage: (pageIndex: number) => void;
   onSelectVolume: (volumeId: string) => void;
   onShowReaderUI: () => void;
+  onUpdateMangaReaderAppearanceScope: (scope: ReaderAppearanceScope) => void;
+  onUpdateMangaReaderAppearanceSetting: <K extends MangaReaderAppearanceSettingKey>(
+    key: K,
+    value: MangaReaderAppearanceSettings[K],
+  ) => void;
+  readerAppearanceEditorSettings: MangaReaderAppearanceSettings;
+  readerAppearanceScope: ReaderAppearanceScope;
+  readerAppearanceSettings: MangaReaderAppearanceSettings;
   readerData: MangaReaderPayload | null;
   readerRef: RefObject<HTMLDivElement | null>;
   showReaderUI: boolean;
@@ -42,18 +66,28 @@ export function MangaReaderOverlay({
   isNextVolumeAvailable,
   isOpen,
   isPreviousVolumeAvailable,
+  isSettingsOpen,
   isTocOpen,
   onCloseReader,
+  onCloseSettings,
   onCloseToc,
   onNextVolume,
+  onOpenSettings,
   onOpenToc,
   onPageImageLoad,
   onPreviousVolume,
   onReaderActivity,
   onReaderScroll,
+  onResetMangaReaderAppearanceSettings,
   onRetry,
+  onSelectPage,
   onSelectVolume,
   onShowReaderUI,
+  onUpdateMangaReaderAppearanceScope,
+  onUpdateMangaReaderAppearanceSetting,
+  readerAppearanceEditorSettings,
+  readerAppearanceScope,
+  readerAppearanceSettings,
   readerData,
   readerRef,
   showReaderUI,
@@ -61,9 +95,6 @@ export function MangaReaderOverlay({
 }: MangaReaderOverlayProps) {
   const readerTitle = activeBook?.title ?? messages.header.brand;
   const pageCount = readerData?.pages.length ?? 0;
-  const pageProgressLabel = pageCount > 0
-    ? messages.reader.mangaPageProgress(currentPageIndex + 1, pageCount)
-    : '';
 
   return (
     <AnimatePresence>
@@ -72,7 +103,9 @@ export function MangaReaderOverlay({
           key="manga-reader-view"
           ref={readerRef}
           animate={{opacity: 1, y: 0}}
-          className="reader-viewport fixed inset-0 z-[100] overflow-y-auto overscroll-y-none bg-surface text-fg-primary"
+          className={`reader-viewport fixed inset-0 z-[100] overflow-auto overscroll-y-none text-fg-primary ${
+            getMangaReaderSurfaceClassName(readerAppearanceSettings.backgroundColor)
+          }`}
           exit={{opacity: 0, y: '100%'}}
           initial={{opacity: 0, y: '100%'}}
           onMouseMove={onReaderActivity}
@@ -104,18 +137,24 @@ export function MangaReaderOverlay({
                   <div className="mt-0.5 truncate text-sm font-bold text-fg-primary">
                     {readerData?.selectedVolumeTitle ?? messages.reader.chapterTitleFallback}
                   </div>
-                  {pageProgressLabel ? (
-                    <div className="mt-0.5 text-xs font-medium text-fg-tertiary">{pageProgressLabel}</div>
-                  ) : null}
                 </div>
 
-                <button
-                  className="shrink-0 rounded-full p-2 text-fg-secondary transition-colors hover:bg-surface-muted hover:text-fg-primary"
-                  onClick={onOpenToc}
-                  type="button"
-                >
-                  <List className="h-5 w-5" />
-                </button>
+                <div className="flex shrink-0 items-center gap-2">
+                  <button
+                    className="rounded-full p-2 text-fg-secondary transition-colors hover:bg-surface-muted hover:text-fg-primary"
+                    onClick={onOpenToc}
+                    type="button"
+                  >
+                    <List className="h-5 w-5" />
+                  </button>
+                  <button
+                    className="rounded-full p-2 text-fg-secondary transition-colors hover:bg-surface-muted hover:text-fg-primary"
+                    onClick={onOpenSettings}
+                    type="button"
+                  >
+                    <Settings className="h-5 w-5" />
+                  </button>
+                </div>
               </motion.div>
             )}
           </AnimatePresence>
@@ -133,6 +172,7 @@ export function MangaReaderOverlay({
               }`}>
                 {[
                   {label: messages.common.back, icon: ArrowLeft, action: onCloseReader},
+                  {label: messages.reader.mangaReadingSettings, icon: Settings, action: onOpenSettings},
                   {label: messages.reader.volumes, icon: List, action: onOpenToc},
                 ].map(({label, icon: Icon, action}) => (
                   <button
@@ -150,7 +190,7 @@ export function MangaReaderOverlay({
           </motion.div>
 
           <div
-            className="mx-auto min-h-[100dvh] w-full max-w-5xl cursor-pointer px-0 pb-16 pt-20 md:px-6 md:pt-10"
+            className="min-h-[100dvh] min-w-full cursor-pointer px-0 pb-16 pt-20 md:px-6 md:pt-10"
             onClick={onShowReaderUI}
           >
             {isLoading ? (
@@ -179,7 +219,10 @@ export function MangaReaderOverlay({
                   onClick={onPreviousVolume}
                 />
 
-                <div className="mx-auto w-full max-w-4xl">
+                <div
+                  className="mx-auto"
+                  style={getMangaReaderPageStackStyle(readerAppearanceSettings)}
+                >
                   {readerData.pages.map((page, index) => (
                     <div
                       className="min-h-[60vh] w-full bg-surface-muted"
@@ -214,6 +257,29 @@ export function MangaReaderOverlay({
             onClose={onCloseToc}
             onSelectChapter={onSelectVolume}
             title={messages.reader.volumes}
+          />
+
+          {showReaderUI && readerData && pageCount > 0 ? (
+            <ReaderPageProgress
+              currentPage={currentPageIndex}
+              flow="horizontal"
+              isPagePending={false}
+              isPaginationComplete
+              onPageChange={onSelectPage}
+              onReaderActivity={onReaderActivity}
+              pageCount={pageCount}
+              totalPages={pageCount}
+            />
+          ) : null}
+
+          <MangaReaderSettingsSheet
+            isOpen={isSettingsOpen}
+            onClose={onCloseSettings}
+            onResetSettings={onResetMangaReaderAppearanceSettings}
+            onUpdateScope={onUpdateMangaReaderAppearanceScope}
+            onUpdateSetting={onUpdateMangaReaderAppearanceSetting}
+            scope={readerAppearanceScope}
+            settings={readerAppearanceEditorSettings}
           />
         </motion.div>
       )}

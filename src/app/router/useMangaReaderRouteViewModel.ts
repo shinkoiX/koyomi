@@ -2,10 +2,22 @@ import {useEffect, useRef, useState, type UIEvent} from 'react';
 
 import type {NavigateFunction} from 'react-router-dom';
 
+import {
+  formatMangaReaderAppearanceScopeResetConfirmation,
+  shouldRestoreMangaPagePositionAfterAppearanceChange,
+} from '@/app/router/mangaReaderAppearanceConfirmation';
 import {appRoutes} from '@/app/router/paths';
 import type {BookRouteState} from '@/app/router/routeNavigation';
 import type {LibraryBook, MangaReaderPayload, TocChapter} from '@/features/library/models/types';
+import type {
+  MangaReaderAppearanceSettingKey,
+  MangaReaderAppearanceSettings,
+} from '@/features/reader/config/mangaAppearanceSettings';
+import {
+  useMangaReaderAppearanceSettings,
+} from '@/features/reader/hooks/useMangaReaderAppearanceSettings';
 import {useMangaReaderViewModel} from '@/features/reader/hooks/useMangaReaderViewModel';
+import type {ReaderAppearanceScope} from '@/features/reader/models/readerAppearanceSettings';
 import {libraryGateway} from '@/services/library/libraryGateway';
 
 const progressSaveDelayMs = 800;
@@ -30,6 +42,7 @@ export function useMangaReaderRouteViewModel({
   restoreProgress = false,
 }: MangaReaderRouteViewModelInput) {
   const [currentPageIndex, setCurrentPageIndex] = useState(0);
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isTocOpen, setIsTocOpen] = useState(false);
   const [pendingRestorePageIndex, setPendingRestorePageIndex] = useState<number | null>(null);
   const [showReaderUI, setShowReaderUI] = useState(false);
@@ -44,6 +57,8 @@ export function useMangaReaderRouteViewModel({
     enabled: book !== null,
     initialVolumeId,
   });
+  const mangaReaderAppearance = useMangaReaderAppearanceSettings(bookId, book?.shelfId ?? null, book !== null);
+  const isReaderLoading = reader.isReaderLoading || !mangaReaderAppearance.isReady;
   const activeVolumeIndex = reader.readerData
     ? reader.readerData.volumes.findIndex((volume) => volume.id === reader.readerData?.selectedVolumeId)
     : -1;
@@ -59,12 +74,13 @@ export function useMangaReaderRouteViewModel({
   })) ?? [];
 
   currentPageIndexRef.current = currentPageIndex;
-  isReaderLoadingRef.current = reader.isReaderLoading;
+  isReaderLoadingRef.current = isReaderLoading;
   readerDataRef.current = reader.readerData;
 
   useEffect(() => {
     clearScheduledProgressSave();
     setCurrentPageIndex(0);
+    setIsSettingsOpen(false);
     setIsTocOpen(false);
     setPendingRestorePageIndex(null);
     setShowReaderUI(false);
@@ -79,7 +95,7 @@ export function useMangaReaderRouteViewModel({
   }, []);
 
   useEffect(() => {
-    if (!book || !reader.readerData || reader.isReaderLoading) {
+    if (!book || !reader.readerData || isReaderLoading) {
       return;
     }
 
@@ -121,13 +137,13 @@ export function useMangaReaderRouteViewModel({
     book,
     bookId,
     initialVolumeId,
-    reader.isReaderLoading,
+    isReaderLoading,
     reader.readerData?.selectedVolumeId,
     restoreProgress,
   ]);
 
   useEffect(() => {
-    if (pendingRestorePageIndex === null || reader.isReaderLoading) {
+    if (pendingRestorePageIndex === null || isReaderLoading) {
       return;
     }
 
@@ -136,7 +152,7 @@ export function useMangaReaderRouteViewModel({
     }, 600);
 
     return () => window.clearTimeout(timeoutId);
-  }, [pendingRestorePageIndex, reader.isReaderLoading]);
+  }, [pendingRestorePageIndex, isReaderLoading]);
 
   useEffect(() => {
     if (!book) {
@@ -226,6 +242,59 @@ export function useMangaReaderRouteViewModel({
     }
 
     selectVolume(volumeId);
+  }
+
+  function goToPage(pageIndex: number) {
+    const readerData = readerDataRef.current;
+
+    if (!readerData) {
+      return;
+    }
+
+    const nextPageIndex = Math.min(Math.max(pageIndex, 0), Math.max(readerData.pages.length - 1, 0));
+
+    restorePagePosition(nextPageIndex);
+    resetReaderUiHideTimer();
+    scheduleProgressSave();
+  }
+
+  function updateMangaReaderAppearanceSetting<K extends MangaReaderAppearanceSettingKey>(
+    key: K,
+    value: MangaReaderAppearanceSettings[K],
+  ) {
+    const nextSettings = mangaReaderAppearance.getNextEffectiveSettings(key, value);
+
+    if (shouldRestoreMangaPagePositionAfterAppearanceChange(mangaReaderAppearance.settings, nextSettings)) {
+      setPendingRestorePageIndex(currentPageIndexRef.current);
+    }
+
+    mangaReaderAppearance.updateSetting(key, value);
+  }
+
+  function resetMangaReaderAppearanceSettings() {
+    const nextSettings = mangaReaderAppearance.getNextEffectiveSettingsAfterReset();
+
+    if (shouldRestoreMangaPagePositionAfterAppearanceChange(mangaReaderAppearance.settings, nextSettings)) {
+      setPendingRestorePageIndex(currentPageIndexRef.current);
+    }
+
+    mangaReaderAppearance.resetSettings();
+  }
+
+  function updateMangaReaderAppearanceScope(nextScope: ReaderAppearanceScope) {
+    const resetSummary = mangaReaderAppearance.getScopeResetSummary(nextScope);
+
+    if (resetSummary && !globalThis.confirm(formatMangaReaderAppearanceScopeResetConfirmation(resetSummary))) {
+      return;
+    }
+
+    const nextSettings = mangaReaderAppearance.getNextEffectiveSettingsAfterScopeChange(nextScope);
+
+    if (shouldRestoreMangaPagePositionAfterAppearanceChange(mangaReaderAppearance.settings, nextSettings)) {
+      setPendingRestorePageIndex(currentPageIndexRef.current);
+    }
+
+    mangaReaderAppearance.updateScope(nextScope);
   }
 
   function scheduleProgressSave() {
@@ -318,21 +387,26 @@ export function useMangaReaderRouteViewModel({
       activeBook: book,
       currentPageIndex,
       error: reader.readerError,
-      isLoading: reader.isReaderLoading,
+      isLoading: isReaderLoading,
       isNextVolumeAvailable: nextVolumeId !== null,
       isOpen: true,
       isPreviousVolumeAvailable: previousVolumeId !== null,
+      isSettingsOpen,
       isTocOpen,
       onCloseReader: closeReader,
+      onCloseSettings: () => setIsSettingsOpen(false),
       onCloseToc: () => setIsTocOpen(false),
       onNextVolume: () => goToAdjacentVolume(nextVolumeId),
+      onOpenSettings: () => setIsSettingsOpen(true),
       onOpenToc: () => setIsTocOpen(true),
       onPageImageLoad: handlePageImageLoad,
       onPreviousVolume: () => goToAdjacentVolume(previousVolumeId),
       onReaderActivity: resetReaderUiHideTimer,
       onReaderScroll: handleReaderScroll,
+      onResetMangaReaderAppearanceSettings: resetMangaReaderAppearanceSettings,
       onRetry: reader.retryReader,
       onSelectVolume: selectVolume,
+      onSelectPage: goToPage,
       onShowReaderUI: () => {
         setShowReaderUI((current) => {
           const next = !current;
@@ -346,6 +420,11 @@ export function useMangaReaderRouteViewModel({
           return next;
         });
       },
+      onUpdateMangaReaderAppearanceScope: updateMangaReaderAppearanceScope,
+      onUpdateMangaReaderAppearanceSetting: updateMangaReaderAppearanceSetting,
+      readerAppearanceEditorSettings: mangaReaderAppearance.editorSettings,
+      readerAppearanceScope: mangaReaderAppearance.scope,
+      readerAppearanceSettings: mangaReaderAppearance.settings,
       readerData: reader.readerData,
       readerRef,
       showReaderUI,

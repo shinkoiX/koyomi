@@ -1,6 +1,7 @@
 import type {
   ReaderAppearanceSettingsRecord,
   ReaderHorizontalScrollMarginsRecord,
+  MangaReaderAppearanceSettingsRecord,
   ReaderPageTurnMarginsRecord,
   PluginSettingsRecord,
   ReaderCacheSettingsRecord,
@@ -82,6 +83,32 @@ export function parseReaderAppearanceSettingsInput(body: unknown):
       textColor: body.textColor,
       verticalPageTurnMargins,
       verticalScrollMargins,
+    },
+  };
+}
+
+export function parseMangaReaderAppearanceSettingsInput(body: unknown):
+  | {success: true; data: MangaReaderAppearanceSettingsRecord}
+  | {success: false; error: string} {
+  if (!isRecord(body)) {
+    return {success: false, error: 'Invalid request body.'};
+  }
+
+  const pageScale = parseNumberSettingValue(body.pageScale, 60, 160);
+
+  if (pageScale === null) {
+    return {success: false, error: 'Manga reader page scale is out of range.'};
+  }
+
+  if (!isMangaReaderBackgroundColor(body.backgroundColor)) {
+    return {success: false, error: 'Manga reader background color is invalid.'};
+  }
+
+  return {
+    success: true,
+    data: {
+      backgroundColor: body.backgroundColor,
+      pageScale,
     },
   };
 }
@@ -292,6 +319,12 @@ function isReaderReadingDirection(value: unknown): value is ReaderAppearanceSett
 
 function isReaderReadingMode(value: unknown): value is ReaderAppearanceSettingsRecord['readingMode'] {
   return value === 'scroll' || value === 'pageTurn';
+}
+
+function isMangaReaderBackgroundColor(
+  value: unknown,
+): value is MangaReaderAppearanceSettingsRecord['backgroundColor'] {
+  return value === 'white' || value === 'gray' || value === 'black';
 }
 
 function isReaderSelectionMenuActionId(value: unknown): value is ReaderSelectionMenuActionId {
