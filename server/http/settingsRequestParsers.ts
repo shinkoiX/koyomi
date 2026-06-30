@@ -104,11 +104,21 @@ export function parseMangaReaderAppearanceSettingsInput(body: unknown):
     return {success: false, error: 'Manga reader background color is invalid.'};
   }
 
+  if (!isMangaReaderPageTurnDirection(body.pageTurnDirection)) {
+    return {success: false, error: 'Manga reader page turn direction is invalid.'};
+  }
+
+  if (!isMangaReaderReadingMode(body.readingMode)) {
+    return {success: false, error: 'Manga reader reading mode is invalid.'};
+  }
+
   return {
     success: true,
     data: {
       backgroundColor: body.backgroundColor,
       pageScale,
+      pageTurnDirection: body.pageTurnDirection,
+      readingMode: body.readingMode,
     },
   };
 }
@@ -325,6 +335,16 @@ function isMangaReaderBackgroundColor(
   value: unknown,
 ): value is MangaReaderAppearanceSettingsRecord['backgroundColor'] {
   return value === 'white' || value === 'gray' || value === 'black';
+}
+
+function isMangaReaderPageTurnDirection(
+  value: unknown,
+): value is MangaReaderAppearanceSettingsRecord['pageTurnDirection'] {
+  return value === 'leftToRight' || value === 'rightToLeft';
+}
+
+function isMangaReaderReadingMode(value: unknown): value is MangaReaderAppearanceSettingsRecord['readingMode'] {
+  return value === 'scroll' || value === 'pageTurn';
 }
 
 function isReaderSelectionMenuActionId(value: unknown): value is ReaderSelectionMenuActionId {

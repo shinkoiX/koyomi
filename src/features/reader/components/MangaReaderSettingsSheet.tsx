@@ -5,6 +5,8 @@ import {DropdownSelect} from '@/components/shared/DropdownSelect';
 import {
   mangaReaderAppearanceRanges,
   mangaReaderBackgroundColors,
+  mangaReaderPageTurnDirections,
+  mangaReaderReadingModes,
   type MangaReaderAppearanceSettingKey,
   type MangaReaderAppearanceSettings,
 } from '@/features/reader/config/mangaAppearanceSettings';
@@ -52,7 +54,7 @@ export function MangaReaderSettingsSheet({
 
           <motion.div
             animate={{y: 0}}
-            className="fixed bottom-0 left-0 right-0 z-[120] mx-auto flex h-[40vh] min-h-72 max-w-2xl flex-col rounded-t-2xl bg-surface shadow-2xl"
+            className="fixed bottom-0 left-0 right-0 z-[120] mx-auto flex h-[45vh] min-h-80 max-w-2xl flex-col rounded-t-2xl bg-surface shadow-2xl"
             exit={{y: '100%'}}
             initial={{y: '100%'}}
             onTouchMove={(event) => event.stopPropagation()}
@@ -88,6 +90,31 @@ export function MangaReaderSettingsSheet({
                   valueClassName="font-bold text-fg-primary"
                 />
               </div>
+
+              <SheetSegmentedSetting
+                label={messages.reader.readingMode}
+                onChange={(value) => onUpdateSetting('readingMode', value as MangaReaderAppearanceSettings['readingMode'])}
+                options={mangaReaderReadingModes.map((readingMode, index) => ({
+                  label: messages.reader.readingModeOptions[index],
+                  value: readingMode,
+                }))}
+                value={settings.readingMode}
+              />
+
+              {settings.readingMode === 'pageTurn' ? (
+                <SheetSegmentedSetting
+                  label={messages.reader.pageTurnDirection}
+                  onChange={(value) => onUpdateSetting(
+                    'pageTurnDirection',
+                    value as MangaReaderAppearanceSettings['pageTurnDirection'],
+                  )}
+                  options={mangaReaderPageTurnDirections.map((pageTurnDirection, index) => ({
+                    label: messages.reader.pageTurnDirectionOptions[index],
+                    value: pageTurnDirection,
+                  }))}
+                  value={settings.pageTurnDirection}
+                />
+              ) : null}
 
               <div className="space-y-4">
                 <h4 className="text-sm font-semibold uppercase tracking-wider text-fg-secondary">
@@ -139,6 +166,42 @@ export function MangaReaderSettingsSheet({
   );
 }
 
+function SheetSegmentedSetting({
+  label,
+  onChange,
+  options,
+  value,
+}: {
+  label: string;
+  onChange: (value: string) => void;
+  options: Array<{label: string; value: string}>;
+  value: string;
+}) {
+  return (
+    <div className="space-y-4">
+      <h4 className="text-sm font-semibold uppercase tracking-wider text-fg-secondary">
+        {label}
+      </h4>
+      <div className="grid grid-cols-2 gap-3">
+        {options.map((option) => (
+          <button
+            key={option.value}
+            className={`rounded-xl p-3 text-sm font-semibold transition-colors ${
+              value === option.value
+                ? 'bg-accent-soft text-accent ring-1 ring-accent'
+                : 'bg-surface-muted text-fg-secondary hover:bg-surface'
+            }`}
+            onClick={() => onChange(option.value)}
+            type="button"
+          >
+            {option.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function SheetRangeSetting({
   label,
   max,
@@ -160,9 +223,9 @@ function SheetRangeSetting({
   const nextValue = getSteppedSettingValue(value, step, min, max, 1);
 
   return (
-    <div className="flex items-center justify-between rounded-xl bg-surface-muted p-3">
-      <span className="text-sm font-medium text-fg-secondary">{label}</span>
-      <div className="flex items-center gap-3">
+    <div className="flex items-center gap-4 rounded-xl bg-surface-muted p-4">
+      <span className="w-24 text-sm font-medium text-fg-secondary">{label}</span>
+      <div className="ml-auto flex items-center gap-3">
         <button
           className="flex h-8 w-8 items-center justify-center rounded-full bg-surface text-fg-secondary shadow-sm transition-colors hover:text-accent disabled:cursor-not-allowed disabled:opacity-40"
           disabled={value <= min}

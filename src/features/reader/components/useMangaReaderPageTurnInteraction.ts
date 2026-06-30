@@ -1,0 +1,280 @@
+import {useRef, type MouseEvent, type PointerEvent, type WheelEvent} from 'react';
+
+import type {ReaderPageFlow} from '@/features/reader/models/readerPageFlow';
+
+import {clampReaderPageOffset} from './readerPageDom';
+import {
+  getReaderPageDirectionFromDelta,
+  getReaderPageDirectionFromPointerZone,
+} from './readerPageTurnFlow';
+import {
+  getReaderPageTurnPointerZone,
+  isReaderPageTurnControlTarget,
+} from './readerPageTurnPointer';
+import {
+  type ReaderPageSlideState,
+} from './useReaderPageSlide';
+import {
+  readerTouchTapMovementLimitPx,
+  useReaderTouchClickGuard,
+} from './useReaderTouchClickGuard';
+
+interface UseMangaReaderPageTurnInteractionInput {
+  clearSettleTimeout: () => void;
+  commitPage: (pageIndex: number) => boolean;
+  createDraggingSlide: (
+    basePage: number,
+    targetPage: number,
+    direction: -1 | 1,
+    offsetPx: number,
+  ) => ReaderPageSlideState;
+  currentPage: number;
+  goToNextPage: () => void;
+  goToPreviousPage: () => void;
+  isChapterTurnActive: () => boolean;
+  isPagePending: boolean;
+  onReaderActivity: () => void;
+  onShowReaderUI: () => void;
+  pageCount: number;
+  settleSlide: (slide: ReaderPageSlideState, shouldCommit: boolean) => void;
+  slideStateRef: {current: ReaderPageSlideState | null};
+  turnFlow: ReaderPageFlow;
+  updateSlideState: (slide: ReaderPageSlideState | null) => void;
+}
+
+export function useMangaReaderPageTurnInteraction({
+  clearSettleTimeout,
+  commitPage,
+  createDraggingSlide,
+  currentPage,
+  goToNextPage,
+  goToPreviousPage,
+  isChapterTurnActive,
+  isPagePending,
+  onReaderActivity,
+  onShowReaderUI,
+  pageCount,
+  settleSlide,
+  slideStateRef,
+  turnFlow,
+  updateSlideState,
+}: UseMangaReaderPageTurnInteractionInput) {
+  const {ignoreTouchClick, shouldIgnoreTouchClick} = useReaderTouchClickGuard();
+  const pointerRef = useRef<{
+    basePage: number;
+    id: number;
+    moved: boolean;
+    x: number;
+    y: number;
+  } | null>(null);
+
+  const handlePointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    if (event.pointerType !== 'mouse') {
+      onReaderActivity();
+    }
+
+    if (
+      event.pointerType === 'mouse' ||
+      !event.isPrimary ||
+      pointerRef.current ||
+      isPagePending ||
+      isChapterTurnActive()
+    ) {
+      return;
+    }
+
+    const targetElement = event.target instanceof Element ? event.target : null;
+
+    if (isReaderPageTurnControlTarget(targetElement)) {
+      return;
+    }
+
+    const activeSlide = slideStateRef.current;
+    const basePage = activeSlide?.phase === 'settling' ? activeSlide.settlePage : currentPage;
+
+    if (activeSlide?.phase === 'settling') {
+      clearSettleTimeout();
+      commitPage(activeSlide.settlePage);
+      updateSlideState(null);
+    }
+
+    pointerRef.current = {
+      basePage,
+      id: event.pointerId,
+      moved: false,
+      x: event.clientX,
+      y: event.clientY,
+    };
+    event.currentTarget.setPointerCapture(event.pointerId);
+  };
+
+  const handlePointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    const pointer = pointerRef.current;
+
+    if (!pointer || pointer.id !== event.pointerId) {
+      return;
+    }
+
+    onReaderActivity();
+
+    const deltaX = event.clientX - pointer.x;
+    const deltaY = event.clientY - pointer.y;
+    const absX = Math.abs(deltaX);
+    const absY = Math.abs(deltaY);
+
+    if (Math.hypot(deltaX, deltaY) > 10) {
+      pointer.moved = true;
+    }
+
+    if (absX < 8 || absX < absY * 1.2) {
+      return;
+    }
+
+    const direction = getReaderPageDirectionFromDelta(turnFlow, deltaX);
+    const targetPage = pointer.basePage + direction;
+
+    if (targetPage < 0 || targetPage >= pageCount) {
+      updateSlideState(null);
+      return;
+    }
+
+    event.preventDefault();
+    updateSlideState(createDraggingSlide(pointer.basePage, targetPage, direction, clampReaderPageOffset(deltaX)));
+  };
+
+  const handlePointerUp = (event: PointerEvent<HTMLDivElement>) => {
+    const activePointer = pointerRef.current;
+    pointerRef.current = null;
+
+    if (event.pointerType !== 'mouse') {
+      onReaderActivity();
+    }
+
+    if (!activePointer || activePointer.id !== event.pointerId) {
+      releasePointer(event);
+      return;
+    }
+
+    releasePointer(event);
+
+    const deltaX = event.clientX - activePointer.x;
+    const deltaY = event.clientY - activePointer.y;
+    const movement = Math.hypot(deltaX, deltaY);
+    const activeSlide = slideStateRef.current;
+
+    if (activeSlide?.phase === 'dragging') {
+      event.stopPropagation();
+      event.preventDefault();
+      ignoreTouchClick(event);
+
+      const commitThreshold = Math.min(Math.max(window.innerWidth * 0.14, 36), 80);
+      const passedDragThreshold = Math.abs(deltaX) >= commitThreshold;
+      const passedSwipeThreshold = Math.abs(deltaX) >= 50 && Math.abs(deltaX) >= Math.abs(deltaY) * 1.25;
+
+      settleSlide(activeSlide, passedDragThreshold || passedSwipeThreshold);
+      return;
+    }
+
+    const passedSwipeThreshold = Math.abs(deltaX) >= 50 && Math.abs(deltaX) >= Math.abs(deltaY) * 1.25;
+
+    if (passedSwipeThreshold) {
+      ignoreTouchClick(event);
+      event.stopPropagation();
+      event.preventDefault();
+      getReaderPageDirectionFromDelta(turnFlow, deltaX) === 1 ? goToNextPage() : goToPreviousPage();
+      return;
+    }
+
+    if (event.pointerType !== 'mouse' && movement <= readerTouchTapMovementLimitPx) {
+      ignoreTouchClick(event);
+      event.stopPropagation();
+      event.preventDefault();
+      handleReaderPageTap(event.clientX);
+      return;
+    }
+
+    if (event.pointerType !== 'mouse' && activePointer.moved) {
+      ignoreTouchClick(event);
+      event.stopPropagation();
+      event.preventDefault();
+    }
+  };
+
+  const handlePointerCancel = (event: PointerEvent<HTMLDivElement>) => {
+    if (event.pointerType !== 'mouse') {
+      onReaderActivity();
+    }
+
+    releasePointer(event);
+    pointerRef.current = null;
+
+    if (slideStateRef.current) {
+      settleSlide(slideStateRef.current, false);
+    }
+  };
+
+  const handleClick = (event: MouseEvent<HTMLDivElement>) => {
+    if (shouldIgnoreTouchClick(event)) {
+      return;
+    }
+
+    onReaderActivity();
+
+    const targetElement = event.target instanceof Element ? event.target : null;
+
+    if (isReaderPageTurnControlTarget(targetElement)) {
+      return;
+    }
+
+    handleReaderPageTap(event.clientX);
+  };
+
+  const handleWheel = (event: WheelEvent<HTMLDivElement>) => {
+    onReaderActivity();
+
+    if (Math.abs(event.deltaY) <= Math.abs(event.deltaX)) {
+      return;
+    }
+
+    if (event.cancelable) {
+      event.preventDefault();
+    }
+
+    if (event.deltaY > 0) {
+      goToNextPage();
+    } else {
+      goToPreviousPage();
+    }
+  };
+
+  function handleReaderPageTap(clientX: number) {
+    if (isPagePending) {
+      onShowReaderUI();
+      return;
+    }
+
+    const pointerZone = getReaderPageTurnPointerZone(clientX);
+
+    if (pointerZone === 'center') {
+      onShowReaderUI();
+      return;
+    }
+
+    getReaderPageDirectionFromPointerZone(turnFlow, pointerZone) === 1 ? goToNextPage() : goToPreviousPage();
+  }
+
+  return {
+    handleClick,
+    handlePointerCancel,
+    handlePointerDown,
+    handlePointerMove,
+    handlePointerUp,
+    handleWheel,
+  };
+}
+
+function releasePointer(event: PointerEvent<HTMLDivElement>) {
+  if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+    event.currentTarget.releasePointerCapture(event.pointerId);
+  }
+}

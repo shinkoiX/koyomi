@@ -16,6 +16,7 @@ import type {
 import {
   useMangaReaderAppearanceSettings,
 } from '@/features/reader/hooks/useMangaReaderAppearanceSettings';
+import {useMangaReaderInitialProgress} from '@/features/reader/hooks/useMangaReaderInitialProgress';
 import {useMangaReaderViewModel} from '@/features/reader/hooks/useMangaReaderViewModel';
 import type {ReaderAppearanceScope} from '@/features/reader/models/readerAppearanceSettings';
 import {libraryGateway} from '@/services/library/libraryGateway';
@@ -52,13 +53,20 @@ export function useMangaReaderRouteViewModel({
   const readerInactivityTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const readerRef = useRef<HTMLDivElement>(null);
   const saveTimeoutRef = useRef<number | null>(null);
-  const reader = useMangaReaderViewModel({
+  const initialProgressRestore = useMangaReaderInitialProgress({
     bookId,
     enabled: book !== null,
-    initialVolumeId,
+    restoreProgress: restoreProgress && !initialVolumeId,
+  });
+  const reader = useMangaReaderViewModel({
+    bookId,
+    enabled: book !== null && initialProgressRestore.isReady,
+    initialVolumeId: initialVolumeId ?? initialProgressRestore.target?.volumeId ?? null,
   });
   const mangaReaderAppearance = useMangaReaderAppearanceSettings(bookId, book?.shelfId ?? null, book !== null);
-  const isReaderLoading = reader.isReaderLoading || !mangaReaderAppearance.isReady;
+  const isReaderPayloadPending = book !== null && reader.readerData === null && reader.readerError === null;
+  const isReaderLoading =
+    reader.isReaderLoading || isReaderPayloadPending || !mangaReaderAppearance.isReady || !initialProgressRestore.isReady;
   const activeVolumeIndex = reader.readerData
     ? reader.readerData.volumes.findIndex((volume) => volume.id === reader.readerData?.selectedVolumeId)
     : -1;
@@ -95,49 +103,39 @@ export function useMangaReaderRouteViewModel({
   }, []);
 
   useEffect(() => {
+    if (!initialProgressRestore.target) {
+      return;
+    }
+
+    currentPageIndexRef.current = initialProgressRestore.target.pageIndex;
+    setCurrentPageIndex(initialProgressRestore.target.pageIndex);
+  }, [initialProgressRestore.target]);
+
+  useEffect(() => {
     if (!book || !reader.readerData || isReaderLoading) {
       return;
     }
 
-    let isCancelled = false;
-
-    async function loadRestorePage() {
-      if (!restoreProgress || initialVolumeId) {
-        setPendingRestorePageIndex(0);
-        return;
-      }
-
-      try {
-        const progress = await libraryGateway.getReadingProgress(bookId);
-
-        if (isCancelled) {
-          return;
-        }
-
-        const selectedVolumeId = reader.readerData?.selectedVolumeId;
-        const pageCount = reader.readerData?.pages.length ?? 0;
-        const pageIndex = progress?.chapterId === selectedVolumeId
-          ? Math.min(progress.paragraphIndex, Math.max(pageCount - 1, 0))
-          : 0;
-
-        setPendingRestorePageIndex(pageIndex);
-      } catch {
-        if (!isCancelled) {
-          setPendingRestorePageIndex(0);
-        }
-      }
+    if (!restoreProgress || initialVolumeId || !initialProgressRestore.target) {
+      setPendingRestorePageIndex(0);
+      return;
     }
 
-    void loadRestorePage();
+    if (initialProgressRestore.target.volumeId !== reader.readerData.selectedVolumeId) {
+      setPendingRestorePageIndex(0);
+      return;
+    }
 
-    return () => {
-      isCancelled = true;
-    };
+    setPendingRestorePageIndex(Math.min(
+      initialProgressRestore.target.pageIndex,
+      Math.max(reader.readerData.pages.length - 1, 0),
+    ));
   }, [
     book,
-    bookId,
+    initialProgressRestore.target,
     initialVolumeId,
     isReaderLoading,
+    reader.readerData?.pages.length,
     reader.readerData?.selectedVolumeId,
     restoreProgress,
   ]);
@@ -349,16 +347,26 @@ export function useMangaReaderRouteViewModel({
   }
 
   function restorePagePosition(pageIndex: number) {
+    const readerData = readerDataRef.current;
+    const nextPageIndex = readerData
+      ? Math.min(Math.max(pageIndex, 0), Math.max(readerData.pages.length - 1, 0))
+      : pageIndex;
+
+    currentPageIndexRef.current = nextPageIndex;
+    setCurrentPageIndex(nextPageIndex);
+    setPendingRestorePageIndex(null);
+
+    if (mangaReaderAppearance.settings.readingMode === 'pageTurn') {
+      return;
+    }
+
     const readerElement = readerRef.current;
 
     if (!readerElement) {
       return;
     }
 
-    scrollMangaPageIntoView(readerElement, pageIndex);
-    currentPageIndexRef.current = pageIndex;
-    setCurrentPageIndex(pageIndex);
-    setPendingRestorePageIndex(null);
+    scrollMangaPageIntoView(readerElement, nextPageIndex);
   }
 
   function clearReaderUiHideTimer() {

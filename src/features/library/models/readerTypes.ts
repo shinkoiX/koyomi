@@ -119,10 +119,14 @@ export interface ReaderAppearanceSettings {
 }
 
 export type MangaReaderBackgroundColor = 'white' | 'gray' | 'black';
+export type MangaReaderReadingMode = 'scroll' | 'pageTurn';
+export type MangaReaderPageTurnDirection = 'rightToLeft' | 'leftToRight';
 
 export interface MangaReaderAppearanceSettings {
   backgroundColor: MangaReaderBackgroundColor;
   pageScale: number;
+  pageTurnDirection: MangaReaderPageTurnDirection;
+  readingMode: MangaReaderReadingMode;
 }
 
 export type ReaderSelectionMenuActionId = 'copy' | 'search' | 'chatgpt' | 'share' | 'translate';

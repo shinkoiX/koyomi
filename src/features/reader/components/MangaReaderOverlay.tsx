@@ -15,9 +15,11 @@ import {
 import type {ReaderAppearanceScope} from '@/features/reader/models/readerAppearanceSettings';
 import {messages} from '@/i18n';
 
+import {MangaReaderPageTurn} from './MangaReaderPageTurn';
 import {MangaReaderSettingsSheet} from './MangaReaderSettingsSheet';
 import {ReaderPageProgress} from './ReaderPageProgress';
 import {ReaderTocDrawer} from './ReaderTocDrawer';
+import {useReaderDesktopSidebar} from './useReaderDesktopSidebar';
 
 interface MangaReaderOverlayProps {
   activeBook: SelectableBook | null;
@@ -95,6 +97,12 @@ export function MangaReaderOverlay({
 }: MangaReaderOverlayProps) {
   const readerTitle = activeBook?.title ?? messages.header.brand;
   const pageCount = readerData?.pages.length ?? 0;
+  const isPageTurnMode = readerAppearanceSettings.readingMode === 'pageTurn';
+  const {
+    desktopSidebarState,
+    handleReaderMouseLeave,
+    handleReaderMouseMove,
+  } = useReaderDesktopSidebar(showReaderUI, onReaderActivity);
 
   return (
     <AnimatePresence>
@@ -103,12 +111,15 @@ export function MangaReaderOverlay({
           key="manga-reader-view"
           ref={readerRef}
           animate={{opacity: 1, y: 0}}
-          className={`reader-viewport fixed inset-0 z-[100] overflow-auto overscroll-y-none text-fg-primary ${
+          className={`reader-viewport fixed inset-0 z-[100] text-fg-primary ${
+            isPageTurnMode ? 'overflow-hidden' : 'overflow-auto overscroll-y-none'
+          } ${
             getMangaReaderSurfaceClassName(readerAppearanceSettings.backgroundColor)
           }`}
           exit={{opacity: 0, y: '100%'}}
           initial={{opacity: 0, y: '100%'}}
-          onMouseMove={onReaderActivity}
+          onMouseLeave={handleReaderMouseLeave}
+          onMouseMove={handleReaderMouseMove}
           onScroll={onReaderScroll}
           onTouchStart={onReaderActivity}
           transition={{type: 'spring', damping: 25, stiffness: 200}}
@@ -131,10 +142,10 @@ export function MangaReaderOverlay({
                 </button>
 
                 <div className="min-w-0 flex-1 px-4 text-center">
-                  <div className="truncate text-xs font-semibold uppercase text-fg-tertiary">
+                  <div className="reader-mobile-book-title text-xs font-semibold uppercase tracking-wider text-fg-tertiary">
                     {readerTitle}
                   </div>
-                  <div className="mt-0.5 truncate text-sm font-bold text-fg-primary">
+                  <div className="reader-mobile-chapter-title mt-0.5 text-sm font-bold text-fg-primary">
                     {readerData?.selectedVolumeTitle ?? messages.reader.chapterTitleFallback}
                   </div>
                 </div>
@@ -161,14 +172,18 @@ export function MangaReaderOverlay({
 
           <motion.div
             animate={{opacity: 1}}
-            className="fixed inset-y-0 right-0 z-50 hidden items-end pb-24 md:flex"
+            className="fixed inset-y-0 right-0 z-50 hidden md:flex items-end pb-24"
             exit={{opacity: 0}}
             initial={{opacity: 0}}
             transition={{duration: 0.2}}
           >
             <div className="relative flex h-full items-end">
               <div className={`relative flex flex-col gap-3 py-4 transition-all duration-300 ease-out ${
-                showReaderUI ? '-translate-x-4 opacity-100' : 'translate-x-[calc(100%-20px)] opacity-75'
+                desktopSidebarState === 'full'
+                  ? '-translate-x-4 opacity-100'
+                  : desktopSidebarState === 'peek'
+                    ? 'translate-x-[calc(100%-20px)] opacity-75'
+                    : 'translate-x-[calc(100%-4px)] opacity-30'
               }`}>
                 {[
                   {label: messages.common.back, icon: ArrowLeft, action: onCloseReader},
@@ -189,66 +204,7 @@ export function MangaReaderOverlay({
             </div>
           </motion.div>
 
-          <div
-            className="min-h-[100dvh] min-w-full cursor-pointer px-0 pb-16 pt-20 md:px-6 md:pt-10"
-            onClick={onShowReaderUI}
-          >
-            {isLoading ? (
-              <div className="mx-auto mt-20 max-w-md rounded-3xl border border-border-subtle bg-surface px-6 py-12 text-center text-fg-secondary shadow-sm">
-                {messages.reader.loading}
-              </div>
-            ) : error ? (
-              <div className="mx-auto mt-20 max-w-md space-y-4 rounded-3xl border border-danger-border bg-danger-soft px-6 py-8 text-center">
-                <p className="text-sm text-danger">{error}</p>
-                <button
-                  className="rounded-full bg-surface px-5 py-2.5 text-sm font-semibold text-fg-primary shadow-sm"
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    onRetry();
-                  }}
-                  type="button"
-                >
-                  {messages.common.retry}
-                </button>
-              </div>
-            ) : readerData ? (
-              <>
-                <VolumeNavigationButton
-                  disabled={!isPreviousVolumeAvailable}
-                  direction="previous"
-                  onClick={onPreviousVolume}
-                />
-
-                <div
-                  className="mx-auto"
-                  style={getMangaReaderPageStackStyle(readerAppearanceSettings)}
-                >
-                  {readerData.pages.map((page, index) => (
-                    <div
-                      className="min-h-[60vh] w-full bg-surface-muted"
-                      data-manga-page-index={page.index}
-                      key={page.index}
-                    >
-                      <img
-                        alt={`${readerData.selectedVolumeTitle} ${messages.reader.pageLabel} ${index + 1}`}
-                        className="block h-auto w-full"
-                        decoding="async"
-                        loading={index < 2 ? 'eager' : 'lazy'}
-                        onLoad={() => onPageImageLoad(page.index)}
-                        src={page.imageUrl}
-                      />
-                    </div>
-                  ))}
-                </div>
-
-                <VolumeNavigationButton
-                  disabled={!isNextVolumeAvailable}
-                  direction="next"
-                  onClick={onNextVolume}
-                />
-              </>
-            ) : null}
-          </div>
+          {renderReaderContent()}
 
           <ReaderTocDrawer
             chapters={volumes}
@@ -259,7 +215,7 @@ export function MangaReaderOverlay({
             title={messages.reader.volumes}
           />
 
-          {showReaderUI && readerData && pageCount > 0 ? (
+          {showReaderUI && readerData && !isPageTurnMode && pageCount > 0 ? (
             <ReaderPageProgress
               currentPage={currentPageIndex}
               flow="horizontal"
@@ -285,6 +241,105 @@ export function MangaReaderOverlay({
       )}
     </AnimatePresence>
   );
+
+  function renderReaderContent() {
+    if (isLoading) {
+      return (
+        <div className="min-h-[100dvh] min-w-full px-6 pt-20">
+          <div className="mx-auto mt-20 max-w-md rounded-3xl border border-border-subtle bg-surface px-6 py-12 text-center text-fg-secondary shadow-sm">
+            {messages.reader.loading}
+          </div>
+        </div>
+      );
+    }
+
+    if (error) {
+      return (
+        <div className="min-h-[100dvh] min-w-full px-6 pt-20">
+          <div className="mx-auto mt-20 max-w-md space-y-4 rounded-3xl border border-danger-border bg-danger-soft px-6 py-8 text-center">
+            <p className="text-sm text-danger">{error}</p>
+            <button
+              className="rounded-full bg-surface px-5 py-2.5 text-sm font-semibold text-fg-primary shadow-sm"
+              onClick={(event) => {
+                event.stopPropagation();
+                onRetry();
+              }}
+              type="button"
+            >
+              {messages.common.retry}
+            </button>
+          </div>
+        </div>
+      );
+    }
+
+    if (!readerData) {
+      return null;
+    }
+
+    if (isPageTurnMode) {
+      return (
+        <div key={readerData.selectedVolumeId} className="contents">
+          <MangaReaderPageTurn
+            currentPageIndex={currentPageIndex}
+            isNextVolumeAvailable={isNextVolumeAvailable}
+            isPreviousVolumeAvailable={isPreviousVolumeAvailable}
+            onNextVolume={onNextVolume}
+            onPageImageLoad={onPageImageLoad}
+            onPreviousVolume={onPreviousVolume}
+            onReaderActivity={onReaderActivity}
+            onSelectPage={onSelectPage}
+            onShowReaderUI={onShowReaderUI}
+            pages={readerData.pages}
+            readerAppearanceSettings={readerAppearanceSettings}
+            selectedVolumeTitle={readerData.selectedVolumeTitle}
+            showReaderUI={showReaderUI}
+          />
+        </div>
+      );
+    }
+
+    return (
+      <div
+        className="min-h-[100dvh] min-w-full cursor-pointer px-0 pb-16 pt-20 md:px-6 md:pt-10"
+        onClick={onShowReaderUI}
+      >
+        <VolumeNavigationButton
+          disabled={!isPreviousVolumeAvailable}
+          direction="previous"
+          onClick={onPreviousVolume}
+        />
+
+        <div
+          className="mx-auto"
+          style={getMangaReaderPageStackStyle(readerAppearanceSettings)}
+        >
+          {readerData.pages.map((page, index) => (
+            <div
+              className="min-h-[60vh] w-full bg-surface-muted"
+              data-manga-page-index={page.index}
+              key={page.index}
+            >
+              <img
+                alt={`${readerData.selectedVolumeTitle} ${messages.reader.pageLabel} ${index + 1}`}
+                className="block h-auto w-full"
+                decoding="async"
+                loading={index < 2 || page.index === currentPageIndex ? 'eager' : 'lazy'}
+                onLoad={() => onPageImageLoad(page.index)}
+                src={page.imageUrl}
+              />
+            </div>
+          ))}
+        </div>
+
+        <VolumeNavigationButton
+          disabled={!isNextVolumeAvailable}
+          direction="next"
+          onClick={onNextVolume}
+        />
+      </div>
+    );
+  }
 }
 
 function VolumeNavigationButton({

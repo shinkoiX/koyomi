@@ -11,6 +11,8 @@ import {
 import {
   mangaReaderAppearanceRanges,
   mangaReaderBackgroundColors,
+  mangaReaderPageTurnDirections,
+  mangaReaderReadingModes,
 } from '@/features/reader/config/mangaAppearanceSettings';
 import type {SettingsShelfCard} from '@/features/library/models/types';
 import {
@@ -254,6 +256,50 @@ export function ReadingSettingsPanel({shelves}: ReadingSettingsPanelProps) {
               ))}
             </div>
           </div>
+
+          <div>
+            <SectionLabel>{messages.settings.readingForm.readingMode}</SectionLabel>
+            <div className="mt-4 grid grid-cols-2 gap-3">
+              {mangaReaderReadingModes.map((readingMode, index) => (
+                <button
+                  key={readingMode}
+                  className={`rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${
+                    viewModel.mangaSettings.readingMode === readingMode
+                      ? 'bg-accent-soft text-accent ring-1 ring-accent'
+                      : 'bg-surface-muted text-fg-secondary hover:bg-surface'
+                  }`}
+                  disabled={viewModel.isLoading}
+                  onClick={() => viewModel.updateMangaSetting('readingMode', readingMode)}
+                  type="button"
+                >
+                  {messages.reader.readingModeOptions[index]}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {viewModel.mangaSettings.readingMode === 'pageTurn' ? (
+            <div>
+              <SectionLabel>{messages.settings.readingForm.pageTurnDirection}</SectionLabel>
+              <div className="mt-4 grid grid-cols-2 gap-3">
+                {mangaReaderPageTurnDirections.map((pageTurnDirection, index) => (
+                  <button
+                    key={pageTurnDirection}
+                    className={`rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${
+                      viewModel.mangaSettings.pageTurnDirection === pageTurnDirection
+                        ? 'bg-accent-soft text-accent ring-1 ring-accent'
+                        : 'bg-surface-muted text-fg-secondary hover:bg-surface'
+                    }`}
+                    disabled={viewModel.isLoading}
+                    onClick={() => viewModel.updateMangaSetting('pageTurnDirection', pageTurnDirection)}
+                    type="button"
+                  >
+                    {messages.reader.pageTurnDirectionOptions[index]}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
 
           <RangeSetting
             disabled={viewModel.isLoading}
