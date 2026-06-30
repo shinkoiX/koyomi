@@ -12,6 +12,8 @@ const readerCacheSettingsDefaults: ReaderCacheSettingsRecord = {
   preloadBehindChapterCount: 5,
   imageWarmAheadChapterCount: 4,
   imageKeepBehindChapterCount: 2,
+  mangaPreloadAheadPageCount: 6,
+  mangaKeepBehindPageCount: 2,
 };
 
 export function getReaderCacheSettings() {
@@ -59,6 +61,14 @@ function normalizeReaderCacheSettings(
     imageKeepBehindChapterCount: normalizeReaderCacheSetting(
       settings.imageKeepBehindChapterCount,
       readerCacheSettingsDefaults.imageKeepBehindChapterCount,
+    ),
+    mangaPreloadAheadPageCount: normalizeReaderCacheSetting(
+      settings.mangaPreloadAheadPageCount,
+      readerCacheSettingsDefaults.mangaPreloadAheadPageCount,
+    ),
+    mangaKeepBehindPageCount: normalizeReaderCacheSetting(
+      settings.mangaKeepBehindPageCount,
+      readerCacheSettingsDefaults.mangaKeepBehindPageCount,
     ),
   };
 }

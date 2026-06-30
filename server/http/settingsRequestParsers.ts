@@ -136,6 +136,8 @@ export function parseReaderCacheSettingsInput(body: unknown):
   const preloadBehindChapterCount = parseReaderCacheSettingValue(body.preloadBehindChapterCount);
   const imageWarmAheadChapterCount = parseReaderCacheSettingValue(body.imageWarmAheadChapterCount);
   const imageKeepBehindChapterCount = parseReaderCacheSettingValue(body.imageKeepBehindChapterCount);
+  const mangaPreloadAheadPageCount = parseReaderCacheSettingValue(body.mangaPreloadAheadPageCount);
+  const mangaKeepBehindPageCount = parseReaderCacheSettingValue(body.mangaKeepBehindPageCount);
 
   if (
     imageCacheLimitMb === null ||
@@ -143,7 +145,9 @@ export function parseReaderCacheSettingsInput(body: unknown):
     preloadAheadChapterCount === null ||
     preloadBehindChapterCount === null ||
     imageWarmAheadChapterCount === null ||
-    imageKeepBehindChapterCount === null
+    imageKeepBehindChapterCount === null ||
+    mangaPreloadAheadPageCount === null ||
+    mangaKeepBehindPageCount === null
   ) {
     return {success: false, error: 'Reader cache settings must be -1 or a non-negative integer.'};
   }
@@ -157,6 +161,8 @@ export function parseReaderCacheSettingsInput(body: unknown):
       preloadBehindChapterCount,
       imageWarmAheadChapterCount,
       imageKeepBehindChapterCount,
+      mangaPreloadAheadPageCount,
+      mangaKeepBehindPageCount,
     },
   };
 }

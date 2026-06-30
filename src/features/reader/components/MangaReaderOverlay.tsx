@@ -3,7 +3,13 @@ import {type RefObject, type UIEvent} from 'react';
 import {ArrowLeft, ChevronDown, ChevronUp, List, Settings} from 'lucide-react';
 import {AnimatePresence, motion} from 'motion/react';
 
-import type {MangaReaderPayload, SelectableBook, TocChapter} from '@/features/library/models/types';
+import type {
+  MangaReaderPage,
+  MangaReaderPayload,
+  ReaderCacheSettings,
+  SelectableBook,
+  TocChapter,
+} from '@/features/library/models/types';
 import type {
   MangaReaderAppearanceSettingKey,
   MangaReaderAppearanceSettings,
@@ -16,9 +22,11 @@ import type {ReaderAppearanceScope} from '@/features/reader/models/readerAppeara
 import {messages} from '@/i18n';
 
 import {MangaReaderPageTurn} from './MangaReaderPageTurn';
+import {MangaReaderPageLoadingState} from './MangaReaderPageLoadingState';
 import {MangaReaderSettingsSheet} from './MangaReaderSettingsSheet';
 import {ReaderPageProgress} from './ReaderPageProgress';
 import {ReaderTocDrawer} from './ReaderTocDrawer';
+import {useMangaReaderPageImageLoader} from './useMangaReaderPageImageLoader';
 import {useReaderDesktopSidebar} from './useReaderDesktopSidebar';
 
 interface MangaReaderOverlayProps {
@@ -54,6 +62,7 @@ interface MangaReaderOverlayProps {
   readerAppearanceEditorSettings: MangaReaderAppearanceSettings;
   readerAppearanceScope: ReaderAppearanceScope;
   readerAppearanceSettings: MangaReaderAppearanceSettings;
+  readerCacheSettings: ReaderCacheSettings;
   readerData: MangaReaderPayload | null;
   readerRef: RefObject<HTMLDivElement | null>;
   showReaderUI: boolean;
@@ -90,6 +99,7 @@ export function MangaReaderOverlay({
   readerAppearanceEditorSettings,
   readerAppearanceScope,
   readerAppearanceSettings,
+  readerCacheSettings,
   readerData,
   readerRef,
   showReaderUI,
@@ -292,6 +302,7 @@ export function MangaReaderOverlay({
             onShowReaderUI={onShowReaderUI}
             pages={readerData.pages}
             readerAppearanceSettings={readerAppearanceSettings}
+            readerCacheSettings={readerCacheSettings}
             selectedVolumeTitle={readerData.selectedVolumeTitle}
             showReaderUI={showReaderUI}
           />
@@ -310,27 +321,14 @@ export function MangaReaderOverlay({
           onClick={onPreviousVolume}
         />
 
-        <div
-          className="mx-auto"
-          style={getMangaReaderPageStackStyle(readerAppearanceSettings)}
-        >
-          {readerData.pages.map((page, index) => (
-            <div
-              className="min-h-[60vh] w-full bg-surface-muted"
-              data-manga-page-index={page.index}
-              key={page.index}
-            >
-              <img
-                alt={`${readerData.selectedVolumeTitle} ${messages.reader.pageLabel} ${index + 1}`}
-                className="block h-auto w-full"
-                decoding="async"
-                loading={index < 2 || page.index === currentPageIndex ? 'eager' : 'lazy'}
-                onLoad={() => onPageImageLoad(page.index)}
-                src={page.imageUrl}
-              />
-            </div>
-          ))}
-        </div>
+        <MangaReaderScrollPages
+          currentPageIndex={currentPageIndex}
+          onPageImageLoad={onPageImageLoad}
+          pages={readerData.pages}
+          readerAppearanceSettings={readerAppearanceSettings}
+          readerCacheSettings={readerCacheSettings}
+          selectedVolumeTitle={readerData.selectedVolumeTitle}
+        />
 
         <VolumeNavigationButton
           disabled={!isNextVolumeAvailable}
@@ -340,6 +338,64 @@ export function MangaReaderOverlay({
       </div>
     );
   }
+}
+
+function MangaReaderScrollPages({
+  currentPageIndex,
+  onPageImageLoad,
+  pages,
+  readerAppearanceSettings,
+  readerCacheSettings,
+  selectedVolumeTitle,
+}: {
+  currentPageIndex: number;
+  onPageImageLoad: (pageIndex: number) => void;
+  pages: MangaReaderPage[];
+  readerAppearanceSettings: MangaReaderAppearanceSettings;
+  readerCacheSettings: ReaderCacheSettings;
+  selectedVolumeTitle: string;
+}) {
+  const {getPageImageLoadState} = useMangaReaderPageImageLoader({
+    activePageIndexes: [currentPageIndex],
+    currentPageIndex,
+    pages,
+    readerCacheSettings,
+  });
+
+  return (
+    <div
+      className="mx-auto"
+      style={getMangaReaderPageStackStyle(readerAppearanceSettings)}
+    >
+      {pages.map((page, index) => {
+        const imageLoadState = getPageImageLoadState(page);
+
+        return (
+          <div
+            className="min-h-[60vh] w-full bg-surface-muted"
+            data-manga-page-index={page.index}
+            key={page.index}
+          >
+            {imageLoadState.status === 'loaded' ? (
+              <img
+                alt={`${selectedVolumeTitle} ${messages.reader.pageLabel} ${index + 1}`}
+                className="block h-auto w-full"
+                decoding="async"
+                loading="eager"
+                onLoad={() => onPageImageLoad(page.index)}
+                src={imageLoadState.objectUrl}
+              />
+            ) : (
+              <MangaReaderPageLoadingState
+                loadState={imageLoadState}
+                pageIndex={index}
+              />
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
 }
 
 function VolumeNavigationButton({

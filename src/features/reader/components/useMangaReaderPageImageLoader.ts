@@ -1,91 +1,168 @@
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 
-import type {MangaReaderPage} from '@/features/library/models/types';
+import type {
+  MangaReaderPage,
+  ReaderCacheSettings,
+} from '@/features/library/models/types';
+import {
+  buildMangaPageImageLoadIndexes,
+  idleMangaReaderPageImageLoadState,
+  loadMangaReaderPageImage,
+  toMangaPageImageCacheBudgetBytes,
+  trimMangaPageImageCache,
+  type LoadedMangaReaderPageImage,
+  type MangaPageImageCacheEntry,
+  type MangaReaderPageImageLoadState,
+} from '@/features/reader/models/mangaPageImageCache';
+import {sortIndexesForEviction} from '@/features/reader/models/preloadScheduler';
 
-export type MangaReaderPageImageLoadState =
-  | {
-    loadedBytes: number;
-    objectUrl: null;
-    speedBytesPerSecond: number | null;
-    status: 'error' | 'idle' | 'loading';
-    totalBytes: number | null;
-  }
-  | {
-    loadedBytes: number;
-    objectUrl: string;
-    speedBytesPerSecond: number | null;
-    status: 'loaded';
-    totalBytes: number | null;
-  };
-
-interface MangaReaderPageImageEntry {
-  abortController: AbortController | null;
-  objectUrl: string | null;
-  status: MangaReaderPageImageLoadState['status'];
-}
-
-interface MangaReaderPageImageProgress {
-  loadedBytes: number;
-  speedBytesPerSecond: number | null;
-  totalBytes: number | null;
-}
-
-interface LoadedMangaReaderPageImage extends MangaReaderPageImageProgress {
-  objectUrl: string;
-}
+export type {MangaReaderPageImageLoadState};
 
 interface UseMangaReaderPageImageLoaderInput {
   activePageIndexes: number[];
+  currentPageIndex: number;
   pages: MangaReaderPage[];
+  readerCacheSettings: ReaderCacheSettings;
 }
 
-const idleMangaReaderPageImageLoadState: MangaReaderPageImageLoadState = {
-  loadedBytes: 0,
-  objectUrl: null,
-  speedBytesPerSecond: null,
-  status: 'idle',
-  totalBytes: null,
-};
+interface MangaReaderPageImageLoadRequest {
+  imageUrl: string;
+  pageIndex: number;
+}
+
+const mangaReaderPageImageConcurrencyLimit = 2;
 
 export function useMangaReaderPageImageLoader({
   activePageIndexes,
+  currentPageIndex,
   pages,
+  readerCacheSettings,
 }: UseMangaReaderPageImageLoaderInput) {
   const [loadStates, setLoadStates] = useState<Record<string, MangaReaderPageImageLoadState>>({});
-  const entriesRef = useRef<Map<string, MangaReaderPageImageEntry>>(new Map());
+  const entriesRef = useRef<Map<string, MangaPageImageCacheEntry>>(new Map());
+  const generationRef = useRef(0);
+  const pageImageUrlKey = useMemo(() => pages.map((page) => page.imageUrl).join('\n'), [pages]);
   const activePageIndexKey = activePageIndexes.join(',');
-  const activeImageUrls = useMemo(() => {
-    const imageUrls = new Set<string>();
+  const loadRequests = useMemo(() => buildMangaPageImageLoadRequests(
+    pages,
+    buildMangaPageImageLoadIndexes({
+      activePageIndexes,
+      aheadLimit: readerCacheSettings.mangaPreloadAheadPageCount,
+      behindLimit: readerCacheSettings.mangaKeepBehindPageCount,
+      currentPageIndex,
+      pageCount: pages.length,
+    }),
+  ), [
+    activePageIndexKey,
+    currentPageIndex,
+    pages,
+    readerCacheSettings.mangaKeepBehindPageCount,
+    readerCacheSettings.mangaPreloadAheadPageCount,
+  ]);
+  const activeImageUrls = useMemo(() => new Set(buildMangaPageImageLoadRequests(
+    pages,
+    buildMangaPageImageLoadIndexes({
+      activePageIndexes,
+      aheadLimit: 0,
+      behindLimit: 0,
+      currentPageIndex,
+      pageCount: pages.length,
+    }),
+  ).map((request) => request.imageUrl)), [activePageIndexKey, currentPageIndex, pages]);
+  const loadRequestKey = loadRequests.map((request) => request.imageUrl).join('\n');
+  const activeImageUrlKey = [...activeImageUrls].join('\n');
+  const latestInputRef = useRef({
+    activePageIndexes,
+    activeImageUrls,
+    currentPageIndex,
+    loadRequests,
+    pages,
+    readerCacheSettings,
+  });
 
-    for (const pageIndex of activePageIndexes) {
-      const imageUrl = pages[pageIndex]?.imageUrl;
+  latestInputRef.current = {
+    activePageIndexes,
+    activeImageUrls,
+    currentPageIndex,
+    loadRequests,
+    pages,
+    readerCacheSettings,
+  };
 
-      if (imageUrl) {
-        imageUrls.add(imageUrl);
-      }
-    }
-
-    return [...imageUrls];
-  }, [activePageIndexKey, pages]);
-  const activeImageUrlKey = activeImageUrls.join('\n');
-
-  const startImageLoad = useCallback((imageUrl: string) => {
-    const existingEntry = entriesRef.current.get(imageUrl);
-
-    if (existingEntry?.status === 'loading' || existingEntry?.status === 'loaded') {
+  const removeLoadStates = useCallback((imageUrls: string[]) => {
+    if (imageUrls.length === 0) {
       return;
     }
 
-    const abortController = new AbortController();
+    setLoadStates((current) => {
+      const nextLoadStates = {...current};
 
-    entriesRef.current.set(imageUrl, {
+      for (const imageUrl of imageUrls) {
+        delete nextLoadStates[imageUrl];
+      }
+
+      return nextLoadStates;
+    });
+  }, []);
+
+  const trimCurrentCache = useCallback(() => {
+    const currentInput = latestInputRef.current;
+
+    return trimMangaPageImageCache({
+      activePageIndexes: currentInput.activePageIndexes,
+      aheadLimit: currentInput.readerCacheSettings.mangaPreloadAheadPageCount,
+      behindLimit: currentInput.readerCacheSettings.mangaKeepBehindPageCount,
+      cache: entriesRef.current,
+      currentPageIndex: currentInput.currentPageIndex,
+      maxImageBytes: toMangaPageImageCacheBudgetBytes(currentInput.readerCacheSettings.imageCacheLimitMb),
+      pages: currentInput.pages,
+      releaseEntry: releaseMangaReaderPageImageEntry,
+    });
+  }, []);
+
+  const startImageLoad = useCallback((request: MangaReaderPageImageLoadRequest) => {
+    const existingEntry = entriesRef.current.get(request.imageUrl);
+
+    if (existingEntry?.status === 'loading' || existingEntry?.status === 'loaded' || existingEntry?.status === 'error') {
+      return true;
+    }
+
+    const currentInput = latestInputRef.current;
+    const isActiveImage = currentInput.activeImageUrls.has(request.imageUrl);
+
+    if (getLoadingImageCount(entriesRef.current) >= mangaReaderPageImageConcurrencyLimit && isActiveImage) {
+      const removedImageUrl = releaseFarthestNonActiveLoadingImage(
+        entriesRef.current,
+        currentInput.activeImageUrls,
+        currentInput.currentPageIndex,
+      );
+
+      if (removedImageUrl) {
+        removeLoadStates([removedImageUrl]);
+      }
+    }
+
+    if (getLoadingImageCount(entriesRef.current) >= mangaReaderPageImageConcurrencyLimit) {
+      return false;
+    }
+
+    const abortController = new AbortController();
+    const generation = generationRef.current;
+
+    entriesRef.current.set(request.imageUrl, {
       abortController,
+      estimatedBytes: 0,
+      imageUrl: request.imageUrl,
+      loadedBytes: 0,
       objectUrl: null,
+      pageIndex: request.pageIndex,
+      speedBytesPerSecond: null,
       status: 'loading',
+      totalBytes: null,
     });
     setLoadStates((current) => ({
       ...current,
-      [imageUrl]: {
+      [request.imageUrl]: {
         loadedBytes: 0,
         objectUrl: null,
         speedBytesPerSecond: null,
@@ -94,16 +171,16 @@ export function useMangaReaderPageImageLoader({
       },
     }));
 
-    void loadMangaReaderPageImage(imageUrl, abortController.signal, (progress) => {
-      const entry = entriesRef.current.get(imageUrl);
+    void loadMangaReaderPageImage(request.imageUrl, abortController.signal, (progress) => {
+      const entry = entriesRef.current.get(request.imageUrl);
 
-      if (entry?.abortController !== abortController) {
+      if (!entry || generationRef.current !== generation || entry.abortController !== abortController) {
         return;
       }
 
       setLoadStates((current) => ({
         ...current,
-        [imageUrl]: {
+        [request.imageUrl]: {
           ...progress,
           objectUrl: null,
           status: 'loading',
@@ -111,91 +188,114 @@ export function useMangaReaderPageImageLoader({
       }));
     })
       .then((loadedImage) => {
-        const entry = entriesRef.current.get(imageUrl);
+        const entry = entriesRef.current.get(request.imageUrl);
 
-        if (entry?.abortController !== abortController) {
+        if (!entry || generationRef.current !== generation || entry.abortController !== abortController) {
           URL.revokeObjectURL(loadedImage.objectUrl);
           return;
         }
 
-        entriesRef.current.set(imageUrl, {
-          abortController: null,
-          objectUrl: loadedImage.objectUrl,
-          status: 'loaded',
+        entriesRef.current.set(request.imageUrl, toLoadedEntry(request, loadedImage));
+
+        const removedImageUrls = trimCurrentCache();
+
+        setLoadStates((current) => {
+          const nextLoadStates = {
+            ...current,
+            [request.imageUrl]: {
+              loadedBytes: loadedImage.loadedBytes,
+              objectUrl: loadedImage.objectUrl,
+              speedBytesPerSecond: loadedImage.speedBytesPerSecond,
+              status: 'loaded' as const,
+              totalBytes: loadedImage.totalBytes,
+            },
+          };
+
+          for (const removedImageUrl of removedImageUrls) {
+            delete nextLoadStates[removedImageUrl];
+          }
+
+          return nextLoadStates;
         });
-        setLoadStates((current) => ({
-          ...current,
-          [imageUrl]: {
-            ...loadedImage,
-            status: 'loaded',
-          },
-        }));
       })
       .catch((loadError) => {
         if (isAbortError(loadError)) {
           return;
         }
 
-        const entry = entriesRef.current.get(imageUrl);
+        const entry = entriesRef.current.get(request.imageUrl);
 
-        if (entry?.abortController !== abortController) {
+        if (!entry || generationRef.current !== generation || entry.abortController !== abortController) {
           return;
         }
 
-        entriesRef.current.set(imageUrl, {
+        entriesRef.current.set(request.imageUrl, {
+          ...entry,
           abortController: null,
           objectUrl: null,
           status: 'error',
         });
         setLoadStates((current) => ({
           ...current,
-          [imageUrl]: {
-            loadedBytes: current[imageUrl]?.loadedBytes ?? 0,
+          [request.imageUrl]: {
+            loadedBytes: current[request.imageUrl]?.loadedBytes ?? 0,
             objectUrl: null,
-            speedBytesPerSecond: current[imageUrl]?.speedBytesPerSecond ?? null,
+            speedBytesPerSecond: current[request.imageUrl]?.speedBytesPerSecond ?? null,
             status: 'error',
-            totalBytes: current[imageUrl]?.totalBytes ?? null,
+            totalBytes: current[request.imageUrl]?.totalBytes ?? null,
           },
         }));
       });
-  }, []);
 
-  useEffect(() => {
-    const retainedImageUrls = new Set(activeImageUrls);
-    const nextLoadStates: Record<string, MangaReaderPageImageLoadState> = {};
-    let shouldUpdateLoadStates = false;
+    return true;
+  }, [removeLoadStates, trimCurrentCache]);
 
-    for (const imageUrl of Object.keys(loadStates)) {
-      const loadState = loadStates[imageUrl];
-
-      if (retainedImageUrls.has(imageUrl)) {
-        nextLoadStates[imageUrl] = loadState;
-      } else {
-        shouldUpdateLoadStates = true;
+  const drainLoadQueue = useCallback(() => {
+    for (const request of latestInputRef.current.loadRequests) {
+      if (!startImageLoad(request)) {
+        return;
       }
     }
-
-    for (const imageUrl of [...entriesRef.current.keys()]) {
-      if (!retainedImageUrls.has(imageUrl)) {
-        releaseMangaReaderPageImageEntry(entriesRef.current, imageUrl);
-      }
-    }
-
-    if (shouldUpdateLoadStates) {
-      setLoadStates(nextLoadStates);
-    }
-  }, [activeImageUrlKey, activeImageUrls, loadStates]);
+  }, [startImageLoad]);
 
   useEffect(() => {
-    for (const imageUrl of activeImageUrls) {
-      startImageLoad(imageUrl);
+    generationRef.current += 1;
+
+    for (const entry of entriesRef.current.values()) {
+      releaseMangaReaderPageImageEntry(entry);
     }
-  }, [activeImageUrls, startImageLoad]);
+
+    entriesRef.current.clear();
+    setLoadStates({});
+  }, [pageImageUrlKey]);
+
+  useEffect(() => {
+    const removedImageUrls = trimCurrentCache();
+
+    removeLoadStates(removedImageUrls);
+    drainLoadQueue();
+  }, [
+    activeImageUrlKey,
+    currentPageIndex,
+    drainLoadQueue,
+    loadStates,
+    loadRequestKey,
+    pageImageUrlKey,
+    readerCacheSettings.imageCacheLimitMb,
+    readerCacheSettings.mangaKeepBehindPageCount,
+    readerCacheSettings.mangaPreloadAheadPageCount,
+    removeLoadStates,
+    trimCurrentCache,
+  ]);
 
   useEffect(() => () => {
-    for (const imageUrl of [...entriesRef.current.keys()]) {
-      releaseMangaReaderPageImageEntry(entriesRef.current, imageUrl);
+    generationRef.current += 1;
+
+    for (const entry of entriesRef.current.values()) {
+      releaseMangaReaderPageImageEntry(entry);
     }
+
+    entriesRef.current.clear();
   }, []);
 
   function getPageImageLoadState(page: MangaReaderPage | undefined): MangaReaderPageImageLoadState {
@@ -211,172 +311,86 @@ export function useMangaReaderPageImageLoader({
   };
 }
 
-async function loadMangaReaderPageImage(
-  imageUrl: string,
-  signal: AbortSignal,
-  onProgress: (progress: MangaReaderPageImageProgress) => void,
-): Promise<LoadedMangaReaderPageImage> {
-  const response = await fetch(imageUrl, {
-    credentials: 'same-origin',
-    signal,
-  });
+function buildMangaPageImageLoadRequests(pages: MangaReaderPage[], pageIndexes: number[]) {
+  const requests: MangaReaderPageImageLoadRequest[] = [];
+  const seenImageUrls = new Set<string>();
 
-  if (!response.ok) {
-    throw new Error('Manga page image request failed.');
-  }
+  for (const pageIndex of pageIndexes) {
+    const imageUrl = pages[pageIndex]?.imageUrl;
 
-  const totalBytes = parseContentLength(response.headers.get('content-length'));
-  const startedAt = performance.now();
-
-  if (!response.body) {
-    const blob = await response.blob();
-
-    throwIfAborted(signal);
-
-    const objectUrl = URL.createObjectURL(blob);
-
-    try {
-      await ensureMangaReaderPageImageDecoded(objectUrl, signal);
-    } catch (error) {
-      URL.revokeObjectURL(objectUrl);
-      throw error;
+    if (!imageUrl || seenImageUrls.has(imageUrl)) {
+      continue;
     }
 
-    return {
-      loadedBytes: blob.size,
-      objectUrl,
-      speedBytesPerSecond: calculateBytesPerSecond(blob.size, startedAt, performance.now()),
-      totalBytes: blob.size > 0 ? blob.size : totalBytes,
-    };
+    requests.push({imageUrl, pageIndex});
+    seenImageUrls.add(imageUrl);
   }
 
-  const reader = response.body.getReader();
-  const chunks: BlobPart[] = [];
-  let loadedBytes = 0;
-  let lastProgressAt = startedAt;
+  return requests;
+}
 
-  while (true) {
-    const {done, value} = await reader.read();
-
-    throwIfAborted(signal);
-
-    if (done) {
-      break;
-    }
-
-    chunks.push(value.buffer.slice(value.byteOffset, value.byteOffset + value.byteLength));
-    loadedBytes += value.byteLength;
-
-    const now = performance.now();
-
-    if (now - lastProgressAt >= 100) {
-      onProgress({
-        loadedBytes,
-        speedBytesPerSecond: calculateBytesPerSecond(loadedBytes, startedAt, now),
-        totalBytes,
-      });
-      lastProgressAt = now;
-    }
-  }
-
-  const completedAt = performance.now();
-
-  onProgress({
-    loadedBytes,
-    speedBytesPerSecond: calculateBytesPerSecond(loadedBytes, startedAt, completedAt),
-    totalBytes,
-  });
-
-  const objectUrl = URL.createObjectURL(new Blob(chunks, {
-    type: response.headers.get('content-type') ?? 'image/webp',
-  }));
-
-  try {
-    await ensureMangaReaderPageImageDecoded(objectUrl, signal);
-  } catch (error) {
-    URL.revokeObjectURL(objectUrl);
-    throw error;
-  }
-
+function toLoadedEntry(
+  request: MangaReaderPageImageLoadRequest,
+  loadedImage: LoadedMangaReaderPageImage,
+): MangaPageImageCacheEntry {
   return {
-    loadedBytes,
-    objectUrl,
-    speedBytesPerSecond: calculateBytesPerSecond(loadedBytes, startedAt, completedAt),
-    totalBytes,
+    abortController: null,
+    estimatedBytes: loadedImage.estimatedBytes,
+    imageUrl: request.imageUrl,
+    loadedBytes: loadedImage.loadedBytes,
+    objectUrl: loadedImage.objectUrl,
+    pageIndex: request.pageIndex,
+    speedBytesPerSecond: loadedImage.speedBytesPerSecond,
+    status: 'loaded',
+    totalBytes: loadedImage.totalBytes,
   };
 }
 
-function releaseMangaReaderPageImageEntry(entries: Map<string, MangaReaderPageImageEntry>, imageUrl: string) {
-  const entry = entries.get(imageUrl);
+function getLoadingImageCount(entries: Map<string, MangaPageImageCacheEntry>) {
+  let loadingImageCount = 0;
 
-  if (!entry) {
-    return;
+  for (const entry of entries.values()) {
+    if (entry.status === 'loading') {
+      loadingImageCount += 1;
+    }
   }
 
+  return loadingImageCount;
+}
+
+function releaseFarthestNonActiveLoadingImage(
+  entries: Map<string, MangaPageImageCacheEntry>,
+  activeImageUrls: Set<string>,
+  currentPageIndex: number,
+) {
+  const candidateIndexes = Array.from(entries.values())
+    .filter((entry) => entry.status === 'loading')
+    .filter((entry) => !activeImageUrls.has(entry.imageUrl))
+    .map((entry) => entry.pageIndex);
+  const [selectedIndex] = sortIndexesForEviction(candidateIndexes, currentPageIndex);
+
+  if (selectedIndex === undefined) {
+    return null;
+  }
+
+  const selectedEntry = Array.from(entries.values()).find((entry) => entry.pageIndex === selectedIndex);
+
+  if (!selectedEntry) {
+    return null;
+  }
+
+  releaseMangaReaderPageImageEntry(selectedEntry);
+  entries.delete(selectedEntry.imageUrl);
+
+  return selectedEntry.imageUrl;
+}
+
+function releaseMangaReaderPageImageEntry(entry: MangaPageImageCacheEntry) {
   entry.abortController?.abort();
 
   if (entry.objectUrl) {
     URL.revokeObjectURL(entry.objectUrl);
   }
-
-  entries.delete(imageUrl);
-}
-
-function ensureMangaReaderPageImageDecoded(objectUrl: string, signal: AbortSignal) {
-  return new Promise<void>((resolve, reject) => {
-    if (signal.aborted) {
-      reject(createAbortError());
-      return;
-    }
-
-    const image = new Image();
-    const cleanup = () => {
-      image.onload = null;
-      image.onerror = null;
-      signal.removeEventListener('abort', handleAbort);
-    };
-    const handleAbort = () => {
-      cleanup();
-      reject(createAbortError());
-    };
-
-    image.onload = () => {
-      cleanup();
-      resolve();
-    };
-    image.onerror = () => {
-      cleanup();
-      reject(new Error('Manga page image decode failed.'));
-    };
-    signal.addEventListener('abort', handleAbort, {once: true});
-    image.src = objectUrl;
-  });
-}
-
-function parseContentLength(value: string | null) {
-  if (!value) {
-    return null;
-  }
-
-  const parsedValue = Number(value);
-
-  return Number.isFinite(parsedValue) && parsedValue > 0 ? parsedValue : null;
-}
-
-function calculateBytesPerSecond(loadedBytes: number, startedAt: number, measuredAt: number) {
-  const elapsedSeconds = (measuredAt - startedAt) / 1000;
-
-  return elapsedSeconds > 0 ? loadedBytes / elapsedSeconds : null;
-}
-
-function throwIfAborted(signal: AbortSignal) {
-  if (signal.aborted) {
-    throw createAbortError();
-  }
-}
-
-function createAbortError() {
-  return new DOMException('The manga page image request was aborted.', 'AbortError');
 }
 
 function isAbortError(error: unknown) {

@@ -59,6 +59,8 @@ export interface ReaderCacheSettingsRecord {
   preloadBehindChapterCount: number;
   imageWarmAheadChapterCount: number;
   imageKeepBehindChapterCount: number;
+  mangaPreloadAheadPageCount: number;
+  mangaKeepBehindPageCount: number;
 }
 
 export type ReaderFontFamily = 'serif' | 'sans' | 'mono';

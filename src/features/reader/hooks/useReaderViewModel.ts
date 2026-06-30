@@ -16,7 +16,7 @@ import {
   trimWarmedImageCache,
   type WarmedChapterEntry,
 } from '@/features/reader/models/readerImageWarmCache';
-import {buildReaderPreloadIndexSequence} from '@/features/reader/models/preloadScheduler';
+import {buildPreloadIndexSequence} from '@/features/reader/models/preloadScheduler';
 import {messages} from '@/i18n';
 import {libraryGateway} from '@/services/library/libraryGateway';
 
@@ -194,13 +194,13 @@ export function useReaderViewModel({bookId, enabled, initialChapterId}: UseReade
     });
 
     const generation = ++preloadGenerationRef.current;
-    const textPreloadIndexes = buildReaderPreloadIndexSequence(
+    const textPreloadIndexes = buildPreloadIndexSequence(
       readerData.chapters.length,
       currentChapterIndex,
       readerCacheSettings.preloadAheadChapterCount,
       readerCacheSettings.preloadBehindChapterCount,
     );
-    const imagePreloadIndexes = buildReaderPreloadIndexSequence(
+    const imagePreloadIndexes = buildPreloadIndexSequence(
       readerData.chapters.length,
       currentChapterIndex,
       readerCacheSettings.imageWarmAheadChapterCount,

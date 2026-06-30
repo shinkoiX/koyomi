@@ -1,6 +1,7 @@
 import {useCallback, useEffect, useState} from 'react';
 
-import type {MangaReaderPayload} from '@/features/library/models/types';
+import type {MangaReaderPayload, ReaderCacheSettings} from '@/features/library/models/types';
+import {readerCacheSettingsDefaults} from '@/features/reader/config/cacheSettings';
 import {messages} from '@/i18n';
 import {libraryGateway} from '@/services/library/libraryGateway';
 
@@ -12,7 +13,9 @@ interface UseMangaReaderViewModelOptions {
 
 interface MangaReaderViewModel {
   goToVolume: (volumeId: string) => void;
+  isReaderCacheSettingsReady: boolean;
   isReaderLoading: boolean;
+  readerCacheSettings: ReaderCacheSettings;
   readerData: MangaReaderPayload | null;
   readerError: string | null;
   retryReader: () => void;
@@ -35,7 +38,9 @@ export function useMangaReaderViewModel({
     bookId,
     requestedInitialVolumeId,
   ));
+  const [isReaderCacheSettingsReady, setIsReaderCacheSettingsReady] = useState(!enabled);
   const [isReaderLoading, setIsReaderLoading] = useState(enabled);
+  const [readerCacheSettings, setReaderCacheSettings] = useState<ReaderCacheSettings>(readerCacheSettingsDefaults);
   const [readerData, setReaderData] = useState<MangaReaderPayload | null>(null);
   const [readerError, setReaderError] = useState<string | null>(null);
 
@@ -45,10 +50,44 @@ export function useMangaReaderViewModel({
 
       return isSameMangaReaderRequest(current, nextRequest) ? current : nextRequest;
     });
+    setIsReaderCacheSettingsReady(!enabled);
     setIsReaderLoading(enabled);
+    setReaderCacheSettings(readerCacheSettingsDefaults);
     setReaderData(null);
     setReaderError(null);
   }, [bookId, enabled, requestedInitialVolumeId]);
+
+  useEffect(() => {
+    if (!enabled) {
+      return;
+    }
+
+    let isCancelled = false;
+
+    async function loadReaderCacheSettings() {
+      try {
+        const nextSettings = await libraryGateway.getReaderCacheSettings();
+
+        if (!isCancelled) {
+          setReaderCacheSettings(nextSettings);
+        }
+      } catch {
+        if (!isCancelled) {
+          setReaderCacheSettings(readerCacheSettingsDefaults);
+        }
+      } finally {
+        if (!isCancelled) {
+          setIsReaderCacheSettingsReady(true);
+        }
+      }
+    }
+
+    void loadReaderCacheSettings();
+
+    return () => {
+      isCancelled = true;
+    };
+  }, [enabled]);
 
   useEffect(() => {
     if (
@@ -110,7 +149,9 @@ export function useMangaReaderViewModel({
 
   return {
     goToVolume,
+    isReaderCacheSettingsReady,
     isReaderLoading,
+    readerCacheSettings,
     readerData,
     readerError,
     retryReader,

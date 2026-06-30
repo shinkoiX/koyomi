@@ -1,6 +1,6 @@
 import {useState} from 'react';
 
-import type {MangaReaderPage} from '@/features/library/models/types';
+import type {MangaReaderPage, ReaderCacheSettings} from '@/features/library/models/types';
 import type {MangaReaderAppearanceSettings} from '@/features/reader/config/mangaAppearanceSettings';
 import {
   getMangaReaderPageTurnSlideFlow,
@@ -27,6 +27,7 @@ import {
   useMangaReaderPageImageLoader,
 } from './useMangaReaderPageImageLoader';
 import {useMangaReaderPageTurnInteraction} from './useMangaReaderPageTurnInteraction';
+import {MangaReaderPageLoadingState} from './MangaReaderPageLoadingState';
 
 interface MangaReaderPageTurnProps {
   currentPageIndex: number;
@@ -40,6 +41,7 @@ interface MangaReaderPageTurnProps {
   onShowReaderUI: () => void;
   pages: MangaReaderPage[];
   readerAppearanceSettings: MangaReaderAppearanceSettings;
+  readerCacheSettings: ReaderCacheSettings;
   selectedVolumeTitle: string;
   showReaderUI: boolean;
 }
@@ -56,6 +58,7 @@ export function MangaReaderPageTurn({
   onShowReaderUI,
   pages,
   readerAppearanceSettings,
+  readerCacheSettings,
   selectedVolumeTitle,
   showReaderUI,
 }: MangaReaderPageTurnProps) {
@@ -79,7 +82,9 @@ export function MangaReaderPageTurn({
   const isPagePending = pages.length === 0 || activePage >= pages.length;
   const {getPageImageLoadState} = useMangaReaderPageImageLoader({
     activePageIndexes: slideState ? [activePage, slideState.targetPage] : [activePage],
+    currentPageIndex: currentPage,
     pages,
+    readerCacheSettings,
   });
   const {
     handleClick,
@@ -283,88 +288,6 @@ function MangaReaderPageSurface({
   );
 }
 
-function MangaReaderPageLoadingState({
-  loadState,
-  pageIndex,
-}: {
-  loadState: MangaReaderPageImageLoadState;
-  pageIndex: number;
-}) {
-  const loadedSizeLabel = loadState.loadedBytes > 0 ? formatMangaReaderPageBytes(loadState.loadedBytes) : null;
-  const speedLabel = formatMangaReaderPageSpeed(loadState.speedBytesPerSecond);
-  const percent = getMangaReaderPageLoadPercent(loadState);
-  const transferLabel = loadedSizeLabel
-    ? messages.reader.mangaPageLoadTransfer(loadedSizeLabel, speedLabel)
-    : null;
-  const isError = loadState.status === 'error';
-
-  return (
-    <div className="flex h-full w-full items-center justify-center px-6">
-      <div className="w-full max-w-xs rounded-lg border border-border-subtle bg-surface/90 px-5 py-4 text-center shadow-sm">
-        <div className="text-xs font-semibold uppercase tracking-wider text-fg-tertiary">
-          {isError
-            ? messages.reader.mangaPageLoadFailed(pageIndex + 1)
-            : messages.reader.mangaPageLoading(pageIndex + 1)}
-        </div>
-
-        {percent !== null ? (
-          <div className="mt-2 text-2xl font-bold text-fg-primary">
-            {messages.reader.mangaPageLoadPercent(percent)}
-          </div>
-        ) : null}
-
-        {percent !== null && !isError ? (
-          <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-surface-muted">
-            <div
-              className="h-full rounded-full bg-accent transition-[width] duration-150"
-              style={{width: `${percent}%`}}
-            />
-          </div>
-        ) : null}
-
-        {transferLabel ? (
-          <div className="mt-3 text-xs font-medium text-fg-secondary">
-            {transferLabel}
-          </div>
-        ) : null}
-      </div>
-    </div>
-  );
-}
-
 function clampMangaReaderPageIndex(pageIndex: number, pageCount: number) {
   return Math.min(Math.max(pageIndex, 0), Math.max(pageCount - 1, 0));
-}
-
-function getMangaReaderPageLoadPercent(loadState: MangaReaderPageImageLoadState) {
-  if (!loadState.totalBytes || loadState.totalBytes <= 0 || loadState.loadedBytes <= 0) {
-    return null;
-  }
-
-  return Math.min(100, Math.max(1, Math.floor((loadState.loadedBytes / loadState.totalBytes) * 100)));
-}
-
-function formatMangaReaderPageSpeed(bytesPerSecond: number | null) {
-  if (!bytesPerSecond || bytesPerSecond <= 0) {
-    return null;
-  }
-
-  return `${formatMangaReaderPageBytes(bytesPerSecond)}/s`;
-}
-
-function formatMangaReaderPageBytes(bytes: number) {
-  if (bytes < 1024) {
-    return `${Math.max(0, Math.round(bytes))} B`;
-  }
-
-  const units = ['KB', 'MB', 'GB'] as const;
-  let value = bytes / 1024;
-  let unitIndex = 0;
-
-  while (value >= 1024 && unitIndex < units.length - 1) {
-    value /= 1024;
-    unitIndex += 1;
-  }
-
-  return `${value >= 10 ? value.toFixed(0) : value.toFixed(1)} ${units[unitIndex]}`;
 }
