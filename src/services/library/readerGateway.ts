@@ -1,5 +1,7 @@
 import type {
   MangaReaderPayload,
+  MangaReaderPageTurnDirection,
+  MangaReaderResolvedPageLayout,
   ReaderBookChaptersPayload,
   ReaderBookPayload,
   ReadingProgress,
@@ -9,7 +11,11 @@ import {toAuthenticatedReaderResourceHtml} from '@/features/auth/models/authSess
 import {apiRequest} from '@/services/http/apiClient';
 
 export interface ReaderGateway {
-  getMangaReaderBook(bookId: string, options?: {volumeId?: string}): Promise<MangaReaderPayload>;
+  getMangaReaderBook(bookId: string, options?: {
+    pageLayout?: MangaReaderResolvedPageLayout;
+    pageTurnDirection?: MangaReaderPageTurnDirection;
+    volumeId?: string;
+  }): Promise<MangaReaderPayload>;
   getReaderBook(bookId: string, options?: {chapterId?: string}): Promise<ReaderBookPayload>;
   getReaderBookChapters(bookId: string, input: {chapterIds: string[]}): Promise<ReaderBookChaptersPayload>;
   getReadingProgress(bookId: string): Promise<ReadingProgress | null>;
@@ -22,6 +28,14 @@ export const readerGateway: ReaderGateway = {
 
     if (options?.volumeId) {
       searchParams.set('volume', options.volumeId);
+    }
+
+    if (options?.pageLayout) {
+      searchParams.set('pageLayout', options.pageLayout);
+    }
+
+    if (options?.pageTurnDirection) {
+      searchParams.set('pageTurnDirection', options.pageTurnDirection);
     }
 
     const query = searchParams.size > 0 ? `?${searchParams.toString()}` : '';

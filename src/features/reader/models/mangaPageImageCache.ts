@@ -212,7 +212,7 @@ export async function loadMangaReaderPageImage(
     const objectUrl = URL.createObjectURL(blob);
 
     try {
-      const decodedImage = await ensureMangaReaderPageImageDecoded(imageUrl, signal);
+      const decodedImage = await ensureMangaReaderPageImageDecoded(objectUrl, signal);
 
       return {
         estimatedBytes: estimateDecodedImageBytes(decodedImage),
@@ -269,7 +269,7 @@ export async function loadMangaReaderPageImage(
   }));
 
   try {
-    const decodedImage = await ensureMangaReaderPageImageDecoded(imageUrl, signal);
+    const decodedImage = await ensureMangaReaderPageImageDecoded(objectUrl, signal);
 
     return {
       estimatedBytes: estimateDecodedImageBytes(decodedImage),

@@ -85,6 +85,7 @@ function createPages(pageCount: number): MangaReaderPage[] {
   return Array.from({length: pageCount}, (_, index) => ({
     imageUrl: `page-${index}`,
     index,
+    sourcePageIndexes: [index],
   }));
 }
 

@@ -5,6 +5,7 @@ import path from 'node:path';
 import test from 'node:test';
 
 import JSZip from 'jszip';
+import sharp from 'sharp';
 
 test('builds manga reader payload and serves cached webp pages', async () => {
   await withTempDirectory(async (tempDirectoryPath) => {
@@ -59,16 +60,24 @@ test('builds manga reader payload and serves cached webp pages', async () => {
         author: 'Unknown author',
         bookId: book.id,
         pages: [
-          {imageUrl: `/api/books/${book.id}/manga/volumes/${volume2.id}/pages/0.webp?v=series-vol-2`, index: 0},
-          {imageUrl: `/api/books/${book.id}/manga/volumes/${volume2.id}/pages/1.webp?v=series-vol-2`, index: 1},
+          {
+            imageUrl: buildExpectedMangaPageUrl(book.id, volume2.id, 0, 'original', 'rightToLeft', 'series-vol-2'),
+            index: 0,
+            sourcePageIndexes: [0],
+          },
+          {
+            imageUrl: buildExpectedMangaPageUrl(book.id, volume2.id, 1, 'original', 'rightToLeft', 'series-vol-2'),
+            index: 1,
+            sourcePageIndexes: [1],
+          },
         ],
         readerKind: 'manga',
         selectedVolumeId: volume2.id,
         selectedVolumeTitle: 'Series Vol 2',
         title: 'Series',
         volumes: [
-          {coverThumbnail: '/api/assets/covers/series-vol-1.thumb.webp', id: volume1.id, order: 0, pageCount: 1, title: 'Series Vol 1'},
-          {coverThumbnail: '/api/assets/covers/series-vol-2.thumb.webp', id: volume2.id, order: 1, pageCount: 2, title: 'Series Vol 2'},
+          {id: volume1.id, order: 0, title: 'Series Vol 1'},
+          {id: volume2.id, order: 1, pageCount: 2, title: 'Series Vol 2'},
         ],
       });
 
@@ -79,8 +88,22 @@ test('builds manga reader payload and serves cached webp pages', async () => {
       assert.equal(page.contentType, 'image/webp');
       assert.equal(page.buffer.subarray(0, 4).toString('ascii'), 'RIFF');
       assert.equal(page.buffer.subarray(8, 12).toString('ascii'), 'WEBP');
-      assert.ok((await fs.promises.stat(path.join(tempDirectoryPath, 'data/manga-pages/series-vol-2/1.webp'))).size > 0);
+      assert.ok((
+        await fs.promises.stat(path.join(
+          tempDirectoryPath,
+          'data/manga-pages/series-vol-2/original/rightToLeft/1.webp',
+        ))
+      ).size > 0);
       await assert.rejects(() => getMangaReaderPage(book.id, volume2.id, 99), ReaderResourceUnavailableError);
+
+      await assertTransformedMangaReaderPages({
+        createBook,
+        createBookFile,
+        createShelf,
+        getMangaReaderBook,
+        getMangaReaderPage,
+        tempDirectoryPath,
+      });
 
       markBookFileMissing(volume2.id, new Date().toISOString());
       await assert.rejects(() => getMangaReaderPage(book.id, volume2.id, 0), ReaderResourceUnavailableError);
@@ -89,6 +112,102 @@ test('builds manga reader payload and serves cached webp pages', async () => {
     }
   });
 });
+
+async function assertTransformedMangaReaderPages(input: {
+  createBook: typeof import('../books/bookRepository.js').createBook;
+  createBookFile: typeof import('../books/bookFileRepository.js').createBookFile;
+  createShelf: typeof import('../library/shelfRepository.js').createShelf;
+  getMangaReaderBook: typeof import('./mangaReaderService.js').getMangaReaderBook;
+  getMangaReaderPage: typeof import('./mangaReaderService.js').getMangaReaderPage;
+  tempDirectoryPath: string;
+}) {
+  const shelf = input.createShelf({
+    bookType: 'Manga',
+    name: 'Layout Manga Shelf',
+    uploadsPath: './library/uploads',
+    watchedPath: './library/watched',
+  });
+  const book = input.createBook({
+    author: 'Unknown author',
+    contentFingerprint: 'layout-series-fingerprint',
+    cover: '',
+    coverThumbnail: '',
+    description: '',
+    isbn: '',
+    language: '',
+    publishedAt: '',
+    publisher: '',
+    serialStartedAt: '',
+    serialUpdatedAt: '',
+    serialUrl: '',
+    shelfId: shelf.id,
+    subjects: [],
+    title: 'Layout Series',
+  });
+  const volume = await createVolumeFileWithEntries(
+    input.createBookFile,
+    shelf.id,
+    book.id,
+    'Layout Vol.cbz',
+    'layout-vol',
+    {
+      '001.png': await createSolidPng(100, 150, '#dddddd'),
+      '002.png': await createSplitPng(240, 100, '#ff0000', '#0000ff'),
+      '003.png': await createSolidPng(100, 150, '#ff0000'),
+      '004.png': await createSolidPng(100, 150, '#0000ff'),
+      '005.png': await createSolidPng(100, 150, '#00ff00'),
+    },
+  );
+
+  const singlePayload = await input.getMangaReaderBook(book.id, volume.id, 'single', 'rightToLeft');
+  assert.deepEqual(singlePayload?.pages.map((page) => page.sourcePageIndexes), [
+    [0],
+    [1],
+    [1],
+    [2],
+    [3],
+    [4],
+  ]);
+  assert.equal(singlePayload?.volumes[0]?.pageCount, 6);
+
+  const splitPage = await input.getMangaReaderPage(book.id, volume.id, 1, 'single', 'rightToLeft');
+  const splitMetadata = await sharp(splitPage.buffer).metadata();
+  assert.equal(splitMetadata.width, 120);
+  assert.equal(splitMetadata.height, 100);
+  assertMostlyBlue(await readImagePixel(splitPage.buffer, 60, 50));
+
+  const doublePayload = await input.getMangaReaderBook(book.id, volume.id, 'double', 'rightToLeft');
+  assert.deepEqual(doublePayload?.pages.map((page) => page.sourcePageIndexes), [
+    [0],
+    [1],
+    [2, 3],
+    [4],
+  ]);
+  assert.equal(doublePayload?.volumes[0]?.pageCount, 4);
+  assert.ok((
+    await fs.promises.stat(path.join(
+      input.tempDirectoryPath,
+      'data/manga-pages/layout-vol/double/rightToLeft/manifest.json',
+    ))
+  ).size > 0);
+
+  const mergedPage = await input.getMangaReaderPage(book.id, volume.id, 2, 'double', 'rightToLeft');
+  const mergedMetadata = await sharp(mergedPage.buffer).metadata();
+  assert.equal(mergedMetadata.width, 200);
+  assert.equal(mergedMetadata.height, 150);
+  assertMostlyBlue(await readImagePixel(mergedPage.buffer, 50, 75));
+  assertMostlyRed(await readImagePixel(mergedPage.buffer, 150, 75));
+  assert.ok((
+    await fs.promises.stat(path.join(
+      input.tempDirectoryPath,
+      'data/manga-pages/layout-vol/double/rightToLeft/2.webp',
+    ))
+  ).size > 0);
+
+  await fs.promises.rm(path.join(process.cwd(), 'library/uploads/Layout Vol.cbz'));
+  const cachedMergedPage = await input.getMangaReaderPage(book.id, volume.id, 2, 'double', 'rightToLeft');
+  assert.deepEqual(cachedMergedPage, mergedPage);
+}
 
 async function createVolumeFile(
   createBookFile: typeof import('../books/bookFileRepository.js').createBookFile,
@@ -113,6 +232,46 @@ async function createVolumeFile(
   });
 }
 
+async function createVolumeFileWithEntries(
+  createBookFile: typeof import('../books/bookFileRepository.js').createBookFile,
+  shelfId: string,
+  bookId: string,
+  fileName: string,
+  contentFingerprint: string,
+  entries: Record<string, Buffer>,
+) {
+  await writeMangaArchive(path.join(process.cwd(), 'library/uploads', fileName), entries);
+
+  return createBookFile({
+    bookId,
+    contentFingerprint,
+    fileMtime: Date.now(),
+    fileName,
+    fileSize: 1024,
+    lastScannedAt: new Date().toISOString(),
+    shelfId,
+    sourceType: 'upload',
+    storedPath: `./library/uploads/${fileName}`,
+  });
+}
+
+function buildExpectedMangaPageUrl(
+  bookId: string,
+  volumeId: string,
+  pageIndex: number,
+  pageLayout: string,
+  pageTurnDirection: string,
+  contentFingerprint: string,
+) {
+  const searchParams = new URLSearchParams({
+    pageLayout,
+    pageTurnDirection,
+    v: contentFingerprint,
+  });
+
+  return `/api/books/${bookId}/manga/volumes/${volumeId}/pages/${pageIndex}.webp?${searchParams.toString()}`;
+}
+
 function createMangaEntries(pageCount: number) {
   return Object.fromEntries(
     Array.from({length: pageCount}, (_, index) => [
@@ -120,6 +279,60 @@ function createMangaEntries(pageCount: number) {
       onePixelPngBuffer,
     ]),
   );
+}
+
+async function createSolidPng(width: number, height: number, background: string) {
+  return sharp({
+    create: {
+      background,
+      channels: 3,
+      height,
+      width,
+    },
+  })
+    .png()
+    .toBuffer();
+}
+
+async function createSplitPng(width: number, height: number, leftBackground: string, rightBackground: string) {
+  const rightWidth = Math.ceil(width / 2);
+  const leftWidth = width - rightWidth;
+  const rightHalf = await createSolidPng(rightWidth, height, rightBackground);
+
+  return sharp({
+    create: {
+      background: leftBackground,
+      channels: 3,
+      height,
+      width,
+    },
+  })
+    .composite([{input: rightHalf, left: leftWidth, top: 0}])
+    .png()
+    .toBuffer();
+}
+
+async function readImagePixel(buffer: Buffer, x: number, y: number) {
+  const {data, info} = await sharp(buffer)
+    .raw()
+    .toBuffer({resolveWithObject: true});
+  const offset = (y * info.width + x) * info.channels;
+
+  return {
+    b: data[offset + 2],
+    g: data[offset + 1],
+    r: data[offset],
+  };
+}
+
+function assertMostlyBlue(pixel: {b: number; g: number; r: number}) {
+  assert.ok(pixel.b > 150);
+  assert.ok(pixel.r < 100);
+}
+
+function assertMostlyRed(pixel: {b: number; g: number; r: number}) {
+  assert.ok(pixel.r > 150);
+  assert.ok(pixel.b < 100);
 }
 
 async function writeMangaArchive(mangaPath: string, entries: Record<string, Buffer>) {

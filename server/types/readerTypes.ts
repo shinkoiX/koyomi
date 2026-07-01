@@ -39,6 +39,7 @@ export interface BookChaptersPayload {
 export interface MangaReaderPageRecord {
   imageUrl: string;
   index: number;
+  sourcePageIndexes: number[];
 }
 
 export interface MangaReaderPayload {
@@ -110,9 +111,12 @@ export interface ReaderAppearanceSettingsRecord {
 export type MangaReaderBackgroundColor = 'white' | 'gray' | 'black';
 export type MangaReaderReadingMode = 'scroll' | 'pageTurn';
 export type MangaReaderPageTurnDirection = 'rightToLeft' | 'leftToRight';
+export type MangaReaderPageLayoutMode = 'adaptive' | 'original' | 'single' | 'double';
+export type MangaReaderResolvedPageLayout = Exclude<MangaReaderPageLayoutMode, 'adaptive'>;
 
 export interface MangaReaderAppearanceSettingsRecord {
   backgroundColor: MangaReaderBackgroundColor;
+  pageLayoutMode: MangaReaderPageLayoutMode;
   pageScale: number;
   pageTurnDirection: MangaReaderPageTurnDirection;
   readingMode: MangaReaderReadingMode;

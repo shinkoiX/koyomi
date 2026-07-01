@@ -6,6 +6,13 @@ import {
   formatMangaReaderAppearanceScopeResetConfirmation,
   shouldRestoreMangaPagePositionAfterAppearanceChange,
 } from '@/app/router/mangaReaderAppearanceConfirmation';
+import {
+  findMangaDisplayPageIndexBySourcePage,
+  getCurrentMangaPageIndex,
+  getMangaDisplayPageSourceIndex,
+  scrollMangaPageIntoView,
+  shouldRestoreMangaPageSourceAfterAppearanceChange,
+} from '@/app/router/mangaReaderPagePosition';
 import {appRoutes} from '@/app/router/paths';
 import type {BookRouteState} from '@/app/router/routeNavigation';
 import type {LibraryBook, MangaReaderPayload, TocChapter} from '@/features/library/models/types';
@@ -17,6 +24,7 @@ import {
   useMangaReaderAppearanceSettings,
 } from '@/features/reader/hooks/useMangaReaderAppearanceSettings';
 import {useMangaReaderInitialProgress} from '@/features/reader/hooks/useMangaReaderInitialProgress';
+import {useMangaReaderResolvedPageLayout} from '@/features/reader/hooks/useMangaReaderResolvedPageLayout';
 import {useMangaReaderViewModel} from '@/features/reader/hooks/useMangaReaderViewModel';
 import type {ReaderAppearanceScope} from '@/features/reader/models/readerAppearanceSettings';
 import {libraryGateway} from '@/services/library/libraryGateway';
@@ -46,24 +54,32 @@ export function useMangaReaderRouteViewModel({
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isTocOpen, setIsTocOpen] = useState(false);
   const [pendingRestorePageIndex, setPendingRestorePageIndex] = useState<number | null>(null);
+  const [pendingRestoreSourcePageIndex, setPendingRestoreSourcePageIndex] = useState<number | null>(null);
   const [showReaderUI, setShowReaderUI] = useState(false);
   const currentPageIndexRef = useRef(0);
   const isReaderLoadingRef = useRef(false);
   const readerDataRef = useRef<MangaReaderPayload | null>(null);
   const readerInactivityTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const readerRef = useRef<HTMLDivElement>(null);
+  const resolvedPageLayoutRef = useRef<string | null>(null);
   const saveTimeoutRef = useRef<number | null>(null);
   const initialProgressRestore = useMangaReaderInitialProgress({
     bookId,
     enabled: book !== null,
     restoreProgress: restoreProgress && !initialVolumeId,
   });
+  const mangaReaderAppearance = useMangaReaderAppearanceSettings(bookId, book?.shelfId ?? null, book !== null);
+  const resolvedPageLayout = useMangaReaderResolvedPageLayout(
+    mangaReaderAppearance.settings.pageLayoutMode,
+    book !== null && mangaReaderAppearance.isReady,
+  );
   const reader = useMangaReaderViewModel({
     bookId,
-    enabled: book !== null && initialProgressRestore.isReady,
+    enabled: book !== null && initialProgressRestore.isReady && mangaReaderAppearance.isReady,
     initialVolumeId: initialVolumeId ?? initialProgressRestore.target?.volumeId ?? null,
+    pageLayout: resolvedPageLayout,
+    pageTurnDirection: mangaReaderAppearance.settings.pageTurnDirection,
   });
-  const mangaReaderAppearance = useMangaReaderAppearanceSettings(bookId, book?.shelfId ?? null, book !== null);
   const isReaderPayloadPending = book !== null && reader.readerData === null && reader.readerError === null;
   const isReaderLoading =
     reader.isReaderLoading ||
@@ -95,6 +111,8 @@ export function useMangaReaderRouteViewModel({
     setIsSettingsOpen(false);
     setIsTocOpen(false);
     setPendingRestorePageIndex(null);
+    setPendingRestoreSourcePageIndex(null);
+    resolvedPageLayoutRef.current = null;
     setShowReaderUI(false);
   }, [bookId]);
 
@@ -111,36 +129,54 @@ export function useMangaReaderRouteViewModel({
       return;
     }
 
-    currentPageIndexRef.current = initialProgressRestore.target.pageIndex;
-    setCurrentPageIndex(initialProgressRestore.target.pageIndex);
+    setPendingRestoreSourcePageIndex(initialProgressRestore.target.pageIndex);
   }, [initialProgressRestore.target]);
+
+  useEffect(() => {
+    if (resolvedPageLayoutRef.current === null) {
+      resolvedPageLayoutRef.current = resolvedPageLayout;
+      return;
+    }
+
+    if (resolvedPageLayoutRef.current !== resolvedPageLayout) {
+      setPendingRestoreSourcePageIndex(getCurrentMangaSourcePageIndex());
+      resolvedPageLayoutRef.current = resolvedPageLayout;
+    }
+  }, [resolvedPageLayout]);
 
   useEffect(() => {
     if (!book || !reader.readerData || isReaderLoading) {
       return;
     }
 
+    if (pendingRestoreSourcePageIndex !== null) {
+      setPendingRestorePageIndex(findMangaDisplayPageIndexBySourcePage(
+        reader.readerData,
+        pendingRestoreSourcePageIndex,
+      ));
+      setPendingRestoreSourcePageIndex(null);
+      return;
+    }
+
     if (!restoreProgress || initialVolumeId || !initialProgressRestore.target) {
-      setPendingRestorePageIndex(0);
       return;
     }
 
     if (initialProgressRestore.target.volumeId !== reader.readerData.selectedVolumeId) {
-      setPendingRestorePageIndex(0);
       return;
     }
 
-    setPendingRestorePageIndex(Math.min(
+    setPendingRestorePageIndex(findMangaDisplayPageIndexBySourcePage(
+      reader.readerData,
       initialProgressRestore.target.pageIndex,
-      Math.max(reader.readerData.pages.length - 1, 0),
     ));
   }, [
     book,
     initialProgressRestore.target,
     initialVolumeId,
     isReaderLoading,
-    reader.readerData?.pages.length,
-    reader.readerData?.selectedVolumeId,
+    pendingRestoreSourcePageIndex,
+    reader.readerData,
     restoreProgress,
   ]);
 
@@ -266,7 +302,9 @@ export function useMangaReaderRouteViewModel({
   ) {
     const nextSettings = mangaReaderAppearance.getNextEffectiveSettings(key, value);
 
-    if (shouldRestoreMangaPagePositionAfterAppearanceChange(mangaReaderAppearance.settings, nextSettings)) {
+    if (shouldRestoreMangaPageSourceAfterAppearanceChange(mangaReaderAppearance.settings, nextSettings)) {
+      setPendingRestoreSourcePageIndex(getCurrentMangaSourcePageIndex());
+    } else if (shouldRestoreMangaPagePositionAfterAppearanceChange(mangaReaderAppearance.settings, nextSettings)) {
       setPendingRestorePageIndex(currentPageIndexRef.current);
     }
 
@@ -276,7 +314,9 @@ export function useMangaReaderRouteViewModel({
   function resetMangaReaderAppearanceSettings() {
     const nextSettings = mangaReaderAppearance.getNextEffectiveSettingsAfterReset();
 
-    if (shouldRestoreMangaPagePositionAfterAppearanceChange(mangaReaderAppearance.settings, nextSettings)) {
+    if (shouldRestoreMangaPageSourceAfterAppearanceChange(mangaReaderAppearance.settings, nextSettings)) {
+      setPendingRestoreSourcePageIndex(getCurrentMangaSourcePageIndex());
+    } else if (shouldRestoreMangaPagePositionAfterAppearanceChange(mangaReaderAppearance.settings, nextSettings)) {
       setPendingRestorePageIndex(currentPageIndexRef.current);
     }
 
@@ -292,7 +332,9 @@ export function useMangaReaderRouteViewModel({
 
     const nextSettings = mangaReaderAppearance.getNextEffectiveSettingsAfterScopeChange(nextScope);
 
-    if (shouldRestoreMangaPagePositionAfterAppearanceChange(mangaReaderAppearance.settings, nextSettings)) {
+    if (shouldRestoreMangaPageSourceAfterAppearanceChange(mangaReaderAppearance.settings, nextSettings)) {
+      setPendingRestoreSourcePageIndex(getCurrentMangaSourcePageIndex());
+    } else if (shouldRestoreMangaPagePositionAfterAppearanceChange(mangaReaderAppearance.settings, nextSettings)) {
       setPendingRestorePageIndex(currentPageIndexRef.current);
     }
 
@@ -330,6 +372,7 @@ export function useMangaReaderRouteViewModel({
     }
 
     const pageIndex = Math.min(currentPageIndexRef.current, Math.max(readerData.pages.length - 1, 0));
+    const sourcePageIndex = readerData.pages[pageIndex]?.sourcePageIndexes[0] ?? pageIndex;
     const chapterProgress = readerData.pages.length > 1
       ? pageIndex / (readerData.pages.length - 1)
       : 0;
@@ -342,7 +385,7 @@ export function useMangaReaderRouteViewModel({
         chapterId: readerData.selectedVolumeId,
         chapterProgress,
         chapterTitle: readerData.selectedVolumeTitle,
-        paragraphIndex: pageIndex,
+        paragraphIndex: sourcePageIndex,
         paragraphOffsetPx: 0,
       });
     } catch {
@@ -371,6 +414,10 @@ export function useMangaReaderRouteViewModel({
     }
 
     scrollMangaPageIntoView(readerElement, nextPageIndex);
+  }
+
+  function getCurrentMangaSourcePageIndex() {
+    return getMangaDisplayPageSourceIndex(readerDataRef.current, currentPageIndexRef.current);
   }
 
   function clearReaderUiHideTimer() {
@@ -444,43 +491,4 @@ export function useMangaReaderRouteViewModel({
       volumes,
     },
   };
-}
-
-function getCurrentMangaPageIndex(readerElement: HTMLDivElement, fallbackPageIndex: number) {
-  const pageElements = Array.from(readerElement.querySelectorAll<HTMLElement>('[data-manga-page-index]'));
-
-  if (pageElements.length === 0) {
-    return fallbackPageIndex;
-  }
-
-  const readerRect = readerElement.getBoundingClientRect();
-  const anchorY = readerRect.top + readerRect.height * 0.35;
-  let currentPageIndex = 0;
-
-  for (const pageElement of pageElements) {
-    if (pageElement.getBoundingClientRect().top > anchorY) {
-      break;
-    }
-
-    const pageIndex = Number(pageElement.dataset.mangaPageIndex);
-
-    if (Number.isInteger(pageIndex) && pageIndex >= 0) {
-      currentPageIndex = pageIndex;
-    }
-  }
-
-  return currentPageIndex;
-}
-
-function scrollMangaPageIntoView(readerElement: HTMLDivElement, pageIndex: number) {
-  const targetElement = readerElement.querySelector<HTMLElement>(`[data-manga-page-index="${pageIndex}"]`);
-
-  if (!targetElement) {
-    readerElement.scrollTo({top: 0});
-    return;
-  }
-
-  readerElement.scrollTo({
-    top: readerElement.scrollTop + targetElement.getBoundingClientRect().top - readerElement.getBoundingClientRect().top,
-  });
 }

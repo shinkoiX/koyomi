@@ -5,6 +5,7 @@ import {DropdownSelect} from '@/components/shared/DropdownSelect';
 import {
   mangaReaderAppearanceRanges,
   mangaReaderBackgroundColors,
+  mangaReaderPageLayoutModes,
   mangaReaderPageTurnDirections,
   mangaReaderReadingModes,
   type MangaReaderAppearanceSettingKey,
@@ -90,6 +91,19 @@ export function MangaReaderSettingsSheet({
                   valueClassName="font-bold text-fg-primary"
                 />
               </div>
+
+              <SheetSegmentedSetting
+                label={messages.reader.pageLayoutMode}
+                onChange={(value) => onUpdateSetting(
+                  'pageLayoutMode',
+                  value as MangaReaderAppearanceSettings['pageLayoutMode'],
+                )}
+                options={mangaReaderPageLayoutModes.map((pageLayoutMode, index) => ({
+                  label: messages.reader.mangaPageLayoutModeOptions[index],
+                  value: pageLayoutMode,
+                }))}
+                value={settings.pageLayoutMode}
+              />
 
               <SheetSegmentedSetting
                 label={messages.reader.readingMode}

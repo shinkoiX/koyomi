@@ -1,9 +1,12 @@
 export type MangaReaderBackgroundColor = 'white' | 'gray' | 'black';
 export type MangaReaderReadingMode = 'scroll' | 'pageTurn';
 export type MangaReaderPageTurnDirection = 'rightToLeft' | 'leftToRight';
+export type MangaReaderPageLayoutMode = 'adaptive' | 'original' | 'single' | 'double';
+export type MangaReaderResolvedPageLayout = Exclude<MangaReaderPageLayoutMode, 'adaptive'>;
 
 export interface MangaReaderAppearanceSettings {
   backgroundColor: MangaReaderBackgroundColor;
+  pageLayoutMode: MangaReaderPageLayoutMode;
   pageScale: number;
   pageTurnDirection: MangaReaderPageTurnDirection;
   readingMode: MangaReaderReadingMode;
@@ -15,9 +18,11 @@ export type MangaReaderAppearanceOverrides = Partial<MangaReaderAppearanceSettin
 export const mangaReaderBackgroundColors = ['white', 'gray', 'black'] as const satisfies readonly MangaReaderBackgroundColor[];
 export const mangaReaderReadingModes = ['scroll', 'pageTurn'] as const satisfies readonly MangaReaderReadingMode[];
 export const mangaReaderPageTurnDirections = ['rightToLeft', 'leftToRight'] as const satisfies readonly MangaReaderPageTurnDirection[];
+export const mangaReaderPageLayoutModes = ['adaptive', 'original', 'single', 'double'] as const satisfies readonly MangaReaderPageLayoutMode[];
 
 export const mangaReaderAppearanceSettingsDefaults: MangaReaderAppearanceSettings = {
   backgroundColor: 'black',
+  pageLayoutMode: 'adaptive',
   pageScale: 100,
   pageTurnDirection: 'rightToLeft',
   readingMode: 'pageTurn',
@@ -44,6 +49,9 @@ export function normalizeMangaReaderAppearanceSettings(
     backgroundColor: mangaReaderBackgroundColors.includes(value.backgroundColor as MangaReaderBackgroundColor)
       ? value.backgroundColor as MangaReaderBackgroundColor
       : mangaReaderAppearanceSettingsDefaults.backgroundColor,
+    pageLayoutMode: mangaReaderPageLayoutModes.includes(value.pageLayoutMode as MangaReaderPageLayoutMode)
+      ? value.pageLayoutMode as MangaReaderPageLayoutMode
+      : mangaReaderAppearanceSettingsDefaults.pageLayoutMode,
     pageScale: normalizeNumberSetting(
       value.pageScale,
       mangaReaderAppearanceSettingsDefaults.pageScale,

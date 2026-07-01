@@ -23,6 +23,7 @@ test('persists shelf manga reader appearance settings independently from global 
 
       assert.deepEqual(getMangaReaderAppearanceSettings(), {
         backgroundColor: 'black',
+        pageLayoutMode: 'adaptive',
         pageScale: 100,
         pageTurnDirection: 'rightToLeft',
         readingMode: 'pageTurn',
@@ -36,6 +37,7 @@ test('persists shelf manga reader appearance settings independently from global 
 
       assert.deepEqual(getMangaReaderAppearanceSettings(), {
         backgroundColor: 'gray',
+        pageLayoutMode: 'adaptive',
         pageScale: 90,
         pageTurnDirection: 'rightToLeft',
         readingMode: 'pageTurn',
@@ -43,6 +45,7 @@ test('persists shelf manga reader appearance settings independently from global 
 
       const shelfSettings = {
         backgroundColor: 'black',
+        pageLayoutMode: 'double',
         pageScale: 125,
         pageTurnDirection: 'leftToRight',
         readingMode: 'scroll',
@@ -54,6 +57,7 @@ test('persists shelf manga reader appearance settings independently from global 
 
       updateMangaReaderAppearanceSettings({
         backgroundColor: 'gray',
+        pageLayoutMode: 'single',
         pageScale: 90,
         pageTurnDirection: 'rightToLeft',
         readingMode: 'pageTurn',

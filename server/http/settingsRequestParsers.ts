@@ -2,6 +2,7 @@ import type {
   ReaderAppearanceSettingsRecord,
   ReaderHorizontalScrollMarginsRecord,
   MangaReaderAppearanceSettingsRecord,
+  MangaReaderPageLayoutMode,
   ReaderPageTurnMarginsRecord,
   PluginSettingsRecord,
   ReaderCacheSettingsRecord,
@@ -104,6 +105,10 @@ export function parseMangaReaderAppearanceSettingsInput(body: unknown):
     return {success: false, error: 'Manga reader background color is invalid.'};
   }
 
+  if (!isMangaReaderPageLayoutMode(body.pageLayoutMode)) {
+    return {success: false, error: 'Manga reader page layout mode is invalid.'};
+  }
+
   if (!isMangaReaderPageTurnDirection(body.pageTurnDirection)) {
     return {success: false, error: 'Manga reader page turn direction is invalid.'};
   }
@@ -116,6 +121,7 @@ export function parseMangaReaderAppearanceSettingsInput(body: unknown):
     success: true,
     data: {
       backgroundColor: body.backgroundColor,
+      pageLayoutMode: body.pageLayoutMode,
       pageScale,
       pageTurnDirection: body.pageTurnDirection,
       readingMode: body.readingMode,
@@ -341,6 +347,10 @@ function isMangaReaderBackgroundColor(
   value: unknown,
 ): value is MangaReaderAppearanceSettingsRecord['backgroundColor'] {
   return value === 'white' || value === 'gray' || value === 'black';
+}
+
+function isMangaReaderPageLayoutMode(value: unknown): value is MangaReaderPageLayoutMode {
+  return value === 'adaptive' || value === 'original' || value === 'single' || value === 'double';
 }
 
 function isMangaReaderPageTurnDirection(
