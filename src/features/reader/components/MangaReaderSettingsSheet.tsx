@@ -10,6 +10,7 @@ import {
   mangaReaderReadingModes,
   type MangaReaderAppearanceSettingKey,
   type MangaReaderAppearanceSettings,
+  type MangaReaderResolvedPageLayout,
 } from '@/features/reader/config/mangaAppearanceSettings';
 import type {ReaderAppearanceScope} from '@/features/reader/models/readerAppearanceSettings';
 import {messages} from '@/i18n';
@@ -24,6 +25,7 @@ interface MangaReaderSettingsSheetProps {
     key: K,
     value: MangaReaderAppearanceSettings[K],
   ) => void;
+  resolvedPageLayout: MangaReaderResolvedPageLayout;
   scope: ReaderAppearanceScope;
   settings: MangaReaderAppearanceSettings;
 }
@@ -34,6 +36,7 @@ export function MangaReaderSettingsSheet({
   onResetSettings,
   onUpdateScope,
   onUpdateSetting,
+  resolvedPageLayout,
   scope,
   settings,
 }: MangaReaderSettingsSheetProps) {
@@ -111,6 +114,14 @@ export function MangaReaderSettingsSheet({
                 }))}
                 value={settings.pageLayoutMode}
               />
+
+              {resolvedPageLayout === 'double' ? (
+                <ReaderSwitchSetting
+                  enabled={settings.doublePageIncludesCover}
+                  label={messages.reader.doublePageIncludesCover}
+                  onChange={(enabled) => onUpdateSetting('doublePageIncludesCover', enabled)}
+                />
+              ) : null}
 
               <SheetSegmentedSetting
                 label={messages.reader.readingMode}

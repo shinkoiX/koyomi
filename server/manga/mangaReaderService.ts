@@ -20,6 +20,11 @@ import {getMangaBookVolumeFileRecords} from './mangaVolumeService.js';
 import {
   renderMangaReaderDisplayPage,
 } from './mangaPageLayout.js';
+import {
+  mangaDoublePageCoverCacheSegment,
+  mangaPageLayoutVersion,
+  shouldUseDoublePageCoverCacheSegment,
+} from './mangaPageLayoutCacheKeys.js';
 import {getMangaReaderDisplayPages} from './mangaPageLayoutCache.js';
 
 export async function getMangaReaderBook(
@@ -27,6 +32,7 @@ export async function getMangaReaderBook(
   volumeId?: string,
   pageLayout: MangaReaderResolvedPageLayout = 'original',
   pageTurnDirection: MangaReaderPageTurnDirection = 'rightToLeft',
+  doublePageIncludesCover = false,
 ): Promise<MangaReaderPayload | null> {
   const book = getCatalogBookById(bookId);
 
@@ -53,20 +59,33 @@ export async function getMangaReaderBook(
     imageEntries,
     pageLayout,
     pageTurnDirection,
+    doublePageIncludesCover,
+  );
+  const volumePageCounts = await getMangaReaderVolumePageCounts(
+    volumes,
+    selectedVolume,
+    displayPages.length,
+    pageLayout,
+    pageTurnDirection,
+    doublePageIncludesCover,
   );
 
   return {
     author: book.author,
     bookId,
-    pages: buildMangaPageRecords(bookId, selectedVolume, displayPages, pageLayout, pageTurnDirection),
+    pages: buildMangaPageRecords(
+      bookId,
+      selectedVolume,
+      displayPages,
+      pageLayout,
+      pageTurnDirection,
+      doublePageIncludesCover,
+    ),
     readerKind: 'manga',
     selectedVolumeId: selectedVolume.id,
     selectedVolumeTitle: selectedVolume.title,
     title: book.title,
-    volumes: volumes.map((volume) => toReaderChapterRecord(
-      volume,
-      volume.id === selectedVolume.id ? displayPages.length : undefined,
-    )),
+    volumes: volumes.map((volume) => toReaderChapterRecord(volume, volumePageCounts.get(volume.id))),
   };
 }
 
@@ -76,6 +95,7 @@ export async function getMangaReaderPage(
   pageIndex: number,
   pageLayout: MangaReaderResolvedPageLayout = 'original',
   pageTurnDirection: MangaReaderPageTurnDirection = 'rightToLeft',
+  doublePageIncludesCover = false,
 ) {
   const book = getCatalogBookById(bookId);
   const bookFile = getBookFileById(volumeId);
@@ -84,7 +104,13 @@ export async function getMangaReaderPage(
     throw new ReaderResourceUnavailableError('Manga page not found.');
   }
 
-  const cachePath = getMangaPageCachePath(bookFile, pageLayout, pageTurnDirection, pageIndex);
+  const cachePath = getMangaPageCachePath(
+    bookFile,
+    pageLayout,
+    pageTurnDirection,
+    doublePageIncludesCover,
+    pageIndex,
+  );
 
   if (fs.existsSync(cachePath)) {
     return {
@@ -100,6 +126,7 @@ export async function getMangaReaderPage(
     imageEntries,
     pageLayout,
     pageTurnDirection,
+    doublePageIncludesCover,
   );
   const displayPage = displayPages[pageIndex];
 
@@ -128,15 +155,52 @@ function selectMangaVolume(volumes: MangaReaderVolumeRecord[], volumeId?: string
   return volumes[0];
 }
 
+async function getMangaReaderVolumePageCounts(
+  volumes: MangaReaderVolumeRecord[],
+  selectedVolume: MangaReaderVolumeRecord,
+  selectedVolumePageCount: number,
+  pageLayout: MangaReaderResolvedPageLayout,
+  pageTurnDirection: MangaReaderPageTurnDirection,
+  doublePageIncludesCover: boolean,
+) {
+  const pageCountEntries = await Promise.all(volumes.map(async (volume) => {
+    if (volume.id === selectedVolume.id) {
+      return [volume.id, selectedVolumePageCount] as const;
+    }
+
+    const archivePath = resolveStoredShelfPath(volume.bookFile.storedPath);
+    const imageEntries = await readMangaArchiveImageEntries(archivePath);
+    const displayPages = await getMangaReaderDisplayPages(
+      volume.bookFile.contentFingerprint,
+      imageEntries,
+      pageLayout,
+      pageTurnDirection,
+      doublePageIncludesCover,
+    );
+
+    return [volume.id, displayPages.length] as const;
+  }));
+
+  return new Map(pageCountEntries);
+}
+
 function buildMangaPageRecords(
   bookId: string,
   volume: MangaReaderVolumeRecord,
   displayPages: Awaited<ReturnType<typeof getMangaReaderDisplayPages>>,
   pageLayout: MangaReaderResolvedPageLayout,
   pageTurnDirection: MangaReaderPageTurnDirection,
+  doublePageIncludesCover: boolean,
 ): MangaReaderPageRecord[] {
   return displayPages.map((displayPage) => ({
-    imageUrl: buildMangaPageUrl(bookId, volume, displayPage.index, pageLayout, pageTurnDirection),
+    imageUrl: buildMangaPageUrl(
+      bookId,
+      volume,
+      displayPage.index,
+      pageLayout,
+      pageTurnDirection,
+      doublePageIncludesCover,
+    ),
     index: displayPage.index,
     sourcePageIndexes: displayPage.sourcePageIndexes,
   }));
@@ -148,12 +212,18 @@ function buildMangaPageUrl(
   pageIndex: number,
   pageLayout: MangaReaderResolvedPageLayout,
   pageTurnDirection: MangaReaderPageTurnDirection,
+  doublePageIncludesCover: boolean,
 ) {
   const searchParams = new URLSearchParams({
     pageLayout,
     pageTurnDirection,
     v: volume.bookFile.contentFingerprint,
   });
+
+  if (pageLayout === 'double' && doublePageIncludesCover) {
+    searchParams.set('doublePageIncludesCover', 'true');
+    searchParams.set('layoutVersion', String(mangaPageLayoutVersion));
+  }
 
   return `${[
     '/api/books',
@@ -189,13 +259,22 @@ function getMangaPageCachePath(
   bookFile: BookFileRecord,
   pageLayout: MangaReaderResolvedPageLayout,
   pageTurnDirection: MangaReaderPageTurnDirection,
+  doublePageIncludesCover: boolean,
   pageIndex: number,
 ) {
-  return path.join(
+  const pathSegments = [
     mangaPageAssetsDirectoryPath,
     bookFile.contentFingerprint,
     pageLayout,
     pageTurnDirection,
+  ];
+
+  if (shouldUseDoublePageCoverCacheSegment(pageLayout, doublePageIncludesCover)) {
+    pathSegments.push(mangaDoublePageCoverCacheSegment);
+  }
+
+  return path.join(
+    ...pathSegments,
     `${pageIndex}.webp`,
   );
 }

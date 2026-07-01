@@ -180,8 +180,11 @@ export function registerBookRoutes(app: Express) {
     const volumeId = typeof request.query.volume === 'string' ? request.query.volume : undefined;
     const pageLayout = parseMangaReaderPageLayout(request.query.pageLayout);
     const pageTurnDirection = parseMangaReaderPageTurnDirection(request.query.pageTurnDirection);
+    const doublePageIncludesCover = parseMangaReaderDoublePageIncludesCover(
+      request.query.doublePageIncludesCover,
+    );
 
-    if (!pageLayout || !pageTurnDirection) {
+    if (!pageLayout || !pageTurnDirection || doublePageIncludesCover === null) {
       response.status(400).json({error: 'Manga reader page layout is invalid.'});
       return;
     }
@@ -192,6 +195,7 @@ export function registerBookRoutes(app: Express) {
         volumeId,
         pageLayout,
         pageTurnDirection,
+        doublePageIncludesCover,
       );
 
       if (!readerBook) {
@@ -263,19 +267,23 @@ export function registerBookRoutes(app: Express) {
       bookId: request.params.bookId,
       pageLayout: request.query.pageLayout,
       pageIndex: request.params.pageIndex,
+      doublePageIncludesCover: request.query.doublePageIncludesCover,
       pageTurnDirection: request.query.pageTurnDirection,
       volumeId: request.params.volumeId,
     });
     const pageIndex = parseMangaPageIndex(request.params.pageIndex);
     const pageLayout = parseMangaReaderPageLayout(request.query.pageLayout);
     const pageTurnDirection = parseMangaReaderPageTurnDirection(request.query.pageTurnDirection);
+    const doublePageIncludesCover = parseMangaReaderDoublePageIncludesCover(
+      request.query.doublePageIncludesCover,
+    );
 
     if (pageIndex === null) {
       response.status(400).json({error: 'Manga page index is invalid.'});
       return;
     }
 
-    if (!pageLayout || !pageTurnDirection) {
+    if (!pageLayout || !pageTurnDirection || doublePageIncludesCover === null) {
       response.status(400).json({error: 'Manga reader page layout is invalid.'});
       return;
     }
@@ -287,6 +295,7 @@ export function registerBookRoutes(app: Express) {
         pageIndex,
         pageLayout,
         pageTurnDirection,
+        doublePageIncludesCover,
       );
 
       response.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
@@ -328,4 +337,16 @@ function parseMangaReaderPageTurnDirection(value: unknown): MangaReaderPageTurnD
   }
 
   return value === 'rightToLeft' || value === 'leftToRight' ? value : null;
+}
+
+function parseMangaReaderDoublePageIncludesCover(value: unknown) {
+  if (value === undefined) {
+    return false;
+  }
+
+  if (value === 'true') {
+    return true;
+  }
+
+  return value === 'false' ? false : null;
 }

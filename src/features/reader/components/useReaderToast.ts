@@ -1,12 +1,12 @@
 import {useCallback, useEffect, useState} from 'react';
 
-interface ReaderSelectionToastState {
+interface ReaderToastState {
   message: string;
   timeoutId: number;
 }
 
-export function useReaderSelectionToast() {
-  const [toast, setToast] = useState<ReaderSelectionToastState | null>(null);
+export function useReaderToast() {
+  const [toast, setToast] = useState<ReaderToastState | null>(null);
 
   const showToast = useCallback((message: string) => {
     setToast((currentToast) => {

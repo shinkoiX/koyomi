@@ -118,6 +118,7 @@ export type MangaReaderResolvedPageLayout = Exclude<MangaReaderPageLayoutMode, '
 export interface MangaReaderAppearanceSettingsRecord {
   backgroundColor: MangaReaderBackgroundColor;
   doubleClickFullscreenMode: boolean;
+  doublePageIncludesCover: boolean;
   pageLayoutMode: MangaReaderPageLayoutMode;
   pageScale: number;
   pageTurnDirection: MangaReaderPageTurnDirection;

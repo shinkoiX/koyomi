@@ -7,6 +7,7 @@ import type {ReaderSelectionMenuActionId} from '@/features/library/models/types'
 import {messages} from '@/i18n';
 
 import {ReaderSelectionMarkdown} from './ReaderSelectionMarkdown';
+import {ReaderToast} from './ReaderToast';
 import {useReaderSelectionContextMenu} from './useReaderSelectionContextMenu';
 
 interface ReaderSelectionContextMenuProps {
@@ -30,7 +31,7 @@ export function ReaderSelectionContextMenu({
   });
   const auxiliaryContent = (
     <>
-      {viewModel.toast && <ReaderSelectionToast message={viewModel.toast.message} />}
+      {viewModel.toast && <ReaderToast message={viewModel.toast.message} />}
       {viewModel.translationDialog.isOpen ? (
         <ReaderSelectionTranslationDialog
           cacheHit={viewModel.translationDialog.cacheHit}
@@ -139,14 +140,6 @@ function ReaderSelectionMenuButton({
       <Icon className="h-4 w-4 shrink-0" />
       <span className="whitespace-nowrap">{label}</span>
     </button>
-  );
-}
-
-function ReaderSelectionToast({message}: {message: string}) {
-  return (
-    <div className="fixed bottom-24 left-1/2 z-[210] max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-lg border border-border-subtle bg-surface px-4 py-2 text-center text-sm font-semibold text-fg-primary shadow-lg">
-      {message}
-    </div>
   );
 }
 

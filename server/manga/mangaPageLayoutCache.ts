@@ -9,11 +9,15 @@ import type {
   MangaReaderResolvedPageLayout,
 } from '../types.js';
 import {
+  mangaDoublePageCoverCacheSegment,
+  mangaPageLayoutVersion,
+  shouldUseDoublePageCoverCacheSegment,
+} from './mangaPageLayoutCacheKeys.js';
+import {
   buildMangaReaderDisplayPages,
   type MangaReaderDisplayPage,
 } from './mangaPageLayout.js';
 
-const mangaPageLayoutManifestVersion = 1;
 const pendingDisplayPageBuilds = new Map<string, Promise<MangaReaderDisplayPage[]>>();
 
 interface MangaPageLayoutManifest {
@@ -27,12 +31,18 @@ export async function getMangaReaderDisplayPages(
   imageEntries: JSZip.JSZipObject[],
   pageLayout: MangaReaderResolvedPageLayout,
   pageTurnDirection: MangaReaderPageTurnDirection,
+  doublePageIncludesCover = false,
 ) {
   if (pageLayout === 'original') {
-    return buildMangaReaderDisplayPages(imageEntries, pageLayout, pageTurnDirection);
+    return buildMangaReaderDisplayPages(imageEntries, pageLayout, pageTurnDirection, doublePageIncludesCover);
   }
 
-  const manifestPath = getMangaPageLayoutManifestPath(contentFingerprint, pageLayout, pageTurnDirection);
+  const manifestPath = getMangaPageLayoutManifestPath(
+    contentFingerprint,
+    pageLayout,
+    pageTurnDirection,
+    doublePageIncludesCover,
+  );
   const cachedDisplayPages = await readMangaPageLayoutManifest(manifestPath, imageEntries.length);
 
   if (cachedDisplayPages) {
@@ -50,6 +60,7 @@ export async function getMangaReaderDisplayPages(
     imageEntries,
     pageLayout,
     pageTurnDirection,
+    doublePageIncludesCover,
   );
 
   pendingDisplayPageBuilds.set(manifestPath, displayPageBuild);
@@ -65,12 +76,21 @@ function getMangaPageLayoutManifestPath(
   contentFingerprint: string,
   pageLayout: MangaReaderResolvedPageLayout,
   pageTurnDirection: MangaReaderPageTurnDirection,
+  doublePageIncludesCover: boolean,
 ) {
-  return path.join(
+  const pathSegments = [
     mangaPageAssetsDirectoryPath,
     contentFingerprint,
     pageLayout,
     pageTurnDirection,
+  ];
+
+  if (shouldUseDoublePageCoverCacheSegment(pageLayout, doublePageIncludesCover)) {
+    pathSegments.push(mangaDoublePageCoverCacheSegment);
+  }
+
+  return path.join(
+    ...pathSegments,
     'manifest.json',
   );
 }
@@ -84,7 +104,7 @@ async function readMangaPageLayoutManifest(manifestPath: string, sourcePageCount
     await fs.promises.readFile(manifestPath, 'utf8'),
   ) as MangaPageLayoutManifest;
 
-  return manifest.version === mangaPageLayoutManifestVersion && manifest.sourcePageCount === sourcePageCount
+  return manifest.version === mangaPageLayoutVersion && manifest.sourcePageCount === sourcePageCount
     ? manifest.pages
     : null;
 }
@@ -94,12 +114,18 @@ async function buildAndWriteMangaPageLayoutManifest(
   imageEntries: JSZip.JSZipObject[],
   pageLayout: MangaReaderResolvedPageLayout,
   pageTurnDirection: MangaReaderPageTurnDirection,
+  doublePageIncludesCover: boolean,
 ) {
-  const displayPages = await buildMangaReaderDisplayPages(imageEntries, pageLayout, pageTurnDirection);
+  const displayPages = await buildMangaReaderDisplayPages(
+    imageEntries,
+    pageLayout,
+    pageTurnDirection,
+    doublePageIncludesCover,
+  );
   const manifest: MangaPageLayoutManifest = {
     pages: displayPages,
     sourcePageCount: imageEntries.length,
-    version: mangaPageLayoutManifestVersion,
+    version: mangaPageLayoutVersion,
   };
 
   await fs.promises.mkdir(path.dirname(manifestPath), {recursive: true});

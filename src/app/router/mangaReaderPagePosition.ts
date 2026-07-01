@@ -111,5 +111,6 @@ export function shouldRestoreMangaPageSourceAfterAppearanceChange(
   nextSettings: MangaReaderAppearanceSettings,
 ) {
   return currentSettings.pageLayoutMode !== nextSettings.pageLayoutMode ||
+    currentSettings.doublePageIncludesCover !== nextSettings.doublePageIncludesCover ||
     currentSettings.pageTurnDirection !== nextSettings.pageTurnDirection;
 }

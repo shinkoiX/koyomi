@@ -13,6 +13,7 @@ import type {
 import type {
   MangaReaderAppearanceSettingKey,
   MangaReaderAppearanceSettings,
+  MangaReaderResolvedPageLayout,
 } from '@/features/reader/config/mangaAppearanceSettings';
 import {
   getMangaReaderPageStackStyle,
@@ -66,6 +67,7 @@ interface MangaReaderOverlayProps {
   readerCacheSettings: ReaderCacheSettings;
   readerData: MangaReaderPayload | null;
   readerRef: RefObject<HTMLDivElement | null>;
+  resolvedPageLayout: MangaReaderResolvedPageLayout;
   showReaderUI: boolean;
   volumes: TocChapter[];
 }
@@ -103,6 +105,7 @@ export function MangaReaderOverlay({
   readerCacheSettings,
   readerData,
   readerRef,
+  resolvedPageLayout,
   showReaderUI,
   volumes,
 }: MangaReaderOverlayProps) {
@@ -257,6 +260,7 @@ export function MangaReaderOverlay({
             onResetSettings={onResetMangaReaderAppearanceSettings}
             onUpdateScope={onUpdateMangaReaderAppearanceScope}
             onUpdateSetting={onUpdateMangaReaderAppearanceSetting}
+            resolvedPageLayout={resolvedPageLayout}
             scope={readerAppearanceScope}
             settings={readerAppearanceEditorSettings}
           />

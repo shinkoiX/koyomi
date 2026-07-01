@@ -14,6 +14,10 @@ import {
   type MangaPageImageCacheEntry,
   type MangaReaderPageImageLoadState,
 } from '@/features/reader/models/mangaPageImageCache';
+import {
+  shouldStartMangaPageImageLoad,
+  syncSuppressedMangaPageImageUrls,
+} from '@/features/reader/models/mangaPageImageLoadSuppression';
 import {sortIndexesForEviction} from '@/features/reader/models/preloadScheduler';
 
 export type {MangaReaderPageImageLoadState};
@@ -41,6 +45,7 @@ export function useMangaReaderPageImageLoader({
   const [loadStates, setLoadStates] = useState<Record<string, MangaReaderPageImageLoadState>>({});
   const entriesRef = useRef<Map<string, MangaPageImageCacheEntry>>(new Map());
   const generationRef = useRef(0);
+  const suppressedImageUrlsRef = useRef<Set<string>>(new Set());
   const pageImageUrlKey = useMemo(() => pages.map((page) => page.imageUrl).join('\n'), [pages]);
   const activePageIndexKey = activePageIndexes.join(',');
   const loadRequests = useMemo(() => buildMangaPageImageLoadRequests(
@@ -70,11 +75,16 @@ export function useMangaReaderPageImageLoader({
     }),
   ).map((request) => request.imageUrl)), [activePageIndexKey, currentPageIndex, pages]);
   const loadRequestKey = loadRequests.map((request) => request.imageUrl).join('\n');
+  const loadRequestImageUrls = useMemo(
+    () => new Set(loadRequests.map((request) => request.imageUrl)),
+    [loadRequestKey],
+  );
   const activeImageUrlKey = [...activeImageUrls].join('\n');
   const latestInputRef = useRef({
     activePageIndexes,
     activeImageUrls,
     currentPageIndex,
+    loadRequestImageUrls,
     loadRequests,
     pages,
     readerCacheSettings,
@@ -84,6 +94,7 @@ export function useMangaReaderPageImageLoader({
     activePageIndexes,
     activeImageUrls,
     currentPageIndex,
+    loadRequestImageUrls,
     loadRequests,
     pages,
     readerCacheSettings,
@@ -108,7 +119,7 @@ export function useMangaReaderPageImageLoader({
   const trimCurrentCache = useCallback(() => {
     const currentInput = latestInputRef.current;
 
-    return trimMangaPageImageCache({
+    const removedImageUrls = trimMangaPageImageCache({
       activePageIndexes: currentInput.activePageIndexes,
       aheadLimit: currentInput.readerCacheSettings.mangaPreloadAheadPageCount,
       behindLimit: currentInput.readerCacheSettings.mangaKeepBehindPageCount,
@@ -118,17 +129,34 @@ export function useMangaReaderPageImageLoader({
       pages: currentInput.pages,
       releaseEntry: releaseMangaReaderPageImageEntry,
     });
+
+    syncSuppressedMangaPageImageUrls({
+      activeImageUrls: currentInput.activeImageUrls,
+      loadRequestImageUrls: currentInput.loadRequestImageUrls,
+      removedImageUrls,
+      suppressedImageUrls: suppressedImageUrlsRef.current,
+    });
+
+    return removedImageUrls;
   }, []);
 
   const startImageLoad = useCallback((request: MangaReaderPageImageLoadRequest) => {
+    const currentInput = latestInputRef.current;
+    const isActiveImage = currentInput.activeImageUrls.has(request.imageUrl);
+
+    if (!shouldStartMangaPageImageLoad({
+      activeImageUrls: currentInput.activeImageUrls,
+      imageUrl: request.imageUrl,
+      suppressedImageUrls: suppressedImageUrlsRef.current,
+    })) {
+      return false;
+    }
+
     const existingEntry = entriesRef.current.get(request.imageUrl);
 
     if (existingEntry?.status === 'loading' || existingEntry?.status === 'loaded' || existingEntry?.status === 'error') {
       return true;
     }
-
-    const currentInput = latestInputRef.current;
-    const isActiveImage = currentInput.activeImageUrls.has(request.imageUrl);
 
     if (getLoadingImageCount(entriesRef.current) >= mangaReaderPageImageConcurrencyLimit && isActiveImage) {
       const removedImageUrl = releaseFarthestNonActiveLoadingImage(
@@ -260,6 +288,7 @@ export function useMangaReaderPageImageLoader({
 
   useEffect(() => {
     generationRef.current += 1;
+    suppressedImageUrlsRef.current.clear();
 
     for (const entry of entriesRef.current.values()) {
       releaseMangaReaderPageImageEntry(entry);
@@ -268,6 +297,14 @@ export function useMangaReaderPageImageLoader({
     entriesRef.current.clear();
     setLoadStates({});
   }, [pageImageUrlKey]);
+
+  useEffect(() => {
+    suppressedImageUrlsRef.current.clear();
+  }, [
+    readerCacheSettings.imageCacheLimitMb,
+    readerCacheSettings.mangaKeepBehindPageCount,
+    readerCacheSettings.mangaPreloadAheadPageCount,
+  ]);
 
   useEffect(() => {
     const removedImageUrls = trimCurrentCache();

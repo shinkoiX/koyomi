@@ -293,6 +293,15 @@ export function ReadingSettingsPanel({shelves}: ReadingSettingsPanelProps) {
             </div>
           </div>
 
+          {canConfigureDoublePageCover(viewModel.mangaSettings.pageLayoutMode) ? (
+            <SwitchSetting
+              disabled={viewModel.isLoading}
+              enabled={viewModel.mangaSettings.doublePageIncludesCover}
+              label={messages.settings.readingForm.doublePageIncludesCover}
+              onToggle={(enabled) => viewModel.updateMangaSetting('doublePageIncludesCover', enabled)}
+            />
+          ) : null}
+
           <div>
             <SectionLabel>{messages.settings.readingForm.readingMode}</SectionLabel>
             <div className="mt-4 grid grid-cols-2 gap-3">
@@ -500,4 +509,8 @@ function getMangaBackgroundClassName(backgroundColor: string) {
   }
 
   return 'border-border-subtle bg-surface-manga-white';
+}
+
+function canConfigureDoublePageCover(pageLayoutMode: string) {
+  return pageLayoutMode === 'adaptive' || pageLayoutMode === 'double';
 }
