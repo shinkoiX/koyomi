@@ -6,7 +6,10 @@ import {
   getMangaReaderPageTurnSlideFlow,
   isMangaReaderPageTurnSliderReversed,
 } from '@/features/reader/models/mangaPageTurnDirection';
-import {getMangaReaderPageStackStyle} from '@/features/reader/models/mangaReaderAppearanceSettings';
+import {
+  getMangaReaderPageStackStyle,
+  getMangaReaderPageTurnImageStyle,
+} from '@/features/reader/models/mangaReaderAppearanceSettings';
 import {messages} from '@/i18n';
 
 import {
@@ -297,7 +300,7 @@ function MangaReaderPageSurface({
   return (
     <div
       aria-hidden={isWarmSurface ? true : undefined}
-      className="absolute inset-0 flex items-center justify-center px-0 py-0 md:px-6"
+      className="absolute inset-0 flex items-center justify-center overflow-hidden px-0 py-0 md:px-6"
       style={{transform: offset ? `translateX(${offset})` : undefined}}
     >
       <div
@@ -307,11 +310,12 @@ function MangaReaderPageSurface({
         {imageLoadState.status === 'loaded' ? (
           <img
             alt={isWarmSurface ? '' : `${selectedVolumeTitle} ${messages.reader.pageLabel} ${pageIndex + 1}`}
-            className="block h-auto max-h-[100dvh] w-full object-contain"
+            className="block h-auto w-full object-contain"
             decoding="async"
             loading="eager"
             onLoad={isWarmSurface ? undefined : () => onPageImageLoad(page.index)}
             src={page.imageUrl}
+            style={getMangaReaderPageTurnImageStyle(readerAppearanceSettings)}
           />
         ) : (
           <MangaReaderPageLoadingState

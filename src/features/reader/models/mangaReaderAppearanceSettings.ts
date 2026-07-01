@@ -9,7 +9,6 @@ import {
 } from '@/features/reader/config/mangaAppearanceSettings';
 
 const bookMangaAppearanceOverridesStorageKey = 'koyomi.reader.bookMangaAppearanceOverrides.v1';
-const mangaReaderBasePageWidthRem = 56;
 
 export function readBookMangaReaderAppearanceOverrides(bookId: string): MangaReaderAppearanceOverrides {
   return readBookMangaReaderAppearanceOverridesByBookId()[bookId] ?? {};
@@ -77,11 +76,15 @@ export function getMangaReaderSurfaceClassName(
 }
 
 export function getMangaReaderPageStackStyle(settings: MangaReaderAppearanceSettings): CSSProperties {
-  const scale = settings.pageScale / 100;
-
   return {
-    maxWidth: `${mangaReaderBasePageWidthRem * scale}rem`,
+    flexShrink: 0,
     width: `${settings.pageScale}%`,
+  };
+}
+
+export function getMangaReaderPageTurnImageStyle(settings: MangaReaderAppearanceSettings): CSSProperties {
+  return {
+    maxHeight: `${settings.pageScale}dvh`,
   };
 }
 
