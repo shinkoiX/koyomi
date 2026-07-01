@@ -12,12 +12,31 @@ import {
   isReaderPageTurnControlTarget,
 } from './readerPageTurnPointer';
 import {
+  getReaderPinchState,
+  type ReaderPinchState,
+  type ReaderTouchPoint,
+} from './readerPinchGesture';
+import {
   type ReaderPageSlideState,
 } from './useReaderPageSlide';
+import {useReaderPointerClickGuard} from './useReaderPointerClickGuard';
 import {
   readerTouchTapMovementLimitPx,
   useReaderTouchClickGuard,
 } from './useReaderTouchClickGuard';
+
+interface MangaReaderPageZoomInteraction {
+  isZoomed: () => boolean;
+  panBy: (deltaX: number, deltaY: number) => boolean;
+  pinchZoomAt: (
+    clientX: number,
+    clientY: number,
+    scaleFactor: number,
+    deltaX: number,
+    deltaY: number,
+  ) => boolean;
+  zoomByWheel: (clientX: number, clientY: number, deltaY: number) => boolean;
+}
 
 interface UseMangaReaderPageTurnInteractionInput {
   clearSettleTimeout: () => void;
@@ -36,11 +55,27 @@ interface UseMangaReaderPageTurnInteractionInput {
   onReaderActivity: () => void;
   onShowReaderUI: () => void;
   pageCount: number;
+  pageZoom: MangaReaderPageZoomInteraction;
   settleSlide: (slide: ReaderPageSlideState, shouldCommit: boolean) => void;
   slideStateRef: {current: ReaderPageSlideState | null};
   turnFlow: ReaderPageFlow;
   updateSlideState: (slide: ReaderPageSlideState | null) => void;
 }
+
+type ReaderPointerState = {
+  id: number;
+  mode: 'pan';
+  moved: boolean;
+  x: number;
+  y: number;
+} | {
+  basePage: number;
+  id: number;
+  mode: 'pageTurn';
+  moved: boolean;
+  x: number;
+  y: number;
+};
 
 export function useMangaReaderPageTurnInteraction({
   clearSettleTimeout,
@@ -54,38 +89,52 @@ export function useMangaReaderPageTurnInteraction({
   onReaderActivity,
   onShowReaderUI,
   pageCount,
+  pageZoom,
   settleSlide,
   slideStateRef,
   turnFlow,
   updateSlideState,
 }: UseMangaReaderPageTurnInteractionInput) {
   const {ignoreTouchClick, shouldIgnoreTouchClick} = useReaderTouchClickGuard();
-  const pointerRef = useRef<{
-    basePage: number;
-    id: number;
-    moved: boolean;
-    x: number;
-    y: number;
-  } | null>(null);
+  const {ignorePointerClick, shouldIgnorePointerClick} = useReaderPointerClickGuard();
+  const pointerRef = useRef<ReaderPointerState | null>(null);
+  const pinchRef = useRef<ReaderPinchState | null>(null);
+  const touchPointersRef = useRef<Map<number, ReaderTouchPoint>>(new Map());
 
   const handlePointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    const targetElement = event.target instanceof Element ? event.target : null;
+
+    if (isReaderPageTurnControlTarget(targetElement)) {
+      return;
+    }
+
     if (event.pointerType !== 'mouse') {
       onReaderActivity();
+    }
+
+    if (event.pointerType === 'touch') {
+      trackTouchPointer(event);
+
+      if (touchPointersRef.current.size >= 2) {
+        startPinch(event);
+        return;
+      }
+    }
+
+    if (isPagePending || isChapterTurnActive()) {
+      return;
+    }
+
+    if (pageZoom.isZoomed()) {
+      startPanPointer(event);
+      return;
     }
 
     if (
       event.pointerType === 'mouse' ||
       !event.isPrimary ||
-      pointerRef.current ||
-      isPagePending ||
-      isChapterTurnActive()
+      pointerRef.current
     ) {
-      return;
-    }
-
-    const targetElement = event.target instanceof Element ? event.target : null;
-
-    if (isReaderPageTurnControlTarget(targetElement)) {
       return;
     }
 
@@ -101,6 +150,7 @@ export function useMangaReaderPageTurnInteraction({
     pointerRef.current = {
       basePage,
       id: event.pointerId,
+      mode: 'pageTurn',
       moved: false,
       x: event.clientX,
       y: event.clientY,
@@ -109,6 +159,15 @@ export function useMangaReaderPageTurnInteraction({
   };
 
   const handlePointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    if (event.pointerType === 'touch') {
+      trackTouchPointer(event);
+
+      if (pinchRef.current) {
+        updatePinch(event);
+        return;
+      }
+    }
+
     const pointer = pointerRef.current;
 
     if (!pointer || pointer.id !== event.pointerId) {
@@ -116,6 +175,26 @@ export function useMangaReaderPageTurnInteraction({
     }
 
     onReaderActivity();
+
+    if (pointer.mode === 'pan') {
+      const deltaX = event.clientX - pointer.x;
+      const deltaY = event.clientY - pointer.y;
+
+      if (Math.hypot(deltaX, deltaY) > 2) {
+        pointer.moved = true;
+      }
+
+      pointer.x = event.clientX;
+      pointer.y = event.clientY;
+
+      if (event.cancelable) {
+        event.preventDefault();
+      }
+
+      event.stopPropagation();
+      pageZoom.panBy(deltaX, deltaY);
+      return;
+    }
 
     const deltaX = event.clientX - pointer.x;
     const deltaY = event.clientY - pointer.y;
@@ -143,6 +222,24 @@ export function useMangaReaderPageTurnInteraction({
   };
 
   const handlePointerUp = (event: PointerEvent<HTMLDivElement>) => {
+    if (event.pointerType === 'touch') {
+      touchPointersRef.current.delete(event.pointerId);
+    }
+
+    if (pinchRef.current) {
+      ignorePointerClick(event.clientX, event.clientY);
+      ignoreTouchClick(event);
+      releasePointer(event);
+
+      if (event.cancelable) {
+        event.preventDefault();
+      }
+
+      event.stopPropagation();
+      pinchRef.current = getReaderPinchState(touchPointersRef.current);
+      return;
+    }
+
     const activePointer = pointerRef.current;
     pointerRef.current = null;
 
@@ -156,6 +253,24 @@ export function useMangaReaderPageTurnInteraction({
     }
 
     releasePointer(event);
+
+    if (activePointer.mode === 'pan') {
+      if (activePointer.moved) {
+        ignorePointerClick(event.clientX, event.clientY);
+
+        if (event.pointerType !== 'mouse') {
+          ignoreTouchClick(event);
+        }
+
+        event.stopPropagation();
+
+        if (event.cancelable) {
+          event.preventDefault();
+        }
+      }
+
+      return;
+    }
 
     const deltaX = event.clientX - activePointer.x;
     const deltaY = event.clientY - activePointer.y;
@@ -201,12 +316,21 @@ export function useMangaReaderPageTurnInteraction({
   };
 
   const handlePointerCancel = (event: PointerEvent<HTMLDivElement>) => {
+    if (event.pointerType === 'touch') {
+      touchPointersRef.current.delete(event.pointerId);
+    }
+
     if (event.pointerType !== 'mouse') {
       onReaderActivity();
     }
 
     releasePointer(event);
-    pointerRef.current = null;
+
+    if (pointerRef.current?.id === event.pointerId) {
+      pointerRef.current = null;
+    }
+
+    pinchRef.current = getReaderPinchState(touchPointersRef.current);
 
     if (slideStateRef.current) {
       settleSlide(slideStateRef.current, false);
@@ -214,7 +338,7 @@ export function useMangaReaderPageTurnInteraction({
   };
 
   const handleClick = (event: MouseEvent<HTMLDivElement>) => {
-    if (shouldIgnoreTouchClick(event)) {
+    if (shouldIgnoreTouchClick(event) || shouldIgnorePointerClick(event)) {
       return;
     }
 
@@ -226,11 +350,26 @@ export function useMangaReaderPageTurnInteraction({
       return;
     }
 
+    if (pageZoom.isZoomed()) {
+      onShowReaderUI();
+      return;
+    }
+
     handleReaderPageTap(event.clientX);
   };
 
   const handleWheel = (event: WheelEvent<HTMLDivElement>) => {
     onReaderActivity();
+
+    if (event.ctrlKey) {
+      if (event.cancelable) {
+        event.preventDefault();
+      }
+
+      event.stopPropagation();
+      pageZoom.zoomByWheel(event.clientX, event.clientY, event.deltaY);
+      return;
+    }
 
     if (Math.abs(event.deltaY) <= Math.abs(event.deltaX)) {
       return;
@@ -261,6 +400,81 @@ export function useMangaReaderPageTurnInteraction({
     }
 
     getReaderPageDirectionFromPointerZone(turnFlow, pointerZone) === 1 ? goToNextPage() : goToPreviousPage();
+  }
+
+  function startPanPointer(event: PointerEvent<HTMLDivElement>) {
+    pointerRef.current = {
+      id: event.pointerId,
+      mode: 'pan',
+      moved: false,
+      x: event.clientX,
+      y: event.clientY,
+    };
+    event.currentTarget.setPointerCapture(event.pointerId);
+
+    if (event.cancelable) {
+      event.preventDefault();
+    }
+
+    event.stopPropagation();
+  }
+
+  function startPinch(event: PointerEvent<HTMLDivElement>) {
+    const nextPinch = getReaderPinchState(touchPointersRef.current);
+
+    if (!nextPinch) {
+      return;
+    }
+
+    const activeSlide = slideStateRef.current;
+
+    if (activeSlide?.phase === 'dragging') {
+      settleSlide(activeSlide, false);
+    }
+
+    pointerRef.current = null;
+    pinchRef.current = nextPinch;
+    ignorePointerClick(event.clientX, event.clientY);
+    ignoreTouchClick(event);
+
+    if (event.cancelable) {
+      event.preventDefault();
+    }
+
+    event.stopPropagation();
+    event.currentTarget.setPointerCapture(event.pointerId);
+  }
+
+  function updatePinch(event: PointerEvent<HTMLDivElement>) {
+    const currentPinch = pinchRef.current;
+    const nextPinch = getReaderPinchState(touchPointersRef.current);
+
+    if (!currentPinch || !nextPinch || currentPinch.distance <= 0) {
+      return;
+    }
+
+    onReaderActivity();
+
+    if (event.cancelable) {
+      event.preventDefault();
+    }
+
+    event.stopPropagation();
+    pageZoom.pinchZoomAt(
+      nextPinch.centerX,
+      nextPinch.centerY,
+      nextPinch.distance / currentPinch.distance,
+      nextPinch.centerX - currentPinch.centerX,
+      nextPinch.centerY - currentPinch.centerY,
+    );
+    pinchRef.current = nextPinch;
+  }
+
+  function trackTouchPointer(event: PointerEvent<HTMLDivElement>) {
+    touchPointersRef.current.set(event.pointerId, {
+      x: event.clientX,
+      y: event.clientY,
+    });
   }
 
   return {

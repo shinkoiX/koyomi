@@ -1,4 +1,4 @@
-import {Fragment, useState, type RefObject} from 'react';
+import {Fragment, useState, type CSSProperties, type RefObject} from 'react';
 
 import type {MangaReaderPage, ReaderCacheSettings} from '@/features/library/models/types';
 import type {MangaReaderAppearanceSettings} from '@/features/reader/config/mangaAppearanceSettings';
@@ -31,6 +31,11 @@ import {
   type MangaReaderPageImageLoadState,
   useMangaReaderPageImageLoader,
 } from './useMangaReaderPageImageLoader';
+import {MangaReaderZoomControl} from './MangaReaderZoomControl';
+import {
+  useMangaReaderNativeZoomBlocker,
+  useMangaReaderPageZoom,
+} from './useMangaReaderPageZoom';
 import {useMangaReaderPageTurnInteraction} from './useMangaReaderPageTurnInteraction';
 import {MangaReaderPageLoadingState} from './MangaReaderPageLoadingState';
 
@@ -88,6 +93,16 @@ export function MangaReaderPageTurn({
   const activePage = slideState?.basePage ?? currentPage;
   const isPagePending = pages.length === 0 || activePage >= pages.length;
   const warmPageIndexes = slideState ? [] : getMangaReaderWarmPageIndexes(currentPage, pages.length);
+  const activePageIdentity = pages[currentPage]?.imageUrl ?? String(currentPage);
+  const pageZoom = useMangaReaderPageZoom({
+    resetKey: [
+      currentPage,
+      activePageIdentity,
+      readerAppearanceSettings.pageScale,
+      readerAppearanceSettings.pageTurnDirection,
+    ].join(':'),
+  });
+  useMangaReaderNativeZoomBlocker(frameElement);
   const {getPageImageLoadState} = useMangaReaderPageImageLoader({
     activePageIndexes: slideState ? [activePage, slideState.targetPage] : [activePage],
     currentPageIndex: currentPage,
@@ -113,11 +128,13 @@ export function MangaReaderPageTurn({
     onReaderActivity,
     onShowReaderUI,
     pageCount: pages.length,
+    pageZoom,
     settleSlide,
     slideStateRef,
     turnFlow,
     updateSlideState,
   });
+  const isPageProgressVisible = showReaderUI && pages.length > 0;
 
   function commitPage(pageIndex: number) {
     if (pages.length === 0) {
@@ -134,11 +151,13 @@ export function MangaReaderPageTurn({
     }
 
     if (currentPage < pages.length - 1) {
+      pageZoom.resetZoom();
       turnToPage(currentPage + 1, currentPage, 1);
       return;
     }
 
     if (isNextVolumeAvailable) {
+      pageZoom.resetZoom();
       turnToAdjacentChapter('next', onNextVolume);
     }
   }
@@ -149,17 +168,20 @@ export function MangaReaderPageTurn({
     }
 
     if (currentPage > 0) {
+      pageZoom.resetZoom();
       turnToPage(currentPage - 1, currentPage, -1);
       return;
     }
 
     if (isPreviousVolumeAvailable) {
+      pageZoom.resetZoom();
       turnToAdjacentChapter('previous', onPreviousVolume);
     }
   }
 
   function goToRequestedPage(pageIndex: number) {
     const nextPage = clampMangaReaderPageIndex(pageIndex, pages.length);
+    pageZoom.resetZoom();
     turnToPage(nextPage, currentPage, nextPage > currentPage ? 1 : -1);
   }
 
@@ -177,6 +199,11 @@ export function MangaReaderPageTurn({
       }}
       onMouseLeave={resetReaderPageTurnHoverCursor}
       onMouseMove={(event) => {
+        if (pageZoom.isZoomed()) {
+          resetReaderPageTurnHoverCursor(event);
+          return;
+        }
+
         const targetElement = document.elementFromPoint(event.clientX, event.clientY);
 
         if (isReaderPageTurnControlTarget(targetElement)) {
@@ -200,7 +227,7 @@ export function MangaReaderPageTurn({
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
       onWheel={handleWheel}
-      style={{touchAction: 'pan-y pinch-zoom'}}
+      style={{touchAction: 'none'}}
     >
       {isPagePending ? (
         <div className="flex h-full w-full items-center justify-center px-6 text-sm text-fg-secondary">
@@ -217,10 +244,13 @@ export function MangaReaderPageTurn({
           <Fragment key={activePage}>
             <MangaReaderPageSurface
               imageLoadState={getPageImageLoadState(pages[activePage])}
+              onZoomSurfaceElement={pageZoom.setZoomSurfaceElement}
+              onZoomTargetElement={pageZoom.setZoomTargetElement}
               page={pages[activePage]}
               pageIndex={activePage}
               readerAppearanceSettings={readerAppearanceSettings}
               selectedVolumeTitle={selectedVolumeTitle}
+              zoomStyle={pageZoom.getZoomStyle()}
               onPageImageLoad={onPageImageLoad}
             />
           </Fragment>
@@ -253,7 +283,16 @@ export function MangaReaderPageTurn({
         </div>
       )}
 
-      {showReaderUI && pages.length > 0 ? (
+      {pageZoom.isZoomed() ? (
+        <MangaReaderZoomControl
+          isRaised={isPageProgressVisible}
+          onReaderActivity={onReaderActivity}
+          onResetZoom={pageZoom.resetZoom}
+          zoomPercentLabel={pageZoom.zoomPercentLabel}
+        />
+      ) : null}
+
+      {isPageProgressVisible ? (
         <ReaderPageProgress
           currentPage={currentPage}
           flow="horizontal"
@@ -275,19 +314,25 @@ function MangaReaderPageSurface({
   isWarmSurface = false,
   offset,
   onPageImageLoad,
+  onZoomSurfaceElement,
+  onZoomTargetElement,
   page,
   pageIndex,
   readerAppearanceSettings,
   selectedVolumeTitle,
+  zoomStyle,
 }: {
   imageLoadState: MangaReaderPageImageLoadState;
   isWarmSurface?: boolean;
   offset?: string;
   onPageImageLoad: (pageIndex: number) => void;
+  onZoomSurfaceElement?: (element: HTMLDivElement | null) => void;
+  onZoomTargetElement?: (element: HTMLImageElement | null) => void;
   page: MangaReaderPage | undefined;
   pageIndex: number;
   readerAppearanceSettings: MangaReaderAppearanceSettings;
   selectedVolumeTitle: string;
+  zoomStyle?: CSSProperties;
 }) {
   if (!page) {
     return null;
@@ -299,6 +344,7 @@ function MangaReaderPageSurface({
 
   return (
     <div
+      ref={onZoomSurfaceElement}
       aria-hidden={isWarmSurface ? true : undefined}
       className="absolute inset-0 flex items-center justify-center overflow-hidden px-0 py-0 md:px-6"
       style={{transform: offset ? `translateX(${offset})` : undefined}}
@@ -309,13 +355,18 @@ function MangaReaderPageSurface({
       >
         {imageLoadState.status === 'loaded' ? (
           <img
+            ref={onZoomTargetElement}
             alt={isWarmSurface ? '' : `${selectedVolumeTitle} ${messages.reader.pageLabel} ${pageIndex + 1}`}
             className="block h-auto w-full object-contain"
             decoding="async"
+            draggable={false}
             loading="eager"
             onLoad={isWarmSurface ? undefined : () => onPageImageLoad(page.index)}
             src={page.imageUrl}
-            style={getMangaReaderPageTurnImageStyle(readerAppearanceSettings)}
+            style={{
+              ...getMangaReaderPageTurnImageStyle(readerAppearanceSettings),
+              ...zoomStyle,
+            }}
           />
         ) : (
           <MangaReaderPageLoadingState
