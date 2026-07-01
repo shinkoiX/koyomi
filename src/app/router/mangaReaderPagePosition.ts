@@ -46,10 +46,64 @@ export function getMangaDisplayPageSourceIndex(readerData: MangaReaderPayload | 
   return currentPage?.sourcePageIndexes[0] ?? pageIndex;
 }
 
-export function findMangaDisplayPageIndexBySourcePage(readerData: MangaReaderPayload, sourcePageIndex: number) {
-  const displayPage = readerData.pages.find((page) => page.sourcePageIndexes.includes(sourcePageIndex));
+export function getMangaDisplayPageSourceOffset(readerData: MangaReaderPayload, pageIndex: number) {
+  const sourcePageIndex = getMangaDisplayPageSourceIndex(readerData, pageIndex);
+
+  return readerData.pages
+    .slice(0, Math.max(pageIndex, 0))
+    .filter((page) => page.sourcePageIndexes.includes(sourcePageIndex))
+    .length;
+}
+
+export function getMangaSourcePageProgress(readerData: MangaReaderPayload, pageIndex: number) {
+  const maxSourcePageIndex = getMangaMaxSourcePageIndex(readerData);
+
+  if (maxSourcePageIndex <= 0) {
+    return 0;
+  }
+
+  return Math.min(Math.max(getMangaDisplayPageSourceIndex(readerData, pageIndex) / maxSourcePageIndex, 0), 1);
+}
+
+export function findMangaDisplayPageIndexBySourcePage(
+  readerData: MangaReaderPayload,
+  sourcePageIndex: number,
+  sourcePageOffset = 0,
+) {
+  const displayPages = readerData.pages.filter((page) => page.sourcePageIndexes.includes(sourcePageIndex));
+  const displayPage = displayPages[Math.min(Math.max(sourcePageOffset, 0), Math.max(displayPages.length - 1, 0))];
 
   return displayPage?.index ?? Math.min(Math.max(sourcePageIndex, 0), Math.max(readerData.pages.length - 1, 0));
+}
+
+export function getVisibleMangaDisplayPageIndex(input: {
+  currentPageIndex: number;
+  isReaderDataCurrent: boolean;
+  pendingRestoreSourcePageIndex: number | null;
+  pendingRestoreSourcePageOffset: number;
+  readerData: MangaReaderPayload | null;
+}) {
+  return input.readerData && input.isReaderDataCurrent && input.pendingRestoreSourcePageIndex !== null
+    ? findMangaDisplayPageIndexBySourcePage(
+      input.readerData,
+      input.pendingRestoreSourcePageIndex,
+      input.pendingRestoreSourcePageOffset,
+    )
+    : input.currentPageIndex;
+}
+
+export function getMangaInitialProgressRestoreKey(
+  bookId: string,
+  target: {pageIndex: number; pageOffset: number; volumeId: string},
+) {
+  return `${bookId}:${target.volumeId}:${target.pageIndex}:${target.pageOffset}`;
+}
+
+function getMangaMaxSourcePageIndex(readerData: MangaReaderPayload) {
+  return Math.max(
+    0,
+    ...readerData.pages.flatMap((page) => page.sourcePageIndexes),
+  );
 }
 
 export function shouldRestoreMangaPageSourceAfterAppearanceChange(

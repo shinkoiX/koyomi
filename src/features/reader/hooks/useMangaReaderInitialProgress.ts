@@ -13,6 +13,7 @@ interface MangaReaderInitialProgressState {
 
 export interface MangaReaderInitialProgressTarget {
   pageIndex: number;
+  pageOffset: number;
   volumeId: string;
 }
 
@@ -103,6 +104,7 @@ export function useMangaReaderInitialProgress({
 function toInitialProgressTarget(progress: ReadingProgress): MangaReaderInitialProgressTarget {
   return {
     pageIndex: Math.max(progress.paragraphIndex, 0),
+    pageOffset: Math.max(Math.trunc(progress.paragraphOffsetPx), 0),
     volumeId: progress.chapterId,
   };
 }
