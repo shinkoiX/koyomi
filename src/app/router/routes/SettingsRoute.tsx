@@ -24,7 +24,7 @@ export default function SettingsRoute({
   if (settingsShelves.error && !settingsShelves.data) {
     return <ErrorPanel message={settingsShelves.error} onRetry={() => void settingsShelves.retry()} />;
   }
-  if (settingsShelves.isLoading || !settingsShelves.data) {
+  if (!settingsShelves.data) {
     return <LoadingPanel />;
   }
 

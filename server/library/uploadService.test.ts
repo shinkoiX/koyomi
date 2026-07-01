@@ -36,6 +36,25 @@ test('saves new uploads at the requested path', async () => {
   });
 });
 
+test('saves long filenames without overflowing the temporary file name', async () => {
+  await withTempDirectory(async (tempDirectoryPath) => {
+    const uploadsPath = path.join(tempDirectoryPath, 'uploads');
+    const longFileName = `${'long-book-title-'.repeat(12)}01.epub`;
+    const requestedRelativePath = `Series/${longFileName}`;
+
+    const result = await saveUploadedShelfFile({
+      inputStream: toStream('long title content'),
+      logger: testLogger,
+      requestedRelativePath,
+      uploadsPath,
+    });
+
+    assert.equal(result.fileName, longFileName);
+    assert.equal(result.status, 'uploaded');
+    assert.equal(await fs.promises.readFile(path.join(uploadsPath, requestedRelativePath), 'utf8'), 'long title content');
+  });
+});
+
 test('skips same-path uploads with identical content', async () => {
   await withTempDirectory(async (tempDirectoryPath) => {
     const uploadsPath = path.join(tempDirectoryPath, 'uploads');
