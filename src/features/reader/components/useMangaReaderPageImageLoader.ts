@@ -4,7 +4,9 @@ import type {
   MangaReaderPage,
   ReaderCacheSettings,
 } from '@/features/library/models/types';
+import {readerCacheSettingsDefaults} from '@/features/reader/config/cacheSettings';
 import {
+  buildMangaAdjacentPageImageLoadIndexes,
   buildMangaPageImageLoadIndexes,
   idleMangaReaderPageImageLoadState,
   loadMangaReaderPageImage,
@@ -25,7 +27,9 @@ export type {MangaReaderPageImageLoadState};
 interface UseMangaReaderPageImageLoaderInput {
   activePageIndexes: number[];
   currentPageIndex: number;
+  nextVolumePages?: MangaReaderPage[];
   pages: MangaReaderPage[];
+  previousVolumePages?: MangaReaderPage[];
   readerCacheSettings: ReaderCacheSettings;
 }
 
@@ -35,35 +39,71 @@ interface MangaReaderPageImageLoadRequest {
 }
 
 const mangaReaderPageImageConcurrencyLimit = 2;
+const emptyMangaReaderPages: MangaReaderPage[] = [];
 
 export function useMangaReaderPageImageLoader({
   activePageIndexes,
   currentPageIndex,
+  nextVolumePages,
   pages,
+  previousVolumePages,
   readerCacheSettings,
 }: UseMangaReaderPageImageLoaderInput) {
+  const resolvedNextVolumePages = nextVolumePages ?? emptyMangaReaderPages;
+  const resolvedPreviousVolumePages = previousVolumePages ?? emptyMangaReaderPages;
   const [loadStates, setLoadStates] = useState<Record<string, MangaReaderPageImageLoadState>>({});
   const entriesRef = useRef<Map<string, MangaPageImageCacheEntry>>(new Map());
   const generationRef = useRef(0);
   const suppressedImageUrlsRef = useRef<Set<string>>(new Set());
   const pageImageUrlKey = useMemo(() => pages.map((page) => page.imageUrl).join('\n'), [pages]);
+  const nextVolumePageImageUrlKey = useMemo(
+    () => resolvedNextVolumePages.map((page) => page.imageUrl).join('\n'),
+    [resolvedNextVolumePages],
+  );
+  const previousVolumePageImageUrlKey = useMemo(
+    () => resolvedPreviousVolumePages.map((page) => page.imageUrl).join('\n'),
+    [resolvedPreviousVolumePages],
+  );
   const activePageIndexKey = activePageIndexes.join(',');
-  const loadRequests = useMemo(() => buildMangaPageImageLoadRequests(
-    pages,
-    buildMangaPageImageLoadIndexes({
-      activePageIndexes,
-      aheadLimit: readerCacheSettings.mangaPreloadAheadPageCount,
-      behindLimit: readerCacheSettings.mangaKeepBehindPageCount,
-      currentPageIndex,
-      pageCount: pages.length,
-    }),
-  ), [
+  const adjacentLoadRequests = useMemo(() => buildMangaAdjacentPageImageLoadRequests({
+    currentPageCount: pages.length,
+    currentPageIndex,
+    nextVolumePages: resolvedNextVolumePages,
+    previousVolumePages: resolvedPreviousVolumePages,
+    readerCacheSettings,
+  }), [
+    currentPageIndex,
+    nextVolumePageImageUrlKey,
+    pageImageUrlKey,
+    previousVolumePageImageUrlKey,
+    readerCacheSettings.mangaKeepBehindPageCount,
+    readerCacheSettings.mangaPreloadAheadPageCount,
+  ]);
+  const adjacentLoadRequestKey = adjacentLoadRequests.map((request) => request.imageUrl).join('\n');
+  const loadRequests = useMemo(() => dedupeMangaPageImageLoadRequests([
+    ...buildMangaPageImageLoadRequests(
+      pages,
+      buildMangaPageImageLoadIndexes({
+        activePageIndexes,
+        aheadLimit: readerCacheSettings.mangaPreloadAheadPageCount,
+        behindLimit: readerCacheSettings.mangaKeepBehindPageCount,
+        currentPageIndex,
+        pageCount: pages.length,
+      }),
+    ),
+    ...adjacentLoadRequests,
+  ]), [
     activePageIndexKey,
+    adjacentLoadRequestKey,
     currentPageIndex,
     pages,
     readerCacheSettings.mangaKeepBehindPageCount,
     readerCacheSettings.mangaPreloadAheadPageCount,
   ]);
+  const retainedAdjacentImageUrls = useMemo(
+    () => new Set(adjacentLoadRequests.map((request) => request.imageUrl)),
+    [adjacentLoadRequestKey],
+  );
   const activeImageUrls = useMemo(() => new Set(buildMangaPageImageLoadRequests(
     pages,
     buildMangaPageImageLoadIndexes({
@@ -88,6 +128,7 @@ export function useMangaReaderPageImageLoader({
     loadRequests,
     pages,
     readerCacheSettings,
+    retainedAdjacentImageUrls,
   });
 
   latestInputRef.current = {
@@ -98,6 +139,7 @@ export function useMangaReaderPageImageLoader({
     loadRequests,
     pages,
     readerCacheSettings,
+    retainedAdjacentImageUrls,
   };
 
   const removeLoadStates = useCallback((imageUrls: string[]) => {
@@ -128,6 +170,7 @@ export function useMangaReaderPageImageLoader({
       maxImageBytes: toMangaPageImageCacheBudgetBytes(currentInput.readerCacheSettings.imageCacheLimitMb),
       pages: currentInput.pages,
       releaseEntry: releaseMangaReaderPageImageEntry,
+      retainedImageUrls: currentInput.retainedAdjacentImageUrls,
     });
 
     syncSuppressedMangaPageImageUrls({
@@ -287,20 +330,10 @@ export function useMangaReaderPageImageLoader({
   }, [startImageLoad]);
 
   useEffect(() => {
-    generationRef.current += 1;
-    suppressedImageUrlsRef.current.clear();
-
-    for (const entry of entriesRef.current.values()) {
-      releaseMangaReaderPageImageEntry(entry);
-    }
-
-    entriesRef.current.clear();
-    setLoadStates({});
-  }, [pageImageUrlKey]);
-
-  useEffect(() => {
     suppressedImageUrlsRef.current.clear();
   }, [
+    adjacentLoadRequestKey,
+    pageImageUrlKey,
     readerCacheSettings.imageCacheLimitMb,
     readerCacheSettings.mangaKeepBehindPageCount,
     readerCacheSettings.mangaPreloadAheadPageCount,
@@ -364,6 +397,52 @@ function buildMangaPageImageLoadRequests(pages: MangaReaderPage[], pageIndexes: 
   }
 
   return requests;
+}
+
+function buildMangaAdjacentPageImageLoadRequests(input: {
+  currentPageCount: number;
+  currentPageIndex: number;
+  nextVolumePages: MangaReaderPage[];
+  previousVolumePages: MangaReaderPage[];
+  readerCacheSettings: ReaderCacheSettings;
+}) {
+  const adjacentPageIndexes = buildMangaAdjacentPageImageLoadIndexes({
+    aheadLimit: input.readerCacheSettings.mangaPreloadAheadPageCount,
+    behindLimit: input.readerCacheSettings.mangaKeepBehindPageCount,
+    currentPageCount: input.currentPageCount,
+    currentPageIndex: input.currentPageIndex,
+    maxAheadCount: readerCacheSettingsDefaults.mangaPreloadAheadPageCount,
+    maxBehindCount: readerCacheSettingsDefaults.mangaKeepBehindPageCount,
+    nextPageCount: input.nextVolumePages.length,
+    previousPageCount: input.previousVolumePages.length,
+  });
+
+  return [
+    ...adjacentPageIndexes.nextPageIndexes.map((pageIndex) => ({
+      imageUrl: input.nextVolumePages[pageIndex].imageUrl,
+      pageIndex: input.currentPageCount + pageIndex,
+    })),
+    ...adjacentPageIndexes.previousPageIndexes.map((pageIndex, index) => ({
+      imageUrl: input.previousVolumePages[pageIndex].imageUrl,
+      pageIndex: -index - 1,
+    })),
+  ];
+}
+
+function dedupeMangaPageImageLoadRequests(requests: MangaReaderPageImageLoadRequest[]) {
+  const dedupedRequests: MangaReaderPageImageLoadRequest[] = [];
+  const seenImageUrls = new Set<string>();
+
+  for (const request of requests) {
+    if (seenImageUrls.has(request.imageUrl)) {
+      continue;
+    }
+
+    dedupedRequests.push(request);
+    seenImageUrls.add(request.imageUrl);
+  }
+
+  return dedupedRequests;
 }
 
 function toLoadedEntry(

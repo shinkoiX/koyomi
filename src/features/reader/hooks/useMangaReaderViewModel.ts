@@ -1,4 +1,4 @@
-import {useCallback, useEffect, useState} from 'react';
+import {useCallback, useEffect, useRef, useState} from 'react';
 
 import type {
   MangaReaderPageTurnDirection,
@@ -24,6 +24,7 @@ interface MangaReaderViewModel {
   isReaderDataCurrent: boolean;
   isReaderCacheSettingsReady: boolean;
   isReaderLoading: boolean;
+  preloadedVolumePayloads: Record<string, MangaReaderPayload>;
   readerCacheSettings: ReaderCacheSettings;
   readerData: MangaReaderPayload | null;
   readerError: string | null;
@@ -71,6 +72,10 @@ export function useMangaReaderViewModel({
   const [readerData, setReaderData] = useState<MangaReaderPayload | null>(null);
   const [readerDataRequest, setReaderDataRequest] = useState<MangaReaderLoadedRequest | null>(null);
   const [readerError, setReaderError] = useState<string | null>(null);
+  const [preloadedVolumePayloads, setPreloadedVolumePayloads] = useState<Record<string, MangaReaderPayload>>({});
+  const payloadCacheGenerationRef = useRef(0);
+  const payloadCacheRef = useRef(new Map<string, MangaReaderPayload>());
+  const inflightPayloadRequestsRef = useRef(new Map<string, Promise<MangaReaderPayload>>());
   const isReaderDataCurrent = isCurrentMangaReaderData({
     bookId,
     initialVolumeId: requestedInitialVolumeId,
@@ -83,6 +88,10 @@ export function useMangaReaderViewModel({
   });
 
   useEffect(() => {
+    payloadCacheGenerationRef.current += 1;
+    payloadCacheRef.current.clear();
+    inflightPayloadRequestsRef.current.clear();
+    setPreloadedVolumePayloads({});
     setReaderRequest((current) => {
       const nextRequest = createNextMangaReaderRequest(
         current,
@@ -155,16 +164,12 @@ export function useMangaReaderViewModel({
     async function loadMangaReader() {
       setIsReaderLoading(true);
       setReaderError(null);
+      const generation = payloadCacheGenerationRef.current;
 
       try {
-        const payload = await libraryGateway.getMangaReaderBook(bookId, {
-          pageLayout: readerRequest.pageLayout,
-          pageTurnDirection: readerRequest.pageTurnDirection,
-          doublePageIncludesCover: readerRequest.doublePageIncludesCover,
-          volumeId: readerRequest.volumeId ?? undefined,
-        });
+        const payload = await getMangaReaderPayload(readerRequest.volumeId, generation);
 
-        if (isCancelled) {
+        if (isCancelled || payloadCacheGenerationRef.current !== generation) {
           return;
         }
 
@@ -195,6 +200,28 @@ export function useMangaReaderViewModel({
     };
   }, [bookId, doublePageIncludesCover, enabled, pageLayout, pageTurnDirection, readerRequest, requestedInitialVolumeId]);
 
+  useEffect(() => {
+    if (!enabled || !readerData || !isReaderDataCurrent) {
+      return;
+    }
+
+    const currentVolumeIndex = readerData.volumes.findIndex((volume) => volume.id === readerData.selectedVolumeId);
+
+    if (currentVolumeIndex < 0) {
+      return;
+    }
+
+    const generation = payloadCacheGenerationRef.current;
+    const adjacentVolumeIds = [
+      readerData.volumes[currentVolumeIndex + 1]?.id,
+      readerData.volumes[currentVolumeIndex - 1]?.id,
+    ].filter((volumeId): volumeId is string => Boolean(volumeId));
+
+    for (const volumeId of adjacentVolumeIds) {
+      void getMangaReaderPayload(volumeId, generation).catch(() => undefined);
+    }
+  }, [enabled, isReaderDataCurrent, readerData]);
+
   const goToVolume = useCallback((volumeId: string) => {
     setReaderRequest((current) => ({
       ...current,
@@ -203,7 +230,73 @@ export function useMangaReaderViewModel({
     setReaderError(null);
   }, []);
 
+  function getMangaReaderPayload(volumeId: string | null, generation: number) {
+    if (volumeId) {
+      const cachedPayload = payloadCacheRef.current.get(volumeId);
+
+      if (cachedPayload) {
+        return Promise.resolve(cachedPayload);
+      }
+    }
+
+    const requestKey = volumeId ?? '__default__';
+    const inflightRequest = inflightPayloadRequestsRef.current.get(requestKey);
+
+    if (inflightRequest) {
+      return inflightRequest;
+    }
+
+    const request = libraryGateway.getMangaReaderBook(bookId, {
+      pageLayout,
+      pageTurnDirection,
+      doublePageIncludesCover,
+      volumeId: volumeId ?? undefined,
+    })
+      .then((payload) => {
+        if (payloadCacheGenerationRef.current === generation) {
+          cacheMangaReaderPayload(payload);
+        }
+
+        return payload;
+      })
+      .finally(() => {
+        if (inflightPayloadRequestsRef.current.get(requestKey) === request) {
+          inflightPayloadRequestsRef.current.delete(requestKey);
+        }
+      });
+
+    inflightPayloadRequestsRef.current.set(requestKey, request);
+    return request;
+  }
+
+  function cacheMangaReaderPayload(payload: MangaReaderPayload) {
+    payloadCacheRef.current.set(payload.selectedVolumeId, payload);
+    setPreloadedVolumePayloads((current) => (
+      current[payload.selectedVolumeId] === payload
+        ? current
+        : {
+          ...current,
+          [payload.selectedVolumeId]: payload,
+        }
+    ));
+  }
+
   function retryReader() {
+    payloadCacheGenerationRef.current += 1;
+    inflightPayloadRequestsRef.current.clear();
+
+    const currentVolumeId = readerData?.selectedVolumeId ?? readerRequest.volumeId;
+
+    if (currentVolumeId) {
+      payloadCacheRef.current.delete(currentVolumeId);
+      setPreloadedVolumePayloads((current) => {
+        const nextPayloads = {...current};
+
+        delete nextPayloads[currentVolumeId];
+        return nextPayloads;
+      });
+    }
+
     setReaderRequest((current) => ({
       ...current,
       retryKey: current.retryKey + 1,
@@ -215,6 +308,7 @@ export function useMangaReaderViewModel({
     isReaderDataCurrent,
     isReaderCacheSettingsReady,
     isReaderLoading,
+    preloadedVolumePayloads,
     readerCacheSettings,
     readerData,
     readerError,
