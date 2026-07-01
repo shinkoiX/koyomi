@@ -12,7 +12,7 @@ import {getActiveReaderTextSelection} from '@/features/reader/models/textSelecti
 import {messages} from '@/i18n';
 import {libraryGateway} from '@/services/library/libraryGateway';
 
-import {useReaderSelectionToast} from './useReaderSelectionToast';
+import {useReaderToast} from './useReaderToast';
 
 interface UseReaderSelectionContextMenuInput {
   bookId?: string;
@@ -62,7 +62,7 @@ export function useReaderSelectionContextMenu({
     isStreaming: false,
     text: '',
   });
-  const {clearToast, showToast, toast} = useReaderSelectionToast();
+  const {clearToast, showToast, toast} = useReaderToast();
   const menuElementRef = useRef<HTMLDivElement | null>(null);
   const updateTimeoutRef = useRef<number | null>(null);
   const visibleMenuActionIds = menuActions

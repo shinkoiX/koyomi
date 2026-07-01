@@ -45,6 +45,7 @@ export async function buildMangaReaderDisplayPages(
   imageEntries: JSZip.JSZipObject[],
   pageLayout: MangaReaderResolvedPageLayout,
   pageTurnDirection: MangaReaderPageTurnDirection,
+  doublePageIncludesCover = false,
 ): Promise<MangaReaderDisplayPage[]> {
   if (pageLayout === 'original') {
     return buildOriginalDisplayPages(imageEntries);
@@ -56,7 +57,7 @@ export async function buildMangaReaderDisplayPages(
     return buildSingleDisplayPages(sourcePages, pageTurnDirection);
   }
 
-  return buildDoubleDisplayPages(sourcePages, pageTurnDirection);
+  return buildDoubleDisplayPages(sourcePages, pageTurnDirection, doublePageIncludesCover);
 }
 
 export async function renderMangaReaderDisplayPage(
@@ -152,6 +153,7 @@ function buildSingleDisplayPages(
 function buildDoubleDisplayPages(
   sourcePages: MangaSourcePage[],
   pageTurnDirection: MangaReaderPageTurnDirection,
+  includeCover: boolean,
 ) {
   const displayPages: MangaReaderDisplayPage[] = [];
   let sourcePageIndex = 0;
@@ -159,8 +161,20 @@ function buildDoubleDisplayPages(
   while (sourcePageIndex < sourcePages.length) {
     const sourcePage = sourcePages[sourcePageIndex];
     const nextSourcePage = sourcePages[sourcePageIndex + 1];
+    const shouldPairCover = includeCover && sourcePage.index === 0 && nextSourcePage !== undefined;
+    const shouldKeepSingle =
+      (!includeCover && sourcePage.index === 0) ||
+      sourcePage.isSpread ||
+      !nextSourcePage ||
+      nextSourcePage.isSpread;
 
-    if (sourcePage.index === 0 || sourcePage.isSpread || !nextSourcePage || nextSourcePage.isSpread) {
+    if (shouldPairCover) {
+      displayPages.push(createMergedDisplayPage(sourcePage, nextSourcePage, pageTurnDirection));
+      sourcePageIndex += 2;
+      continue;
+    }
+
+    if (shouldKeepSingle) {
       displayPages.push(createDisplayPage([sourcePage.index], [createFullPagePart(sourcePage)]));
       sourcePageIndex += 1;
       continue;

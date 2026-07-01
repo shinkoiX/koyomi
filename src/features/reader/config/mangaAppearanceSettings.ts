@@ -7,6 +7,7 @@ export type MangaReaderResolvedPageLayout = Exclude<MangaReaderPageLayoutMode, '
 export interface MangaReaderAppearanceSettings {
   backgroundColor: MangaReaderBackgroundColor;
   doubleClickFullscreenMode: boolean;
+  doublePageIncludesCover: boolean;
   pageLayoutMode: MangaReaderPageLayoutMode;
   pageScale: number;
   pageTurnDirection: MangaReaderPageTurnDirection;
@@ -24,6 +25,7 @@ export const mangaReaderPageLayoutModes = ['adaptive', 'original', 'single', 'do
 export const mangaReaderAppearanceSettingsDefaults: MangaReaderAppearanceSettings = {
   backgroundColor: 'black',
   doubleClickFullscreenMode: true,
+  doublePageIncludesCover: false,
   pageLayoutMode: 'adaptive',
   pageScale: 100,
   pageTurnDirection: 'rightToLeft',
@@ -54,6 +56,9 @@ export function normalizeMangaReaderAppearanceSettings(
     doubleClickFullscreenMode: typeof value.doubleClickFullscreenMode === 'boolean'
       ? value.doubleClickFullscreenMode
       : mangaReaderAppearanceSettingsDefaults.doubleClickFullscreenMode,
+    doublePageIncludesCover: typeof value.doublePageIncludesCover === 'boolean'
+      ? value.doublePageIncludesCover
+      : mangaReaderAppearanceSettingsDefaults.doublePageIncludesCover,
     pageLayoutMode: mangaReaderPageLayoutModes.includes(value.pageLayoutMode as MangaReaderPageLayoutMode)
       ? value.pageLayoutMode as MangaReaderPageLayoutMode
       : mangaReaderAppearanceSettingsDefaults.pageLayoutMode,

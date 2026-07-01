@@ -79,6 +79,7 @@ export function useMangaReaderRouteViewModel({
   );
   const reader = useMangaReaderViewModel({
     bookId,
+    doublePageIncludesCover: mangaReaderAppearance.settings.doublePageIncludesCover,
     enabled: book !== null && initialProgressRestore.isReady && mangaReaderAppearance.isReady,
     initialVolumeId: initialVolumeId ?? initialProgressRestore.target?.volumeId ?? null,
     pageLayout: resolvedPageLayout,
@@ -488,6 +489,7 @@ export function useMangaReaderRouteViewModel({
       readerAppearanceEditorSettings: mangaReaderAppearance.editorSettings,
       readerAppearanceScope: mangaReaderAppearance.scope,
       readerAppearanceSettings: mangaReaderAppearance.settings,
+      resolvedPageLayout,
       readerCacheSettings: reader.readerCacheSettings,
       readerData: reader.readerData,
       readerRef,

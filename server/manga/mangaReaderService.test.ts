@@ -76,7 +76,7 @@ test('builds manga reader payload and serves cached webp pages', async () => {
         selectedVolumeTitle: 'Series Vol 2',
         title: 'Series',
         volumes: [
-          {id: volume1.id, order: 0, title: 'Series Vol 1'},
+          {id: volume1.id, order: 0, pageCount: 1, title: 'Series Vol 1'},
           {id: volume2.id, order: 1, pageCount: 2, title: 'Series Vol 2'},
         ],
       });
@@ -204,6 +204,126 @@ async function assertTransformedMangaReaderPages(input: {
     ))
   ).size > 0);
 
+  const includeCoverVolume = await createVolumeFile(
+    input.createBookFile,
+    shelf.id,
+    book.id,
+    'Include Cover Vol.cbz',
+    'include-cover-vol',
+    4,
+  );
+  const excludedCoverPayload = await input.getMangaReaderBook(
+    book.id,
+    includeCoverVolume.id,
+    'double',
+    'rightToLeft',
+  );
+  assert.deepEqual(excludedCoverPayload?.pages.map((page) => page.sourcePageIndexes), [
+    [0],
+    [1, 2],
+    [3],
+  ]);
+
+  const includedCoverPayload = await input.getMangaReaderBook(
+    book.id,
+    includeCoverVolume.id,
+    'double',
+    'rightToLeft',
+    true,
+  );
+  assert.deepEqual(includedCoverPayload?.pages.map((page) => page.sourcePageIndexes), [
+    [0, 1],
+    [2, 3],
+  ]);
+  assert.equal(
+    includedCoverPayload?.volumes.find((readerVolume) => readerVolume.id === includeCoverVolume.id)?.pageCount,
+    2,
+  );
+  assert.equal(
+    includedCoverPayload?.volumes.find((readerVolume) => readerVolume.id === volume.id)?.pageCount,
+    3,
+  );
+  assert.equal(
+    includedCoverPayload?.pages[0]?.imageUrl,
+    buildExpectedMangaPageUrl(
+      book.id,
+      includeCoverVolume.id,
+      0,
+      'double',
+      'rightToLeft',
+      'include-cover-vol',
+      true,
+    ),
+  );
+
+  const includedCoverPage = await input.getMangaReaderPage(
+    book.id,
+    includeCoverVolume.id,
+    0,
+    'double',
+    'rightToLeft',
+    true,
+  );
+  const includedCoverMetadata = await sharp(includedCoverPage.buffer).metadata();
+  assert.equal(includedCoverMetadata.width, 2);
+  assert.equal(includedCoverMetadata.height, 1);
+  assert.ok((
+    await fs.promises.stat(path.join(
+      input.tempDirectoryPath,
+      'data/manga-pages/include-cover-vol/double/rightToLeft/cover-included-v2/0.webp',
+    ))
+  ).size > 0);
+
+  const duplicatedCover = await createSplitPng(240, 100, '#ff0000', '#0000ff');
+  const duplicatedCoverVolume = await createVolumeFileWithEntries(
+    input.createBookFile,
+    shelf.id,
+    book.id,
+    'Duplicated Cover Vol.cbz',
+    'duplicated-cover-vol',
+    {
+      '001.png': duplicatedCover,
+      '002.png': duplicatedCover,
+      '003.png': await createSolidPng(100, 150, '#ff0000'),
+      '004.png': await createSolidPng(100, 150, '#0000ff'),
+    },
+  );
+  const excludedDuplicatedCoverPayload = await input.getMangaReaderBook(
+    book.id,
+    duplicatedCoverVolume.id,
+    'double',
+    'rightToLeft',
+  );
+  assert.deepEqual(excludedDuplicatedCoverPayload?.pages.map((page) => page.sourcePageIndexes), [
+    [0],
+    [1],
+    [2, 3],
+  ]);
+
+  const includedDuplicatedCoverPayload = await input.getMangaReaderBook(
+    book.id,
+    duplicatedCoverVolume.id,
+    'double',
+    'rightToLeft',
+    true,
+  );
+  assert.deepEqual(includedDuplicatedCoverPayload?.pages.map((page) => page.sourcePageIndexes), [
+    [0, 1],
+    [2, 3],
+  ]);
+
+  const duplicatedCoverPage = await input.getMangaReaderPage(
+    book.id,
+    duplicatedCoverVolume.id,
+    0,
+    'double',
+    'rightToLeft',
+    true,
+  );
+  const duplicatedCoverMetadata = await sharp(duplicatedCoverPage.buffer).metadata();
+  assert.equal(duplicatedCoverMetadata.width, 480);
+  assert.equal(duplicatedCoverMetadata.height, 100);
+
   await fs.promises.rm(path.join(process.cwd(), 'library/uploads/Layout Vol.cbz'));
   const cachedMergedPage = await input.getMangaReaderPage(book.id, volume.id, 2, 'double', 'rightToLeft');
   assert.deepEqual(cachedMergedPage, mergedPage);
@@ -262,12 +382,18 @@ function buildExpectedMangaPageUrl(
   pageLayout: string,
   pageTurnDirection: string,
   contentFingerprint: string,
+  doublePageIncludesCover = false,
 ) {
   const searchParams = new URLSearchParams({
     pageLayout,
     pageTurnDirection,
     v: contentFingerprint,
   });
+
+  if (doublePageIncludesCover) {
+    searchParams.set('doublePageIncludesCover', 'true');
+    searchParams.set('layoutVersion', '2');
+  }
 
   return `/api/books/${bookId}/manga/volumes/${volumeId}/pages/${pageIndex}.webp?${searchParams.toString()}`;
 }

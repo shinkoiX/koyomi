@@ -12,6 +12,7 @@ import {apiRequest} from '@/services/http/apiClient';
 
 export interface ReaderGateway {
   getMangaReaderBook(bookId: string, options?: {
+    doublePageIncludesCover?: boolean;
     pageLayout?: MangaReaderResolvedPageLayout;
     pageTurnDirection?: MangaReaderPageTurnDirection;
     volumeId?: string;
@@ -36,6 +37,10 @@ export const readerGateway: ReaderGateway = {
 
     if (options?.pageTurnDirection) {
       searchParams.set('pageTurnDirection', options.pageTurnDirection);
+    }
+
+    if (options?.doublePageIncludesCover) {
+      searchParams.set('doublePageIncludesCover', 'true');
     }
 
     const query = searchParams.size > 0 ? `?${searchParams.toString()}` : '';

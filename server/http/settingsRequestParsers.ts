@@ -126,11 +126,16 @@ export function parseMangaReaderAppearanceSettingsInput(body: unknown):
     return {success: false, error: 'Manga reader double-click fullscreen setting is invalid.'};
   }
 
+  if (typeof body.doublePageIncludesCover !== 'boolean') {
+    return {success: false, error: 'Manga reader double-page cover setting is invalid.'};
+  }
+
   return {
     success: true,
     data: {
       backgroundColor: body.backgroundColor,
       doubleClickFullscreenMode: body.doubleClickFullscreenMode,
+      doublePageIncludesCover: body.doublePageIncludesCover,
       pageLayoutMode: body.pageLayoutMode,
       pageScale,
       pageTurnDirection: body.pageTurnDirection,

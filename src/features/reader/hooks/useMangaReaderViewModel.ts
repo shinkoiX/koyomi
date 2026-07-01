@@ -12,6 +12,7 @@ import {libraryGateway} from '@/services/library/libraryGateway';
 
 interface UseMangaReaderViewModelOptions {
   bookId: string;
+  doublePageIncludesCover: boolean;
   enabled: boolean;
   initialVolumeId?: string | null;
   pageLayout: MangaReaderResolvedPageLayout;
@@ -31,6 +32,7 @@ interface MangaReaderViewModel {
 
 interface MangaReaderRequest {
   bookId: string;
+  doublePageIncludesCover: boolean;
   initialVolumeId: string | null;
   pageLayout: MangaReaderResolvedPageLayout;
   pageTurnDirection: MangaReaderPageTurnDirection;
@@ -40,6 +42,7 @@ interface MangaReaderRequest {
 
 interface MangaReaderLoadedRequest {
   bookId: string;
+  doublePageIncludesCover: boolean;
   initialVolumeId: string | null;
   pageLayout: MangaReaderResolvedPageLayout;
   pageTurnDirection: MangaReaderPageTurnDirection;
@@ -48,6 +51,7 @@ interface MangaReaderLoadedRequest {
 
 export function useMangaReaderViewModel({
   bookId,
+  doublePageIncludesCover,
   enabled,
   initialVolumeId,
   pageLayout,
@@ -59,6 +63,7 @@ export function useMangaReaderViewModel({
     requestedInitialVolumeId,
     pageLayout,
     pageTurnDirection,
+    doublePageIncludesCover,
   ));
   const [isReaderCacheSettingsReady, setIsReaderCacheSettingsReady] = useState(!enabled);
   const [isReaderLoading, setIsReaderLoading] = useState(enabled);
@@ -71,6 +76,7 @@ export function useMangaReaderViewModel({
     initialVolumeId: requestedInitialVolumeId,
     pageLayout,
     pageTurnDirection,
+    doublePageIncludesCover,
     readerData,
     readerDataRequest,
     readerRequest,
@@ -84,6 +90,7 @@ export function useMangaReaderViewModel({
         requestedInitialVolumeId,
         pageLayout,
         pageTurnDirection,
+        doublePageIncludesCover,
       );
 
       return isSameMangaReaderRequest(current, nextRequest) ? current : nextRequest;
@@ -92,7 +99,7 @@ export function useMangaReaderViewModel({
     setReaderData(null);
     setReaderDataRequest(null);
     setReaderError(null);
-  }, [bookId, enabled, pageLayout, pageTurnDirection, requestedInitialVolumeId]);
+  }, [bookId, doublePageIncludesCover, enabled, pageLayout, pageTurnDirection, requestedInitialVolumeId]);
 
   useEffect(() => {
     setIsReaderCacheSettingsReady(!enabled);
@@ -137,7 +144,8 @@ export function useMangaReaderViewModel({
       readerRequest.bookId !== bookId ||
       readerRequest.initialVolumeId !== requestedInitialVolumeId ||
       readerRequest.pageLayout !== pageLayout ||
-      readerRequest.pageTurnDirection !== pageTurnDirection
+      readerRequest.pageTurnDirection !== pageTurnDirection ||
+      readerRequest.doublePageIncludesCover !== doublePageIncludesCover
     ) {
       return;
     }
@@ -152,6 +160,7 @@ export function useMangaReaderViewModel({
         const payload = await libraryGateway.getMangaReaderBook(bookId, {
           pageLayout: readerRequest.pageLayout,
           pageTurnDirection: readerRequest.pageTurnDirection,
+          doublePageIncludesCover: readerRequest.doublePageIncludesCover,
           volumeId: readerRequest.volumeId ?? undefined,
         });
 
@@ -165,6 +174,7 @@ export function useMangaReaderViewModel({
           initialVolumeId: readerRequest.initialVolumeId,
           pageLayout: readerRequest.pageLayout,
           pageTurnDirection: readerRequest.pageTurnDirection,
+          doublePageIncludesCover: readerRequest.doublePageIncludesCover,
           selectedVolumeId: payload.selectedVolumeId,
         });
       } catch (loadError) {
@@ -183,7 +193,7 @@ export function useMangaReaderViewModel({
     return () => {
       isCancelled = true;
     };
-  }, [bookId, enabled, pageLayout, pageTurnDirection, readerRequest, requestedInitialVolumeId]);
+  }, [bookId, doublePageIncludesCover, enabled, pageLayout, pageTurnDirection, readerRequest, requestedInitialVolumeId]);
 
   const goToVolume = useCallback((volumeId: string) => {
     setReaderRequest((current) => ({
@@ -217,6 +227,7 @@ function isCurrentMangaReaderData(input: {
   initialVolumeId: string | null;
   pageLayout: MangaReaderResolvedPageLayout;
   pageTurnDirection: MangaReaderPageTurnDirection;
+  doublePageIncludesCover: boolean;
   readerData: MangaReaderPayload | null;
   readerDataRequest: MangaReaderLoadedRequest | null;
   readerRequest: MangaReaderRequest;
@@ -229,6 +240,7 @@ function isCurrentMangaReaderData(input: {
     input.readerDataRequest.initialVolumeId === input.initialVolumeId &&
     input.readerDataRequest.pageLayout === input.pageLayout &&
     input.readerDataRequest.pageTurnDirection === input.pageTurnDirection &&
+    input.readerDataRequest.doublePageIncludesCover === input.doublePageIncludesCover &&
     (
       input.readerRequest.volumeId === null ||
       input.readerDataRequest.selectedVolumeId === input.readerRequest.volumeId
@@ -240,9 +252,11 @@ function createMangaReaderRequest(
   initialVolumeId: string | null,
   pageLayout: MangaReaderResolvedPageLayout,
   pageTurnDirection: MangaReaderPageTurnDirection,
+  doublePageIncludesCover: boolean,
 ): MangaReaderRequest {
   return {
     bookId,
+    doublePageIncludesCover,
     initialVolumeId,
     pageLayout,
     pageTurnDirection,
@@ -257,11 +271,13 @@ function createNextMangaReaderRequest(
   initialVolumeId: string | null,
   pageLayout: MangaReaderResolvedPageLayout,
   pageTurnDirection: MangaReaderPageTurnDirection,
+  doublePageIncludesCover: boolean,
 ): MangaReaderRequest {
   const isSameReaderTarget = current.bookId === bookId && current.initialVolumeId === initialVolumeId;
 
   return {
     bookId,
+    doublePageIncludesCover,
     initialVolumeId,
     pageLayout,
     pageTurnDirection,
@@ -273,6 +289,7 @@ function createNextMangaReaderRequest(
 function isSameMangaReaderRequest(left: MangaReaderRequest, right: MangaReaderRequest) {
   return (
     left.bookId === right.bookId &&
+    left.doublePageIncludesCover === right.doublePageIncludesCover &&
     left.initialVolumeId === right.initialVolumeId &&
     left.pageLayout === right.pageLayout &&
     left.pageTurnDirection === right.pageTurnDirection &&

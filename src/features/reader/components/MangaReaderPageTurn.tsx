@@ -32,12 +32,14 @@ import {
   useMangaReaderPageImageLoader,
 } from './useMangaReaderPageImageLoader';
 import {MangaReaderZoomControl} from './MangaReaderZoomControl';
+import {ReaderToast} from './ReaderToast';
 import {
   useMangaReaderNativeZoomBlocker,
   useMangaReaderPageZoom,
 } from './useMangaReaderPageZoom';
 import {useMangaReaderPageTurnInteraction} from './useMangaReaderPageTurnInteraction';
 import {MangaReaderPageLoadingState} from './MangaReaderPageLoadingState';
+import {useReaderToast} from './useReaderToast';
 
 interface MangaReaderPageTurnProps {
   currentPageIndex: number;
@@ -94,6 +96,7 @@ export function MangaReaderPageTurn({
   const isPagePending = pages.length === 0 || activePage >= pages.length;
   const warmPageIndexes = slideState ? [] : getMangaReaderWarmPageIndexes(currentPage, pages.length);
   const activePageIdentity = pages[currentPage]?.imageUrl ?? String(currentPage);
+  const {showToast, toast} = useReaderToast();
   const pageZoom = useMangaReaderPageZoom({
     resetKey: [
       currentPage,
@@ -159,7 +162,10 @@ export function MangaReaderPageTurn({
     if (isNextVolumeAvailable) {
       pageZoom.resetZoom();
       turnToAdjacentChapter('next', onNextVolume);
+      return;
     }
+
+    showToast(messages.reader.lastPage);
   }
 
   function goToPreviousPage() {
@@ -176,7 +182,10 @@ export function MangaReaderPageTurn({
     if (isPreviousVolumeAvailable) {
       pageZoom.resetZoom();
       turnToAdjacentChapter('previous', onPreviousVolume);
+      return;
     }
+
+    showToast(messages.reader.firstPage);
   }
 
   function goToRequestedPage(pageIndex: number) {
@@ -305,6 +314,7 @@ export function MangaReaderPageTurn({
           totalPages={pages.length}
         />
       ) : null}
+      {toast ? <ReaderToast message={toast.message} /> : null}
     </div>
   );
 }

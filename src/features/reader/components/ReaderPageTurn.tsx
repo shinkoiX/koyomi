@@ -22,9 +22,11 @@ import {ReaderPageProgress} from './ReaderPageProgress';
 import {ReaderPageSurface} from './ReaderPageSurface';
 import type {ReaderPageTurnProps} from './ReaderPageTurnTypes';
 import {getReaderPageContentStyle, getReaderPageMarginStyles} from './readerPageStyles';
+import {ReaderToast} from './ReaderToast';
 import {useReaderChapterTurn} from './useReaderChapterTurn';
 import {useReaderPageKeys} from './useReaderPageKeys';
 import {useReaderPageTurnInteraction} from './useReaderPageTurnInteraction';
+import {useReaderToast} from './useReaderToast';
 
 interface ReaderPageRestoreTarget {
   chapterProgress: number;
@@ -101,6 +103,7 @@ export function ReaderPageTurn({
   const activePage = slideState?.basePage ?? currentPage;
   const datasetKeys = getReaderPageDatasetKeys(flow);
   const isReaderPagePending = isPagePending || isRestoringProgress || restoreTarget !== null;
+  const {showToast, toast} = useReaderToast();
 
   useEffect(() => {
     const readerElement = readerRef.current;
@@ -210,11 +213,16 @@ export function ReaderPageTurn({
       return;
     }
 
-    if (!isPaginationComplete || !isNextChapterAvailable) {
+    if (!isPaginationComplete) {
       return;
     }
 
-    turnToAdjacentChapter('next', onNextChapter);
+    if (isNextChapterAvailable) {
+      turnToAdjacentChapter('next', onNextChapter);
+      return;
+    }
+
+    showToast(messages.reader.lastPage);
   };
 
   const goToPreviousPage = () => {
@@ -229,7 +237,10 @@ export function ReaderPageTurn({
 
     if (isPreviousChapterAvailable) {
       turnToAdjacentChapter('previous', onPreviousChapter);
+      return;
     }
+
+    showToast(messages.reader.firstPage);
   };
 
   useReaderPageKeys({
@@ -442,6 +453,7 @@ export function ReaderPageTurn({
           totalPages={totalPages}
         />
       )}
+      {toast ? <ReaderToast message={toast.message} /> : null}
     </div>
   );
 }
