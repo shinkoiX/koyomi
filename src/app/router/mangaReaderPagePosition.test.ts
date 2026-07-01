@@ -1,0 +1,74 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+import type {MangaReaderPayload} from '@/features/library/models/types';
+import {
+  findMangaDisplayPageIndexBySourcePage,
+  getMangaDisplayPageSourceOffset,
+  getMangaDisplayPageSourceIndex,
+  getMangaSourcePageProgress,
+  getVisibleMangaDisplayPageIndex,
+} from './mangaReaderPagePosition';
+
+test('maps manga display pages to source image page progress', () => {
+  const doublePageReaderData = createMangaReaderPayload([
+    [0],
+    [1, 2],
+    [3, 4],
+  ]);
+  const singlePageReaderData = createMangaReaderPayload([
+    [0],
+    [1],
+    [2],
+    [3],
+    [4],
+  ]);
+
+  assert.equal(getMangaDisplayPageSourceIndex(doublePageReaderData, 2), 3);
+  assert.equal(getMangaSourcePageProgress(doublePageReaderData, 2), 0.75);
+  assert.equal(findMangaDisplayPageIndexBySourcePage(singlePageReaderData, 3), 3);
+  assert.equal(getVisibleMangaDisplayPageIndex({
+    currentPageIndex: 10,
+    isReaderDataCurrent: true,
+    pendingRestoreSourcePageIndex: 3,
+    pendingRestoreSourcePageOffset: 0,
+    readerData: doublePageReaderData,
+  }), 2);
+});
+
+test('restores the later split page for a shared source image page', () => {
+  const singlePageReaderData = createMangaReaderPayload([
+    [0],
+    [1],
+    [1],
+    [2],
+  ]);
+
+  assert.equal(getMangaDisplayPageSourceIndex(singlePageReaderData, 2), 1);
+  assert.equal(getMangaDisplayPageSourceOffset(singlePageReaderData, 2), 1);
+  assert.equal(findMangaDisplayPageIndexBySourcePage(singlePageReaderData, 1, 1), 2);
+  assert.equal(getVisibleMangaDisplayPageIndex({
+    currentPageIndex: 0,
+    isReaderDataCurrent: true,
+    pendingRestoreSourcePageIndex: 1,
+    pendingRestoreSourcePageOffset: 1,
+    readerData: singlePageReaderData,
+  }), 2);
+});
+
+function createMangaReaderPayload(sourcePageIndexes: number[][]): MangaReaderPayload {
+  return {
+    author: '',
+    bookId: 'book-id',
+    pages: sourcePageIndexes.map((pageSourcePageIndexes, index) => ({
+      imageUrl: `page-${index}.webp`,
+      index,
+      sourcePageIndexes: pageSourcePageIndexes,
+    })),
+    readerKind: 'manga',
+    selectedVolumeId: 'volume-id',
+    selectedVolumeTitle: 'Volume',
+    title: 'Book',
+    volumes: [],
+  };
+}
