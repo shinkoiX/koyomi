@@ -74,6 +74,17 @@ export interface UploadPreviewPayload {
   items: UploadPreviewItem[];
 }
 
+export interface ChunkedUploadCreateInput {
+  relativePath: string;
+  size: number;
+}
+
+export interface ChunkedUploadSessionPayload {
+  uploadId: string;
+  chunkSizeBytes: number;
+  chunkCount: number;
+}
+
 export interface ScanShelfResult {
   scannedFileCount: number;
   importedBookCount: number;

@@ -1,6 +1,6 @@
 import {useEffect, useRef, useState, type ChangeEvent, type DragEvent, type RefObject} from 'react';
 
-import type {ShelfBookType, ShelfCollectionSummary} from '@/features/library/models/types';
+import type {ShelfBookType} from '@/features/library/models/types';
 import {
   getAllowedShelfFileExtensions,
   isShelfFileCompatible,
@@ -9,7 +9,11 @@ import {messages} from '@/i18n';
 import {libraryGateway} from '@/services/library/libraryGateway';
 
 import {collectCollectionCandidates, toFiles} from '../models/shelfUploadDrop';
-import {joinUploadTargetPath} from '../models/shelfUploadPath';
+import {
+  buildShelfUploadPathOptions,
+  joinUploadTargetPath,
+  type ShelfUploadPathOption,
+} from '../models/shelfUploadPath';
 import {runPreviewedUploads, type UploadRunResult} from '../models/shelfUploadRunner';
 import {
   createUploadBatch,
@@ -31,6 +35,7 @@ interface UseShelfUploadViewModelOptions {
   shelfBookType: ShelfBookType | null;
   shelfId: string | null;
   shelfName: string | null;
+  shelfUploadsPath: string | null;
 }
 
 export function useShelfUploadViewModel({
@@ -40,6 +45,7 @@ export function useShelfUploadViewModel({
   shelfBookType,
   shelfId,
   shelfName,
+  shelfUploadsPath,
 }: UseShelfUploadViewModelOptions) {
   const collectionInputRef = useRef<HTMLInputElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -51,13 +57,13 @@ export function useShelfUploadViewModel({
   const [isUploading, setIsUploading] = useState(false);
   const [uploadBatch, setUploadBatch] = useState<UploadBatchItem[]>([]);
   const [selectedUploadPath, setSelectedUploadPath] = useState('');
-  const [uploadCollections, setUploadCollections] = useState<ShelfCollectionSummary[]>([]);
+  const [uploadPathOptions, setUploadPathOptions] = useState<ShelfUploadPathOption[]>([]);
   const [isLoadingUploadCollections, setIsLoadingUploadCollections] = useState(false);
 
   useEffect(() => {
-    if (!isOpen || !shelfId) {
+    if (!isOpen || !shelfId || !shelfUploadsPath) {
       setSelectedUploadPath('');
-      setUploadCollections([]);
+      setUploadPathOptions([]);
       setIsLoadingUploadCollections(false);
       return;
     }
@@ -66,20 +72,23 @@ export function useShelfUploadViewModel({
 
     setSelectedUploadPath('');
     setIsLoadingUploadCollections(true);
-    void libraryGateway.getShelfCatalogPage(shelfId, {limit: 1, offset: 0})
-      .then((catalog) => {
+    void Promise.allSettled([
+      libraryGateway.getShelfCatalogPage(shelfId, {limit: 1, offset: 0}),
+      libraryGateway.browseDirectories(shelfUploadsPath),
+    ])
+      .then(([catalogResult, directoryResult]) => {
         if (!isCurrentRequest) {
           return;
         }
 
-        setUploadCollections(catalog.collections.filter((collection) => collection.sourceType === 'upload'));
-      })
-      .catch(() => {
-        if (!isCurrentRequest) {
-          return;
-        }
+        const collections = catalogResult.status === 'fulfilled'
+          ? catalogResult.value.collections.filter((collection) => collection.sourceType === 'upload')
+          : [];
+        const directories = directoryResult.status === 'fulfilled'
+          ? directoryResult.value.directories
+          : [];
 
-        setUploadCollections([]);
+        setUploadPathOptions(buildShelfUploadPathOptions(collections, directories));
       })
       .finally(() => {
         if (isCurrentRequest) {
@@ -90,7 +99,7 @@ export function useShelfUploadViewModel({
     return () => {
       isCurrentRequest = false;
     };
-  }, [isOpen, shelfId]);
+  }, [isOpen, shelfId, shelfUploadsPath]);
 
   useEffect(() => {
     if (isOpen) {
@@ -331,7 +340,7 @@ export function useShelfUploadViewModel({
     setDragTarget,
     setSelectedUploadPath,
     summary,
-    uploadCollections,
+    uploadPathOptions,
     uploadTarget,
     uploadBatch,
   };

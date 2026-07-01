@@ -8,12 +8,16 @@ export interface UploadProgress {
   totalBytes: number;
 }
 
+export interface UploadRequestLimiter {
+  run<T>(task: () => Promise<T>): Promise<T>;
+}
+
 export function uploadBinaryRequest<T>(
   input: string,
   init: {
     body: Blob;
     headers?: HeadersInit;
-    method: 'POST';
+    method: 'POST' | 'PUT';
     onProgress?: (progress: UploadProgress) => void;
   },
 ) {
@@ -62,6 +66,42 @@ export function uploadBinaryRequest<T>(
 
     request.send(init.body);
   });
+}
+
+export function createUploadRequestLimiter(concurrency: number): UploadRequestLimiter {
+  let activeCount = 0;
+  const queue: Array<() => void> = [];
+
+  function runNext() {
+    const nextTask = queue.shift();
+
+    if (nextTask) {
+      nextTask();
+    }
+  }
+
+  return {
+    run(task) {
+      return new Promise((resolve, reject) => {
+        const startTask = () => {
+          activeCount += 1;
+          void task()
+            .then(resolve, reject)
+            .finally(() => {
+              activeCount -= 1;
+              runNext();
+            });
+        };
+
+        if (activeCount < concurrency) {
+          startTask();
+          return;
+        }
+
+        queue.push(startTask);
+      });
+    },
+  };
 }
 
 function parseResponsePayload(responseText: string, contentType: string) {
