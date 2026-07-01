@@ -11,6 +11,7 @@ import {
 import {
   mangaReaderAppearanceRanges,
   mangaReaderBackgroundColors,
+  mangaReaderPageLayoutModes,
   mangaReaderPageTurnDirections,
   mangaReaderReadingModes,
 } from '@/features/reader/config/mangaAppearanceSettings';
@@ -253,6 +254,27 @@ export function ReadingSettingsPanel({shelves}: ReadingSettingsPanelProps) {
                   onClick={() => viewModel.updateMangaSetting('backgroundColor', backgroundColor)}
                   type="button"
                 />
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <SectionLabel>{messages.settings.readingForm.pageLayoutMode}</SectionLabel>
+            <div className="mt-4 grid grid-cols-2 gap-3">
+              {mangaReaderPageLayoutModes.map((pageLayoutMode, index) => (
+                <button
+                  key={pageLayoutMode}
+                  className={`rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${
+                    viewModel.mangaSettings.pageLayoutMode === pageLayoutMode
+                      ? 'bg-accent-soft text-accent ring-1 ring-accent'
+                      : 'bg-surface-muted text-fg-secondary hover:bg-surface'
+                  }`}
+                  disabled={viewModel.isLoading}
+                  onClick={() => viewModel.updateMangaSetting('pageLayoutMode', pageLayoutMode)}
+                  type="button"
+                >
+                  {messages.reader.mangaPageLayoutModeOptions[index]}
+                </button>
               ))}
             </div>
           </div>

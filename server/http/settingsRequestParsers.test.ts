@@ -9,6 +9,7 @@ import {
 test('parses manga reader appearance settings input', () => {
   assert.deepEqual(parseMangaReaderAppearanceSettingsInput({
     backgroundColor: 'gray',
+    pageLayoutMode: 'single',
     pageScale: 125,
     pageTurnDirection: 'leftToRight',
     readingMode: 'scroll',
@@ -16,6 +17,7 @@ test('parses manga reader appearance settings input', () => {
     success: true,
     data: {
       backgroundColor: 'gray',
+      pageLayoutMode: 'single',
       pageScale: 125,
       pageTurnDirection: 'leftToRight',
       readingMode: 'scroll',
@@ -27,30 +29,42 @@ test('rejects invalid manga reader appearance settings input', () => {
   assert.equal(parseMangaReaderAppearanceSettingsInput(null).success, false);
   assert.equal(parseMangaReaderAppearanceSettingsInput({
     backgroundColor: 'light',
+    pageLayoutMode: 'adaptive',
     pageScale: 100,
     pageTurnDirection: 'rightToLeft',
     readingMode: 'pageTurn',
   }).success, false);
   assert.equal(parseMangaReaderAppearanceSettingsInput({
     backgroundColor: 'black',
+    pageLayoutMode: 'adaptive',
     pageScale: 55,
     pageTurnDirection: 'rightToLeft',
     readingMode: 'pageTurn',
   }).success, false);
   assert.equal(parseMangaReaderAppearanceSettingsInput({
     backgroundColor: 'black',
+    pageLayoutMode: 'adaptive',
     pageScale: 165,
     pageTurnDirection: 'rightToLeft',
     readingMode: 'pageTurn',
   }).success, false);
   assert.equal(parseMangaReaderAppearanceSettingsInput({
     backgroundColor: 'black',
+    pageLayoutMode: 'grid',
+    pageScale: 100,
+    pageTurnDirection: 'rightToLeft',
+    readingMode: 'pageTurn',
+  }).success, false);
+  assert.equal(parseMangaReaderAppearanceSettingsInput({
+    backgroundColor: 'black',
+    pageLayoutMode: 'adaptive',
     pageScale: 100,
     pageTurnDirection: 'topToBottom',
     readingMode: 'pageTurn',
   }).success, false);
   assert.equal(parseMangaReaderAppearanceSettingsInput({
     backgroundColor: 'black',
+    pageLayoutMode: 'adaptive',
     pageScale: 100,
     pageTurnDirection: 'rightToLeft',
     readingMode: 'grid',

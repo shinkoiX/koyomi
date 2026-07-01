@@ -14,6 +14,10 @@ export interface MangaBookVolumeRecord extends ReaderChapterRecord {
   pageCount: number;
 }
 
+export interface MangaBookVolumeFileRecord extends ReaderChapterRecord {
+  bookFile: BookFileRecord;
+}
+
 export async function getMangaBookVolumes(bookId: string): Promise<BookChaptersPayload> {
   const volumes = await getMangaBookVolumeRecords(bookId);
 
@@ -38,6 +42,15 @@ export async function getMangaBookVolumeRecords(bookId: string): Promise<MangaBo
       pageCount: imageEntries.length,
       title: getVolumeTitle(bookFile.fileName),
     };
+  }));
+}
+
+export function getMangaBookVolumeFileRecords(bookId: string): MangaBookVolumeFileRecord[] {
+  return getSortedActiveVolumeFiles(listBookFilesByBookId(bookId)).map((bookFile, index) => ({
+    bookFile,
+    id: bookFile.id,
+    order: index,
+    title: getVolumeTitle(bookFile.fileName),
   }));
 }
 

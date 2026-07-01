@@ -2,6 +2,7 @@ import {createLogger} from '../logger.js';
 import type {
   MangaReaderAppearanceSettingsRecord,
   MangaReaderBackgroundColor,
+  MangaReaderPageLayoutMode,
   MangaReaderPageTurnDirection,
   MangaReaderReadingMode,
 } from '../types.js';
@@ -13,6 +14,7 @@ const mangaReaderAppearanceSettingsLogger = createLogger({component: 'mangaReade
 
 const mangaReaderAppearanceSettingsDefaults: MangaReaderAppearanceSettingsRecord = {
   backgroundColor: 'black',
+  pageLayoutMode: 'adaptive',
   pageScale: 100,
   pageTurnDirection: 'rightToLeft',
   readingMode: 'pageTurn',
@@ -101,6 +103,7 @@ function normalizeMangaReaderAppearanceSettings(
 ): MangaReaderAppearanceSettingsRecord {
   return {
     backgroundColor: normalizeMangaReaderBackgroundColor(settings.backgroundColor),
+    pageLayoutMode: normalizeMangaReaderPageLayoutMode(settings.pageLayoutMode),
     pageScale: normalizeNumberSetting(settings.pageScale, mangaReaderAppearanceSettingsDefaults.pageScale, 60, 160),
     pageTurnDirection: normalizeMangaReaderPageTurnDirection(settings.pageTurnDirection),
     readingMode: normalizeMangaReaderReadingMode(settings.readingMode),
@@ -115,6 +118,12 @@ function normalizeMangaReaderBackgroundColor(value: unknown): MangaReaderBackgro
   return value === 'gray' || value === 'black' || value === 'white'
     ? value
     : mangaReaderAppearanceSettingsDefaults.backgroundColor;
+}
+
+function normalizeMangaReaderPageLayoutMode(value: unknown): MangaReaderPageLayoutMode {
+  return value === 'adaptive' || value === 'original' || value === 'single' || value === 'double'
+    ? value
+    : mangaReaderAppearanceSettingsDefaults.pageLayoutMode;
 }
 
 function normalizeMangaReaderPageTurnDirection(value: unknown): MangaReaderPageTurnDirection {

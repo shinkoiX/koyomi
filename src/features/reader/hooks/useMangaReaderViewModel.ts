@@ -1,6 +1,11 @@
 import {useCallback, useEffect, useState} from 'react';
 
-import type {MangaReaderPayload, ReaderCacheSettings} from '@/features/library/models/types';
+import type {
+  MangaReaderPageTurnDirection,
+  MangaReaderPayload,
+  MangaReaderResolvedPageLayout,
+  ReaderCacheSettings,
+} from '@/features/library/models/types';
 import {readerCacheSettingsDefaults} from '@/features/reader/config/cacheSettings';
 import {messages} from '@/i18n';
 import {libraryGateway} from '@/services/library/libraryGateway';
@@ -9,6 +14,8 @@ interface UseMangaReaderViewModelOptions {
   bookId: string;
   enabled: boolean;
   initialVolumeId?: string | null;
+  pageLayout: MangaReaderResolvedPageLayout;
+  pageTurnDirection: MangaReaderPageTurnDirection;
 }
 
 interface MangaReaderViewModel {
@@ -24,6 +31,8 @@ interface MangaReaderViewModel {
 interface MangaReaderRequest {
   bookId: string;
   initialVolumeId: string | null;
+  pageLayout: MangaReaderResolvedPageLayout;
+  pageTurnDirection: MangaReaderPageTurnDirection;
   retryKey: number;
   volumeId: string | null;
 }
@@ -32,11 +41,15 @@ export function useMangaReaderViewModel({
   bookId,
   enabled,
   initialVolumeId,
+  pageLayout,
+  pageTurnDirection,
 }: UseMangaReaderViewModelOptions): MangaReaderViewModel {
   const requestedInitialVolumeId = initialVolumeId ?? null;
   const [readerRequest, setReaderRequest] = useState<MangaReaderRequest>(() => createMangaReaderRequest(
     bookId,
     requestedInitialVolumeId,
+    pageLayout,
+    pageTurnDirection,
   ));
   const [isReaderCacheSettingsReady, setIsReaderCacheSettingsReady] = useState(!enabled);
   const [isReaderLoading, setIsReaderLoading] = useState(enabled);
@@ -46,16 +59,24 @@ export function useMangaReaderViewModel({
 
   useEffect(() => {
     setReaderRequest((current) => {
-      const nextRequest = createMangaReaderRequest(bookId, requestedInitialVolumeId);
+      const nextRequest = createMangaReaderRequest(
+        bookId,
+        requestedInitialVolumeId,
+        pageLayout,
+        pageTurnDirection,
+      );
 
       return isSameMangaReaderRequest(current, nextRequest) ? current : nextRequest;
     });
-    setIsReaderCacheSettingsReady(!enabled);
     setIsReaderLoading(enabled);
-    setReaderCacheSettings(readerCacheSettingsDefaults);
     setReaderData(null);
     setReaderError(null);
-  }, [bookId, enabled, requestedInitialVolumeId]);
+  }, [bookId, enabled, pageLayout, pageTurnDirection, requestedInitialVolumeId]);
+
+  useEffect(() => {
+    setIsReaderCacheSettingsReady(!enabled);
+    setReaderCacheSettings(readerCacheSettingsDefaults);
+  }, [enabled]);
 
   useEffect(() => {
     if (!enabled) {
@@ -93,7 +114,9 @@ export function useMangaReaderViewModel({
     if (
       !enabled ||
       readerRequest.bookId !== bookId ||
-      readerRequest.initialVolumeId !== requestedInitialVolumeId
+      readerRequest.initialVolumeId !== requestedInitialVolumeId ||
+      readerRequest.pageLayout !== pageLayout ||
+      readerRequest.pageTurnDirection !== pageTurnDirection
     ) {
       return;
     }
@@ -106,6 +129,8 @@ export function useMangaReaderViewModel({
 
       try {
         const payload = await libraryGateway.getMangaReaderBook(bookId, {
+          pageLayout: readerRequest.pageLayout,
+          pageTurnDirection: readerRequest.pageTurnDirection,
           volumeId: readerRequest.volumeId ?? undefined,
         });
 
@@ -130,7 +155,7 @@ export function useMangaReaderViewModel({
     return () => {
       isCancelled = true;
     };
-  }, [bookId, enabled, readerRequest, requestedInitialVolumeId]);
+  }, [bookId, enabled, pageLayout, pageTurnDirection, readerRequest, requestedInitialVolumeId]);
 
   const goToVolume = useCallback((volumeId: string) => {
     setReaderRequest((current) => ({
@@ -158,10 +183,17 @@ export function useMangaReaderViewModel({
   };
 }
 
-function createMangaReaderRequest(bookId: string, initialVolumeId: string | null): MangaReaderRequest {
+function createMangaReaderRequest(
+  bookId: string,
+  initialVolumeId: string | null,
+  pageLayout: MangaReaderResolvedPageLayout,
+  pageTurnDirection: MangaReaderPageTurnDirection,
+): MangaReaderRequest {
   return {
     bookId,
     initialVolumeId,
+    pageLayout,
+    pageTurnDirection,
     retryKey: 0,
     volumeId: initialVolumeId,
   };
@@ -171,6 +203,8 @@ function isSameMangaReaderRequest(left: MangaReaderRequest, right: MangaReaderRe
   return (
     left.bookId === right.bookId &&
     left.initialVolumeId === right.initialVolumeId &&
+    left.pageLayout === right.pageLayout &&
+    left.pageTurnDirection === right.pageTurnDirection &&
     left.retryKey === right.retryKey &&
     left.volumeId === right.volumeId
   );

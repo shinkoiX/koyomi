@@ -19,6 +19,7 @@ import {getReadingProgress, upsertReadingProgress} from '../../library/readingPr
 import {parseReadingProgressInput} from '../../library/readingProgressRequest.js';
 import {getMangaReaderBook, getMangaReaderPage} from '../../manga/mangaReaderService.js';
 import {getMangaBookVolumes} from '../../manga/mangaVolumeService.js';
+import type {MangaReaderPageTurnDirection, MangaReaderResolvedPageLayout} from '../../types.js';
 
 export function registerBookRoutes(app: Express) {
   app.get('/api/books/search', (request, response) => {
@@ -177,9 +178,21 @@ export function registerBookRoutes(app: Express) {
   app.get('/api/books/:bookId/manga/reader', async (request, response) => {
     const requestLogger = getRequestLogger(response).child({bookId: request.params.bookId});
     const volumeId = typeof request.query.volume === 'string' ? request.query.volume : undefined;
+    const pageLayout = parseMangaReaderPageLayout(request.query.pageLayout);
+    const pageTurnDirection = parseMangaReaderPageTurnDirection(request.query.pageTurnDirection);
+
+    if (!pageLayout || !pageTurnDirection) {
+      response.status(400).json({error: 'Manga reader page layout is invalid.'});
+      return;
+    }
 
     try {
-      const readerBook = await getMangaReaderBook(request.params.bookId, volumeId);
+      const readerBook = await getMangaReaderBook(
+        request.params.bookId,
+        volumeId,
+        pageLayout,
+        pageTurnDirection,
+      );
 
       if (!readerBook) {
         requestLogger.warn({volumeId}, 'Manga reader book not found');
@@ -248,18 +261,33 @@ export function registerBookRoutes(app: Express) {
   app.get('/api/books/:bookId/manga/volumes/:volumeId/pages/:pageIndex.webp', async (request, response) => {
     const requestLogger = getRequestLogger(response).child({
       bookId: request.params.bookId,
+      pageLayout: request.query.pageLayout,
       pageIndex: request.params.pageIndex,
+      pageTurnDirection: request.query.pageTurnDirection,
       volumeId: request.params.volumeId,
     });
     const pageIndex = parseMangaPageIndex(request.params.pageIndex);
+    const pageLayout = parseMangaReaderPageLayout(request.query.pageLayout);
+    const pageTurnDirection = parseMangaReaderPageTurnDirection(request.query.pageTurnDirection);
 
     if (pageIndex === null) {
       response.status(400).json({error: 'Manga page index is invalid.'});
       return;
     }
 
+    if (!pageLayout || !pageTurnDirection) {
+      response.status(400).json({error: 'Manga reader page layout is invalid.'});
+      return;
+    }
+
     try {
-      const page = await getMangaReaderPage(request.params.bookId, request.params.volumeId, pageIndex);
+      const page = await getMangaReaderPage(
+        request.params.bookId,
+        request.params.volumeId,
+        pageIndex,
+        pageLayout,
+        pageTurnDirection,
+      );
 
       response.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
       response.type(page.contentType).send(page.buffer);
@@ -284,4 +312,20 @@ function parseMangaPageIndex(value: string | undefined) {
   const pageIndex = Number(value);
 
   return Number.isInteger(pageIndex) && pageIndex >= 0 ? pageIndex : null;
+}
+
+function parseMangaReaderPageLayout(value: unknown): MangaReaderResolvedPageLayout | null {
+  if (value === undefined) {
+    return 'original';
+  }
+
+  return value === 'original' || value === 'single' || value === 'double' ? value : null;
+}
+
+function parseMangaReaderPageTurnDirection(value: unknown): MangaReaderPageTurnDirection | null {
+  if (value === undefined) {
+    return 'rightToLeft';
+  }
+
+  return value === 'rightToLeft' || value === 'leftToRight' ? value : null;
 }
