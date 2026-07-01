@@ -45,10 +45,12 @@ interface MangaReaderOverlayProps {
   onCloseSettings: () => void;
   onCloseToc: () => void;
   onNextVolume: () => void;
+  nextVolumePages: MangaReaderPage[];
   onOpenSettings: () => void;
   onOpenToc: () => void;
   onPageImageLoad: (pageIndex: number) => void;
   onPreviousVolume: () => void;
+  previousVolumePages: MangaReaderPage[];
   onReaderActivity: () => void;
   onReaderScroll: (event: UIEvent<HTMLDivElement>) => void;
   onResetMangaReaderAppearanceSettings: () => void;
@@ -86,10 +88,12 @@ export function MangaReaderOverlay({
   onCloseSettings,
   onCloseToc,
   onNextVolume,
+  nextVolumePages,
   onOpenSettings,
   onOpenToc,
   onPageImageLoad,
   onPreviousVolume,
+  previousVolumePages,
   onReaderActivity,
   onReaderScroll,
   onResetMangaReaderAppearanceSettings,
@@ -317,7 +321,9 @@ export function MangaReaderOverlay({
             onReaderActivity={onReaderActivity}
             onSelectPage={onSelectPage}
             onShowReaderUI={onShowReaderUI}
+            nextVolumePages={nextVolumePages}
             pages={readerData.pages}
+            previousVolumePages={previousVolumePages}
             readerAppearanceSettings={readerAppearanceSettings}
             readerCacheSettings={readerCacheSettings}
             readerRef={readerRef}
@@ -349,7 +355,9 @@ export function MangaReaderOverlay({
         <MangaReaderScrollPages
           currentPageIndex={currentPageIndex}
           onPageImageLoad={onPageImageLoad}
+          nextVolumePages={nextVolumePages}
           pages={readerData.pages}
+          previousVolumePages={previousVolumePages}
           readerAppearanceSettings={readerAppearanceSettings}
           readerCacheSettings={readerCacheSettings}
           selectedVolumeTitle={readerData.selectedVolumeTitle}
@@ -367,15 +375,19 @@ export function MangaReaderOverlay({
 
 function MangaReaderScrollPages({
   currentPageIndex,
+  nextVolumePages,
   onPageImageLoad,
   pages,
+  previousVolumePages,
   readerAppearanceSettings,
   readerCacheSettings,
   selectedVolumeTitle,
 }: {
   currentPageIndex: number;
+  nextVolumePages: MangaReaderPage[];
   onPageImageLoad: (pageIndex: number) => void;
   pages: MangaReaderPage[];
+  previousVolumePages: MangaReaderPage[];
   readerAppearanceSettings: MangaReaderAppearanceSettings;
   readerCacheSettings: ReaderCacheSettings;
   selectedVolumeTitle: string;
@@ -383,7 +395,9 @@ function MangaReaderScrollPages({
   const {getPageImageLoadState} = useMangaReaderPageImageLoader({
     activePageIndexes: [currentPageIndex],
     currentPageIndex,
+    nextVolumePages,
     pages,
+    previousVolumePages,
     readerCacheSettings,
   });
 

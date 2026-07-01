@@ -61,6 +61,22 @@ interface MangaPageImageWindowInput {
   pageCount: number;
 }
 
+interface MangaAdjacentPageImageWindowInput {
+  aheadLimit: number;
+  behindLimit: number;
+  currentPageCount: number;
+  currentPageIndex: number;
+  maxAheadCount: number;
+  maxBehindCount: number;
+  nextPageCount: number;
+  previousPageCount: number;
+}
+
+export interface MangaAdjacentPageImageLoadIndexes {
+  nextPageIndexes: number[];
+  previousPageIndexes: number[];
+}
+
 export function buildMangaPageImageLoadIndexes(input: MangaPageImageWindowInput) {
   if (input.pageCount <= 0) {
     return [];
@@ -80,6 +96,39 @@ export function buildMangaPageImageLoadIndexes(input: MangaPageImageWindowInput)
   ).filter((pageIndex) => !activeIndexSet.has(pageIndex));
 
   return [...activeIndexes, ...preloadIndexes];
+}
+
+export function buildMangaAdjacentPageImageLoadIndexes(
+  input: MangaAdjacentPageImageWindowInput,
+): MangaAdjacentPageImageLoadIndexes {
+  if (input.currentPageCount <= 0) {
+    return {
+      nextPageIndexes: [],
+      previousPageIndexes: [],
+    };
+  }
+
+  const currentPageIndex = clampPageIndex(input.currentPageIndex, input.currentPageCount);
+  const aheadLimit = normalizeCrossVolumePreloadLimit(input.aheadLimit, input.maxAheadCount);
+  const behindLimit = normalizeCrossVolumePreloadLimit(input.behindLimit, input.maxBehindCount);
+  const currentAheadCount = input.currentPageCount - currentPageIndex - 1;
+  const currentBehindCount = currentPageIndex;
+  const nextPageCount = Math.min(
+    Math.max(aheadLimit - currentAheadCount, 0),
+    Math.max(input.nextPageCount, 0),
+  );
+  const previousPageCount = Math.min(
+    Math.max(behindLimit - currentBehindCount, 0),
+    Math.max(input.previousPageCount, 0),
+  );
+
+  return {
+    nextPageIndexes: Array.from({length: nextPageCount}, (_value, index) => index),
+    previousPageIndexes: Array.from(
+      {length: previousPageCount},
+      (_value, index) => input.previousPageCount - index - 1,
+    ),
+  };
 }
 
 export function buildMangaPageImageRetainedIndexSet(input: MangaPageImageWindowInput) {
@@ -111,6 +160,7 @@ export function trimMangaPageImageCache(input: {
   maxImageBytes: number | null;
   pages: MangaReaderPage[];
   releaseEntry: (entry: MangaPageImageCacheEntry) => void;
+  retainedImageUrls?: Set<string>;
 }) {
   const removedImageUrls: string[] = [];
   const retainedImageUrls = getMangaPageImageUrls(
@@ -123,6 +173,11 @@ export function trimMangaPageImageCache(input: {
       pageCount: input.pages.length,
     }),
   );
+
+  for (const retainedImageUrl of input.retainedImageUrls ?? []) {
+    retainedImageUrls.add(retainedImageUrl);
+  }
+
   const activeImageUrls = getMangaPageImageUrls(
     input.pages,
     new Set(buildMangaPageImageLoadIndexes({
@@ -334,6 +389,14 @@ function getMangaPageImageUrls(pages: MangaReaderPage[], pageIndexes: Set<number
 
 function clampPageIndex(pageIndex: number, pageCount: number) {
   return Math.min(Math.max(pageIndex, 0), Math.max(pageCount - 1, 0));
+}
+
+function normalizeCrossVolumePreloadLimit(limit: number, maxCount: number) {
+  const normalizedMaxCount = Math.max(maxCount, 0);
+
+  return limit === -1
+    ? normalizedMaxCount
+    : Math.min(Math.max(limit, 0), normalizedMaxCount);
 }
 
 function ensureMangaReaderPageImageDecoded(objectUrl: string, signal: AbortSignal) {

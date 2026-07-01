@@ -45,6 +45,7 @@ interface MangaReaderPageTurnProps {
   currentPageIndex: number;
   isNextVolumeAvailable: boolean;
   isPreviousVolumeAvailable: boolean;
+  nextVolumePages: MangaReaderPage[];
   onNextVolume: () => void;
   onPageImageLoad: (pageIndex: number) => void;
   onPreviousVolume: () => void;
@@ -52,6 +53,7 @@ interface MangaReaderPageTurnProps {
   onSelectPage: (pageIndex: number) => void;
   onShowReaderUI: () => void;
   pages: MangaReaderPage[];
+  previousVolumePages: MangaReaderPage[];
   readerAppearanceSettings: MangaReaderAppearanceSettings;
   readerCacheSettings: ReaderCacheSettings;
   readerRef: RefObject<HTMLDivElement | null>;
@@ -63,6 +65,7 @@ export function MangaReaderPageTurn({
   currentPageIndex,
   isNextVolumeAvailable,
   isPreviousVolumeAvailable,
+  nextVolumePages,
   onNextVolume,
   onPageImageLoad,
   onPreviousVolume,
@@ -70,6 +73,7 @@ export function MangaReaderPageTurn({
   onSelectPage,
   onShowReaderUI,
   pages,
+  previousVolumePages,
   readerAppearanceSettings,
   readerCacheSettings,
   readerRef,
@@ -109,7 +113,9 @@ export function MangaReaderPageTurn({
   const {getPageImageLoadState} = useMangaReaderPageImageLoader({
     activePageIndexes: slideState ? [activePage, slideState.targetPage] : [activePage],
     currentPageIndex: currentPage,
+    nextVolumePages,
     pages,
+    previousVolumePages,
     readerCacheSettings,
   });
   const {

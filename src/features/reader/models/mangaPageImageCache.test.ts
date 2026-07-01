@@ -3,6 +3,7 @@ import test from 'node:test';
 
 import type {MangaReaderPage} from '@/features/library/models/types';
 import {
+  buildMangaAdjacentPageImageLoadIndexes,
   buildMangaPageImageLoadIndexes,
   buildMangaPageImageRetainedIndexSet,
   sumMangaPageImageCacheBytes,
@@ -20,6 +21,61 @@ test('builds manga page image load indexes with active pages first', () => {
       pageCount: 8,
     }),
     [3, 5, 4, 2, 6],
+  );
+});
+
+test('builds adjacent manga page image load indexes from overflow windows', () => {
+  assert.deepEqual(
+    buildMangaAdjacentPageImageLoadIndexes({
+      aheadLimit: 5,
+      behindLimit: 2,
+      currentPageCount: 10,
+      currentPageIndex: 8,
+      maxAheadCount: 6,
+      maxBehindCount: 2,
+      nextPageCount: 4,
+      previousPageCount: 5,
+    }),
+    {
+      nextPageIndexes: [0, 1, 2, 3],
+      previousPageIndexes: [],
+    },
+  );
+
+  assert.deepEqual(
+    buildMangaAdjacentPageImageLoadIndexes({
+      aheadLimit: 2,
+      behindLimit: 3,
+      currentPageCount: 10,
+      currentPageIndex: 0,
+      maxAheadCount: 6,
+      maxBehindCount: 3,
+      nextPageCount: 4,
+      previousPageCount: 5,
+    }),
+    {
+      nextPageIndexes: [],
+      previousPageIndexes: [4, 3, 2],
+    },
+  );
+});
+
+test('caps unbounded adjacent manga page image load windows', () => {
+  assert.deepEqual(
+    buildMangaAdjacentPageImageLoadIndexes({
+      aheadLimit: -1,
+      behindLimit: -1,
+      currentPageCount: 4,
+      currentPageIndex: 3,
+      maxAheadCount: 2,
+      maxBehindCount: 1,
+      nextPageCount: 5,
+      previousPageCount: 5,
+    }),
+    {
+      nextPageIndexes: [0, 1],
+      previousPageIndexes: [],
+    },
   );
 });
 
@@ -79,6 +135,40 @@ test('protects current and active manga page images during budget trimming', () 
   assert.deepEqual(releasedImageUrls, removedImageUrls);
   assert.deepEqual([...cache.keys()], ['page-2', 'page-4']);
   assert.equal(sumMangaPageImageCacheBytes(cache), 20);
+});
+
+test('retains extra manga page image urls outside the current volume window', () => {
+  const cache = createCache(5, 10);
+  cache.set('next-page-0', {
+    abortController: null,
+    estimatedBytes: 10,
+    imageUrl: 'next-page-0',
+    loadedBytes: 10,
+    objectUrl: 'blob:next-page-0',
+    pageIndex: 5,
+    speedBytesPerSecond: null,
+    status: 'loaded',
+    totalBytes: 10,
+  });
+  const releasedImageUrls: string[] = [];
+
+  const removedImageUrls = trimMangaPageImageCache({
+    activePageIndexes: [],
+    aheadLimit: 1,
+    behindLimit: 1,
+    cache,
+    currentPageIndex: 2,
+    maxImageBytes: null,
+    pages: createPages(5),
+    releaseEntry: (entry) => {
+      releasedImageUrls.push(entry.imageUrl);
+    },
+    retainedImageUrls: new Set(['next-page-0']),
+  });
+
+  assert.deepEqual(removedImageUrls, ['page-0', 'page-4']);
+  assert.deepEqual(releasedImageUrls, ['page-0', 'page-4']);
+  assert.deepEqual([...cache.keys()], ['page-1', 'page-2', 'page-3', 'next-page-0']);
 });
 
 function createPages(pageCount: number): MangaReaderPage[] {
