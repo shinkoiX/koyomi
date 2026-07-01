@@ -26,7 +26,7 @@ import {messages} from '@/i18n';
 import {themeClasses} from '@/theme/tokens';
 
 import {ReadingMarginSettingsSection} from './ReadingMarginSettingsSection';
-import {SectionLabel, SectionTitle} from './SettingsPrimitives';
+import {SectionLabel, SectionTitle, SettingsSwitch} from './SettingsPrimitives';
 
 interface ReadingSettingsPanelProps {
   shelves: SettingsShelfCard[];
@@ -65,6 +65,13 @@ export function ReadingSettingsPanel({shelves}: ReadingSettingsPanelProps) {
         <div className="border-t border-border-subtle pt-8">
           <SectionLabel>{messages.settings.readingForm.textReader}</SectionLabel>
         </div>
+
+        <SwitchSetting
+          disabled={viewModel.isLoading}
+          enabled={viewModel.settings.doubleClickFullscreenMode}
+          label={messages.settings.readingForm.doubleClickFullscreenMode}
+          onToggle={(enabled) => viewModel.updateSetting('doubleClickFullscreenMode', enabled)}
+        />
 
         <div className="space-y-6">
           <SectionLabel>{messages.reader.typographyAndColors}</SectionLabel>
@@ -240,6 +247,13 @@ export function ReadingSettingsPanel({shelves}: ReadingSettingsPanelProps) {
         <div className="space-y-6 border-t border-border-subtle pt-8">
           <SectionLabel>{messages.settings.readingForm.mangaReader}</SectionLabel>
 
+          <SwitchSetting
+            disabled={viewModel.isLoading}
+            enabled={viewModel.mangaSettings.doubleClickFullscreenMode}
+            label={messages.settings.readingForm.doubleClickFullscreenMode}
+            onToggle={(enabled) => viewModel.updateMangaSetting('doubleClickFullscreenMode', enabled)}
+          />
+
           <div>
             <SectionLabel>{messages.reader.background}</SectionLabel>
             <div className="mt-4 flex gap-4">
@@ -348,6 +362,30 @@ export function ReadingSettingsPanel({shelves}: ReadingSettingsPanelProps) {
       </div>
 
       {viewModel.errorMessage ? <p className={`text-sm ${themeClasses.errorText}`}>{viewModel.errorMessage}</p> : null}
+    </div>
+  );
+}
+
+function SwitchSetting({
+  disabled,
+  enabled,
+  label,
+  onToggle,
+}: {
+  disabled: boolean;
+  enabled: boolean;
+  label: string;
+  onToggle: (enabled: boolean) => void;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-4">
+      <SectionLabel>{label}</SectionLabel>
+      <SettingsSwitch
+        disabled={disabled}
+        enabled={enabled}
+        label={label}
+        onToggle={onToggle}
+      />
     </div>
   );
 }

@@ -14,6 +14,7 @@ const mangaReaderAppearanceSettingsLogger = createLogger({component: 'mangaReade
 
 const mangaReaderAppearanceSettingsDefaults: MangaReaderAppearanceSettingsRecord = {
   backgroundColor: 'black',
+  doubleClickFullscreenMode: true,
   pageLayoutMode: 'adaptive',
   pageScale: 100,
   pageTurnDirection: 'rightToLeft',
@@ -103,6 +104,9 @@ function normalizeMangaReaderAppearanceSettings(
 ): MangaReaderAppearanceSettingsRecord {
   return {
     backgroundColor: normalizeMangaReaderBackgroundColor(settings.backgroundColor),
+    doubleClickFullscreenMode: typeof settings.doubleClickFullscreenMode === 'boolean'
+      ? settings.doubleClickFullscreenMode
+      : mangaReaderAppearanceSettingsDefaults.doubleClickFullscreenMode,
     pageLayoutMode: normalizeMangaReaderPageLayoutMode(settings.pageLayoutMode),
     pageScale: normalizeNumberSetting(settings.pageScale, mangaReaderAppearanceSettingsDefaults.pageScale, 60, 160),
     pageTurnDirection: normalizeMangaReaderPageTurnDirection(settings.pageTurnDirection),

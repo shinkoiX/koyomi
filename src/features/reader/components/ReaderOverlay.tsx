@@ -1,4 +1,4 @@
-import {useRef, type MouseEvent, type WheelEvent} from 'react';
+import {useEffect, useRef, type MouseEvent, type WheelEvent} from 'react';
 
 import {ArrowLeft, ChevronLeft, ChevronRight, ChevronUp, List, Settings} from 'lucide-react';
 import {AnimatePresence, motion} from 'motion/react';
@@ -19,6 +19,7 @@ import {ReaderSettingsSheet} from './ReaderSettingsSheet';
 import {ReaderTocDrawer} from './ReaderTocDrawer';
 import {ReaderVerticalPageTurn} from './ReaderVerticalPageTurn';
 import type {ReaderOverlayProps} from './ReaderOverlayTypes';
+import {exitReaderFullscreen, handleReaderCenterDoubleClick} from './readerFullscreen';
 import {useReaderPullNavigation} from './readerPullNavigation';
 import {useReaderDesktopSidebar} from './useReaderDesktopSidebar';
 
@@ -97,6 +98,18 @@ export function ReaderOverlay({
     onPreviousChapter,
     onReaderActivity,
   });
+
+  useEffect(() => {
+    if (!isOpen) {
+      return;
+    }
+
+    const readerElement = readerRef.current;
+
+    return () => {
+      exitReaderFullscreen(readerElement);
+    };
+  }, [isOpen, readerRef]);
 
   const handleReaderWheel = (event: WheelEvent<HTMLDivElement>) => {
     if (!isVerticalScroll || Math.abs(event.deltaY) < Math.abs(event.deltaX)) {
@@ -292,6 +305,13 @@ export function ReaderOverlay({
                 }
 
                 onShowReaderUI();
+              }}
+              onDoubleClick={(event) => {
+                handleReaderCenterDoubleClick(
+                  event,
+                  readerAppearanceSettings.doubleClickFullscreenMode,
+                  readerRef.current,
+                );
               }}
               style={getReaderContentContainerStyle(readerAppearanceSettings)}
             >

@@ -148,6 +148,7 @@ export const en = {
       contentWidth: 'Content Width',
       fontFamily: 'Font',
       fontSize: 'Font Size',
+      doubleClickFullscreenMode: 'Double-click Fullscreen',
       horizontalPageTurnMargins: 'Horizontal Page Turn Margins',
       horizontalScrollMargins: 'Horizontal Scroll Margins',
       letterSpacing: 'Letter Spacing',
@@ -161,6 +162,7 @@ export const en = {
     },
     mangaAppearanceSettingLabels: {
       backgroundColor: 'Background',
+      doubleClickFullscreenMode: 'Double-click Fullscreen',
       pageLayoutMode: 'Page Layout',
       pageScale: 'Page Scale',
       pageTurnDirection: 'Page Turn Direction',
@@ -179,6 +181,7 @@ export const en = {
     readingMode: 'Reading Mode',
     pageTurnDirection: 'Page Turn Direction',
     pageLayoutMode: 'Page Layout',
+    doubleClickFullscreenMode: 'Double-click Fullscreen',
     size: 'Size',
     font: 'Font',
     textColor: 'Text Color',
@@ -262,6 +265,7 @@ export const en = {
     readingForm: {
       contentWidth: 'Content Width',
       fontFamily: 'Font',
+      doubleClickFullscreenMode: 'Double-click Fullscreen',
       horizontalMargins: 'Horizontal Margins',
       horizontalPageTurnMargins: 'Horizontal Page Turn Margins',
       horizontalScrollMargins: 'Horizontal Scroll Margins',

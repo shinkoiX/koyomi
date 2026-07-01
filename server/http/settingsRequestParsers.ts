@@ -67,6 +67,10 @@ export function parseReaderAppearanceSettingsInput(body: unknown):
     return {success: false, error: 'Reader reading mode is invalid.'};
   }
 
+  if (typeof body.doubleClickFullscreenMode !== 'boolean') {
+    return {success: false, error: 'Reader double-click fullscreen setting is invalid.'};
+  }
+
   return {
     success: true,
     data: {
@@ -74,6 +78,7 @@ export function parseReaderAppearanceSettingsInput(body: unknown):
       contentWidth,
       fontFamily: body.fontFamily,
       fontSize,
+      doubleClickFullscreenMode: body.doubleClickFullscreenMode,
       horizontalPageTurnMargins,
       horizontalScrollMargins,
       letterSpacing,
@@ -117,10 +122,15 @@ export function parseMangaReaderAppearanceSettingsInput(body: unknown):
     return {success: false, error: 'Manga reader reading mode is invalid.'};
   }
 
+  if (typeof body.doubleClickFullscreenMode !== 'boolean') {
+    return {success: false, error: 'Manga reader double-click fullscreen setting is invalid.'};
+  }
+
   return {
     success: true,
     data: {
       backgroundColor: body.backgroundColor,
+      doubleClickFullscreenMode: body.doubleClickFullscreenMode,
       pageLayoutMode: body.pageLayoutMode,
       pageScale,
       pageTurnDirection: body.pageTurnDirection,

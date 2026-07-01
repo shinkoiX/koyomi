@@ -75,6 +75,7 @@ test('reads default app settings and persists updates in the database', async ()
         contentWidth: 42,
         fontFamily: 'serif',
         fontSize: 18,
+        doubleClickFullscreenMode: true,
         horizontalPageTurnMargins: {
           bottom: 4,
           horizontalLocked: true,
@@ -130,6 +131,7 @@ test('reads default app settings and persists updates in the database', async ()
 
       const normalizedLegacyAppearanceSettings = getReaderAppearanceSettings();
       assert.equal(normalizedLegacyAppearanceSettings.fontSize, 22);
+      assert.equal(normalizedLegacyAppearanceSettings.doubleClickFullscreenMode, true);
       assert.equal(normalizedLegacyAppearanceSettings.readingDirection, 'vertical');
       assert.equal(normalizedLegacyAppearanceSettings.readingMode, 'pageTurn');
       assert.deepEqual(normalizedLegacyAppearanceSettings.horizontalScrollMargins, {
@@ -164,6 +166,7 @@ test('reads default app settings and persists updates in the database', async ()
         contentWidth: 48,
         fontFamily: 'sans',
         fontSize: 20,
+        doubleClickFullscreenMode: false,
         horizontalPageTurnMargins: {
           bottom: 4,
           horizontalLocked: false,
@@ -224,6 +227,14 @@ test('reads default app settings and persists updates in the database', async ()
       }), {
         success: false,
         error: 'Reader reading mode is invalid.',
+      });
+
+      assert.deepEqual(parseReaderAppearanceSettingsInput({
+        ...updatedAppearanceSettings,
+        doubleClickFullscreenMode: 'yes',
+      }), {
+        success: false,
+        error: 'Reader double-click fullscreen setting is invalid.',
       });
 
       assert.deepEqual(parseReaderAppearanceSettingsInput({

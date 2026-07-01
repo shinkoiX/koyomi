@@ -16,6 +16,7 @@ import {
 import type {ReaderAppearanceScope} from '@/features/reader/models/readerAppearanceSettings';
 import {messages} from '@/i18n';
 import {ReaderMarginSettingsSection} from './ReaderMarginSettingsSection';
+import {ReaderSwitchSetting} from './ReaderSwitchSetting';
 
 interface ReaderSettingsSheetProps {
   isOpen: boolean;
@@ -91,6 +92,12 @@ export function ReaderSettingsSheet({
                   valueClassName="font-bold text-fg-primary"
                 />
               </div>
+
+              <ReaderSwitchSetting
+                enabled={settings.doubleClickFullscreenMode}
+                label={messages.reader.doubleClickFullscreenMode}
+                onChange={(enabled) => onUpdateSetting('doubleClickFullscreenMode', enabled)}
+              />
 
               <div className="space-y-4">
                 <h4 className="text-sm font-semibold uppercase tracking-wider text-fg-secondary">

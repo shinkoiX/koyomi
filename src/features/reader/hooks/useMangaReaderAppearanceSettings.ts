@@ -251,14 +251,18 @@ export function useMangaReaderAppearanceSettings(bookId: string, shelfId: string
   }
 
   function applyGlobalSettings(nextSettings: MangaReaderAppearanceSettings) {
-    globalSettingsRef.current = nextSettings;
-    setGlobalSettings(nextSettings);
+    const normalizedSettings = normalizeMangaReaderAppearanceSettings(nextSettings);
+
+    globalSettingsRef.current = normalizedSettings;
+    setGlobalSettings(normalizedSettings);
   }
 
   function applyShelfSettings(nextSettings: MangaReaderAppearanceSettings | null) {
-    shelfSettingsRef.current = nextSettings;
-    setShelfSettings(nextSettings);
-    syncScope(bookOverridesRef.current, nextSettings);
+    const normalizedSettings = nextSettings ? normalizeMangaReaderAppearanceSettings(nextSettings) : null;
+
+    shelfSettingsRef.current = normalizedSettings;
+    setShelfSettings(normalizedSettings);
+    syncScope(bookOverridesRef.current, normalizedSettings);
   }
 
   function applyBookOverrides(nextOverrides: MangaReaderAppearanceOverrides) {
