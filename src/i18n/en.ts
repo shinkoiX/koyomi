@@ -123,6 +123,7 @@ export const en = {
     nextVolume: 'Next Volume',
     previousVolume: 'Previous Volume',
     pageLabel: 'Page',
+    resetZoom: 'Reset zoom',
     chapterPageProgress: (currentPage: number, pageCount: number) => `${currentPage}/${pageCount}`,
     mangaPageProgress: (currentPage: number, pageCount: number) => `${currentPage}/${pageCount}`,
     mangaPageLoadFailed: (pageNumber: number) => `Page ${pageNumber} failed to load.`,
