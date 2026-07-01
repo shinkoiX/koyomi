@@ -30,6 +30,7 @@ export interface ReaderAppearanceSettings {
   contentWidth: number;
   fontFamily: ReaderFontFamily;
   fontSize: number;
+  doubleClickFullscreenMode: boolean;
   horizontalPageTurnMargins: ReaderPageTurnMargins;
   horizontalScrollMargins: ReaderHorizontalScrollMargins;
   letterSpacing: number;
@@ -59,6 +60,7 @@ export const readerAppearanceSettingsDefaults: ReaderAppearanceSettings = {
   contentWidth: 42,
   fontFamily: 'serif',
   fontSize: 18,
+  doubleClickFullscreenMode: true,
   horizontalPageTurnMargins: {
     bottom: readerVerticalMarginDefault,
     horizontalLocked: true,
@@ -123,6 +125,9 @@ export function normalizeReaderAppearanceSettings(value: ReaderAppearanceOverrid
       ? value.fontFamily as ReaderFontFamily
       : readerAppearanceSettingsDefaults.fontFamily,
     fontSize: normalizeNumberSetting(value.fontSize, readerAppearanceSettingsDefaults.fontSize, readerAppearanceRanges.fontSize.min, readerAppearanceRanges.fontSize.max),
+    doubleClickFullscreenMode: typeof value.doubleClickFullscreenMode === 'boolean'
+      ? value.doubleClickFullscreenMode
+      : readerAppearanceSettingsDefaults.doubleClickFullscreenMode,
     horizontalPageTurnMargins: normalizeReaderPageTurnMargins(
       value.horizontalPageTurnMargins,
       readerAppearanceSettingsDefaults.horizontalPageTurnMargins,

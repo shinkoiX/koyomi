@@ -23,6 +23,7 @@ const readerAppearanceSettingsDefaults: ReaderAppearanceSettingsRecord = {
   contentWidth: 42,
   fontFamily: 'serif',
   fontSize: 18,
+  doubleClickFullscreenMode: true,
   horizontalPageTurnMargins: {
     bottom: verticalMarginDefault,
     horizontalLocked: true,
@@ -140,6 +141,9 @@ function normalizeReaderAppearanceSettings(
     contentWidth: normalizeNumberSetting(settings.contentWidth, readerAppearanceSettingsDefaults.contentWidth, 30, 56),
     fontFamily: normalizeReaderFontFamily(settings.fontFamily),
     fontSize: normalizeNumberSetting(settings.fontSize, readerAppearanceSettingsDefaults.fontSize, 12, 28),
+    doubleClickFullscreenMode: typeof settings.doubleClickFullscreenMode === 'boolean'
+      ? settings.doubleClickFullscreenMode
+      : readerAppearanceSettingsDefaults.doubleClickFullscreenMode,
     horizontalPageTurnMargins: normalizeReaderPageTurnMargins(
       settings.horizontalPageTurnMargins,
       readerAppearanceSettingsDefaults.horizontalPageTurnMargins,

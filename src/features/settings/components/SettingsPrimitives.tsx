@@ -1,6 +1,7 @@
 import type {ComponentType, ReactNode} from 'react';
 
 import {DropdownSelect} from '@/components/shared/DropdownSelect';
+import {SwitchTrack} from '@/components/shared/SwitchTrack';
 import type {ShelfBookType} from '@/features/library/models/types';
 import {getShelfBookTypeLabel} from '@/features/settings/models/shelfManagement';
 import {messages} from '@/i18n';
@@ -232,19 +233,7 @@ export function SettingsSwitch({
 }
 
 export function SettingsSwitchTrack({enabled}: {enabled: boolean}) {
-  return (
-    <span
-      className={`relative block h-6 w-12 shrink-0 rounded-full shadow-inner transition-colors ${
-        enabled ? 'bg-accent' : 'bg-surface-muted'
-      }`}
-    >
-      <span
-        className={`absolute top-1 h-4 w-4 rounded-full bg-surface shadow-sm transition-all ${
-          enabled ? 'right-1' : 'left-1'
-        }`}
-      />
-    </span>
-  );
+  return <SwitchTrack enabled={enabled} />;
 }
 
 export function BookTypeDropdown({

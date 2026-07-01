@@ -1,4 +1,4 @@
-import {type RefObject, type UIEvent} from 'react';
+import {useEffect, type RefObject, type UIEvent} from 'react';
 
 import {ArrowLeft, ChevronDown, ChevronUp, List, Settings} from 'lucide-react';
 import {AnimatePresence, motion} from 'motion/react';
@@ -26,6 +26,7 @@ import {MangaReaderPageLoadingState} from './MangaReaderPageLoadingState';
 import {MangaReaderSettingsSheet} from './MangaReaderSettingsSheet';
 import {ReaderPageProgress} from './ReaderPageProgress';
 import {ReaderTocDrawer} from './ReaderTocDrawer';
+import {exitReaderFullscreen, handleReaderCenterDoubleClick} from './readerFullscreen';
 import {useMangaReaderPageImageLoader} from './useMangaReaderPageImageLoader';
 import {useReaderDesktopSidebar} from './useReaderDesktopSidebar';
 
@@ -113,6 +114,18 @@ export function MangaReaderOverlay({
     handleReaderMouseLeave,
     handleReaderMouseMove,
   } = useReaderDesktopSidebar(showReaderUI, onReaderActivity);
+
+  useEffect(() => {
+    if (!isOpen) {
+      return;
+    }
+
+    const readerElement = readerRef.current;
+
+    return () => {
+      exitReaderFullscreen(readerElement);
+    };
+  }, [isOpen, readerRef]);
 
   return (
     <AnimatePresence>
@@ -303,6 +316,7 @@ export function MangaReaderOverlay({
             pages={readerData.pages}
             readerAppearanceSettings={readerAppearanceSettings}
             readerCacheSettings={readerCacheSettings}
+            readerRef={readerRef}
             selectedVolumeTitle={readerData.selectedVolumeTitle}
             showReaderUI={showReaderUI}
           />
@@ -314,6 +328,13 @@ export function MangaReaderOverlay({
       <div
         className="min-h-[100dvh] min-w-full cursor-pointer px-0 pb-16 pt-20 md:px-6 md:pt-10"
         onClick={onShowReaderUI}
+        onDoubleClick={(event) => {
+          handleReaderCenterDoubleClick(
+            event,
+            readerAppearanceSettings.doubleClickFullscreenMode,
+            readerRef.current,
+          );
+        }}
       >
         <VolumeNavigationButton
           disabled={!isPreviousVolumeAvailable}

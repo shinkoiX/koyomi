@@ -96,6 +96,7 @@ export interface ReaderAppearanceSettingsRecord {
   contentWidth: number;
   fontFamily: ReaderFontFamily;
   fontSize: number;
+  doubleClickFullscreenMode: boolean;
   horizontalPageTurnMargins: ReaderPageTurnMarginsRecord;
   horizontalScrollMargins: ReaderHorizontalScrollMarginsRecord;
   letterSpacing: number;
@@ -116,6 +117,7 @@ export type MangaReaderResolvedPageLayout = Exclude<MangaReaderPageLayoutMode, '
 
 export interface MangaReaderAppearanceSettingsRecord {
   backgroundColor: MangaReaderBackgroundColor;
+  doubleClickFullscreenMode: boolean;
   pageLayoutMode: MangaReaderPageLayoutMode;
   pageScale: number;
   pageTurnDirection: MangaReaderPageTurnDirection;

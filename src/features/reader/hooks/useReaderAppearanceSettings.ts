@@ -2,6 +2,7 @@ import {useEffect, useMemo, useRef, useState} from 'react';
 
 import {
   mergeReaderAppearanceSettings,
+  normalizeReaderAppearanceSettings,
   normalizeSupportedReaderAppearanceMode,
   readerAppearanceSettingsDefaults,
   type ReaderAppearanceOverrides,
@@ -251,14 +252,18 @@ export function useReaderAppearanceSettings(bookId: string, shelfId: string | nu
   }
 
   function applyGlobalSettings(nextSettings: ReaderAppearanceSettings) {
-    globalSettingsRef.current = nextSettings;
-    setGlobalSettings(nextSettings);
+    const normalizedSettings = normalizeReaderAppearanceSettings(nextSettings);
+
+    globalSettingsRef.current = normalizedSettings;
+    setGlobalSettings(normalizedSettings);
   }
 
   function applyShelfSettings(nextSettings: ReaderAppearanceSettings | null) {
-    shelfSettingsRef.current = nextSettings;
-    setShelfSettings(nextSettings);
-    syncScope(bookOverridesRef.current, nextSettings);
+    const normalizedSettings = nextSettings ? normalizeReaderAppearanceSettings(nextSettings) : null;
+
+    shelfSettingsRef.current = normalizedSettings;
+    setShelfSettings(normalizedSettings);
+    syncScope(bookOverridesRef.current, normalizedSettings);
   }
 
   function applyBookOverrides(nextOverrides: ReaderAppearanceOverrides) {

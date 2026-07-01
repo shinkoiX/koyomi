@@ -13,6 +13,7 @@ import {
 } from '@/features/reader/config/mangaAppearanceSettings';
 import type {ReaderAppearanceScope} from '@/features/reader/models/readerAppearanceSettings';
 import {messages} from '@/i18n';
+import {ReaderSwitchSetting} from './ReaderSwitchSetting';
 
 interface MangaReaderSettingsSheetProps {
   isOpen: boolean;
@@ -91,6 +92,12 @@ export function MangaReaderSettingsSheet({
                   valueClassName="font-bold text-fg-primary"
                 />
               </div>
+
+              <ReaderSwitchSetting
+                enabled={settings.doubleClickFullscreenMode}
+                label={messages.reader.doubleClickFullscreenMode}
+                onChange={(enabled) => onUpdateSetting('doubleClickFullscreenMode', enabled)}
+              />
 
               <SheetSegmentedSetting
                 label={messages.reader.pageLayoutMode}

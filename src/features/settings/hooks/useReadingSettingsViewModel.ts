@@ -1,7 +1,7 @@
 import {useEffect, useRef, useState} from 'react';
 
 import {
-  normalizeSupportedReaderAppearanceMode,
+  normalizeReaderAppearanceSettings,
   readerAppearanceSettingsDefaults,
   type ReaderAppearanceSettingKey,
   type ReaderAppearanceSettings,
@@ -76,7 +76,7 @@ export function useReadingSettingsViewModel() {
   }, [targetId]);
 
   function updateSetting<K extends ReaderAppearanceSettingKey>(key: K, value: ReaderAppearanceSettings[K]) {
-    const nextSettings = normalizeSupportedReaderAppearanceMode({
+    const nextSettings = normalizeReaderAppearanceSettings({
       ...settings,
       [key]: value,
     });
@@ -87,7 +87,7 @@ export function useReadingSettingsViewModel() {
   }
 
   function updateSettings(values: Partial<ReaderAppearanceSettings>) {
-    const nextSettings = normalizeSupportedReaderAppearanceMode({
+    const nextSettings = normalizeReaderAppearanceSettings({
       ...settings,
       ...values,
     });
@@ -261,7 +261,9 @@ export function useReadingSettingsViewModel() {
 }
 
 async function loadMangaTargetSettings(targetId: ReadingSettingsTargetId) {
-  const globalSettings = await libraryGateway.getMangaReaderAppearanceSettings();
+  const globalSettings = normalizeMangaReaderAppearanceSettings(
+    await libraryGateway.getMangaReaderAppearanceSettings(),
+  );
 
   if (targetId === readingSettingsGlobalTargetId) {
     return globalSettings;
@@ -269,11 +271,11 @@ async function loadMangaTargetSettings(targetId: ReadingSettingsTargetId) {
 
   const shelfSettings = await libraryGateway.getShelfMangaReaderAppearanceSettings(getShelfIdFromTargetId(targetId));
 
-  return shelfSettings ?? globalSettings;
+  return shelfSettings ? normalizeMangaReaderAppearanceSettings(shelfSettings) : globalSettings;
 }
 
 async function loadTargetSettings(targetId: ReadingSettingsTargetId) {
-  const globalSettings = await libraryGateway.getReaderAppearanceSettings();
+  const globalSettings = normalizeReaderAppearanceSettings(await libraryGateway.getReaderAppearanceSettings());
 
   if (targetId === readingSettingsGlobalTargetId) {
     return globalSettings;
@@ -281,15 +283,17 @@ async function loadTargetSettings(targetId: ReadingSettingsTargetId) {
 
   const shelfSettings = await libraryGateway.getShelfReaderAppearanceSettings(getShelfIdFromTargetId(targetId));
 
-  return shelfSettings ?? globalSettings;
+  return shelfSettings ? normalizeReaderAppearanceSettings(shelfSettings) : globalSettings;
 }
 
 async function updateTargetSettings(targetId: ReadingSettingsTargetId, settings: ReaderAppearanceSettings) {
   if (targetId === readingSettingsGlobalTargetId) {
-    return libraryGateway.updateReaderAppearanceSettings(settings);
+    return normalizeReaderAppearanceSettings(await libraryGateway.updateReaderAppearanceSettings(settings));
   }
 
-  return libraryGateway.updateShelfReaderAppearanceSettings(getShelfIdFromTargetId(targetId), settings);
+  return normalizeReaderAppearanceSettings(
+    await libraryGateway.updateShelfReaderAppearanceSettings(getShelfIdFromTargetId(targetId), settings),
+  );
 }
 
 async function updateMangaTargetSettings(
@@ -297,30 +301,36 @@ async function updateMangaTargetSettings(
   settings: MangaReaderAppearanceSettings,
 ) {
   if (targetId === readingSettingsGlobalTargetId) {
-    return libraryGateway.updateMangaReaderAppearanceSettings(settings);
+    return normalizeMangaReaderAppearanceSettings(await libraryGateway.updateMangaReaderAppearanceSettings(settings));
   }
 
-  return libraryGateway.updateShelfMangaReaderAppearanceSettings(getShelfIdFromTargetId(targetId), settings);
+  return normalizeMangaReaderAppearanceSettings(
+    await libraryGateway.updateShelfMangaReaderAppearanceSettings(getShelfIdFromTargetId(targetId), settings),
+  );
 }
 
 async function resetTarget(targetId: ReadingSettingsTargetId) {
   if (targetId === readingSettingsGlobalTargetId) {
-    return libraryGateway.updateReaderAppearanceSettings(readerAppearanceSettingsDefaults);
+    return normalizeReaderAppearanceSettings(
+      await libraryGateway.updateReaderAppearanceSettings(readerAppearanceSettingsDefaults),
+    );
   }
 
   await libraryGateway.deleteShelfReaderAppearanceSettings(getShelfIdFromTargetId(targetId));
 
-  return libraryGateway.getReaderAppearanceSettings();
+  return normalizeReaderAppearanceSettings(await libraryGateway.getReaderAppearanceSettings());
 }
 
 async function resetMangaTarget(targetId: ReadingSettingsTargetId) {
   if (targetId === readingSettingsGlobalTargetId) {
-    return libraryGateway.updateMangaReaderAppearanceSettings(mangaReaderAppearanceSettingsDefaults);
+    return normalizeMangaReaderAppearanceSettings(
+      await libraryGateway.updateMangaReaderAppearanceSettings(mangaReaderAppearanceSettingsDefaults),
+    );
   }
 
   await libraryGateway.deleteShelfMangaReaderAppearanceSettings(getShelfIdFromTargetId(targetId));
 
-  return libraryGateway.getMangaReaderAppearanceSettings();
+  return normalizeMangaReaderAppearanceSettings(await libraryGateway.getMangaReaderAppearanceSettings());
 }
 
 function getShelfIdFromTargetId(targetId: ReadingSettingsTargetId) {

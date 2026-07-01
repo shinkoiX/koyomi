@@ -1,4 +1,4 @@
-import {Fragment, useState} from 'react';
+import {Fragment, useState, type RefObject} from 'react';
 
 import type {MangaReaderPage, ReaderCacheSettings} from '@/features/library/models/types';
 import type {MangaReaderAppearanceSettings} from '@/features/reader/config/mangaAppearanceSettings';
@@ -17,6 +17,7 @@ import {
   resetReaderPageTurnHoverCursor,
 } from './readerPageTurnPointer';
 import {ReaderPageProgress} from './ReaderPageProgress';
+import {handleReaderCenterDoubleClick} from './readerFullscreen';
 import {useReaderChapterTurn} from './useReaderChapterTurn';
 import {
   getReaderPageSurfaceOffset,
@@ -43,6 +44,7 @@ interface MangaReaderPageTurnProps {
   pages: MangaReaderPage[];
   readerAppearanceSettings: MangaReaderAppearanceSettings;
   readerCacheSettings: ReaderCacheSettings;
+  readerRef: RefObject<HTMLDivElement | null>;
   selectedVolumeTitle: string;
   showReaderUI: boolean;
 }
@@ -60,6 +62,7 @@ export function MangaReaderPageTurn({
   pages,
   readerAppearanceSettings,
   readerCacheSettings,
+  readerRef,
   selectedVolumeTitle,
   showReaderUI,
 }: MangaReaderPageTurnProps) {
@@ -162,6 +165,13 @@ export function MangaReaderPageTurn({
       ref={setFrameElement}
       className="reader-content-container reader-manga-page-turn relative h-[100dvh] min-h-[100dvh] w-[100dvw] overflow-hidden"
       onClick={handleClick}
+      onDoubleClick={(event) => {
+        handleReaderCenterDoubleClick(
+          event,
+          readerAppearanceSettings.doubleClickFullscreenMode,
+          readerRef.current,
+        );
+      }}
       onMouseLeave={resetReaderPageTurnHoverCursor}
       onMouseMove={(event) => {
         const targetElement = document.elementFromPoint(event.clientX, event.clientY);

@@ -16,6 +16,7 @@ import {
   updateReaderPageTurnHoverCursor,
 } from './readerPageTurnPointer';
 import {pageHtmlContainsElementId} from './readerPageDom';
+import {handleReaderCenterDoubleClick} from './readerFullscreen';
 import {getReaderPageDatasetKeys} from './readerPageTurnFlow';
 import {ReaderPageProgress} from './ReaderPageProgress';
 import {ReaderPageSurface} from './ReaderPageSurface';
@@ -373,6 +374,13 @@ export function ReaderPageTurn({
       ref={setContentContainerElement}
       className={`reader-content-container reader-${flow}-page-turn relative h-[100dvh] min-h-[100dvh] w-[100dvw] overflow-hidden`}
       onClick={handleClick}
+      onDoubleClick={(event) => {
+        handleReaderCenterDoubleClick(
+          event,
+          readerAppearanceSettings.doubleClickFullscreenMode,
+          readerRef.current,
+        );
+      }}
       onMouseLeave={resetReaderPageTurnHoverCursor}
       onMouseMove={updateReaderPageTurnHoverCursor}
       onPointerCancel={handlePointerCancel}
