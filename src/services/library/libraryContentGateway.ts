@@ -25,8 +25,8 @@ import type {
 } from '@/features/library/models/types';
 import {mapLibraryCatalogPayload} from '@/features/library/models/catalogMapper';
 import {apiRequest} from '@/services/http/apiClient';
-import {uploadBinaryRequest, type UploadProgress} from '@/services/http/uploadRequest';
 import {readRouteDataCache, writeRouteDataCache} from '@/services/library/routeDataCache';
+import {uploadShelfFileRequest, type UploadShelfFileOptions} from '@/services/library/shelfFileUploadGateway';
 
 export interface LibraryContentGateway {
   addFavoriteBook(bookId: string): Promise<void>;
@@ -66,7 +66,7 @@ export interface LibraryContentGateway {
   uploadShelfFile(
     shelfId: string,
     file: File,
-    options?: {deferScan?: boolean; onProgress?: (progress: UploadProgress) => void; relativePath?: string},
+    options?: UploadShelfFileOptions,
   ): Promise<UploadedShelfFile>;
 }
 
@@ -258,19 +258,7 @@ export function createLibraryContentGateway(): LibraryContentGateway {
     },
 
     async uploadShelfFile(shelfId, file, options) {
-      const uploadedFile = await uploadBinaryRequest<UploadedShelfFile>(`/api/shelves/${shelfId}/upload`, {
-        body: file,
-        headers: {
-          'Content-Type': 'application/octet-stream',
-          ...(options?.deferScan ? {'X-Defer-Scan': 'true'} : {}),
-          'X-Upload-Filename': encodeURIComponent(file.name),
-          ...(options?.relativePath
-            ? {'X-Upload-Path': encodeURIComponent(options.relativePath)}
-            : {}),
-        },
-        method: 'POST',
-        onProgress: options?.onProgress,
-      });
+      const uploadedFile = await uploadShelfFileRequest(shelfId, file, options);
 
       clearShelfCollectionDetailCache();
       return uploadedFile;

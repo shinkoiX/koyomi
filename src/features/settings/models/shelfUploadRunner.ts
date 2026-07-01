@@ -1,8 +1,13 @@
 import type {UploadPreviewItem} from '@/features/library/models/types';
 import {messages} from '@/i18n';
 import {ApiError} from '@/services/http/apiClient';
-import type {UploadProgress} from '@/services/http/uploadRequest';
+import {
+  createUploadRequestLimiter,
+  type UploadProgress,
+  type UploadRequestLimiter,
+} from '@/services/http/uploadRequest';
 import {libraryGateway} from '@/services/library/libraryGateway';
+import {defaultChunkUploadConcurrency} from '@/services/library/uploadConfig';
 
 import {defaultShelfUploadMaxAttempts, type UploadCandidate} from './shelfUpload';
 
@@ -46,14 +51,7 @@ export async function runPreviewedUploads({
       return {failedCount: 0, successCount: 0};
     }
 
-    const preview = await libraryGateway.previewShelfUploads(
-      shelfId,
-      hashedCandidates.map((candidate) => ({
-        contentHash: candidate.contentHash,
-        relativePath: candidate.sourcePath,
-        size: candidate.file.size,
-      })),
-    );
+    const preview = await libraryGateway.previewShelfUploads(shelfId, toUploadPreviewCandidates(hashedCandidates));
 
     if (!isRunActive()) {
       return {failedCount: 0, successCount: 0};
@@ -86,6 +84,7 @@ export async function runPreviewedUploads({
 
   const uploadResult = await runConcurrentUploads({
     candidates: uploadCandidates,
+    chunkLimiter: createUploadRequestLimiter(defaultChunkUploadConcurrency),
     concurrency,
     isRunActive,
     onFailure,
@@ -120,6 +119,7 @@ export async function runPreviewedUploads({
 
 async function runConcurrentUploads({
   candidates,
+  chunkLimiter,
   concurrency,
   isRunActive,
   onFailure,
@@ -129,6 +129,7 @@ async function runConcurrentUploads({
   shelfId,
 }: {
   candidates: Array<{candidate: UploadCandidate; index: number}>;
+  chunkLimiter: UploadRequestLimiter;
   concurrency: number;
   isRunActive: () => boolean;
   onFailure: (index: number, errorMessage: string) => void;
@@ -159,6 +160,7 @@ async function runConcurrentUploads({
       try {
         const result = await uploadShelfFileWithRetries({
           candidate,
+          chunkLimiter,
           index,
           isRunActive,
           onProgress,
@@ -201,6 +203,7 @@ async function runConcurrentUploads({
 
 async function uploadShelfFileWithRetries(input: {
   candidate: UploadCandidate;
+  chunkLimiter: UploadRequestLimiter;
   index: number;
   isRunActive: () => boolean;
   onProgress: (index: number, progress: UploadProgress) => void;
@@ -219,6 +222,8 @@ async function uploadShelfFileWithRetries(input: {
     try {
       return await libraryGateway.uploadShelfFile(input.shelfId, input.candidate.file, {
         deferScan: true,
+        chunkLimiter: input.chunkLimiter,
+        isUploadActive: input.isRunActive,
         onProgress: (progress) => input.onProgress(input.index, progress),
         relativePath: input.candidate.sourcePath,
       });
@@ -254,6 +259,14 @@ function toSkippedUploadResult(previewItem: UploadPreviewItem) {
     status: 'skipped' as const,
     storedPath: previewItem.storedPath,
   };
+}
+
+function toUploadPreviewCandidates(candidates: Array<UploadCandidate & {contentHash: string}>) {
+  return candidates.map((candidate) => ({
+    contentHash: candidate.contentHash,
+    relativePath: candidate.sourcePath,
+    size: candidate.file.size,
+  }));
 }
 
 async function hashFile(file: File) {

@@ -8,7 +8,9 @@ export default defineConfig(({mode}) => {
   const allowedHosts = env.VITE_ALLOWED_HOSTS
     ? env.VITE_ALLOWED_HOSTS.split(',').map((host) => host.trim()).filter(Boolean)
     : undefined;
+  const serverHost = env.SERVER_HOST ?? '127.0.0.1';
   const serverPort = env.SERVER_PORT ?? '4000';
+  const apiProxyTarget = env.VITE_API_PROXY_TARGET ?? `http://${serverHost}:${serverPort}`;
 
   return {
     plugins: [react(), tailwindcss()],
@@ -21,7 +23,7 @@ export default defineConfig(({mode}) => {
       allowedHosts,
       proxy: {
         '/api': {
-          target: `http://127.0.0.1:${serverPort}`,
+          target: apiProxyTarget,
         },
       },
     },
@@ -29,7 +31,7 @@ export default defineConfig(({mode}) => {
       allowedHosts,
       proxy: {
         '/api': {
-          target: `http://127.0.0.1:${serverPort}`,
+          target: apiProxyTarget,
         },
       },
     },

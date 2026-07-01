@@ -6,6 +6,7 @@ import {
   toStoredRelativePath,
 } from '../pathUtils.js';
 import type {
+  ChunkedUploadCreateInput,
   CreateShelfInput,
   ShelfBookType,
   UpdateShelfInput,
@@ -104,7 +105,7 @@ export function parseUploadPreviewInput(body: unknown):
       ? item.contentHash.toLowerCase()
       : '';
 
-    if (!relativePath || size === null || !contentHash) {
+    if (!relativePath || size === null || contentHash === '') {
       return {success: false, error: 'Invalid upload preview item.'};
     }
 
@@ -116,6 +117,31 @@ export function parseUploadPreviewInput(body: unknown):
   }
 
   return {success: true, data: items};
+}
+
+export function parseChunkedUploadCreateInput(body: unknown):
+  | {success: true; data: ChunkedUploadCreateInput}
+  | {success: false; error: string} {
+  if (!isRecord(body)) {
+    return {success: false, error: 'Invalid request body.'};
+  }
+
+  const relativePath = parsePreviewRelativePath(body.relativePath);
+  const size = typeof body.size === 'number' && Number.isSafeInteger(body.size) && body.size > 0
+    ? body.size
+    : null;
+
+  if (!relativePath || size === null) {
+    return {success: false, error: 'Invalid chunked upload request.'};
+  }
+
+  return {
+    success: true,
+    data: {
+      relativePath,
+      size,
+    },
+  };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

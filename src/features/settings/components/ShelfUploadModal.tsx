@@ -43,7 +43,7 @@ export function ShelfUploadModal({
     setDragTarget,
     setSelectedUploadPath,
     summary,
-    uploadCollections,
+    uploadPathOptions,
     uploadTarget,
     uploadBatch,
   } = useShelfUploadViewModel({
@@ -53,6 +53,7 @@ export function ShelfUploadModal({
     shelfBookType: shelf?.bookType ?? null,
     shelfId: shelf?.id ?? null,
     shelfName: shelf?.name ?? null,
+    shelfUploadsPath: shelf?.uploadsPath ?? null,
   });
 
   const isFileUploadActive = isUploading && uploadTarget === 'files';
@@ -86,10 +87,10 @@ export function ShelfUploadModal({
                 {messages.settings.shelfUpload.titlePrefix} {shelf.name}
               </h3>
               <ShelfUploadPathPicker
-                collections={uploadCollections}
                 isDisabled={isUploading}
                 isLoading={isLoadingUploadCollections}
                 onSelectPath={setSelectedUploadPath}
+                pathOptions={uploadPathOptions}
                 rootPath={shelf.uploadsPath}
                 selectedPath={selectedUploadPath}
               />

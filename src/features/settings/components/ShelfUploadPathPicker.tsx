@@ -3,16 +3,15 @@ import {useState, type FormEvent, type ReactNode} from 'react';
 import {Check, Folder, FolderPlus, LoaderCircle, X} from 'lucide-react';
 import {AnimatePresence, motion} from 'motion/react';
 
-import type {ShelfCollectionSummary} from '@/features/library/models/types';
 import {messages} from '@/i18n';
 
-import {normalizeNewUploadCollectionName} from '../models/shelfUploadPath';
+import {normalizeNewUploadCollectionName, type ShelfUploadPathOption} from '../models/shelfUploadPath';
 
 interface ShelfUploadPathPickerProps {
-  collections: ShelfCollectionSummary[];
   isDisabled: boolean;
   isLoading: boolean;
   onSelectPath: (path: string) => void;
+  pathOptions: ShelfUploadPathOption[];
   rootPath: string;
   selectedPath: string;
 }
@@ -26,10 +25,10 @@ interface UploadPathOptionProps {
 }
 
 export function ShelfUploadPathPicker({
-  collections,
   isDisabled,
   isLoading,
   onSelectPath,
+  pathOptions,
   rootPath,
   selectedPath,
 }: ShelfUploadPathPickerProps) {
@@ -113,19 +112,19 @@ export function ShelfUploadPathPicker({
                   onSelect={() => selectPath('')}
                 />
 
-                {collections.length === 0 ? (
+                {pathOptions.length === 0 ? (
                   <div className="px-3 py-3 text-sm text-fg-tertiary">
                     {messages.settings.shelfUpload.noUploadCollections}
                   </div>
                 ) : (
-                  collections.map((collection) => (
-                    <div key={collection.id}>
+                  pathOptions.map((pathOption) => (
+                    <div key={pathOption.id}>
                       <UploadPathOption
                         icon={<Folder className="h-4 w-4" />}
-                        isSelected={selectedPath === collection.name}
-                        label={collection.name}
-                        meta={`${collection.bookCount} ${messages.home.booksLabel}`}
-                        onSelect={() => selectPath(collection.name)}
+                        isSelected={selectedPath === pathOption.name}
+                        label={pathOption.name}
+                        meta={pathOption.bookCount === null ? undefined : `${pathOption.bookCount} ${messages.home.booksLabel}`}
+                        onSelect={() => selectPath(pathOption.name)}
                       />
                     </div>
                   ))
