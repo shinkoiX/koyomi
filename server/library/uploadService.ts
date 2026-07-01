@@ -61,7 +61,7 @@ export async function saveUploadedShelfFile(input: {
   const targetFilePath = requestedTarget.absolutePath;
   const tempFilePath = path.join(
     path.dirname(targetFilePath),
-    `.${path.basename(targetFilePath)}.${process.pid}.${Date.now()}.${randomUUID()}.uploading`,
+    `.upload-${process.pid}-${Date.now()}-${randomUUID()}.tmp`,
   );
 
   fs.mkdirSync(path.dirname(tempFilePath), {recursive: true});
