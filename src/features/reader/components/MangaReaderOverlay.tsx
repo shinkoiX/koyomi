@@ -422,7 +422,7 @@ function MangaReaderScrollPages({
                 decoding="async"
                 loading="eager"
                 onLoad={() => onPageImageLoad(page.index)}
-                src={page.imageUrl}
+                src={imageLoadState.objectUrl}
               />
             ) : (
               <MangaReaderPageLoadingState

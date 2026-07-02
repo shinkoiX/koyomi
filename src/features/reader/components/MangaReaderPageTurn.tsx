@@ -378,7 +378,7 @@ function MangaReaderPageSurface({
             draggable={false}
             loading="eager"
             onLoad={isWarmSurface ? undefined : () => onPageImageLoad(page.index)}
-            src={page.imageUrl}
+            src={imageLoadState.objectUrl}
             style={{
               ...getMangaReaderPageTurnImageStyle(readerAppearanceSettings),
               ...zoomStyle,
