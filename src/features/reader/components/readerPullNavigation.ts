@@ -1,4 +1,4 @@
-import {useEffect, useRef, type RefObject, type Touch, type TouchEvent} from 'react';
+import {useEffect, useRef, type Touch, type TouchEvent} from 'react';
 
 import {
   getReaderMaxScrollOffset,
@@ -15,7 +15,6 @@ const PULL_RESISTANCE_FACTOR = 0.78;
 
 interface UseReaderPullNavigationInput {
   axis?: ReaderScrollAxis;
-  contentContainerRef: RefObject<HTMLDivElement | null>;
   isEnabled?: boolean;
   isLoading: boolean;
   isNextChapterAvailable: boolean;
@@ -27,7 +26,6 @@ interface UseReaderPullNavigationInput {
 
 export function useReaderPullNavigation({
   axis = 'vertical',
-  contentContainerRef,
   isEnabled = true,
   isLoading,
   isNextChapterAvailable,
@@ -69,13 +67,12 @@ export function useReaderPullNavigation({
   const applyPullUi = () => {
     pullAnimationFrameRef.current = null;
 
-    const contentElement = contentContainerRef.current;
     const topIndicatorElement = topPullIndicatorRef.current;
     const bottomIndicatorElement = bottomPullIndicatorRef.current;
     const topLabelElement = topPullLabelRef.current;
     const bottomLabelElement = bottomPullLabelRef.current;
 
-    if (!contentElement || !topIndicatorElement || !bottomIndicatorElement || !topLabelElement || !bottomLabelElement) {
+    if (!topIndicatorElement || !bottomIndicatorElement || !topLabelElement || !bottomLabelElement) {
       return;
     }
 
@@ -89,9 +86,6 @@ export function useReaderPullNavigation({
       ? (direction === 'next' ? offset - CHAPTER_PULL_TRIGGER_PX : -CHAPTER_PULL_TRIGGER_PX)
       : (direction === 'next' ? CHAPTER_PULL_TRIGGER_PX - offset : CHAPTER_PULL_TRIGGER_PX);
     const transformAxis = axis === 'horizontal' ? 'X' : 'Y';
-
-    contentElement.style.transitionDuration = transitionDuration;
-    contentElement.style.transform = 'translate3d(0, 0, 0)';
 
     topIndicatorElement.style.transitionDuration = transitionDuration;
     topIndicatorElement.style.transform = `translate${transformAxis}(${previousIndicatorOffset}px)`;
@@ -136,6 +130,8 @@ export function useReaderPullNavigation({
   };
 
   const resetEdgePull = (animate: boolean) => {
+    const hadActivePull = edgePullRef.current.direction !== null;
+
     edgePullRef.current.canNavigate = false;
     edgePullRef.current.direction = null;
     edgePullRef.current.edgeTouchOffset = null;
@@ -143,6 +139,11 @@ export function useReaderPullNavigation({
     edgePullRef.current.isReady = false;
     edgePullRef.current.latestTouchOffset = null;
     edgePullRef.current.startTouchOffset = null;
+
+    if (!hadActivePull) {
+      return;
+    }
+
     schedulePullUi({
       animate,
       canNavigate: false,
@@ -173,13 +174,6 @@ export function useReaderPullNavigation({
     edgePullRef.current.isReady = false;
     edgePullRef.current.latestTouchOffset = touchOffset;
     onReaderActivity();
-    schedulePullUi({
-      animate: false,
-      canNavigate: false,
-      direction: null,
-      distance: 0,
-      isReady: false,
-    });
   };
 
   const handleReaderTouchMove = (event: TouchEvent<HTMLDivElement>) => {

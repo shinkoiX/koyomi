@@ -4,9 +4,8 @@ export function hasActiveReaderTextSelection(readerElement: HTMLElement | null) 
 
 export function getActiveReaderTextSelection(readerElement: HTMLElement | null) {
   const selection = document.getSelection();
-  const readerContentElement = readerElement?.querySelector('.reader-content');
 
-  if (!selection || !readerContentElement || selection.rangeCount === 0 || selection.isCollapsed) {
+  if (!selection || !readerElement || selection.rangeCount === 0 || selection.isCollapsed) {
     return null;
   }
 
@@ -17,9 +16,11 @@ export function getActiveReaderTextSelection(readerElement: HTMLElement | null) 
   }
 
   const range = selection.getRangeAt(0);
+  const readerContentElement = getClosestReaderContentElement(selection.anchorNode);
   const isInsideReaderContent = isNodeInsideElement(selection.anchorNode, readerContentElement)
     && isNodeInsideElement(selection.focusNode, readerContentElement)
-    && isNodeInsideElement(range.commonAncestorContainer, readerContentElement);
+    && isNodeInsideElement(range.commonAncestorContainer, readerContentElement)
+    && readerElement.contains(readerContentElement);
 
   if (!isInsideReaderContent) {
     return null;
@@ -35,8 +36,13 @@ export function getActiveReaderTextSelection(readerElement: HTMLElement | null) 
     : null;
 }
 
-function isNodeInsideElement(node: Node | null, element: Element) {
-  if (!node) {
+function getClosestReaderContentElement(node: Node | null) {
+  const element = node?.nodeType === Node.ELEMENT_NODE ? node as Element : node?.parentElement;
+  return element?.closest('.reader-content') ?? null;
+}
+
+function isNodeInsideElement(node: Node | null, element: Element | null) {
+  if (!node || !element) {
     return false;
   }
 

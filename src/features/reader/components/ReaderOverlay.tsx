@@ -90,7 +90,6 @@ export function ReaderOverlay({
     topPullLabelRef,
   } = useReaderPullNavigation({
     axis: readerPullAxis,
-    contentContainerRef,
     isLoading,
     isNextChapterAvailable,
     isPreviousChapterAvailable,
@@ -133,7 +132,7 @@ export function ReaderOverlay({
         <motion.div
           key="reader-view"
           ref={readerRef}
-          animate={{opacity: 1, y: 0}}
+          animate={{opacity: 1}}
           className={`reader-viewport fixed inset-0 z-[100] ${
             isPageTurnMode
               ? 'reader-horizontal-page-turn overflow-hidden overscroll-none'
@@ -145,8 +144,8 @@ export function ReaderOverlay({
           } ${
             getReaderSurfaceClassName(readerAppearanceSettings.backgroundColor)
           }`}
-          exit={{opacity: 0, y: '100%'}}
-          initial={{opacity: 0, y: '100%'}}
+          exit={{opacity: 0}}
+          initial={{opacity: 0}}
           onMouseLeave={handleReaderMouseLeave}
           onMouseMove={handleReaderViewportMouseMove}
           onScroll={onReaderScroll}
@@ -155,7 +154,7 @@ export function ReaderOverlay({
           onTouchEnd={hasPageTurnMode ? undefined : handleReaderTouchEnd}
           onTouchMove={hasPageTurnMode ? undefined : handleReaderTouchMove}
           onTouchStart={hasPageTurnMode ? undefined : handleReaderTouchStart}
-          transition={{type: 'spring', damping: 25, stiffness: 200}}
+          transition={{duration: 0.15}}
         >
           <AnimatePresence>
             {showReaderUI && (
@@ -298,7 +297,7 @@ export function ReaderOverlay({
           ) : (
             <div
               ref={contentContainerRef}
-              className="reader-content-container relative mx-auto min-h-[100dvh] cursor-pointer will-change-transform"
+              className="reader-content-container relative mx-auto min-h-[100dvh] cursor-pointer"
               onClick={(event) => {
                 if (hasActiveReaderTextSelection(event.currentTarget)) {
                   return;

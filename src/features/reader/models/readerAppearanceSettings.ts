@@ -110,9 +110,6 @@ export function getReaderContentContainerStyle(settings: ReaderAppearanceSetting
       paddingLeft: `${readerHorizontalMarginDefault}rem`,
       paddingRight: `${readerHorizontalMarginDefault}rem`,
       paddingTop: `${margins.top}rem`,
-      transform: 'translateY(0)',
-      transitionDuration: '0ms',
-      transitionProperty: 'transform',
       width: 'max-content',
     };
   }
@@ -125,9 +122,6 @@ export function getReaderContentContainerStyle(settings: ReaderAppearanceSetting
     paddingLeft: `${margins.left}rem`,
     paddingRight: `${margins.right}rem`,
     paddingTop: `${readerVerticalMarginDefault}rem`,
-    transform: 'translateY(0)',
-    transitionDuration: '0ms',
-    transitionProperty: 'transform',
   };
 }
 

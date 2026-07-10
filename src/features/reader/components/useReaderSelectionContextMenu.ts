@@ -64,6 +64,8 @@ export function useReaderSelectionContextMenu({
   });
   const {clearToast, showToast, toast} = useReaderToast();
   const menuElementRef = useRef<HTMLDivElement | null>(null);
+  const selectionPaintFrameRef = useRef<number | null>(null);
+  const selectionPointerActiveRef = useRef(false);
   const updateTimeoutRef = useRef<number | null>(null);
   const visibleMenuActionIds = menuActions
     .filter((action) => action.enabled)
@@ -81,6 +83,11 @@ export function useReaderSelectionContextMenu({
     if (updateTimeoutRef.current !== null) {
       window.clearTimeout(updateTimeoutRef.current);
       updateTimeoutRef.current = null;
+    }
+
+    if (selectionPaintFrameRef.current !== null) {
+      window.cancelAnimationFrame(selectionPaintFrameRef.current);
+      selectionPaintFrameRef.current = null;
     }
   }, []);
 
@@ -115,7 +122,16 @@ export function useReaderSelectionContextMenu({
 
   const scheduleContextMenuUpdate = useCallback((delay = selectionSettleDelayMs) => {
     clearPendingUpdate();
-    updateTimeoutRef.current = window.setTimeout(updateContextMenu, delay);
+    updateTimeoutRef.current = window.setTimeout(() => {
+      updateTimeoutRef.current = null;
+      // Give the native selection a painted frame before mounting the menu portal.
+      selectionPaintFrameRef.current = window.requestAnimationFrame(() => {
+        selectionPaintFrameRef.current = window.requestAnimationFrame(() => {
+          selectionPaintFrameRef.current = null;
+          updateContextMenu();
+        });
+      });
+    }, delay);
   }, [clearPendingUpdate, updateContextMenu]);
 
   useEffect(() => {
@@ -162,32 +178,39 @@ export function useReaderSelectionContextMenu({
     }
 
     const readerElement = readerRef.current;
-    const contentContainerElement = contentContainerRef.current;
 
     const handleContextMenu = (event: MouseEvent) => {
+      const contentContainerElement = contentContainerRef.current;
+      const eventTargetElement = event.target instanceof Element
+        ? event.target
+        : event.target instanceof Node
+          ? event.target.parentElement
+          : null;
+      const readerContentElement = eventTargetElement?.closest('.reader-content');
+
       if (
         !contentContainerElement
-        || !(event.target instanceof Node)
-        || !contentContainerElement.contains(event.target)
+        || !readerContentElement
+        || !contentContainerElement.contains(readerContentElement)
       ) {
         return;
       }
 
-      const activeSelection = getActiveReaderTextSelection(contentContainerElement);
-
-      if (!activeSelection) {
-        closeContextMenu();
+      if (!getActiveReaderTextSelection(contentContainerElement)) {
         return;
       }
 
       event.preventDefault();
-      event.stopPropagation();
-      updateContextMenu();
     };
 
     const handleSelectionEnd = (event: Event) => {
+      const contentContainerElement = contentContainerRef.current;
+      const selectionPointerWasActive = selectionPointerActiveRef.current;
+      selectionPointerActiveRef.current = false;
+
       if (
-        contentContainerElement
+        !selectionPointerWasActive
+        && contentContainerElement
         && event.target instanceof Node
         && !contentContainerElement.contains(event.target)
       ) {
@@ -199,55 +222,84 @@ export function useReaderSelectionContextMenu({
 
     const handleDocumentKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
+        clearPendingUpdate();
         closeContextMenu();
       }
     };
 
-    const handleDocumentKeyUp = () => {
+    const handleDocumentKeyUp = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        return;
+      }
+
       scheduleContextMenuUpdate();
     };
 
+    const handleViewportChange = () => {
+      clearPendingUpdate();
+      closeContextMenu();
+    };
+
     const handlePointerDown = (event: PointerEvent) => {
-      if (
-        contextMenu
-        && contentContainerElement
-        && event.target instanceof Node
-        && !menuElementRef.current?.contains(event.target)
-        && !contentContainerElement.contains(event.target)
-      ) {
+      const contentContainerElement = contentContainerRef.current;
+
+      if (!(event.target instanceof Node) || menuElementRef.current?.contains(event.target)) {
+        return;
+      }
+
+      selectionPointerActiveRef.current = Boolean(contentContainerElement?.contains(event.target));
+      clearPendingUpdate();
+      closeContextMenu();
+    };
+
+    const handleSelectionChange = () => {
+      const contentContainerElement = contentContainerRef.current;
+      const activeSelection = getActiveReaderTextSelection(contentContainerElement);
+
+      if (!activeSelection) {
+        clearPendingUpdate();
         closeContextMenu();
+        return;
+      }
+
+      if (!selectionPointerActiveRef.current) {
+        scheduleContextMenuUpdate();
       }
     };
 
     document.addEventListener('contextmenu', handleContextMenu, true);
     document.addEventListener('pointerdown', handlePointerDown);
+    document.addEventListener('pointercancel', handleSelectionEnd);
     document.addEventListener('pointerup', handleSelectionEnd);
     document.addEventListener('mouseup', handleSelectionEnd);
+    document.addEventListener('selectionchange', handleSelectionChange);
     document.addEventListener('touchend', handleSelectionEnd);
     document.addEventListener('keydown', handleDocumentKeyDown);
     document.addEventListener('keyup', handleDocumentKeyUp);
-    window.addEventListener('resize', closeContextMenu);
-    readerElement?.addEventListener('scroll', closeContextMenu);
+    window.addEventListener('resize', handleViewportChange);
+    readerElement?.addEventListener('scroll', handleViewportChange);
 
     return () => {
       clearPendingUpdate();
       clearToast();
+      selectionPointerActiveRef.current = false;
       document.removeEventListener('contextmenu', handleContextMenu, true);
       document.removeEventListener('pointerdown', handlePointerDown);
+      document.removeEventListener('pointercancel', handleSelectionEnd);
       document.removeEventListener('pointerup', handleSelectionEnd);
       document.removeEventListener('mouseup', handleSelectionEnd);
+      document.removeEventListener('selectionchange', handleSelectionChange);
       document.removeEventListener('touchend', handleSelectionEnd);
       document.removeEventListener('keydown', handleDocumentKeyDown);
       document.removeEventListener('keyup', handleDocumentKeyUp);
-      window.removeEventListener('resize', closeContextMenu);
-      readerElement?.removeEventListener('scroll', closeContextMenu);
+      window.removeEventListener('resize', handleViewportChange);
+      readerElement?.removeEventListener('scroll', handleViewportChange);
     };
   }, [
     clearPendingUpdate,
     clearToast,
     closeContextMenu,
     contentContainerRef,
-    contextMenu,
     isEnabled,
     readerRef,
     scheduleContextMenuUpdate,

@@ -2,6 +2,7 @@ import {type Key, type RefObject} from 'react';
 import {createPortal} from 'react-dom';
 
 import {Bot, Copy, Languages, Search, Share2, X} from 'lucide-react';
+import {AnimatePresence, motion} from 'motion/react';
 
 import type {ReaderSelectionMenuActionId} from '@/features/library/models/types';
 import {messages} from '@/i18n';
@@ -44,45 +45,42 @@ export function ReaderSelectionContextMenu({
     </>
   );
 
-  if (!viewModel.contextMenu) {
-    return viewModel.toast || viewModel.translationDialog.isOpen
-      ? createPortal(auxiliaryContent, document.body)
-      : null;
-  }
-
-  if (viewModel.menuActionIds.length === 0) {
-    return viewModel.toast || viewModel.translationDialog.isOpen
-      ? createPortal(auxiliaryContent, document.body)
-      : null;
-  }
-
   return createPortal(
     <>
-      <div
-        ref={viewModel.menuElementRef}
-        className="fixed z-[200] flex items-center gap-1 overflow-hidden rounded-lg border border-border-subtle bg-surface px-1.5 py-1.5 text-sm font-semibold text-fg-primary shadow-lg"
-        onClick={(event) => event.stopPropagation()}
-        onContextMenu={(event) => event.preventDefault()}
-        onPointerDown={(event) => event.stopPropagation()}
-        style={{
-          left: viewModel.contextMenu.left,
-          top: viewModel.contextMenu.top,
-          width: viewModel.menuWidth,
-        }}
-      >
-        {viewModel.menuActionIds.map((actionId) => {
-          const action = menuActions[actionId];
+      <AnimatePresence>
+        {viewModel.contextMenu && viewModel.menuActionIds.length > 0 ? (
+          <motion.div
+            key="reader-selection-menu"
+            ref={viewModel.menuElementRef}
+            animate={{opacity: 1}}
+            className="fixed z-[200] flex items-center gap-1 overflow-hidden rounded-lg border border-border-subtle bg-surface px-1.5 py-1.5 text-sm font-semibold text-fg-primary shadow-lg"
+            exit={{opacity: 0}}
+            initial={{opacity: 0}}
+            onClick={(event) => event.stopPropagation()}
+            onContextMenu={(event) => event.preventDefault()}
+            onPointerDown={(event) => event.stopPropagation()}
+            style={{
+              left: viewModel.contextMenu.left,
+              top: viewModel.contextMenu.top,
+              width: viewModel.menuWidth,
+            }}
+            transition={{duration: 0.1, ease: 'linear'}}
+          >
+            {viewModel.menuActionIds.map((actionId) => {
+              const action = menuActions[actionId];
 
-          return (
-            <ReaderSelectionMenuButton
-              key={actionId}
-              icon={action.icon}
-              label={action.label}
-              onClick={action.getHandler(viewModel)}
-            />
-          );
-        })}
-      </div>
+              return (
+                <ReaderSelectionMenuButton
+                  key={actionId}
+                  icon={action.icon}
+                  label={action.label}
+                  onClick={action.getHandler(viewModel)}
+                />
+              );
+            })}
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
       {auxiliaryContent}
     </>,
     document.body,
