@@ -20,6 +20,8 @@ import {
   useReaderTouchClickGuard,
 } from './useReaderTouchClickGuard';
 
+const readerTouchLongPressDurationMs = 450;
+
 interface UseReaderPageTurnInteractionInput {
   clearSettleTimeout: () => void;
   commitPage: (pageIndex: number) => boolean;
@@ -66,6 +68,7 @@ export function useReaderPageTurnInteraction({
     basePage: number;
     id: number;
     moved: boolean;
+    startedAt: number;
     x: number;
     y: number;
   } | null>(null);
@@ -99,16 +102,21 @@ export function useReaderPageTurnInteraction({
       basePage,
       id: event.pointerId,
       moved: false,
+      startedAt: window.performance.now(),
       x: event.clientX,
       y: event.clientY,
     };
-    event.currentTarget.setPointerCapture(event.pointerId);
   };
 
   const handlePointerMove = (event: PointerEvent<HTMLDivElement>) => {
     const pointer = pointerRef.current;
 
     if (!pointer || pointer.id !== event.pointerId) {
+      return;
+    }
+
+    if (hasActiveReaderTextSelection(event.currentTarget)) {
+      updateSlideState(null);
       return;
     }
 
@@ -135,6 +143,7 @@ export function useReaderPageTurnInteraction({
       return;
     }
 
+    event.currentTarget.setPointerCapture(event.pointerId);
     event.preventDefault();
     updateSlideState(createDraggingSlide(pointer.basePage, targetPage, direction, clampReaderPageOffset(deltaX)));
   };
@@ -162,6 +171,7 @@ export function useReaderPageTurnInteraction({
     const deltaX = event.clientX - pointer.x;
     const deltaY = event.clientY - pointer.y;
     const movement = Math.hypot(deltaX, deltaY);
+    const pressDuration = window.performance.now() - pointer.startedAt;
     const activeSlide = slideStateRef.current;
 
     if (activeSlide?.phase === 'dragging') {
@@ -184,6 +194,15 @@ export function useReaderPageTurnInteraction({
       event.stopPropagation();
       event.preventDefault();
       getReaderPageDirectionFromDelta(flow, deltaX) === 1 ? goToNextPage() : goToPreviousPage();
+      return;
+    }
+
+    if (
+      event.pointerType !== 'mouse'
+      && movement <= readerTouchTapMovementLimitPx
+      && pressDuration >= readerTouchLongPressDurationMs
+    ) {
+      ignoreTouchClick(event);
       return;
     }
 
