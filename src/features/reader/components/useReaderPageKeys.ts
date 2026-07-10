@@ -3,17 +3,23 @@ import {useEffect} from 'react';
 import type {ReaderPageFlow} from '@/features/reader/models/readerPageFlow';
 
 interface UseReaderPageKeysInput {
+  isEnabled?: boolean;
   flow: ReaderPageFlow;
   onNextPage: () => void;
   onPreviousPage: () => void;
 }
 
 export function useReaderPageKeys({
+  isEnabled = true,
   flow,
   onNextPage,
   onPreviousPage,
 }: UseReaderPageKeysInput) {
   useEffect(() => {
+    if (!isEnabled) {
+      return;
+    }
+
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || isTypingTarget(event.target)) {
         return;
@@ -36,7 +42,7 @@ export function useReaderPageKeys({
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [flow, onNextPage, onPreviousPage]);
+  }, [flow, isEnabled, onNextPage, onPreviousPage]);
 }
 
 function isNextPageKey(flow: ReaderPageFlow, key: string) {
