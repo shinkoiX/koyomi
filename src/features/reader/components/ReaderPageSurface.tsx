@@ -1,34 +1,46 @@
-import type {CSSProperties, MouseEvent} from 'react';
+import type {CSSProperties, Key, MouseEvent} from 'react';
 
 import type {ReaderAppearanceSettings} from '@/features/reader/config/appearanceSettings';
 import {getReaderSurfaceClassName} from '@/features/reader/models/readerAppearanceSettings';
 import type {ReaderPageFlow} from '@/features/reader/models/readerPageFlow';
 
 interface ReaderPageSurfaceProps {
+  ariaHidden?: boolean;
   flow: ReaderPageFlow;
   html: string;
-  offset?: string;
+  key?: Key;
+  offsetX?: string;
+  offsetY?: string;
   onReaderLinkClick: (input: {chapterId: string; fragmentId: string | null}) => void;
+  pageIndex: number;
   readerAppearanceSettings: ReaderAppearanceSettings;
+  stacked?: boolean;
   surfaceStyle: CSSProperties;
   style: CSSProperties;
 }
 
 export function ReaderPageSurface({
+  ariaHidden = false,
   flow,
   html,
-  offset = '0%',
+  offsetX = '0%',
+  offsetY = '0%',
   onReaderLinkClick,
+  pageIndex,
   readerAppearanceSettings,
+  stacked = false,
   surfaceStyle,
   style,
 }: ReaderPageSurfaceProps) {
   return (
     <div
-      className={`absolute inset-0 ${getReaderSurfaceClassName(readerAppearanceSettings.backgroundColor)}`}
+      aria-hidden={ariaHidden}
+      className={`${stacked ? 'relative h-full w-full shrink-0' : 'absolute inset-0'} ${getReaderSurfaceClassName(readerAppearanceSettings.backgroundColor)}`}
+      data-reader-page-index={pageIndex}
       style={{
         ...surfaceStyle,
-        transform: `translate3d(${offset}, 0, 0)`,
+        transform: stacked ? undefined : `translate3d(${offsetX}, ${offsetY}, 0)`,
+        visibility: ariaHidden ? 'hidden' : undefined,
       }}
     >
       <div

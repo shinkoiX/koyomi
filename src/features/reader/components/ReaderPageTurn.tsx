@@ -5,11 +5,7 @@ import {
 } from 'react';
 
 import {useReaderPagination} from '@/features/reader/hooks/useReaderPagination';
-import {
-  getReaderPageSurfaceOffset,
-  readerPageSlideDurationMs,
-  useReaderPageSlide,
-} from '@/features/reader/components/useReaderPageSlide';
+import {useReaderPageSlide} from '@/features/reader/components/useReaderPageSlide';
 import {messages} from '@/i18n';
 import {
   resetReaderPageTurnHoverCursor,
@@ -19,11 +15,12 @@ import {pageHtmlContainsElementId} from './readerPageDom';
 import {handleReaderCenterDoubleClick} from './readerFullscreen';
 import {getReaderPageDatasetKeys} from './readerPageTurnFlow';
 import {ReaderPageProgress} from './ReaderPageProgress';
-import {ReaderPageSurface} from './ReaderPageSurface';
+import {ReaderPageTrack} from './ReaderPageTrack';
 import type {ReaderPageTurnProps} from './ReaderPageTurnTypes';
 import {getReaderPageContentStyle, getReaderPageMarginStyles} from './readerPageStyles';
 import {ReaderToast} from './ReaderToast';
 import {useReaderChapterTurn} from './useReaderChapterTurn';
+import {useReaderDesktopCrossPageSelection} from './useReaderDesktopCrossPageSelection';
 import {useReaderPageKeys} from './useReaderPageKeys';
 import {useReaderPageTurnInteraction} from './useReaderPageTurnInteraction';
 import {useReaderToast} from './useReaderToast';
@@ -98,6 +95,15 @@ export function ReaderPageTurn({
     flow,
   });
   const {isChapterTurnActive, turnToAdjacentChapter} = useReaderChapterTurn(frameElement, flow);
+  const crossPageSelectionView = useReaderDesktopCrossPageSelection({
+    chapterId,
+    commitPage,
+    currentPage,
+    ensurePages,
+    frameElement,
+    isEnabled: flow === 'horizontal' && slideState === null,
+    pageCount: pages.length,
+  });
   const contentStyle = getReaderPageContentStyle(readerAppearanceSettings);
   const {pageFrameStyle, pageSurfaceStyle} = getReaderPageMarginStyles(readerAppearanceSettings, flow);
   const activePage = slideState?.basePage ?? currentPage;
@@ -245,6 +251,7 @@ export function ReaderPageTurn({
 
   useReaderPageKeys({
     flow,
+    isEnabled: crossPageSelectionView === null,
     onNextPage: goToNextPage,
     onPreviousPage: goToPreviousPage,
   });
@@ -384,8 +391,8 @@ export function ReaderPageTurn({
     <div
       ref={setContentContainerElement}
       className={`reader-content-container reader-${flow}-page-turn relative h-[100dvh] min-h-[100dvh] w-[100dvw] overflow-hidden`}
-      onClick={handleClick}
-      onDoubleClick={(event) => {
+      onClick={crossPageSelectionView ? undefined : handleClick}
+      onDoubleClick={crossPageSelectionView ? undefined : (event) => {
         handleReaderCenterDoubleClick(
           event,
           readerAppearanceSettings.doubleClickFullscreenMode,
@@ -393,12 +400,12 @@ export function ReaderPageTurn({
         );
       }}
       onMouseLeave={resetReaderPageTurnHoverCursor}
-      onMouseMove={updateReaderPageTurnHoverCursor}
+      onMouseMove={crossPageSelectionView ? resetReaderPageTurnHoverCursor : updateReaderPageTurnHoverCursor}
       onPointerCancel={handlePointerCancel}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
-      onWheel={handleWheel}
+      onWheel={crossPageSelectionView ? undefined : handleWheel}
       style={{touchAction: 'none'}}
     >
       <div
@@ -412,33 +419,18 @@ export function ReaderPageTurn({
           {messages.reader.loading}
         </div>
       ) : (
-        <div
-          className="reader-page-track absolute inset-0"
-          style={{
-            transform: slideState ? `translate3d(${slideState.offsetPx}px, 0, 0)` : undefined,
-            transition: slideState?.phase === 'settling' ? `transform ${readerPageSlideDurationMs}ms cubic-bezier(0.22, 1, 0.36, 1)` : undefined,
-          }}
-        >
-          <ReaderPageSurface
-            flow={flow}
-            html={pages[activePage] ?? ''}
-            onReaderLinkClick={onReaderLinkClick}
-            readerAppearanceSettings={readerAppearanceSettings}
-            surfaceStyle={pageSurfaceStyle}
-            style={contentStyle}
-          />
-          {slideState && (
-            <ReaderPageSurface
-              flow={flow}
-              html={pages[slideState.targetPage] ?? ''}
-              offset={getReaderPageSurfaceOffset(flow, slideState.direction)}
-              onReaderLinkClick={onReaderLinkClick}
-              readerAppearanceSettings={readerAppearanceSettings}
-              surfaceStyle={pageSurfaceStyle}
-              style={contentStyle}
-            />
-          )}
-        </div>
+        <ReaderPageTrack
+          activePage={activePage}
+          chapterId={chapterId}
+          contentStyle={contentStyle}
+          crossPageSelectionView={crossPageSelectionView}
+          flow={flow}
+          onReaderLinkClick={onReaderLinkClick}
+          pages={pages}
+          pageSurfaceStyle={pageSurfaceStyle}
+          readerAppearanceSettings={readerAppearanceSettings}
+          slideState={slideState}
+        />
       )}
 
       {showReaderUI && !isReaderPagePending && (

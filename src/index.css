@@ -113,6 +113,15 @@ body {
   will-change: transform;
 }
 
+.reader-cross-page-selection-track {
+  scrollbar-width: none;
+  will-change: auto;
+}
+
+.reader-cross-page-selection-track::-webkit-scrollbar {
+  display: none;
+}
+
 .reader-chapter-turn-overlay {
   position: fixed;
   inset: 0;

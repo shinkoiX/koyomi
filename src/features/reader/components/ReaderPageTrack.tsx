@@ -1,0 +1,142 @@
+import type {CSSProperties} from 'react';
+
+import type {ReaderAppearanceSettings} from '@/features/reader/config/appearanceSettings';
+import type {ReaderPageFlow} from '@/features/reader/models/readerPageFlow';
+
+import {ReaderPageSurface} from './ReaderPageSurface';
+import type {ReaderCrossPageSelectionView} from './useReaderDesktopCrossPageSelection';
+import {
+  getReaderPageSurfaceOffset,
+  readerPageSlideDurationMs,
+  type ReaderPageSlideState,
+} from './useReaderPageSlide';
+
+interface ReaderPageTrackProps {
+  activePage: number;
+  chapterId: string;
+  contentStyle: CSSProperties;
+  crossPageSelectionView: ReaderCrossPageSelectionView | null;
+  flow: ReaderPageFlow;
+  onReaderLinkClick: (input: {chapterId: string; fragmentId: string | null}) => void;
+  pages: string[];
+  pageSurfaceStyle: CSSProperties;
+  readerAppearanceSettings: ReaderAppearanceSettings;
+  slideState: ReaderPageSlideState | null;
+}
+
+export function ReaderPageTrack({
+  activePage,
+  chapterId,
+  contentStyle,
+  crossPageSelectionView,
+  flow,
+  onReaderLinkClick,
+  pages,
+  pageSurfaceStyle,
+  readerAppearanceSettings,
+  slideState,
+}: ReaderPageTrackProps) {
+  return (
+    <div
+      className={`reader-page-track absolute inset-0 ${crossPageSelectionView
+        ? 'reader-cross-page-selection-track flex flex-col overflow-y-hidden overscroll-none'
+        : ''}`}
+      style={getPageTrackStyle(crossPageSelectionView, slideState)}
+    >
+      {getMountedPageIndexes(
+        activePage,
+        crossPageSelectionView,
+        flow,
+        pages.length,
+        slideState,
+      ).map((pageIndex) => {
+        const pageHtml = pages[pageIndex] ?? '';
+        const isNormalVisiblePage = pageIndex === activePage || pageIndex === slideState?.targetPage;
+        const isSelectionPage = crossPageSelectionView !== null
+          && pageIndex >= crossPageSelectionView.originPage
+          && pageIndex <= crossPageSelectionView.mountedThroughPage;
+
+        const pageOffset = getPageSurfaceOffset(
+          flow,
+          pageIndex,
+          activePage,
+          crossPageSelectionView?.originPage ?? null,
+        );
+
+        return (
+          <ReaderPageSurface
+            key={`${chapterId}-${pageIndex}`}
+            ariaHidden={!isSelectionPage && !isNormalVisiblePage}
+            flow={flow}
+            html={pageHtml}
+            offsetX={pageOffset.x}
+            offsetY={pageOffset.y}
+            onReaderLinkClick={onReaderLinkClick}
+            pageIndex={pageIndex}
+            readerAppearanceSettings={readerAppearanceSettings}
+            stacked={isSelectionPage}
+            surfaceStyle={pageSurfaceStyle}
+            style={contentStyle}
+          />
+        );
+      })}
+    </div>
+  );
+}
+
+function getMountedPageIndexes(
+  activePage: number,
+  crossPageSelectionView: ReaderCrossPageSelectionView | null,
+  flow: ReaderPageFlow,
+  pageCount: number,
+  slideState: ReaderPageSlideState | null,
+) {
+  if (crossPageSelectionView) {
+    return Array.from(
+      {length: crossPageSelectionView.mountedThroughPage - crossPageSelectionView.originPage + 1},
+      (_, index) => crossPageSelectionView.originPage + index,
+    );
+  }
+
+  return Array.from(new Set([
+    activePage,
+    ...(slideState ? [slideState.targetPage] : []),
+    ...(flow === 'horizontal' ? [activePage + 1] : []),
+  ])).filter((pageIndex) => pageIndex >= 0 && pageIndex < pageCount);
+}
+
+function getPageTrackStyle(
+  crossPageSelectionView: ReaderCrossPageSelectionView | null,
+  slideState: ReaderPageSlideState | null,
+): CSSProperties {
+  if (crossPageSelectionView) {
+    return {};
+  }
+
+  return {
+    transform: slideState ? `translate3d(${slideState.offsetPx}px, 0, 0)` : undefined,
+    transition: slideState?.phase === 'settling'
+      ? `transform ${readerPageSlideDurationMs}ms cubic-bezier(0.22, 1, 0.36, 1)`
+      : undefined,
+  };
+}
+
+function getPageSurfaceOffset(
+  flow: ReaderPageFlow,
+  pageIndex: number,
+  activePage: number,
+  selectionOriginPage: number | null,
+) {
+  if (selectionOriginPage !== null) {
+    return {x: '0%', y: '0%'};
+  }
+
+  if (pageIndex === activePage) {
+    return {x: '0%', y: '0%'};
+  }
+
+  return {
+    x: getReaderPageSurfaceOffset(flow, pageIndex > activePage ? 1 : -1),
+    y: '0%',
+  };
+}

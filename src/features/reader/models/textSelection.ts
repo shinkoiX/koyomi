@@ -16,17 +16,15 @@ export function getActiveReaderTextSelection(readerElement: HTMLElement | null) 
   }
 
   const range = selection.getRangeAt(0);
-  const readerContentElement = getClosestReaderContentElement(selection.anchorNode);
-  const isInsideReaderContent = isNodeInsideElement(selection.anchorNode, readerContentElement)
-    && isNodeInsideElement(selection.focusNode, readerContentElement)
-    && isNodeInsideElement(range.commonAncestorContainer, readerContentElement)
-    && readerElement.contains(readerContentElement);
+  const isInsideReaderContent = isNodeInsideReaderContent(selection.anchorNode, readerElement)
+    && isNodeInsideReaderContent(selection.focusNode, readerElement)
+    && isNodeInsideElement(range.commonAncestorContainer, readerElement);
 
   if (!isInsideReaderContent) {
     return null;
   }
 
-  const rect = getReaderSelectionRect(range);
+  const rect = getReaderSelectionRect(selection, range);
 
   return rect
     ? {
@@ -36,20 +34,28 @@ export function getActiveReaderTextSelection(readerElement: HTMLElement | null) 
     : null;
 }
 
-function getClosestReaderContentElement(node: Node | null) {
+function isNodeInsideReaderContent(node: Node | null, readerElement: Element) {
   const element = node?.nodeType === Node.ELEMENT_NODE ? node as Element : node?.parentElement;
-  return element?.closest('.reader-content') ?? null;
+  const readerContentElement = element?.closest('.reader-content');
+  return readerContentElement !== null && readerContentElement !== undefined
+    && readerElement.contains(readerContentElement);
 }
 
-function isNodeInsideElement(node: Node | null, element: Element | null) {
-  if (!node || !element) {
+function isNodeInsideElement(node: Node | null, element: Element) {
+  if (!node) {
     return false;
   }
 
   return element.contains(node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement);
 }
 
-function getReaderSelectionRect(range: Range) {
+function getReaderSelectionRect(selection: Selection, range: Range) {
+  const focusRect = getReaderSelectionFocusRect(selection);
+
+  if (focusRect) {
+    return focusRect;
+  }
+
   const rects = Array.from(range.getClientRects()).filter((rect) => rect.width > 0 && rect.height > 0);
 
   if (rects.length > 0) {
@@ -87,5 +93,29 @@ function getReaderSelectionRect(range: Range) {
     right: boundingRect.right,
     top: boundingRect.top,
     width: boundingRect.width,
+  };
+}
+
+function getReaderSelectionFocusRect(selection: Selection) {
+  if (!selection.focusNode) {
+    return null;
+  }
+
+  const focusRange = document.createRange();
+  focusRange.setStart(selection.focusNode, selection.focusOffset);
+  focusRange.collapse(true);
+  const focusRects = Array.from(focusRange.getClientRects()).filter((rect) => rect.height > 0);
+  const focusRect = focusRects.at(-1) ?? focusRange.getBoundingClientRect();
+
+  if (focusRect.height === 0) {
+    return null;
+  }
+
+  return {
+    bottom: focusRect.bottom,
+    left: focusRect.left,
+    right: focusRect.right,
+    top: focusRect.top,
+    width: focusRect.width,
   };
 }
