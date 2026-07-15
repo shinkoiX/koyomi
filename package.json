@@ -15,8 +15,12 @@
     "preview": "vite preview",
     "clean": "rm -rf dist",
     "auth:hash-password": "tsx server/auth/hashAuthPasswordCli.ts",
-    "test:server": "node --import tsx --test --test-concurrency=1 server/*/*.test.ts",
-    "lint": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.server.json"
+    "bench:reader": "node --expose-gc --import tsx server/benchmarks/readerBaseline.ts",
+    "test": "npm run test:client && npm run test:server",
+    "test:client": "find src -name '*.test.ts' -exec node --import tsx --test --test-concurrency=1 {} +",
+    "test:server": "find server -name '*.test.ts' -exec node --import tsx --test --test-concurrency=1 {} +",
+    "lint": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.server.json",
+    "verify": "npm run lint && npm test"
   },
   "dependencies": {
     "better-sqlite3": "^12.9.0",
