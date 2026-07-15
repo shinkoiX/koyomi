@@ -1,9 +1,9 @@
+import {getReaderZipArchive, getReaderZipArchiveVersion} from '../archive/readerZipArchiveCache.js';
 import {getActiveBookFileByBookId, getBookContentRevision} from '../books/bookFileRepository.js';
 import {getCatalogBookById} from '../books/catalogBookRepository.js';
 import {readEpubChapters, selectChapter} from './epubChapterReader.js';
 import {getReaderResource} from './epubReaderResourceService.js';
 import type {CachedReaderDocument} from './epubReaderTypes.js';
-import {resolveStoredShelfPath} from '../pathUtils.js';
 import {ReaderBookUnavailableError, ReaderResourceUnavailableError} from '../readerErrors.js';
 import type {BookChaptersPayload, ReaderBookChaptersPayload, ReaderBookPayload} from '../types.js';
 
@@ -87,11 +87,11 @@ async function getCachedReaderDocument(bookId: string) {
     return null;
   }
 
-  const cacheKey = `${activeBookFile.contentFingerprint}:${activeBookFile.fileMtime}`;
+  const cacheKey = getReaderZipArchiveVersion(activeBookFile);
   const cachedDocument = readerDocumentCache.get(bookId);
   const readerDocument = cachedDocument?.cacheKey === cacheKey
     ? cachedDocument
-    : await loadReaderDocument(bookId, cacheKey, resolveStoredShelfPath(activeBookFile.storedPath), {
+    : await loadReaderDocument(bookId, cacheKey, activeBookFile, {
       author: book.author,
       title: book.title,
     });
@@ -102,10 +102,11 @@ async function getCachedReaderDocument(bookId: string) {
 async function loadReaderDocument(
   bookId: string,
   cacheKey: string,
-  absolutePath: string,
+  bookFile: NonNullable<ReturnType<typeof getActiveBookFileByBookId>>,
   book: {author: string; title: string},
 ) {
-  const chapters = await readEpubChapters(bookId, absolutePath, book.title);
+  const archive = await getReaderZipArchive(bookFile);
+  const chapters = await readEpubChapters(bookId, archive, book.title, getReaderZipArchiveVersion(bookFile));
 
   if (chapters.length === 0) {
     throw new ReaderBookUnavailableError('This EPUB does not contain readable chapters yet.');

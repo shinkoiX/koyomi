@@ -14,7 +14,7 @@ export async function scanMangaArchiveMetadata(input: {
   filePath: string;
   fileFingerprint: string;
   shouldExtractCover: boolean;
-}): Promise<ScannedBookMetadata> {
+}): Promise<{metadata: ScannedBookMetadata; pageCount: number}> {
   const imageEntries = await readMangaArchiveImageEntries(input.filePath);
 
   const coverAssets = input.shouldExtractCover
@@ -26,19 +26,22 @@ export async function scanMangaArchiveMetadata(input: {
     : {cover: '', coverThumbnail: ''};
 
   return {
-    author: '',
-    cover: coverAssets.cover,
-    coverThumbnail: coverAssets.coverThumbnail,
-    description: '',
-    publisher: '',
-    language: '',
-    publishedAt: '',
-    isbn: '',
-    serialStartedAt: '',
-    serialUpdatedAt: '',
-    serialUrl: '',
-    subjects: [],
-    title: input.bookTitle,
+    metadata: {
+      author: '',
+      cover: coverAssets.cover,
+      coverThumbnail: coverAssets.coverThumbnail,
+      description: '',
+      publisher: '',
+      language: '',
+      publishedAt: '',
+      isbn: '',
+      serialStartedAt: '',
+      serialUpdatedAt: '',
+      serialUrl: '',
+      subjects: [],
+      title: input.bookTitle,
+    },
+    pageCount: imageEntries.length,
   };
 }
 
@@ -59,6 +62,10 @@ export async function extractMangaArchiveCoverAssets(input: {
 
 export async function readMangaArchiveImageEntries(filePath: string) {
   const zip = await JSZip.loadAsync(await fs.promises.readFile(filePath));
+  return getMangaArchiveImageEntries(zip);
+}
+
+export function getMangaArchiveImageEntries(zip: JSZip) {
   const imageEntries = Object.values(zip.files)
     .filter((entry) => !entry.dir && mangaImageExtensions.has(path.posix.extname(entry.name).toLowerCase()))
     .sort((left, right) => compareNaturalText(left.name, right.name));

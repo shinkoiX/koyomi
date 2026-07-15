@@ -243,7 +243,7 @@ async function assertTransformedMangaReaderPages(input: {
   );
   assert.equal(
     includedCoverPayload?.volumes.find((readerVolume) => readerVolume.id === volume.id)?.pageCount,
-    3,
+    undefined,
   );
   assert.equal(
     includedCoverPayload?.pages[0]?.imageUrl,
@@ -347,6 +347,7 @@ async function createVolumeFile(
     fileMtime: Date.now(),
     fileName,
     fileSize: 1024,
+    pageCount,
     lastScannedAt: new Date().toISOString(),
     shelfId,
     sourceType: 'upload',
@@ -370,6 +371,7 @@ async function createVolumeFileWithEntries(
     fileMtime: Date.now(),
     fileName,
     fileSize: 1024,
+    pageCount: Object.keys(entries).length,
     lastScannedAt: new Date().toISOString(),
     shelfId,
     sourceType: 'upload',

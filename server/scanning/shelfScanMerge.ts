@@ -124,6 +124,7 @@ export function applyPreparedScanResult(input: {
       fileMtime: preparedScanResult.fileMtime,
       fileName: preparedScanResult.fileName,
       fileSize: preparedScanResult.fileSize,
+      pageCount: preparedScanResult.pageCount,
       lastScannedAt: preparedScanResult.scannedAt,
       sourceType: preparedScanResult.sourceType,
     });
@@ -134,6 +135,7 @@ export function applyPreparedScanResult(input: {
       fileMtime: preparedScanResult.fileMtime,
       fileName: preparedScanResult.fileName,
       fileSize: preparedScanResult.fileSize,
+      pageCount: preparedScanResult.pageCount,
       isMissing: false,
       lastScannedAt: preparedScanResult.scannedAt,
       sourceType: preparedScanResult.sourceType,
@@ -173,6 +175,7 @@ export function applyPreparedScanResult(input: {
     fileMtime: preparedScanResult.fileMtime,
     fileName: preparedScanResult.fileName,
     fileSize: preparedScanResult.fileSize,
+    pageCount: preparedScanResult.pageCount,
     lastScannedAt: preparedScanResult.scannedAt,
     shelfId: input.shelf.id,
     sourceType: preparedScanResult.sourceType,

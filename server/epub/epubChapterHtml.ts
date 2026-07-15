@@ -83,10 +83,11 @@ export function extractParagraphsFromMarkup(
   documentPath: string,
   markup: string,
   chapterIdByPath: Map<string, string>,
+  resourceVersion: string,
 ) {
   const document = preserveOrderXmlParser.parse(markup) as OrderedXmlNode[];
   const bodyNodes = findTagChildren(document, 'body', ignoredTags) ?? document;
-  return collectParagraphHtml(bookId, documentPath, bodyNodes, chapterIdByPath);
+  return collectParagraphHtml(bookId, documentPath, bodyNodes, chapterIdByPath, resourceVersion);
 }
 
 export function markLeadingChapterTitleParagraph(paragraphs: string[], chapterTitle: string) {
@@ -108,6 +109,7 @@ function collectParagraphHtml(
   documentPath: string,
   nodes: OrderedXmlNode[],
   chapterIdByPath: Map<string, string>,
+  resourceVersion: string,
 ) {
   const paragraphs: string[] = [];
   let inlineBuffer = '';
@@ -152,6 +154,7 @@ function collectParagraphHtml(
         documentPath,
         getOrderedNodeChildren(node, tagName),
         chapterIdByPath,
+        resourceVersion,
       )}`;
 
       if (hasReadableHtml(html)) {
@@ -170,6 +173,7 @@ function collectParagraphHtml(
         documentPath,
         getOrderedNodeChildren(node, tagName),
         chapterIdByPath,
+        resourceVersion,
       );
 
       if (inlinePrefix) {
@@ -184,7 +188,7 @@ function collectParagraphHtml(
       continue;
     }
 
-    inlineBuffer += renderInlineNode(bookId, documentPath, node, chapterIdByPath);
+    inlineBuffer += renderInlineNode(bookId, documentPath, node, chapterIdByPath, resourceVersion);
   }
 
   flushInlineBuffer();
@@ -233,8 +237,11 @@ function renderInlineNodes(
   documentPath: string,
   nodes: OrderedXmlNode[],
   chapterIdByPath: Map<string, string>,
+  resourceVersion: string,
 ) {
-  return nodes.map((node) => renderInlineNode(bookId, documentPath, node, chapterIdByPath)).join('');
+  return nodes
+    .map((node) => renderInlineNode(bookId, documentPath, node, chapterIdByPath, resourceVersion))
+    .join('');
 }
 
 function renderInlineNode(
@@ -242,6 +249,7 @@ function renderInlineNode(
   documentPath: string,
   node: OrderedXmlNode,
   chapterIdByPath: Map<string, string>,
+  resourceVersion: string,
 ): string {
   const tagName = getOrderedNodeTagName(node);
 
@@ -262,10 +270,10 @@ function renderInlineNode(
   }
 
   const children = getOrderedNodeChildren(node, tagName);
-  const renderedChildren = renderInlineNodes(bookId, documentPath, children, chapterIdByPath);
+  const renderedChildren = renderInlineNodes(bookId, documentPath, children, chapterIdByPath, resourceVersion);
 
   if (tagName === 'img' || tagName === 'image') {
-    return renderImageNode(bookId, documentPath, node);
+    return renderImageNode(bookId, documentPath, node, resourceVersion);
   }
 
   if (tagName === 'a') {

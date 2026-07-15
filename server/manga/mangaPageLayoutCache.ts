@@ -72,6 +72,32 @@ export async function getMangaReaderDisplayPages(
   }
 }
 
+export async function getCachedMangaReaderDisplayPageCount(
+  contentFingerprint: string,
+  sourcePageCount: number,
+  pageLayout: MangaReaderResolvedPageLayout,
+  pageTurnDirection: MangaReaderPageTurnDirection,
+  doublePageIncludesCover = false,
+) {
+  if (sourcePageCount <= 0) {
+    return null;
+  }
+
+  if (pageLayout === 'original') {
+    return sourcePageCount;
+  }
+
+  const manifestPath = getMangaPageLayoutManifestPath(
+    contentFingerprint,
+    pageLayout,
+    pageTurnDirection,
+    doublePageIncludesCover,
+  );
+  const cachedDisplayPages = await readMangaPageLayoutManifest(manifestPath, sourcePageCount);
+
+  return cachedDisplayPages?.length ?? null;
+}
+
 function getMangaPageLayoutManifestPath(
   contentFingerprint: string,
   pageLayout: MangaReaderResolvedPageLayout,

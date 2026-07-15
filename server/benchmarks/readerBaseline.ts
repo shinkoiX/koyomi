@@ -66,6 +66,7 @@ try {
       fileMtime: stats.mtimeMs,
       fileName: path.basename(volume.filePath),
       fileSize: stats.size,
+      pageCount: readerBaselineFixtureDefinition.mangaPageCountPerVolume,
       lastScannedAt: new Date().toISOString(),
       shelfId: mangaShelf.id,
       sourceType: 'upload',
@@ -111,6 +112,12 @@ try {
   archiveReadCounter.reset();
   const mangaCachedPageRead = await measure(() => getMangaReaderPage(manga.id, mangaVolumeIds[0], 0));
   const mangaCachedPageReadArchiveReads = archiveReadCounter.mangaReads;
+  assertArchiveReadBudget('EPUB cold open', epubColdOpenArchiveReads, 1);
+  assertArchiveReadBudget('EPUB warm chapter open', epubWarmChapterArchiveReads, 0);
+  assertArchiveReadBudget('EPUB 12 resource reads', epubResourceArchiveReads, 0);
+  assertArchiveReadBudget('Manga series open', mangaSeriesOpenArchiveReads, 1);
+  assertArchiveReadBudget('Manga first page render', mangaFirstPageRenderArchiveReads, 0);
+  assertArchiveReadBudget('Manga cached page read', mangaCachedPageReadArchiveReads, 0);
   collectGarbage();
   const heapAfterMangaBytes = process.memoryUsage().heapUsed;
   const result = {
@@ -206,6 +213,12 @@ function toMebibytes(value: number) {
 
 function collectGarbage() {
   global.gc!();
+}
+
+function assertArchiveReadBudget(label: string, actualReads: number, maximumReads: number) {
+  if (actualReads > maximumReads) {
+    throw new Error(`${label} read ${actualReads} archives; expected at most ${maximumReads}.`);
+  }
 }
 
 function startArchiveReadCounter() {

@@ -1,11 +1,15 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import {getBookContentRevision, getBookFileById} from '../books/bookFileRepository.js';
+import {getReaderZipArchive} from '../archive/readerZipArchiveCache.js';
+import {
+  getBookContentRevision,
+  getBookFileById,
+  updateBookFilePageCount,
+} from '../books/bookFileRepository.js';
 import {getCatalogBookById} from '../books/catalogBookRepository.js';
 import {mangaPageAssetsDirectoryPath} from '../dataPaths.js';
 import {getReadingProgressForRevision} from '../library/readingProgressQueryService.js';
-import {resolveStoredShelfPath} from '../pathUtils.js';
 import {ReaderBookUnavailableError, ReaderResourceUnavailableError} from '../readerErrors.js';
 import type {
   BookFileRecord,
@@ -15,7 +19,7 @@ import type {
   MangaReaderResolvedPageLayout,
   ReaderChapterRecord,
 } from '../types.js';
-import {readMangaArchiveImageEntries} from './mangaArchiveScanner.js';
+import {getMangaArchiveImageEntries} from './mangaArchiveScanner.js';
 import {getMangaBookVolumeFileRecords} from './mangaVolumeService.js';
 import {
   renderMangaReaderDisplayPage,
@@ -25,7 +29,10 @@ import {
   mangaPageLayoutVersion,
   shouldUseDoublePageCoverCacheSegment,
 } from './mangaPageLayoutCacheKeys.js';
-import {getMangaReaderDisplayPages} from './mangaPageLayoutCache.js';
+import {
+  getCachedMangaReaderDisplayPageCount,
+  getMangaReaderDisplayPages,
+} from './mangaPageLayoutCache.js';
 
 export async function getMangaReaderBook(
   bookId: string,
@@ -55,8 +62,12 @@ export async function getMangaReaderBook(
     ? undefined
     : getReadingProgressForRevision(bookId, contentRevision)?.chapterId;
   const selectedVolume = selectMangaVolume(volumes, volumeId ?? progressVolumeId);
-  const archivePath = resolveStoredShelfPath(selectedVolume.bookFile.storedPath);
-  const imageEntries = await readMangaArchiveImageEntries(archivePath);
+  const archive = await getReaderZipArchive(selectedVolume.bookFile);
+  const imageEntries = getMangaArchiveImageEntries(archive);
+
+  if (selectedVolume.bookFile.pageCount !== imageEntries.length) {
+    updateBookFilePageCount(selectedVolume.bookFile.id, imageEntries.length);
+  }
   const displayPages = await getMangaReaderDisplayPages(
     selectedVolume.bookFile.contentFingerprint,
     imageEntries,
@@ -123,8 +134,12 @@ export async function getMangaReaderPage(
     };
   }
 
-  const archivePath = resolveStoredShelfPath(bookFile.storedPath);
-  const imageEntries = await readMangaArchiveImageEntries(archivePath);
+  const archive = await getReaderZipArchive(bookFile);
+  const imageEntries = getMangaArchiveImageEntries(archive);
+
+  if (bookFile.pageCount !== imageEntries.length) {
+    updateBookFilePageCount(bookFile.id, imageEntries.length);
+  }
   const displayPages = await getMangaReaderDisplayPages(
     bookFile.contentFingerprint,
     imageEntries,
@@ -172,20 +187,18 @@ async function getMangaReaderVolumePageCounts(
       return [volume.id, selectedVolumePageCount] as const;
     }
 
-    const archivePath = resolveStoredShelfPath(volume.bookFile.storedPath);
-    const imageEntries = await readMangaArchiveImageEntries(archivePath);
-    const displayPages = await getMangaReaderDisplayPages(
+    const pageCount = await getCachedMangaReaderDisplayPageCount(
       volume.bookFile.contentFingerprint,
-      imageEntries,
+      volume.bookFile.pageCount,
       pageLayout,
       pageTurnDirection,
       doublePageIncludesCover,
     );
 
-    return [volume.id, displayPages.length] as const;
+    return pageCount === null ? null : [volume.id, pageCount] as const;
   }));
 
-  return new Map(pageCountEntries);
+  return new Map(pageCountEntries.filter((entry): entry is readonly [string, number] => entry !== null));
 }
 
 function buildMangaPageRecords(
@@ -248,8 +261,6 @@ function toReaderChapterRecord(volume: MangaReaderVolumeRecord, pageCountOverrid
 
   if (pageCountOverride !== undefined) {
     chapter.pageCount = pageCountOverride;
-  } else if (volume.pageCount !== undefined) {
-    chapter.pageCount = volume.pageCount;
   }
 
   return chapter;
