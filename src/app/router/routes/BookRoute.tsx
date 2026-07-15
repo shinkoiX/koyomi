@@ -211,7 +211,7 @@ export default function BookRoute({
     try {
       setDeleteError(null);
       await bookActions.onDeleteBook(book.id, options);
-      navigate(backTo, {replace: true});
+      void navigate(backTo, {replace: true});
     } catch (error) {
       setDeleteError(getRouteErrorMessage(error, messages.book.deleteFailed));
       throw error;

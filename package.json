@@ -15,8 +15,15 @@
     "preview": "vite preview",
     "clean": "rm -rf dist",
     "auth:hash-password": "tsx server/auth/hashAuthPasswordCli.ts",
-    "test:server": "node --import tsx --test --test-concurrency=1 server/*/*.test.ts",
-    "lint": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.server.json"
+    "test": "npm run test:server && npm run test:client",
+    "test:client": "node --import tsx --test \"src/**/*.test.ts\"",
+    "test:server": "node --import tsx --test --test-concurrency=1 \"server/**/*.test.ts\"",
+    "typecheck": "npm run typecheck:client && npm run typecheck:server",
+    "typecheck:client": "tsc --noEmit -p tsconfig.json",
+    "typecheck:server": "tsc --noEmit -p tsconfig.server.json",
+    "lint": "npm run lint:eslint && npm run typecheck",
+    "lint:eslint": "eslint . --max-warnings=27",
+    "check": "npm run lint && npm test && npm run build"
   },
   "dependencies": {
     "better-sqlite3": "^12.9.0",
@@ -38,6 +45,7 @@
     "yazl": "^3.3.1"
   },
   "devDependencies": {
+    "@eslint/js": "^9.39.5",
     "@tailwindcss/vite": "^4.2.2",
     "@types/better-sqlite3": "^7.6.13",
     "@types/express": "^5.0.6",
@@ -45,8 +53,13 @@
     "@types/yazl": "^2.4.6",
     "@vitejs/plugin-react": "^6.0.1",
     "autoprefixer": "^10.4.21",
+    "eslint": "^9.39.5",
+    "eslint-plugin-jsx-a11y": "^6.10.2",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.7.0",
     "tailwindcss": "^4.1.14",
     "typescript": "~5.8.2",
+    "typescript-eslint": "^8.64.0",
     "vite": "^8.0.8"
   }
 }

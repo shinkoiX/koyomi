@@ -119,7 +119,7 @@ function StartupReaderRouteResolver({
         onComplete();
 
         if (currentReadingBook) {
-          navigate(appRoutes.reader(currentReadingBook.id), {
+          void navigate(appRoutes.reader(currentReadingBook.id), {
             state: {
               backTo: appRoutes.home,
               closeTo: appRoutes.home,
