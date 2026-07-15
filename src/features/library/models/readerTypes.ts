@@ -40,11 +40,14 @@ export interface ReaderBookChaptersPayload {
 export interface BookChapter {
   coverThumbnail?: string;
   id: string;
+  isCompleted?: boolean;
   majorTitle?: string;
   title: string;
   order: number;
   pageCount?: number;
 }
+
+export type MangaVolumeCompletionScope = 'through' | 'volume';
 
 export interface BookChaptersPayload {
   bookId: string;

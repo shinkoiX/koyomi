@@ -10,40 +10,59 @@ interface UseBookChaptersOptions {
   bookId: string;
   enabled: boolean;
   loadFailedMessage: string;
+  refreshVersion: number;
 }
 
 interface CachedBookChapters {
   chapters: BookChapter[];
   cachedAt: number;
+  refreshVersion: number;
 }
 
-export function useBookChapters({bookId, enabled, loadFailedMessage}: UseBookChaptersOptions) {
-  const [chapters, setChapters] = useState<BookChapter[]>([]);
-  const [error, setError] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
+interface BookChaptersState {
+  bookId: string;
+  chapters: BookChapter[];
+  error: string | null;
+  isLoading: boolean;
+}
+
+export function useBookChapters({
+  bookId,
+  enabled,
+  loadFailedMessage,
+  refreshVersion,
+}: UseBookChaptersOptions) {
+  const [state, setState] = useState<BookChaptersState>(() => createInitialState(bookId));
   const [retryKey, setRetryKey] = useState(0);
+  const currentState = state.bookId === bookId ? state : createInitialState(bookId);
 
   useEffect(() => {
     if (!enabled) {
-      setChapters([]);
-      setError(null);
-      setIsLoading(false);
+      setState({bookId, chapters: [], error: null, isLoading: false});
       return;
     }
 
     let isCancelled = false;
     const cachedEntry = getCachedBookChapters(bookId);
 
-    if (cachedEntry) {
-      setChapters(cachedEntry.chapters);
-      setError(null);
-      setIsLoading(false);
+    if (retryKey === 0 && cachedEntry?.refreshVersion === refreshVersion) {
+      setState({bookId, chapters: cachedEntry.chapters, error: null, isLoading: false});
       return;
     }
 
     async function loadChapters() {
-      setIsLoading(true);
-      setError(null);
+      setState((current) => {
+        const retainedChapters = current.bookId === bookId
+          ? current.chapters
+          : cachedEntry?.chapters ?? [];
+
+        return {
+          bookId,
+          chapters: retainedChapters,
+          error: null,
+          isLoading: retainedChapters.length === 0,
+        };
+      });
 
       try {
         const payload = await libraryGateway.getBookChapters(bookId);
@@ -55,19 +74,20 @@ export function useBookChapters({bookId, enabled, loadFailedMessage}: UseBookCha
         bookChaptersCache.set(bookId, {
           cachedAt: Date.now(),
           chapters: payload.chapters,
+          refreshVersion,
         });
-        setChapters(payload.chapters);
+        setState({bookId, chapters: payload.chapters, error: null, isLoading: false});
       } catch (loadError) {
         if (isCancelled) {
           return;
         }
 
-        setChapters([]);
-        setError(getErrorMessage(loadError, loadFailedMessage));
-      } finally {
-        if (!isCancelled) {
-          setIsLoading(false);
-        }
+        setState((current) => ({
+          bookId,
+          chapters: current.bookId === bookId ? current.chapters : [],
+          error: getErrorMessage(loadError, loadFailedMessage),
+          isLoading: false,
+        }));
       }
     }
 
@@ -76,16 +96,25 @@ export function useBookChapters({bookId, enabled, loadFailedMessage}: UseBookCha
     return () => {
       isCancelled = true;
     };
-  }, [bookId, enabled, loadFailedMessage, retryKey]);
+  }, [bookId, enabled, loadFailedMessage, refreshVersion, retryKey]);
 
   return {
-    chapters,
-    error,
-    isLoading,
+    ...currentState,
     retry: () => {
       bookChaptersCache.delete(bookId);
       setRetryKey((current) => current + 1);
     },
+  };
+}
+
+function createInitialState(bookId: string): BookChaptersState {
+  const cachedEntry = getCachedBookChapters(bookId);
+
+  return {
+    bookId,
+    chapters: cachedEntry?.chapters ?? [],
+    error: null,
+    isLoading: cachedEntry === null,
   };
 }
 

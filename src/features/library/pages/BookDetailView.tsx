@@ -12,7 +12,13 @@ import {messages} from '@/i18n';
 import {themeClasses} from '@/theme/tokens';
 
 import type {BookContentLabels} from '../models/bookContentLabels';
-import type {BookChapter, LibraryBook, ReadingBook, SelectableBook} from '../models/types';
+import type {
+  BookChapter,
+  LibraryBook,
+  MangaVolumeItemActions,
+  ReadingBook,
+  SelectableBook,
+} from '../models/types';
 
 interface BookDetailViewProps {
   book: LibraryBook;
@@ -25,6 +31,7 @@ interface BookDetailViewProps {
   isDeletingBook: boolean;
   isFavorite: boolean;
   isFavoritePending: boolean;
+  mangaVolumeActions: MangaVolumeItemActions;
   onBack: () => void;
   onDeleteBook: (options: {deleteSourceFiles: boolean}) => Promise<void> | void;
   onSelectChapter: (chapterId: string) => void;
@@ -45,6 +52,7 @@ export function BookDetailView({
   isDeletingBook,
   isFavorite,
   isFavoritePending,
+  mangaVolumeActions,
   onBack,
   onDeleteBook,
   onRetryChapters,
@@ -137,7 +145,7 @@ export function BookDetailView({
                 className="absolute left-3 top-3 z-10"
                 isCompleted={book.isCompleted}
                 isPending={isCompletedPending}
-                onToggle={onToggleCompleted}
+                onToggle={isManga && book.isCompleted ? undefined : onToggleCompleted}
               />
             </div>
 
@@ -248,6 +256,7 @@ export function BookDetailView({
             <p className={`text-sm ${themeClasses.textSecondary}`}>{contentLabels.loading}</p>
           ) : isManga && contentView === 'covers' ? (
             <VolumeCoverGrid
+              actions={mangaVolumeActions}
               onSelectVolume={onSelectChapter}
               volumes={chapters}
             />
@@ -256,6 +265,7 @@ export function BookDetailView({
               chapters={chapters}
               defaultExpandedGroups="none"
               itemPluralLabel={contentLabels.itemPlural}
+              mangaVolumeActions={isManga ? mangaVolumeActions : undefined}
               onSelectChapter={onSelectChapter}
               variant="detail"
             />

@@ -50,9 +50,9 @@ test('builds manga volumes from active book files in natural title order', async
       assert.deepEqual(await getMangaBookVolumes(book.id), {
         bookId: book.id,
         chapters: [
-          {coverThumbnail: '/api/assets/covers/series-vol-1.thumb.webp', id: volume1.id, order: 0, pageCount: 1, title: 'Series Vol 1'},
-          {coverThumbnail: '/api/assets/covers/series-vol-2.thumb.webp', id: volume2.id, order: 1, pageCount: 2, title: 'Series Vol 2'},
-          {coverThumbnail: '/api/assets/covers/series-vol-10.thumb.webp', id: volume10.id, order: 2, pageCount: 10, title: 'Series Vol 10'},
+          {coverThumbnail: '/api/assets/covers/series-vol-1.thumb.webp', id: volume1.id, isCompleted: false, order: 0, pageCount: 1, title: 'Series Vol 1'},
+          {coverThumbnail: '/api/assets/covers/series-vol-2.thumb.webp', id: volume2.id, isCompleted: false, order: 1, pageCount: 2, title: 'Series Vol 2'},
+          {coverThumbnail: '/api/assets/covers/series-vol-10.thumb.webp', id: volume10.id, isCompleted: false, order: 2, pageCount: 10, title: 'Series Vol 10'},
         ],
       });
       assert.ok((await fs.promises.stat(path.join(tempDirectoryPath, 'data/covers/series-vol-1.thumb.webp'))).size > 0);

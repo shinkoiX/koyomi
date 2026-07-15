@@ -157,6 +157,7 @@ function CatalogAppShell({
     activeScanShelfId,
     addFavoriteBook,
     clearBookCompleted,
+    clearMangaVolumesCompleted,
     createShelf,
     deleteBook,
     deleteShelf,
@@ -168,8 +169,10 @@ function CatalogAppShell({
     isScanningShelves,
     isUpdatingShelf,
     markBookCompleted,
+    markMangaVolumesCompleted,
     pendingCompletedBookIds,
     pendingFavoriteBookIds,
+    pendingMangaVolumeBookIds,
     refreshCatalog,
     refreshVersion,
     removeFavoriteBook,
@@ -230,14 +233,17 @@ function CatalogAppShell({
           isUpdatingShelf={isUpdatingShelf}
           onCreateShelf={createShelf}
           onClearBookCompleted={clearBookCompleted}
+          onClearMangaVolumesCompleted={clearMangaVolumesCompleted}
           onDeleteBook={deleteBook}
           onDeleteShelf={deleteShelf}
           onAddFavoriteBook={addFavoriteBook}
           onMarkBookCompleted={markBookCompleted}
+          onMarkMangaVolumesCompleted={markMangaVolumesCompleted}
           onRemoveFavoriteBook={removeFavoriteBook}
           onSignOut={onSignOut}
           pendingFavoriteBookIds={pendingFavoriteBookIds}
           pendingCompletedBookIds={pendingCompletedBookIds}
+          pendingMangaVolumeBookIds={pendingMangaVolumeBookIds}
           onCatalogRefresh={refreshCatalog}
           refreshVersion={refreshVersion}
           onScanShelf={scanShelf}

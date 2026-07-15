@@ -119,6 +119,21 @@ function initializeDatabase() {
         FOREIGN KEY (book_id) REFERENCES books(id) ON DELETE CASCADE
       );
 
+      CREATE TABLE IF NOT EXISTS completed_manga_volumes (
+        book_file_id TEXT PRIMARY KEY,
+        completed_at TEXT NOT NULL,
+        FOREIGN KEY (book_file_id) REFERENCES book_files(id) ON DELETE CASCADE
+      );
+
+      INSERT INTO completed_manga_volumes (book_file_id, completed_at)
+      SELECT bf.id, cb.completed_at
+      FROM completed_books cb
+      JOIN books b ON b.id = cb.book_id
+      JOIN shelves s ON s.id = b.shelf_id
+      JOIN book_files bf ON bf.book_id = b.id AND bf.is_missing = 0
+      WHERE s.book_type = 'Manga'
+      ON CONFLICT(book_file_id) DO NOTHING;
+
       CREATE TABLE IF NOT EXISTS favorite_books (
         book_id TEXT PRIMARY KEY,
         created_at TEXT NOT NULL,

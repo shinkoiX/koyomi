@@ -52,7 +52,15 @@ export function applyPreparedScanResult(input: {
       },
       'Refreshed scanned book file',
     );
-    return;
+    return input.shelf.bookType === 'Manga' && preparedScanResult.existingBookFile.isMissing
+      ? {
+          mangaContentChange: {
+            bookId: preparedScanResult.existingBookFile.bookId,
+            previousBookId: preparedScanResult.existingBookFile.bookId,
+            volumeId: preparedScanResult.existingBookFile.id,
+          },
+        }
+      : null;
   }
 
   const existingPathBook = preparedScanResult.existingBookFile
@@ -142,7 +150,21 @@ export function applyPreparedScanResult(input: {
       },
       'Updated scanned book file',
     );
-    return;
+    const hasMangaContentChanged = input.shelf.bookType === 'Manga' && (
+      preparedScanResult.existingBookFile.isMissing ||
+      preparedScanResult.existingBookFile.bookId !== book.id ||
+      preparedScanResult.existingBookFile.contentFingerprint !== preparedScanResult.fileFingerprint
+    );
+
+    return hasMangaContentChanged
+      ? {
+          mangaContentChange: {
+            bookId: book.id,
+            previousBookId: preparedScanResult.existingBookFile.bookId,
+            volumeId: preparedScanResult.existingBookFile.id,
+          },
+        }
+      : null;
   }
 
   const createdBookFile = createBookFile({
@@ -173,7 +195,15 @@ export function applyPreparedScanResult(input: {
       },
       input.shelf.bookType === 'Manga' ? 'Linked scanned manga volume file' : 'Linked duplicate scanned book file',
     );
-    return;
+    return input.shelf.bookType === 'Manga'
+      ? {
+          mangaContentChange: {
+            bookId: book.id,
+            previousBookId: book.id,
+            volumeId: createdBookFile.id,
+          },
+        }
+      : null;
   }
 
   input.logger.info(
@@ -187,6 +217,8 @@ export function applyPreparedScanResult(input: {
     },
     'Imported scanned book',
   );
+
+  return null;
 }
 
 function findBookById(booksByFingerprint: Map<string, BookRecord>, bookId: string) {

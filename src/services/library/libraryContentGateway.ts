@@ -10,6 +10,7 @@ import type {
   LibraryCatalogItem,
   LibraryCatalog,
   LibraryCatalogPayload,
+  MangaVolumeCompletionScope,
   PaginatedCatalogPayload,
   ReadingBook,
   ScanShelfResult,
@@ -61,6 +62,16 @@ export interface LibraryContentGateway {
   peekShelfCollectionDetail(shelfId: string, collectionId: string): ShelfCollectionDetail | null;
   previewShelfUploads(shelfId: string, items: UploadPreviewCandidate[]): Promise<UploadPreviewPayload>;
   markBookCompleted(bookId: string): Promise<void>;
+  markMangaVolumesCompleted(
+    bookId: string,
+    volumeId: string,
+    scope: MangaVolumeCompletionScope,
+  ): Promise<void>;
+  clearMangaVolumesCompleted(
+    bookId: string,
+    volumeId: string,
+    scope: MangaVolumeCompletionScope,
+  ): Promise<void>;
   removeFavoriteBook(bookId: string): Promise<void>;
   scanShelf(shelfId: string, options?: {notify?: boolean}): Promise<ScanShelfResult>;
   searchBooks(query: string, options?: {limit?: number}): Promise<BookSearchResult[]>;
@@ -90,6 +101,16 @@ export function createLibraryContentGateway(): LibraryContentGateway {
       await apiRequest(`/api/books/${bookId}/completion`, {
         method: 'DELETE',
       });
+    },
+
+    async clearMangaVolumesCompleted(bookId, volumeId, scope) {
+      await apiRequest(
+        `/api/books/${encodeURIComponent(bookId)}/manga/volumes/${encodeURIComponent(volumeId)}/completion`,
+        {
+          body: JSON.stringify({scope}),
+          method: 'DELETE',
+        },
+      );
     },
 
     async browseDirectories(path) {
@@ -233,6 +254,16 @@ export function createLibraryContentGateway(): LibraryContentGateway {
       await apiRequest(`/api/books/${bookId}/completion`, {
         method: 'PUT',
       });
+    },
+
+    async markMangaVolumesCompleted(bookId, volumeId, scope) {
+      await apiRequest(
+        `/api/books/${encodeURIComponent(bookId)}/manga/volumes/${encodeURIComponent(volumeId)}/completion`,
+        {
+          body: JSON.stringify({scope}),
+          method: 'PUT',
+        },
+      );
     },
 
     async removeFavoriteBook(bookId) {

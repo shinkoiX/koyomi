@@ -13,6 +13,10 @@ import {
 import {getAllowedShelfFileExtensions} from '../library/shelfFileCompatibility.js';
 import {createLogger} from '../logger.js';
 import {describeMangaBookFile, type MangaBookFileDescriptor} from '../manga/mangaBookGrouping.js';
+import {
+  resetMangaVolumeCompletion,
+  synchronizeMangaBookCompletion,
+} from '../manga/mangaVolumeCompletionService.js';
 import {isPathWithinDirectory, resolveStoredShelfPath, toClientPath} from '../pathUtils.js';
 import {compareNaturalText} from '../sortUtils.js';
 import {applyPreparedScanResult} from './shelfScanMerge.js';
@@ -176,7 +180,7 @@ export async function scanShelf(shelf: ShelfRecord): Promise<ShelfScanResult> {
         continue;
       }
 
-      applyPreparedScanResult({
+      const appliedScanResult = applyPreparedScanResult({
         booksByFingerprint,
         existingBookFilesByStoredPath,
         logger,
@@ -184,6 +188,17 @@ export async function scanShelf(shelf: ShelfRecord): Promise<ShelfScanResult> {
         result,
         shelf,
       });
+
+      if (appliedScanResult?.mangaContentChange) {
+        resetMangaVolumeCompletion(
+          appliedScanResult.mangaContentChange.bookId,
+          appliedScanResult.mangaContentChange.volumeId,
+        );
+
+        if (appliedScanResult.mangaContentChange.previousBookId !== appliedScanResult.mangaContentChange.bookId) {
+          synchronizeMangaBookCompletion(appliedScanResult.mangaContentChange.previousBookId);
+        }
+      }
     }
 
     const scanTimestamp = new Date().toISOString();
@@ -199,6 +214,10 @@ export async function scanShelf(shelf: ShelfRecord): Promise<ShelfScanResult> {
       }
 
       markBookFileMissing(bookFile.id, scanTimestamp);
+
+      if (shelf.bookType === 'Manga') {
+        synchronizeMangaBookCompletion(bookFile.bookId);
+      }
     }
 
     logger.info(

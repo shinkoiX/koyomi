@@ -1,4 +1,4 @@
-import {useEffect, useState} from 'react';
+import {useEffect, useMemo, useState} from 'react';
 import {useLocation, useNavigate, useParams} from 'react-router-dom';
 
 import {appRoutes} from '@/app/router/paths';
@@ -14,6 +14,7 @@ import {messages} from '@/i18n';
 
 export default function BookRoute({
   bookActions,
+  mangaVolumeActions,
   refreshVersion,
 }: BookRouteProps) {
   const location = useLocation();
@@ -23,6 +24,7 @@ export default function BookRoute({
   const [completedOverride, setCompletedOverride] = useState<OptimisticBookState | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [favoriteOverride, setFavoriteOverride] = useState<OptimisticBookState | null>(null);
+  const [mangaVolumeOverride, setMangaVolumeOverride] = useState<OptimisticMangaVolumeState | null>(null);
   const bookDetail = useBookDetailRouteData(bookId, refreshVersion);
   const serverBook = bookDetail.data?.book;
   const bookContentLabels = getBookContentLabels(bookDetail.data?.book.bookType ?? 'NovelPublished');
@@ -30,7 +32,14 @@ export default function BookRoute({
     bookId,
     enabled: Boolean(bookDetail.data?.book),
     loadFailedMessage: bookContentLabels.loadFailed,
+    refreshVersion,
   });
+  const serverCompletedVolumeIds = useMemo(
+    () => new Set<string>(
+      bookChapters.chapters.filter((chapter) => chapter.isCompleted).map((chapter) => chapter.id),
+    ),
+    [bookChapters.chapters],
+  );
 
   useEffect(() => {
     if (
@@ -54,6 +63,18 @@ export default function BookRoute({
     }
   }, [favoriteOverride, serverBook]);
 
+  useEffect(() => {
+    if (
+      mangaVolumeOverride &&
+      (
+        mangaVolumeOverride.bookId !== bookId ||
+        haveSameValues(mangaVolumeOverride.completedVolumeIds, serverCompletedVolumeIds)
+      )
+    ) {
+      setMangaVolumeOverride(null);
+    }
+  }, [bookId, mangaVolumeOverride, serverCompletedVolumeIds]);
+
   if (bookDetail.error && !bookDetail.data) {
     return <ErrorPanel message={bookDetail.error} onRetry={() => void bookDetail.retry()} />;
   }
@@ -74,6 +95,13 @@ export default function BookRoute({
         : sourceBook.isFavorite,
   };
   const isFavorite = book.isFavorite;
+  const completedVolumeIds = mangaVolumeOverride?.bookId === book.id
+    ? mangaVolumeOverride.completedVolumeIds
+    : serverCompletedVolumeIds;
+  const chapters = bookChapters.chapters.map((chapter) => ({
+    ...chapter,
+    isCompleted: completedVolumeIds.has(chapter.id),
+  }));
   const handleToggleFavorite = async () => {
     setFavoriteOverride({bookId: book.id, value: !book.isFavorite});
 
@@ -84,14 +112,101 @@ export default function BookRoute({
     }
   };
   const handleToggleCompleted = async () => {
-    setCompletedOverride({bookId: book.id, value: !book.isCompleted});
+    if (book.bookType === 'Manga' && book.isCompleted) {
+      return;
+    }
+
+    const nextCompleted = !book.isCompleted;
+    setCompletedOverride({bookId: book.id, value: nextCompleted});
+
+    if (book.bookType === 'Manga') {
+      setMangaVolumeOverride({
+        bookId: book.id,
+        completedVolumeIds: new Set<string>(chapters.map((chapter) => chapter.id)),
+      });
+    }
 
     try {
       await bookActions.onToggleCompleted(book);
     } catch {
       setCompletedOverride(null);
+      setMangaVolumeOverride(null);
     }
   };
+  const handleToggleMangaVolume = async (volumeId: string) => {
+    const nextCompletedVolumeIds = new Set<string>(completedVolumeIds);
+    const isCompleted = nextCompletedVolumeIds.has(volumeId);
+
+    if (isCompleted) {
+      nextCompletedVolumeIds.delete(volumeId);
+    } else {
+      nextCompletedVolumeIds.add(volumeId);
+    }
+    applyOptimisticMangaCompletion(nextCompletedVolumeIds);
+
+    try {
+      if (isCompleted) {
+        await mangaVolumeActions.onClearCompleted(book.id, volumeId, 'volume');
+      } else {
+        await mangaVolumeActions.onMarkCompleted(book.id, volumeId, 'volume');
+      }
+    } catch {
+      clearOptimisticMangaCompletion();
+    }
+  };
+  const handleMarkMangaVolumesThrough = async (volumeId: string) => {
+    const selectedVolumeIndex = chapters.findIndex((chapter) => chapter.id === volumeId);
+
+    if (selectedVolumeIndex < 0) {
+      return;
+    }
+
+    const nextCompletedVolumeIds = new Set<string>(completedVolumeIds);
+
+    for (const chapter of chapters.slice(0, selectedVolumeIndex + 1)) {
+      nextCompletedVolumeIds.add(chapter.id);
+    }
+    applyOptimisticMangaCompletion(nextCompletedVolumeIds);
+
+    try {
+      await mangaVolumeActions.onMarkCompleted(book.id, volumeId, 'through');
+    } catch {
+      clearOptimisticMangaCompletion();
+    }
+  };
+  const handleClearMangaVolumesThrough = async (volumeId: string) => {
+    const selectedVolumeIndex = chapters.findIndex((chapter) => chapter.id === volumeId);
+
+    if (selectedVolumeIndex < 0) {
+      return;
+    }
+
+    const nextCompletedVolumeIds = new Set<string>(completedVolumeIds);
+
+    for (const chapter of chapters.slice(0, selectedVolumeIndex + 1)) {
+      nextCompletedVolumeIds.delete(chapter.id);
+    }
+    applyOptimisticMangaCompletion(nextCompletedVolumeIds);
+
+    try {
+      await mangaVolumeActions.onClearCompleted(book.id, volumeId, 'through');
+    } catch {
+      clearOptimisticMangaCompletion();
+    }
+  };
+
+  function applyOptimisticMangaCompletion(nextCompletedVolumeIds: ReadonlySet<string>) {
+    setMangaVolumeOverride({bookId: book.id, completedVolumeIds: nextCompletedVolumeIds});
+    setCompletedOverride({
+      bookId: book.id,
+      value: chapters.length > 0 && chapters.every((chapter) => nextCompletedVolumeIds.has(chapter.id)),
+    });
+  }
+
+  function clearOptimisticMangaCompletion() {
+    setMangaVolumeOverride(null);
+    setCompletedOverride(null);
+  }
   const handleDeleteBook = async (options: {deleteSourceFiles: boolean}) => {
     try {
       setDeleteError(null);
@@ -107,7 +222,7 @@ export default function BookRoute({
     <BookDetailView
       book={book}
       chapterError={bookChapters.error}
-      chapters={bookChapters.chapters}
+      chapters={chapters}
       contentLabels={bookContentLabels}
       deleteError={deleteError}
       isChapterLoading={bookChapters.isLoading}
@@ -115,6 +230,12 @@ export default function BookRoute({
       isDeletingBook={bookActions.deletingBookId === book.id}
       isFavorite={isFavorite}
       isFavoritePending={bookActions.pendingFavoriteBookIds.has(book.id)}
+      mangaVolumeActions={{
+        isPending: mangaVolumeActions.pendingBookIds.has(book.id),
+        onClearThrough: (volumeId) => void handleClearMangaVolumesThrough(volumeId),
+        onMarkThrough: (volumeId) => void handleMarkMangaVolumesThrough(volumeId),
+        onToggle: (volumeId) => void handleToggleMangaVolume(volumeId),
+      }}
       onBack={() => navigate(backTo, {replace: true})}
       onDeleteBook={handleDeleteBook}
       onRetryChapters={bookChapters.retry}
@@ -141,4 +262,13 @@ export default function BookRoute({
 interface OptimisticBookState {
   bookId: string;
   value: boolean;
+}
+
+interface OptimisticMangaVolumeState {
+  bookId: string;
+  completedVolumeIds: ReadonlySet<string>;
+}
+
+function haveSameValues(left: ReadonlySet<string>, right: ReadonlySet<string>) {
+  return left.size === right.size && [...left].every((value) => right.has(value));
 }

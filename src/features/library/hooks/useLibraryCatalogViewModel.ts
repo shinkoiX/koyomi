@@ -1,6 +1,11 @@
 import {useCallback, useEffect, useRef, useState} from 'react';
 
-import type {CreateShelfRequest, ScanShelfResult, UpdateShelfRequest} from '../models/types';
+import type {
+  CreateShelfRequest,
+  MangaVolumeCompletionScope,
+  ScanShelfResult,
+  UpdateShelfRequest,
+} from '../models/types';
 
 import {libraryGateway} from '@/services/library/libraryGateway';
 import {toAuthenticatedEventSourceUrl} from '@/features/auth/models/authSession';
@@ -16,6 +21,7 @@ export function useLibraryCatalogViewModel() {
   const [deletingBookId, setDeletingBookId] = useState<string | null>(null);
   const [pendingCompletedBookIds, setPendingCompletedBookIds] = useState<ReadonlySet<string>>(() => new Set());
   const [pendingFavoriteBookIds, setPendingFavoriteBookIds] = useState<ReadonlySet<string>>(() => new Set());
+  const [pendingMangaVolumeBookIds, setPendingMangaVolumeBookIds] = useState<ReadonlySet<string>>(() => new Set());
   const [activeScanShelfId, setActiveScanShelfId] = useState<string | null>(null);
   const catalogRefreshTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [refreshVersion, setRefreshVersion] = useState(0);
@@ -123,6 +129,42 @@ export function useLibraryCatalogViewModel() {
     }
   }
 
+  async function markMangaVolumesCompleted(
+    bookId: string,
+    volumeId: string,
+    scope: MangaVolumeCompletionScope,
+  ) {
+    setMangaVolumeBookPending(bookId, true);
+
+    try {
+      await libraryGateway.markMangaVolumesCompleted(bookId, volumeId, scope);
+      refreshCatalogData();
+    } catch (completionError) {
+      setError(getErrorMessage(completionError, messages.library.completionUpdateFailed));
+      throw completionError;
+    } finally {
+      setMangaVolumeBookPending(bookId, false);
+    }
+  }
+
+  async function clearMangaVolumesCompleted(
+    bookId: string,
+    volumeId: string,
+    scope: MangaVolumeCompletionScope,
+  ) {
+    setMangaVolumeBookPending(bookId, true);
+
+    try {
+      await libraryGateway.clearMangaVolumesCompleted(bookId, volumeId, scope);
+      refreshCatalogData();
+    } catch (completionError) {
+      setError(getErrorMessage(completionError, messages.library.completionUpdateFailed));
+      throw completionError;
+    } finally {
+      setMangaVolumeBookPending(bookId, false);
+    }
+  }
+
   function setCompletedBookPending(bookId: string, isPending: boolean) {
     setPendingCompletedBookIds((current) => {
       const nextPendingBookIds = new Set(current);
@@ -139,6 +181,20 @@ export function useLibraryCatalogViewModel() {
 
   function setFavoriteBookPending(bookId: string, isPending: boolean) {
     setPendingFavoriteBookIds((current) => {
+      const nextPendingBookIds = new Set(current);
+
+      if (isPending) {
+        nextPendingBookIds.add(bookId);
+      } else {
+        nextPendingBookIds.delete(bookId);
+      }
+
+      return nextPendingBookIds;
+    });
+  }
+
+  function setMangaVolumeBookPending(bookId: string, isPending: boolean) {
+    setPendingMangaVolumeBookIds((current) => {
       const nextPendingBookIds = new Set(current);
 
       if (isPending) {
@@ -233,6 +289,7 @@ export function useLibraryCatalogViewModel() {
     activeScanShelfId,
     addFavoriteBook,
     clearBookCompleted,
+    clearMangaVolumesCompleted,
     createShelf,
     deleteBook,
     deleteShelf,
@@ -244,8 +301,10 @@ export function useLibraryCatalogViewModel() {
     isScanningShelves,
     isUpdatingShelf,
     markBookCompleted,
+    markMangaVolumesCompleted,
     pendingCompletedBookIds,
     pendingFavoriteBookIds,
+    pendingMangaVolumeBookIds,
     refreshCatalog: loadCatalog,
     refreshVersion,
     retryLoad: loadCatalog,

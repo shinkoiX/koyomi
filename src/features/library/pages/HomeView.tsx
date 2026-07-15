@@ -408,7 +408,7 @@ function ReadingProgressCard({
 }) {
   return (
     <div
-      className={`group flex w-full cursor-pointer flex-col items-start justify-between gap-6 rounded-2xl p-6 text-left transition-shadow hover:shadow-md md:flex-row md:items-center md:gap-8 md:p-8 ${themeClasses.panel}`}
+      className={`reading-progress-card group flex w-full cursor-pointer flex-col items-start justify-between gap-6 rounded-2xl p-6 text-left transition-shadow hover:shadow-md md:flex-row md:items-center md:gap-8 md:p-8 ${themeClasses.panel}`}
       onClick={() => onOpenBook(book)}
       onKeyDown={(event) => {
         if (event.key === 'Enter' || event.key === ' ') {
@@ -420,15 +420,17 @@ function ReadingProgressCard({
     >
       <div className="flex w-full max-w-2xl items-center gap-5 md:gap-6">
         <div className="relative w-20 shrink-0 sm:w-24 md:w-28">
-          <CoverImage
-            cover={selectBookListCover(book)}
-            imageClassName="aspect-[2/3] w-full rounded-lg border border-border-subtle object-cover shadow-sm transition-transform duration-500 group-hover:scale-105"
-            loading="eager"
-            title={book.title}
-          />
-          {book.isCompleted ? (
-            <BookCompletionBadge className="pointer-events-none absolute left-2 top-2 z-10" />
-          ) : null}
+          <div className="cover-hover-content relative">
+            <CoverImage
+              cover={selectBookListCover(book)}
+              imageClassName="aspect-[2/3] w-full rounded-lg border border-border-subtle object-cover shadow-sm"
+              loading="eager"
+              title={book.title}
+            />
+            {book.isCompleted ? (
+              <BookCompletionBadge className="pointer-events-none absolute left-2 top-2 z-10" />
+            ) : null}
+          </div>
         </div>
 
         <div className="min-w-0 flex-1 space-y-4">

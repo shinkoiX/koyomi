@@ -16,7 +16,10 @@ test('skips unchanged EPUB files on subsequent scans', async () => {
       const {listBookFilesByShelfId} = await import('../books/bookFileRepository.js');
       const {listBooksByShelfId} = await import('../books/bookRepository.js');
       const {getShelfCatalogPage, getShelfCollectionDetail} = await import('../catalogService.js');
+      const {isBookCompleted} = await import('../library/completedBookRepository.js');
       const {createShelf} = await import('../library/shelfRepository.js');
+      const {listCompletedMangaVolumeIds} = await import('../manga/mangaVolumeCompletionRepository.js');
+      const {markAllMangaVolumesCompleted} = await import('../manga/mangaVolumeCompletionService.js');
       const {scanShelf} = await import('./shelfScanner.js');
 
       const uploadsDirectoryPath = path.join(tempDirectoryPath, 'uploads');
@@ -95,6 +98,62 @@ test('skips unchanged EPUB files on subsequent scans', async () => {
       assert.equal(mangaCatalogPage?.collections.length, 0);
       assert.equal(mangaCatalogPage?.books.items.length, 1);
       assert.equal(mangaCatalogPage?.books.items[0].title, 'OnePiece');
+
+      const mangaBook = mangaBooks[0];
+      markAllMangaVolumesCompleted(mangaBook.id);
+      assert.equal(isBookCompleted(mangaBook.id), true);
+
+      const unchangedMangaScanResult = await scanShelf(mangaShelf);
+      assert.equal(unchangedMangaScanResult.unchangedFileCount, 2);
+      assert.equal(isBookCompleted(mangaBook.id), true);
+
+      await writeMangaArchive(path.join(mangaUploadsDirectoryPath, 'OnePiece', 'onepiece-v3.cbz'), {
+        '003.png': onePixelPngBuffer,
+      });
+      await scanShelf(mangaShelf);
+      const mangaFilesAfterNewVolume = listBookFilesByShelfId(mangaShelf.id);
+      const newVolume = mangaFilesAfterNewVolume.find((bookFile) => bookFile.fileName === 'onepiece-v3.cbz');
+      const completedAfterNewVolume = new Set(listCompletedMangaVolumeIds(mangaBook.id));
+
+      assert.ok(newVolume);
+      assert.equal(completedAfterNewVolume.has(newVolume.id), false);
+      assert.equal(completedAfterNewVolume.size, 2);
+      assert.equal(isBookCompleted(mangaBook.id), false);
+
+      markAllMangaVolumesCompleted(mangaBook.id);
+      await writeMangaArchive(path.join(mangaUploadsDirectoryPath, 'OnePiece', 'onepiece-v2.cbz'), {
+        '002.png': onePixelPngBuffer,
+        '002-extra.png': onePixelPngBuffer,
+      });
+      await scanShelf(mangaShelf);
+      const replacedVolume = listBookFilesByShelfId(mangaShelf.id)
+        .find((bookFile) => bookFile.fileName === 'onepiece-v2.cbz');
+      const completedAfterReplacement = new Set(listCompletedMangaVolumeIds(mangaBook.id));
+
+      assert.ok(replacedVolume);
+      assert.equal(completedAfterReplacement.has(replacedVolume.id), false);
+      assert.equal(completedAfterReplacement.size, 2);
+      assert.equal(isBookCompleted(mangaBook.id), false);
+
+      markAllMangaVolumesCompleted(mangaBook.id);
+      const volume3Path = path.join(mangaUploadsDirectoryPath, 'OnePiece', 'onepiece-v3.cbz');
+
+      await fs.promises.unlink(volume3Path);
+      await scanShelf(mangaShelf);
+      assert.equal(isBookCompleted(mangaBook.id), true);
+
+      await writeMangaArchive(volume3Path, {
+        '003.png': onePixelPngBuffer,
+      });
+      await scanShelf(mangaShelf);
+      const restoredVolume = listBookFilesByShelfId(mangaShelf.id)
+        .find((bookFile) => bookFile.fileName === 'onepiece-v3.cbz');
+      const completedAfterRestore = new Set(listCompletedMangaVolumeIds(mangaBook.id));
+
+      assert.ok(restoredVolume);
+      assert.equal(completedAfterRestore.has(restoredVolume.id), false);
+      assert.equal(completedAfterRestore.size, 2);
+      assert.equal(isBookCompleted(mangaBook.id), false);
 
       const nestedMangaDirectoryPath = path.join(tempDirectoryPath, 'nested-manga-uploads');
       await writeMangaArchive(path.join(nestedMangaDirectoryPath, 'Jump', 'OnePiece', 'onepiece-v1.cbz'), {

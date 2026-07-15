@@ -1,7 +1,28 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import {parseReaderChapterBatchInput, readerChapterBatchLimit} from './bookRequestParsers.js';
+import {
+  parseMangaVolumeCompletionInput,
+  parseReaderChapterBatchInput,
+  readerChapterBatchLimit,
+} from './bookRequestParsers.js';
+
+test('parses manga volume completion input', () => {
+  assert.deepEqual(parseMangaVolumeCompletionInput({scope: 'volume'}), {
+    success: true,
+    data: {scope: 'volume'},
+  });
+  assert.deepEqual(parseMangaVolumeCompletionInput({scope: 'through'}), {
+    success: true,
+    data: {scope: 'through'},
+  });
+});
+
+test('rejects invalid manga volume completion input', () => {
+  assert.equal(parseMangaVolumeCompletionInput({}).success, false);
+  assert.equal(parseMangaVolumeCompletionInput({scope: 'all'}).success, false);
+  assert.equal(parseMangaVolumeCompletionInput(null).success, false);
+});
 
 test('parses reader chapter batch input', () => {
   assert.deepEqual(parseReaderChapterBatchInput({chapterIds: ['chapter-1', 'chapter-2']}), {
