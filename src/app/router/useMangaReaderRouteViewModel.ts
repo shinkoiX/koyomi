@@ -237,14 +237,14 @@ export function useMangaReaderRouteViewModel({
       return;
     }
 
-    flushProgress();
+    void flushProgress();
 
     if (closeTo) {
-      navigate(closeTo);
+      void navigate(closeTo);
       return;
     }
 
-    navigate(appRoutes.book(book.id), {state: {backTo} satisfies BookRouteState});
+    void navigate(appRoutes.book(book.id), {state: {backTo} satisfies BookRouteState});
   };
 
   const resetReaderUiHideTimer = () => {

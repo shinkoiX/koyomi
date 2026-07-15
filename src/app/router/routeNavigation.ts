@@ -22,7 +22,7 @@ export function navigateWithBackTarget(
   to: string,
   backTo: string,
 ) {
-  navigate(to, {
+  void navigate(to, {
     state: {
       backTo,
     } satisfies BookRouteState,

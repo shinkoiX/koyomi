@@ -112,7 +112,7 @@ function toKakuyomuEpubManifest(book: KakuyomuDownloadedBook, chapterFiles: Chap
 }
 
 function extractChapterBody(xhtml: string) {
-  const match = xhtml.match(/<section class="chapter">\n([\s\S]*)\n  <\/section>/);
+  const match = xhtml.match(/<section class="chapter">\n([\s\S]*)\n {2}<\/section>/);
 
   return match?.[1] ?? '';
 }

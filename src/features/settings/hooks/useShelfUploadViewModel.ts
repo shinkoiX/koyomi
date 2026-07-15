@@ -218,39 +218,37 @@ export function useShelfUploadViewModel({
         };
       }
     } finally {
-      if (uploadRunIdRef.current !== runId) {
-        return;
-      }
+      if (uploadRunIdRef.current === runId) {
+        setIsUploading(false);
+        if (uploadResult && shelfName && (uploadResult.successCount > 0 || uploadResult.failedCount > 0)) {
+          void createUploadBatchNotification({
+            failedCount: uploadResult.failedCount,
+            onNotificationCreated,
+            shelfId,
+            shelfName,
+            successCount: uploadResult.successCount,
+            target,
+            totalCount: uploadCandidates.length,
+          });
+        }
 
-      setIsUploading(false);
-      if (uploadResult && shelfName && (uploadResult.successCount > 0 || uploadResult.failedCount > 0)) {
-        void createUploadBatchNotification({
-          failedCount: uploadResult.failedCount,
-          onNotificationCreated,
-          shelfId,
-          shelfName,
-          successCount: uploadResult.successCount,
-          target,
-          totalCount: uploadCandidates.length,
-        });
-      }
+        if (uploadResult && uploadResult.successCount > 0) {
+          await onCatalogRefresh();
+        }
 
-      if (uploadResult && uploadResult.successCount > 0) {
-        await onCatalogRefresh();
-      }
+        if (uploadResult?.failedCount === 0) {
+          successDismissTimeoutRef.current = setTimeout(() => {
+            if (uploadRunIdRef.current !== runId) {
+              return;
+            }
 
-      if (uploadResult?.failedCount === 0) {
-        successDismissTimeoutRef.current = setTimeout(() => {
-          if (uploadRunIdRef.current !== runId) {
-            return;
-          }
-
-          setUploadBatch([]);
-          setUploadTarget(null);
-          successDismissTimeoutRef.current = null;
-        }, uploadSuccessDismissDelayMs);
+            setUploadBatch([]);
+            setUploadTarget(null);
+            successDismissTimeoutRef.current = null;
+          }, uploadSuccessDismissDelayMs);
+        }
+        resetInputValues(fileInputRef, collectionInputRef);
       }
-      resetInputValues(fileInputRef, collectionInputRef);
     }
   }
 
