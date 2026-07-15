@@ -1,7 +1,8 @@
-import {createHash, randomUUID} from 'node:crypto';
+import {randomUUID} from 'node:crypto';
 
 import {database} from '../database.js';
 import type {BookFileRecord, BookFileSourceType} from '../types.js';
+import {createBookContentRevision} from './bookContentRevision.js';
 import {mapBookFileRow, type BookFileRow} from './bookRowMappers.js';
 
 export function listBookFilesByShelfId(shelfId: string) {
@@ -144,9 +145,11 @@ export function getBookContentRevision(bookId: string) {
     `)
     .all(bookId) as Array<{id: string; content_fingerprint: string; file_mtime: number}>;
 
-  return createHash('sha256')
-    .update(rows.map((row) => `${row.id}:${row.content_fingerprint}:${row.file_mtime}`).join('|'))
-    .digest('hex');
+  return createBookContentRevision(rows.map((row) => ({
+    contentFingerprint: row.content_fingerprint,
+    fileMtime: row.file_mtime,
+    id: row.id,
+  })));
 }
 
 export function createBookFile(input: {

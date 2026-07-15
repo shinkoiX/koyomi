@@ -6,7 +6,7 @@ import {
 import {getCurrentlyReadingBook, getRecentlyReadingBooks, toProgressAwareBookRecord} from './catalog/catalogReadingBooks.js';
 import {buildShelfCollectionView, selectRandomCovers, stripCollectionBooks} from './catalog/shelfCollections.js';
 import {listFavoriteBooksByShelfId} from './library/favoriteBookRepository.js';
-import {listRecentReadingProgress} from './library/readingProgressRepository.js';
+import {listCurrentReadingProgress} from './library/readingProgressQueryService.js';
 import {getShelfById, listShelves} from './library/shelfRepository.js';
 import type {
   BookDetailPayload,
@@ -25,7 +25,7 @@ const collectionCoverBatchMaxCount = 6;
 const collectionDetailCoverPreviewCount = 2;
 
 export function getHomeCatalog(): HomeCatalogPayload {
-  const recentProgress = listRecentReadingProgress(20);
+  const recentProgress = listCurrentReadingProgress(20);
 
   return {
     currentlyReading: getCurrentlyReadingBook(recentProgress),
@@ -36,7 +36,7 @@ export function getHomeCatalog(): HomeCatalogPayload {
 }
 
 export function getCurrentReadingBook() {
-  return getCurrentlyReadingBook(listRecentReadingProgress(20));
+  return getCurrentlyReadingBook(listCurrentReadingProgress(20));
 }
 
 export function getLibraryCatalogPage(offset: number, limit: number): PaginatedCatalogPayload<LibraryCatalogItem> {
@@ -138,7 +138,7 @@ function buildCatalogView(): LibraryCatalogPayload {
   const shelfStandaloneBooksByShelfId = Object.fromEntries(
     shelves.map((shelf) => [shelf.id, []]),
   ) as LibraryCatalogPayload['shelfStandaloneBooksByShelfId'];
-  const recentProgress = listRecentReadingProgress(20);
+  const recentProgress = listCurrentReadingProgress(20);
   const progressByBookId = new Map(recentProgress.map((progress) => [progress.bookId, progress]));
   const favoriteBooksByShelfId = listFavoriteBooksByShelfId();
 
@@ -223,7 +223,7 @@ function getFavoriteBooksByShelfIdRecord(
 }
 
 function getRecentProgressByBookId() {
-  const recentProgress = listRecentReadingProgress(20);
+  const recentProgress = listCurrentReadingProgress(20);
 
   return new Map(recentProgress.map((progress) => [progress.bookId, progress]));
 }

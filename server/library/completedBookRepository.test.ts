@@ -22,7 +22,10 @@ test('persists manual and revision-aware automatic reading completion', async ()
       } = await import('../catalogService.js');
       const {addFavoriteBook} = await import('./favoriteBookRepository.js');
       const {clearBookCompleted, isBookCompleted, markBookCompleted} = await import('./completedBookRepository.js');
-      const {saveReadingProgress} = await import('./readingProgressService.js');
+      const {
+        ReadingProgressRevisionConflictError,
+        saveReadingProgress,
+      } = await import('./readingProgressService.js');
       const {createShelf} = await import('./shelfRepository.js');
       const shelf = createShelf({
         bookType: 'NovelPublished',
@@ -76,13 +79,14 @@ test('persists manual and revision-aware automatic reading completion', async ()
         paragraphIndex: 4,
         paragraphOffsetPx: 0,
       };
-      const staleSave = saveReadingProgress({
-        ...progressInput,
-        bookProgress: 1,
-        contentRevision: 'stale-revision',
-      });
-
-      assert.equal(staleSave.completionChanged, false);
+      assert.throws(
+        () => saveReadingProgress({
+          ...progressInput,
+          bookProgress: 1,
+          contentRevision: 'stale-revision',
+        }),
+        ReadingProgressRevisionConflictError,
+      );
       assert.equal(isBookCompleted(book.id), false);
 
       const completedSave = saveReadingProgress({

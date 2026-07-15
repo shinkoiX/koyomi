@@ -105,6 +105,7 @@ export function useReaderRouteViewModel({
     isReaderLoading,
     onRestoreChapter: restoreReaderChapter,
     readerData: reader.readerData,
+    readerError: reader.readerError,
     readerRef,
     restoreProgress: restoreProgress && !initialChapterId,
     progressMode: readerProgressMode,

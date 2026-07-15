@@ -145,6 +145,7 @@ export interface ReadingProgressRecord {
   bookId: string;
   chapterId: string;
   chapterTitle: string;
+  contentRevision: string;
   paragraphIndex: number;
   paragraphOffsetPx: number;
   chapterProgress: number;
