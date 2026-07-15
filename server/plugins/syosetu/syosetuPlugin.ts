@@ -4,7 +4,7 @@ import {
   type TrackingNotificationInput,
 } from '../pluginContracts.js';
 import type {TrackingSubscriptionRecord} from '../../types.js';
-import {resolveStoredShelfPath} from '../../pathUtils.js';
+import {resolveAllowedStoredLibraryPath} from '../../library/libraryPathPolicy.js';
 import {downloadSyosetuWork} from './syosetuDownloader.js';
 import {writeSyosetuEpub} from './syosetuEpubWriter.js';
 import {
@@ -62,7 +62,10 @@ export const syosetuPlugin: KoyomiPlugin = {
         delayMs: settings.downloadIntervalMs,
         onProgress,
       });
-      const outputPath = await writeSyosetuEpub(book, resolveStoredShelfPath(shelf.uploadsPath));
+      const outputPath = await writeSyosetuEpub(
+        book,
+        resolveAllowedStoredLibraryPath(shelf.uploadsPath),
+      );
 
       return {outputPath};
     },

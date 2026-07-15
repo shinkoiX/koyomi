@@ -15,6 +15,7 @@ import {
 } from '../../catalogService.js';
 import {getRequestLogger} from '../../logger.js';
 import {getShelfById} from '../../library/shelfRepository.js';
+import {LibraryPathOutsideRootsError} from '../../library/libraryPathPolicy.js';
 import {parseCoverBatchCount, parseExcludedCoverQuery} from '../catalogRequestParsers.js';
 import {browseDirectories} from '../directoryBrowser.js';
 import {
@@ -67,7 +68,12 @@ export function registerCatalogRoutes(app: Express) {
     try {
       response.json(browseDirectories(parsedPath.absolutePath));
     } catch (error) {
-      requestLogger.error({absolutePath: parsedPath.absolutePath, err: error}, 'Failed to browse directories');
+      if (error instanceof LibraryPathOutsideRootsError) {
+        response.status(400).json({error: error.message});
+        return;
+      }
+
+      requestLogger.error({err: error}, 'Failed to browse directories');
       response.status(500).json({error: 'Failed to browse directories.'});
     }
   });

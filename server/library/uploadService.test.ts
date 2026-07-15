@@ -13,6 +13,7 @@ import {
   previewShelfUploads,
   saveUploadedShelfFile,
 } from './uploadService.js';
+import {UploadTooLargeError} from './uploadLimits.js';
 
 const testLogger = {
   warn() {},
@@ -120,6 +121,25 @@ test('removes empty uploaded files', async () => {
   });
 });
 
+test('stops oversized uploads and removes their temporary files', async () => {
+  await withTempDirectory(async (tempDirectoryPath) => {
+    const uploadsPath = path.join(tempDirectoryPath, 'uploads');
+
+    await assert.rejects(
+      () => saveUploadedShelfFile({
+        inputStream: toStream('too large'),
+        logger: testLogger,
+        maxSizeBytes: 4,
+        requestedRelativePath: 'large.epub',
+        uploadsPath,
+      }),
+      UploadTooLargeError,
+    );
+
+    assert.deepEqual(await fs.promises.readdir(uploadsPath), []);
+  });
+});
+
 test('previews same-path uploads with identical content as skips', async () => {
   await withTempDirectory(async (tempDirectoryPath) => {
     const uploadsPath = path.join(tempDirectoryPath, 'uploads');
@@ -127,6 +147,7 @@ test('previews same-path uploads with identical content as skips', async () => {
 
     await fs.promises.mkdir(path.dirname(originalPath), {recursive: true});
     await fs.promises.writeFile(originalPath, 'same content');
+    const canonicalOriginalPath = await fs.promises.realpath(originalPath);
 
     const preview = await previewShelfUploads({
       candidates: [{
@@ -141,7 +162,7 @@ test('previews same-path uploads with identical content as skips', async () => {
       relativePath: 'Series/book.epub',
       size: Buffer.byteLength('same content'),
       status: 'skip',
-      storedPath: originalPath,
+      storedPath: canonicalOriginalPath,
     }]);
   });
 });
@@ -153,6 +174,7 @@ test('previews missing and changed same-path uploads as uploads', async () => {
 
     await fs.promises.mkdir(path.dirname(originalPath), {recursive: true});
     await fs.promises.writeFile(originalPath, 'original');
+    const canonicalUploadsPath = await fs.promises.realpath(uploadsPath);
 
     const preview = await previewShelfUploads({
       candidates: [
@@ -175,13 +197,13 @@ test('previews missing and changed same-path uploads as uploads', async () => {
         relativePath: 'Series/book.epub',
         size: Buffer.byteLength('changed'),
         status: 'upload',
-        storedPath: originalPath,
+        storedPath: path.join(canonicalUploadsPath, 'Series', 'book.epub'),
       },
       {
         relativePath: 'Series/new.epub',
         size: Buffer.byteLength('new'),
         status: 'upload',
-        storedPath: path.join(uploadsPath, 'Series', 'new.epub'),
+        storedPath: path.join(canonicalUploadsPath, 'Series', 'new.epub'),
       },
     ]);
   });
@@ -204,11 +226,19 @@ async function hashText(content: string) {
 }
 
 async function withTempDirectory(callback: (tempDirectoryPath: string) => Promise<void>) {
+  const previousLibraryRoots = process.env.KOYOMI_LIBRARY_ROOTS;
   const tempDirectoryPath = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'koyomi-upload-test-'));
+  process.env.KOYOMI_LIBRARY_ROOTS = tempDirectoryPath;
 
   try {
     await callback(tempDirectoryPath);
   } finally {
+    if (previousLibraryRoots === undefined) {
+      delete process.env.KOYOMI_LIBRARY_ROOTS;
+    } else {
+      process.env.KOYOMI_LIBRARY_ROOTS = previousLibraryRoots;
+    }
+
     await fs.promises.rm(tempDirectoryPath, {force: true, recursive: true});
   }
 }

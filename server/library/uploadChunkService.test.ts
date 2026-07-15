@@ -11,11 +11,13 @@ import {
   ChunkedUploadNotFoundError,
   UploadChunkError,
   abortChunkedShelfUpload,
+  cleanupExpiredChunkedShelfUploads,
   completeChunkedShelfUpload,
   createChunkedShelfUpload,
   saveChunkedShelfUploadChunk,
   shelfUploadChunkSizeBytes,
 } from './uploadChunkService.js';
+import {UploadTooLargeError} from './uploadLimits.js';
 
 const testLogger = {
   warn() {},
@@ -32,6 +34,7 @@ test('completes chunked uploads after receiving chunks out of order', async () =
       requestedRelativePath: 'Series/book.epub',
       shelfId: 'shelf-1',
       totalSize: content.length,
+      uploadsPath,
     });
 
     await saveChunkedShelfUploadChunk({
@@ -72,6 +75,7 @@ test('rejects incomplete chunked uploads', async () => {
       requestedRelativePath: 'missing.epub',
       shelfId: 'shelf-1',
       totalSize: shelfUploadChunkSizeBytes + 1,
+      uploadsPath: path.join(tempDirectoryPath, 'uploads'),
     });
 
     try {
@@ -102,6 +106,7 @@ test('rejects non-final chunks with the wrong size', async () => {
     requestedRelativePath: 'wrong-size.epub',
     shelfId: 'shelf-1',
     totalSize: shelfUploadChunkSizeBytes + 1,
+    uploadsPath: './',
   });
 
   try {
@@ -119,12 +124,59 @@ test('rejects non-final chunks with the wrong size', async () => {
   }
 });
 
+test('stops chunks that exceed their declared size', async () => {
+  const session = await createChunkedShelfUpload({
+    requestedRelativePath: 'oversized-chunk.epub',
+    shelfId: 'shelf-1',
+    totalSize: 4,
+    uploadsPath: './',
+  });
+
+  try {
+    await assert.rejects(
+      () => saveChunkedShelfUploadChunk({
+        chunkIndex: 0,
+        inputStream: toStream(Buffer.from('12345')),
+        shelfId: 'shelf-1',
+        uploadId: session.uploadId,
+      }),
+      UploadTooLargeError,
+    );
+  } finally {
+    await abortChunkedShelfUpload({shelfId: 'shelf-1', uploadId: session.uploadId});
+  }
+});
+
+test('cleans up expired chunked upload sessions', async () => {
+  await withTempDirectory(async (tempDirectoryPath) => {
+    const session = await createChunkedShelfUpload({
+      now: new Date(0),
+      requestedRelativePath: 'expired.epub',
+      shelfId: 'shelf-1',
+      totalSize: 4,
+      uploadsPath: path.join(tempDirectoryPath, 'uploads'),
+    });
+
+    assert.equal(await cleanupExpiredChunkedShelfUploads(Date.now()), 1);
+    await assert.rejects(
+      () => completeChunkedShelfUpload({
+        logger: testLogger,
+        shelfId: 'shelf-1',
+        uploadId: session.uploadId,
+        uploadsPath: path.join(tempDirectoryPath, 'uploads'),
+      }),
+      ChunkedUploadNotFoundError,
+    );
+  });
+});
+
 test('aborts chunked uploads by removing their session', async () => {
   await withTempDirectory(async (tempDirectoryPath) => {
     const session = await createChunkedShelfUpload({
       requestedRelativePath: 'aborted.epub',
       shelfId: 'shelf-1',
       totalSize: 5,
+      uploadsPath: path.join(tempDirectoryPath, 'uploads'),
     });
 
     await abortChunkedShelfUpload({shelfId: 'shelf-1', uploadId: session.uploadId});
@@ -146,11 +198,19 @@ function toStream(content: Buffer) {
 }
 
 async function withTempDirectory(callback: (tempDirectoryPath: string) => Promise<void>) {
+  const previousLibraryRoots = process.env.KOYOMI_LIBRARY_ROOTS;
   const tempDirectoryPath = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'koyomi-upload-chunk-test-'));
+  process.env.KOYOMI_LIBRARY_ROOTS = tempDirectoryPath;
 
   try {
     await callback(tempDirectoryPath);
   } finally {
+    if (previousLibraryRoots === undefined) {
+      delete process.env.KOYOMI_LIBRARY_ROOTS;
+    } else {
+      process.env.KOYOMI_LIBRARY_ROOTS = previousLibraryRoots;
+    }
+
     await fs.promises.rm(tempDirectoryPath, {force: true, recursive: true});
   }
 }

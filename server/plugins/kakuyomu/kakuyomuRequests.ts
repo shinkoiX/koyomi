@@ -1,3 +1,4 @@
+import {fetchTextWithTransientRetry} from '../../http/upstreamRequest.js';
 import {parseKakuyomuWorkUrl} from './kakuyomuUrl.js';
 import {InvalidSubscriptionTrackingError} from '../pluginContracts.js';
 
@@ -9,18 +10,23 @@ export class KakuyomuTitleFetchError extends InvalidSubscriptionTrackingError {
 }
 
 export async function fetchKakuyomuWorkTitle(url: string) {
-  const response = await fetch(url, {
-    headers: {
-      Accept: 'text/html',
-      'User-Agent': 'Koyomi/1.0',
-    },
-  });
+  let html: string;
 
-  if (!response.ok) {
+  try {
+    html = await fetchTextWithTransientRetry({
+      init: {
+        headers: {
+          Accept: 'text/html',
+          'User-Agent': 'Koyomi/1.0',
+        },
+      },
+      requestName: 'Kakuyomu',
+      url,
+    });
+  } catch {
     throw new KakuyomuTitleFetchError();
   }
 
-  const html = await response.text();
   const title = normalizeKakuyomuTitle(
     readMetaContent(html, 'og:title') ?? readTitleElement(html) ?? '',
   );

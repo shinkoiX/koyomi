@@ -14,7 +14,14 @@ export function registerReaderRoutes(app: Express) {
       return;
     }
 
-    streamReaderSelectionTranslation(parsedInput.data, response).catch((error) => {
+    const controller = new AbortController();
+    response.once('close', () => {
+      if (!response.writableEnded) {
+        controller.abort();
+      }
+    });
+
+    streamReaderSelectionTranslation(parsedInput.data, response, controller.signal).catch((error) => {
       requestLogger.error({err: error}, 'Failed to stream reader translation');
 
       if (!response.headersSent) {

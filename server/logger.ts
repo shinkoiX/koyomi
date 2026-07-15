@@ -17,8 +17,43 @@ const logFilePath = resolveLogFilePath(process.env.LOG_FILE);
 const loggerOptions: pino.LoggerOptions = {
   base: {service: serviceName},
   level: process.env.LOG_LEVEL?.trim() || 'info',
+  redact: {
+    censor: '[redacted]',
+    paths: [
+      'absolutePath',
+      'accessKey',
+      'apiKey',
+      'applicationId',
+      'author',
+      'externalUrl',
+      'fallbackTitle',
+      'fileName',
+      'dataDirectoryPath',
+      'databasePath',
+      'description',
+      'outputPath',
+      'requestedRelativePath',
+      'relativePath',
+      'scanRoot',
+      'shelfName',
+      'sourceUrl',
+      'storedPath',
+      'title',
+      'bookTitle',
+      'uploadFileNameHeader',
+      'uploadPathHeader',
+      'uploadsPath',
+      'url',
+      'watchedPath',
+      'err.path',
+      'config.accessKey',
+      'config.apiKey',
+      'config.applicationId',
+      'scanRoots[*].absolutePath',
+    ],
+  },
   serializers: {
-    err: pino.stdSerializers.err,
+    err: serializeLogError,
   },
   timestamp: pino.stdTimeFunctions.isoTime,
 };
@@ -89,17 +124,33 @@ export function requestLoggingMiddleware(request: Request, response: Response, n
   next();
 }
 
-function sanitizeRequestPath(originalUrl: string) {
-  if (!originalUrl.includes('authToken=')) {
-    return originalUrl;
-  }
+const sensitiveQueryParameterNames = new Set([
+  'authtoken',
+  'path',
+  'q',
+  'query',
+  'search',
+  'sourceurl',
+  'title',
+  'url',
+]);
 
+export function sanitizeRequestPath(originalUrl: string) {
   try {
     const url = new URL(originalUrl, 'http://localhost');
-    url.searchParams.set('authToken', 'redacted');
+
+    for (const parameterName of [...url.searchParams.keys()]) {
+      if (sensitiveQueryParameterNames.has(parameterName.toLowerCase())) {
+        url.searchParams.set(parameterName, 'redacted');
+      }
+    }
+
     return `${url.pathname}${url.search}`;
   } catch {
-    return originalUrl.replace(/([?&]authToken=)[^&]*/g, '$1redacted');
+    return originalUrl.replace(
+      /([?&](?:authToken|path|q|query|search|sourceUrl|title|url)=)[^&]*/gi,
+      '$1redacted',
+    );
   }
 }
 
@@ -163,4 +214,21 @@ function resolveLogFilePath(value: string | undefined) {
 
 function isLogger(value: unknown): value is Logger {
   return typeof value === 'object' && value !== null && 'child' in value;
+}
+
+function serializeLogError(error: Error) {
+  const serializedError = pino.stdSerializers.err(error);
+
+  return {
+    ...serializedError,
+    message: sanitizeErrorText(serializedError.message),
+    stack: sanitizeErrorText(serializedError.stack),
+  };
+}
+
+function sanitizeErrorText(value: string | undefined) {
+  return value
+    ?.replace(/https?:\/\/[^\s)'"<>]+/gi, '[redacted-url]')
+    .replace(/(?:file:\/\/)?\/(?:[^\s)'"<>/]+\/)+[^\s)'"<>]*/g, '[redacted-path]')
+    .replace(/[A-Za-z]:\\(?:[^\s)'"<>\\]+\\)+[^\s)'"<>]*/g, '[redacted-path]');
 }

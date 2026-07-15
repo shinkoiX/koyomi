@@ -10,6 +10,11 @@ import {
   saveChunkedShelfUploadChunk,
 } from '../../library/uploadChunkService.js';
 import {
+  UploadCapacityError,
+  UploadInsufficientStorageError,
+  UploadTooLargeError,
+} from '../../library/uploadLimits.js';
+import {
   EmptyUploadBodyError,
   parseUploadRelativePath,
   previewShelfUploads,
@@ -78,9 +83,11 @@ export function registerShelfUploadRoutes(app: Express) {
         response.json(preview);
       } catch (error) {
         if (error instanceof UploadPathError) {
-          requestLogger.warn({err: error, uploadsPath: shelf.uploadsPath}, 'Rejected shelf upload preview');
+          requestLogger.warn({err: error}, 'Rejected shelf upload preview');
+          response.status(400).json({error: error.message});
+          return;
         } else {
-          requestLogger.error({err: error, uploadsPath: shelf.uploadsPath}, 'Failed shelf upload preview');
+          requestLogger.error({err: error}, 'Failed shelf upload preview');
         }
         response.status(500).json({error: 'Failed to preview uploads.'});
       }
@@ -137,6 +144,7 @@ export function registerShelfUploadRoutes(app: Express) {
           'Started shelf upload',
         );
         const uploadedFile = await saveUploadedShelfFile({
+          expectedSizeBytes: getExpectedUploadSize(request.header('content-length')),
           inputStream: request,
           logger: requestLogger,
           requestedRelativePath: uploadPath.relativePath,
@@ -147,12 +155,9 @@ export function registerShelfUploadRoutes(app: Express) {
         }
         requestLogger.info(
           {
-            absolutePath: uploadedFile.absolutePath,
             fileName: uploadedFile.fileName,
-            requestedRelativePath: uploadPath.relativePath,
             size: uploadedFile.size,
             status: uploadedFile.status,
-            storedPath: uploadedFile.storedPath,
             wasRenamed: uploadedFile.wasRenamed,
           },
           'Completed shelf upload',
@@ -164,24 +169,24 @@ export function registerShelfUploadRoutes(app: Express) {
           storedPath: uploadedFile.storedPath,
         });
       } catch (error) {
+        if (error instanceof UploadTooLargeError) {
+          requestLogger.warn({err: error}, 'Rejected oversized shelf upload');
+          response.status(413).json({error: error.message});
+          return;
+        }
+
+        if (error instanceof UploadInsufficientStorageError) {
+          requestLogger.warn({err: error}, 'Rejected shelf upload because storage is insufficient');
+          response.status(507).json({error: error.message});
+          return;
+        }
+
         if (error instanceof UploadPathError || error instanceof EmptyUploadBodyError) {
-          requestLogger.warn(
-            {
-              err: error,
-              requestedRelativePath: uploadPath.relativePath,
-              uploadsPath: shelf.uploadsPath,
-            },
-            'Rejected uploaded shelf file',
-          );
+          requestLogger.warn({err: error}, 'Rejected uploaded shelf file');
+          response.status(400).json({error: error.message});
+          return;
         } else {
-          requestLogger.error(
-            {
-              err: error,
-              requestedRelativePath: uploadPath.relativePath,
-              uploadsPath: shelf.uploadsPath,
-            },
-            'Failed to upload shelf file',
-          );
+          requestLogger.error({err: error}, 'Failed to upload shelf file');
         }
         response.status(500).json({error: 'Failed to upload file.'});
       }
@@ -222,6 +227,7 @@ export function registerShelfUploadRoutes(app: Express) {
         requestedRelativePath: parsedInput.data.relativePath,
         shelfId: shelf.id,
         totalSize: parsedInput.data.size,
+        uploadsPath: shelf.uploadsPath,
       });
 
       requestLogger.info(
@@ -236,15 +242,13 @@ export function registerShelfUploadRoutes(app: Express) {
       );
       response.status(201).json(session);
     } catch (error) {
-      requestLogger.error(
-        {
-          err: error,
-          requestedRelativePath: parsedInput.data.relativePath,
-          uploadsPath: shelf.uploadsPath,
-        },
-        'Failed to create chunked shelf upload session',
-      );
-      response.status(500).json({error: 'Failed to upload file.'});
+      respondToChunkedUploadError({
+        error,
+        fallbackMessage: 'Failed to upload file.',
+        loggerMessage: 'Failed to create chunked shelf upload session',
+        requestLogger,
+        response,
+      });
     }
   });
 
@@ -317,11 +321,9 @@ export function registerShelfUploadRoutes(app: Express) {
 
       requestLogger.info(
         {
-          absolutePath: uploadedFile.absolutePath,
           fileName: uploadedFile.fileName,
           size: uploadedFile.size,
           status: uploadedFile.status,
-          storedPath: uploadedFile.storedPath,
           wasRenamed: uploadedFile.wasRenamed,
         },
         'Completed chunked shelf upload',
@@ -405,6 +407,29 @@ function respondToChunkedUploadError(input: {
     return;
   }
 
+  if (input.error instanceof UploadTooLargeError) {
+    input.requestLogger.warn({err: input.error}, input.loggerMessage);
+    input.response.status(413).json({error: input.error.message});
+    return;
+  }
+
+  if (input.error instanceof UploadInsufficientStorageError) {
+    input.requestLogger.warn({err: input.error}, input.loggerMessage);
+    input.response.status(507).json({error: input.error.message});
+    return;
+  }
+
+  if (input.error instanceof UploadCapacityError) {
+    input.requestLogger.warn({err: input.error}, input.loggerMessage);
+    input.response.status(429).json({error: input.error.message});
+    return;
+  }
+
   input.requestLogger.error({err: input.error}, input.loggerMessage);
   input.response.status(500).json({error: input.fallbackMessage});
+}
+
+function getExpectedUploadSize(contentLength: string | undefined) {
+  const size = Number(contentLength);
+  return Number.isSafeInteger(size) && size >= 0 ? size : undefined;
 }

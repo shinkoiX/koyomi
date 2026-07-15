@@ -8,6 +8,17 @@ import type {Logger} from 'pino';
 
 import {dataDirectoryPath} from '../dataPaths.js';
 import type {ChunkedUploadSessionPayload} from '../types.js';
+import {resolveAllowedStoredLibraryPath} from './libraryPathPolicy.js';
+import {
+  assertUploadStorageCapacity,
+  createUploadByteLimitStream,
+  getMaxChunkedUploadSessions,
+  getMaxPendingUploadBytes,
+  getMaxUploadSizeBytes,
+  getUploadSessionTtlMs,
+  UploadCapacityError,
+  UploadTooLargeError,
+} from './uploadLimits.js';
 import {saveUploadedShelfFile, type SavedUploadedShelfFile} from './uploadService.js';
 
 export const shelfUploadChunkSizeBytes = 8 * 1024 * 1024;
@@ -20,24 +31,69 @@ interface ChunkedUploadMetadata {
   chunkCount: number;
   chunkSizeBytes: number;
   createdAt: string;
+  expiresAt: string;
   requestedRelativePath: string;
   shelfId: string;
   totalSize: number;
   uploadId: string;
 }
 
+let sessionCreationQueue = Promise.resolve();
+let cleanupTimer: NodeJS.Timeout | null = null;
+
 export async function createChunkedShelfUpload(input: {
+  now?: Date;
   requestedRelativePath: string;
   shelfId: string;
   totalSize: number;
+  uploadsPath: string;
 }): Promise<ChunkedUploadSessionPayload> {
+  const createSession = sessionCreationQueue.then(() => createChunkedShelfUploadSession(input));
+  sessionCreationQueue = createSession.then(() => undefined, () => undefined);
+  return await createSession;
+}
+
+async function createChunkedShelfUploadSession(input: {
+  now?: Date;
+  requestedRelativePath: string;
+  shelfId: string;
+  totalSize: number;
+  uploadsPath: string;
+}): Promise<ChunkedUploadSessionPayload> {
+  const maxUploadSizeBytes = getMaxUploadSizeBytes();
+
+  if (input.totalSize > maxUploadSizeBytes) {
+    throw new UploadTooLargeError(maxUploadSizeBytes);
+  }
+
+  await fs.promises.mkdir(chunkedUploadRootPath, {recursive: true});
+  await cleanupExpiredChunkedShelfUploads(input.now?.getTime());
+  const uploadsPath = resolveAllowedStoredLibraryPath(input.uploadsPath);
+
+  const activeSessions = await listChunkedUploadMetadata();
+  const pendingBytes = activeSessions.reduce((total, metadata) => total + metadata.totalSize, 0);
+
+  if (
+    activeSessions.length >= getMaxChunkedUploadSessions()
+    || pendingBytes + input.totalSize > getMaxPendingUploadBytes()
+  ) {
+    throw new UploadCapacityError();
+  }
+
+  await Promise.all([
+    assertUploadStorageCapacity(chunkedUploadRootPath, input.totalSize * 2),
+    assertUploadStorageCapacity(uploadsPath, input.totalSize),
+  ]);
+
+  const now = input.now ?? new Date();
   const uploadId = randomUUID();
   const chunkCount = Math.ceil(input.totalSize / shelfUploadChunkSizeBytes);
   const sessionDirectoryPath = getChunkedUploadSessionPath(uploadId);
   const metadata: ChunkedUploadMetadata = {
     chunkCount,
     chunkSizeBytes: shelfUploadChunkSizeBytes,
-    createdAt: new Date().toISOString(),
+    createdAt: now.toISOString(),
+    expiresAt: new Date(now.getTime() + getUploadSessionTtlMs()).toISOString(),
     requestedRelativePath: input.requestedRelativePath,
     shelfId: input.shelfId,
     totalSize: input.totalSize,
@@ -58,6 +114,50 @@ export async function createChunkedShelfUpload(input: {
   };
 }
 
+export async function cleanupExpiredChunkedShelfUploads(now = Date.now()) {
+  let entries: fs.Dirent[];
+
+  try {
+    entries = await fs.promises.readdir(chunkedUploadRootPath, {withFileTypes: true});
+  } catch (error) {
+    if (isMissingFileError(error)) {
+      return 0;
+    }
+
+    throw error;
+  }
+
+  let removedCount = 0;
+
+  await Promise.all(entries.filter((entry) => entry.isDirectory()).map(async (entry) => {
+    const sessionDirectoryPath = path.join(chunkedUploadRootPath, entry.name);
+    const metadata = await readMetadataFile(sessionDirectoryPath);
+
+    if (!metadata || Date.parse(metadata.expiresAt) <= now) {
+      await fs.promises.rm(sessionDirectoryPath, {force: true, recursive: true});
+      removedCount += 1;
+    }
+  }));
+
+  return removedCount;
+}
+
+export function startChunkedUploadCleanupScheduler(logger: Logger) {
+  if (cleanupTimer) {
+    return;
+  }
+
+  const cleanup = () => {
+    void cleanupExpiredChunkedShelfUploads().catch((error: unknown) => {
+      logger.error({err: error}, 'Failed to clean up expired chunked upload sessions');
+    });
+  };
+
+  cleanup();
+  cleanupTimer = setInterval(cleanup, Math.min(getUploadSessionTtlMs(), 15 * 60 * 1000));
+  cleanupTimer.unref();
+}
+
 export async function saveChunkedShelfUploadChunk(input: {
   chunkIndex: number;
   inputStream: NodeJS.ReadableStream;
@@ -71,7 +171,11 @@ export async function saveChunkedShelfUploadChunk(input: {
   const tempChunkFilePath = path.join(sessionDirectoryPath, `.chunk-${input.chunkIndex}-${randomUUID()}.tmp`);
 
   try {
-    await pipeline(input.inputStream, fs.createWriteStream(tempChunkFilePath));
+    await pipeline(
+      input.inputStream,
+      createUploadByteLimitStream(expectedChunkSize),
+      fs.createWriteStream(tempChunkFilePath),
+    );
     const chunkStat = await fs.promises.stat(tempChunkFilePath);
 
     if (chunkStat.size !== expectedChunkSize) {
@@ -98,6 +202,7 @@ export async function completeChunkedShelfUpload(input: {
   await assertChunkedUploadComplete(metadata);
 
   const uploadedFile = await saveUploadedShelfFile({
+    expectedSizeBytes: metadata.totalSize,
     inputStream: Readable.from(readChunkFiles(metadata)),
     logger: input.logger,
     requestedRelativePath: metadata.requestedRelativePath,
@@ -170,25 +275,44 @@ async function readChunkedUploadMetadata(uploadId: string, shelfId: string) {
   assertChunkedUploadId(uploadId);
 
   const sessionDirectoryPath = getChunkedUploadSessionPath(uploadId);
+  const metadata = await readMetadataFile(sessionDirectoryPath);
+
+  if (!metadata || metadata.shelfId !== shelfId || Date.parse(metadata.expiresAt) <= Date.now()) {
+    await fs.promises.rm(sessionDirectoryPath, {force: true, recursive: true});
+    throw new ChunkedUploadNotFoundError();
+  }
+
+  return metadata;
+}
+
+async function listChunkedUploadMetadata() {
+  const entries = await fs.promises.readdir(chunkedUploadRootPath, {withFileTypes: true});
+  const metadata = await Promise.all(entries.filter((entry) => entry.isDirectory()).map((entry) => (
+    readMetadataFile(path.join(chunkedUploadRootPath, entry.name))
+  )));
+
+  return metadata.filter((record): record is ChunkedUploadMetadata => record !== null);
+}
+
+async function readMetadataFile(sessionDirectoryPath: string) {
   let rawMetadata: string;
 
   try {
     rawMetadata = await fs.promises.readFile(getMetadataFilePath(sessionDirectoryPath), 'utf8');
   } catch (error) {
     if (isMissingFileError(error)) {
-      throw new ChunkedUploadNotFoundError();
+      return null;
     }
 
     throw error;
   }
 
-  const metadata = JSON.parse(rawMetadata) as unknown;
-
-  if (!isChunkedUploadMetadata(metadata) || metadata.shelfId !== shelfId) {
-    throw new ChunkedUploadNotFoundError();
+  try {
+    const metadata = JSON.parse(rawMetadata) as unknown;
+    return isChunkedUploadMetadata(metadata) ? metadata : null;
+  } catch {
+    return null;
   }
-
-  return metadata;
 }
 
 function getExpectedChunkSize(metadata: ChunkedUploadMetadata, chunkIndex: number) {
@@ -243,7 +367,10 @@ function isChunkedUploadMetadata(value: unknown): value is ChunkedUploadMetadata
     typeof metadata.chunkCount === 'number' &&
     Number.isSafeInteger(metadata.chunkCount) &&
     metadata.chunkCount === Math.ceil(metadata.totalSize / metadata.chunkSizeBytes) &&
-    typeof metadata.createdAt === 'string'
+    typeof metadata.createdAt === 'string' &&
+    Number.isFinite(Date.parse(metadata.createdAt)) &&
+    typeof metadata.expiresAt === 'string' &&
+    Number.isFinite(Date.parse(metadata.expiresAt))
   );
 }
 

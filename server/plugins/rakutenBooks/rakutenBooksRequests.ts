@@ -1,3 +1,8 @@
+import {
+  fetchWithTimeout,
+  getUpstreamRetryDelayMs,
+  isRetryableUpstreamStatus,
+} from '../../http/upstreamRequest.js';
 import {createLogger} from '../../logger.js';
 import {getDurationMs} from '../../metadata/metadataScrapeResults.js';
 import {RakutenBooksMetadataError} from './rakutenBooksTypes.js';
@@ -49,23 +54,31 @@ export function buildRakutenRequestInit(publicOrigin: string): RequestInit {
 
 export async function fetchRakutenBooksWithRetry(url: URL, init: RequestInit, startedAt: bigint) {
   for (let attemptIndex = 0; attemptIndex <= rakutenRetryBackoffMs.length; attemptIndex += 1) {
-    const response = await runThrottledRakutenRequest(() => fetch(url, init));
+    let response: Response;
 
-    if (response.status !== 429 || attemptIndex === rakutenRetryBackoffMs.length) {
+    try {
+      response = await runThrottledRakutenRequest(() => fetchWithTimeout(url, init));
+    } catch {
+      if (init.signal?.aborted || attemptIndex === rakutenRetryBackoffMs.length) {
+        throw new RakutenBooksMetadataError('Rakuten Books request failed.');
+      }
+
+      const retryDelayMs = rakutenRetryBackoffMs[attemptIndex] ?? 0;
+      logRakutenRetry({attemptIndex, retryDelayMs, startedAt});
+      await sleep(retryDelayMs);
+      continue;
+    }
+
+    if (!isRetryableUpstreamStatus(response.status) || attemptIndex === rakutenRetryBackoffMs.length) {
       return response;
     }
 
-    const retryDelayMs = getRetryDelayMs(response, attemptIndex);
-
-    rakutenBooksLogger.warn(
-      {
-        attempt: attemptIndex + 1,
-        durationMs: getDurationMs(startedAt),
-        retryDelayMs,
-        status: response.status,
-      },
-      'Rakuten Books metadata request rate limited; retrying',
+    const retryDelayMs = getUpstreamRetryDelayMs(
+      response,
+      rakutenRetryBackoffMs[attemptIndex] ?? 0,
     );
+    logRakutenRetry({attemptIndex, retryDelayMs, startedAt, status: response.status});
+    await response.body?.cancel();
     await sleep(retryDelayMs);
   }
 
@@ -93,15 +106,21 @@ async function runThrottledRakutenRequest<T>(request: () => Promise<T>) {
   return queuedRequest;
 }
 
-function getRetryDelayMs(response: Response, attemptIndex: number) {
-  const retryAfter = response.headers.get('retry-after');
-  const retryAfterSeconds = retryAfter ? Number(retryAfter) : Number.NaN;
-
-  if (Number.isFinite(retryAfterSeconds) && retryAfterSeconds > 0) {
-    return Math.ceil(retryAfterSeconds * 1000);
-  }
-
-  return rakutenRetryBackoffMs[attemptIndex] ?? rakutenRetryBackoffMs.at(-1) ?? 3000;
+function logRakutenRetry(input: {
+  attemptIndex: number;
+  retryDelayMs: number;
+  startedAt: bigint;
+  status?: number;
+}) {
+  rakutenBooksLogger.warn(
+    {
+      attempt: input.attemptIndex + 1,
+      durationMs: getDurationMs(input.startedAt),
+      retryDelayMs: input.retryDelayMs,
+      status: input.status,
+    },
+    'Rakuten Books metadata request failed transiently; retrying',
+  );
 }
 
 function sleep(ms: number) {

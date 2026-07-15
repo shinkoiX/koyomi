@@ -15,12 +15,17 @@ import {registerNotificationRoutes} from './http/routes/notificationRoutes.js';
 import {registerPluginRoutes} from './http/routes/pluginRoutes.js';
 import {registerReaderRoutes} from './http/routes/readerRoutes.js';
 import {registerSettingsRoutes} from './http/routes/settingsRoutes.js';
-import {requestLoggingMiddleware} from './logger.js';
+import {startChunkedUploadCleanupScheduler} from './library/uploadChunkService.js';
+import {ensureAllowedLibraryRoots} from './library/libraryPathPolicy.js';
+import {logger, requestLoggingMiddleware} from './logger.js';
 
 export function createKoyomiApp() {
   const app = express();
   const clientDistPath = path.resolve(process.cwd(), 'dist');
   const clientIndexPath = path.join(clientDistPath, 'index.html');
+
+  ensureAllowedLibraryRoots();
+  startChunkedUploadCleanupScheduler(logger);
 
   app.use('/api', requestLoggingMiddleware);
   app.use('/api', applyAllowedOriginHeaders);

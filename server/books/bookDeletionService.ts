@@ -1,8 +1,8 @@
 import fs from 'node:fs';
 
+import {resolveAllowedStoredLibraryPath} from '../library/libraryPathPolicy.js';
 import {deleteBook} from './bookRepository.js';
 import {listBookFilesByBookId} from './bookFileRepository.js';
-import {resolveStoredShelfPath} from '../pathUtils.js';
 
 export async function deleteLibraryBook(input: {
   bookId: string;
@@ -17,7 +17,9 @@ export async function deleteLibraryBook(input: {
 
 async function deleteBookSourceFiles(bookId: string) {
   const sourceFilePaths = [
-    ...new Set(listBookFilesByBookId(bookId).map((bookFile) => resolveStoredShelfPath(bookFile.storedPath))),
+    ...new Set(listBookFilesByBookId(bookId).map((bookFile) => (
+      resolveAllowedStoredLibraryPath(bookFile.storedPath)
+    ))),
   ];
 
   for (const sourceFilePath of sourceFilePaths) {

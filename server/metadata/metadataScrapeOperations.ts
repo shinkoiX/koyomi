@@ -6,10 +6,10 @@ import {
 import {updateBookFromScan} from '../books/bookRepository.js';
 import {getCatalogBookById} from '../books/catalogBookRepository.js';
 import {listShelves} from '../library/shelfRepository.js';
+import {resolveAllowedStoredLibraryPath} from '../library/libraryPathPolicy.js';
 import {upsertBookMetadataIdentity} from './bookMetadataIdentityRepository.js';
 import {scanEpubMetadata} from '../epub/epubMetadataScanner.js';
 import {createLogger} from '../logger.js';
-import {resolveStoredShelfPath} from '../pathUtils.js';
 import type {MetadataScrapeResultRecord} from '../types.js';
 import type {MetadataSourcePlugin} from '../plugins/pluginContracts.js';
 import {normalizeEditableMetadata, normalizeEpubMetadata, toMetadataRecord} from './metadataRecords.js';
@@ -36,7 +36,7 @@ export async function scrapeFileMetadata(bookFileId: string): Promise<MetadataSc
     const scrapedMetadata = await scanEpubMetadata({
       contentFingerprint: bookFile.contentFingerprint,
       fallbackTitle: previousMetadata.title || path.parse(bookFile.fileName).name,
-      filePath: resolveStoredShelfPath(bookFile.storedPath),
+      filePath: resolveAllowedStoredLibraryPath(bookFile.storedPath),
     });
     const nextMetadata = normalizeEpubMetadata(scrapedMetadata);
 
