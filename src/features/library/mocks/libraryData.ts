@@ -28,6 +28,7 @@ export const currentlyReading: ReadingBook = {
   id: '1',
   shelfId: 'mock-shelf',
   bookType: 'NovelPublished',
+  isCompleted: false,
   title: 'The Quantum Thief',
   author: 'Hannu Rajaniemi',
   progress: 68,

@@ -17,6 +17,16 @@ export function listCatalogBooks() {
         b.id,
         b.shelf_id,
         s.book_type,
+        EXISTS (
+          SELECT 1
+          FROM completed_books cb
+          WHERE cb.book_id = b.id
+        ) AS is_completed,
+        EXISTS (
+          SELECT 1
+          FROM favorite_books fb
+          WHERE fb.book_id = b.id
+        ) AS is_favorite,
         b.title,
         b.author,
         b.cover,
@@ -53,6 +63,16 @@ export function getCatalogBookById(bookId: string) {
         b.id,
         b.shelf_id,
         s.book_type,
+        EXISTS (
+          SELECT 1
+          FROM completed_books cb
+          WHERE cb.book_id = b.id
+        ) AS is_completed,
+        EXISTS (
+          SELECT 1
+          FROM favorite_books fb
+          WHERE fb.book_id = b.id
+        ) AS is_favorite,
         b.title,
         b.author,
         b.cover,
@@ -100,6 +120,16 @@ export function searchCatalogBooks(query: string, limit: number) {
         b.id,
         b.shelf_id,
         s.book_type,
+        EXISTS (
+          SELECT 1
+          FROM completed_books cb
+          WHERE cb.book_id = b.id
+        ) AS is_completed,
+        EXISTS (
+          SELECT 1
+          FROM favorite_books fb
+          WHERE fb.book_id = b.id
+        ) AS is_favorite,
         b.title,
         b.author,
         b.cover,
@@ -164,6 +194,8 @@ export function toCatalogLibraryBookRecord(book: CatalogBookRecord): CatalogLibr
     id: book.id,
     shelfId: book.shelfId,
     bookType: book.bookType,
+    isCompleted: book.isCompleted,
+    isFavorite: book.isFavorite,
     title: book.title,
     author: book.author,
     cover: book.cover,

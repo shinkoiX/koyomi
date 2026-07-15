@@ -70,6 +70,46 @@ body {
   color: var(--color-fg-primary);
 }
 
+.book-card-action-trigger,
+.book-card-hover-overlay {
+  opacity: 0;
+  transition-duration: 200ms;
+  transition-property: opacity, transform;
+}
+
+.book-card {
+  -webkit-touch-callout: none;
+}
+
+.book-card-action-trigger {
+  pointer-events: none;
+  transform: translateY(0.5rem);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .book-card:hover .book-card-action-trigger,
+  .book-card:focus-within .book-card-action-trigger,
+  .book-card[data-menu-open="true"] .book-card-action-trigger {
+    opacity: 1;
+    pointer-events: auto;
+    transform: translateY(0);
+  }
+
+  .book-card:hover .book-card-hover-overlay,
+  .book-card:focus-within .book-card-hover-overlay,
+  .book-card[data-menu-open="true"] .book-card-hover-overlay {
+    opacity: 1;
+  }
+
+  .book-card:hover .book-card-cover-image {
+    transform: scale(1.05);
+  }
+
+  .book-card:hover .book-card-title {
+    color: var(--color-accent);
+  }
+}
+
 .reader-content {
   overflow-wrap: break-word;
 }

@@ -14,6 +14,7 @@ export function useLibraryCatalogViewModel() {
   const [isScanningShelves, setIsScanningShelves] = useState(false);
   const [isUpdatingShelf, setIsUpdatingShelf] = useState(false);
   const [deletingBookId, setDeletingBookId] = useState<string | null>(null);
+  const [pendingCompletedBookIds, setPendingCompletedBookIds] = useState<ReadonlySet<string>>(() => new Set());
   const [pendingFavoriteBookIds, setPendingFavoriteBookIds] = useState<ReadonlySet<string>>(() => new Set());
   const [activeScanShelfId, setActiveScanShelfId] = useState<string | null>(null);
   const catalogRefreshTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -74,6 +75,7 @@ export function useLibraryCatalogViewModel() {
       refreshCatalogData();
     } catch (favoriteError) {
       setError(getErrorMessage(favoriteError, messages.library.favoriteUpdateFailed));
+      throw favoriteError;
     } finally {
       setFavoriteBookPending(bookId, false);
     }
@@ -87,9 +89,52 @@ export function useLibraryCatalogViewModel() {
       refreshCatalogData();
     } catch (favoriteError) {
       setError(getErrorMessage(favoriteError, messages.library.favoriteUpdateFailed));
+      throw favoriteError;
     } finally {
       setFavoriteBookPending(bookId, false);
     }
+  }
+
+  async function markBookCompleted(bookId: string) {
+    setCompletedBookPending(bookId, true);
+
+    try {
+      await libraryGateway.markBookCompleted(bookId);
+      refreshCatalogData();
+    } catch (completionError) {
+      setError(getErrorMessage(completionError, messages.library.completionUpdateFailed));
+      throw completionError;
+    } finally {
+      setCompletedBookPending(bookId, false);
+    }
+  }
+
+  async function clearBookCompleted(bookId: string) {
+    setCompletedBookPending(bookId, true);
+
+    try {
+      await libraryGateway.clearBookCompleted(bookId);
+      refreshCatalogData();
+    } catch (completionError) {
+      setError(getErrorMessage(completionError, messages.library.completionUpdateFailed));
+      throw completionError;
+    } finally {
+      setCompletedBookPending(bookId, false);
+    }
+  }
+
+  function setCompletedBookPending(bookId: string, isPending: boolean) {
+    setPendingCompletedBookIds((current) => {
+      const nextPendingBookIds = new Set(current);
+
+      if (isPending) {
+        nextPendingBookIds.add(bookId);
+      } else {
+        nextPendingBookIds.delete(bookId);
+      }
+
+      return nextPendingBookIds;
+    });
   }
 
   function setFavoriteBookPending(bookId: string, isPending: boolean) {
@@ -187,6 +232,7 @@ export function useLibraryCatalogViewModel() {
   return {
     activeScanShelfId,
     addFavoriteBook,
+    clearBookCompleted,
     createShelf,
     deleteBook,
     deleteShelf,
@@ -197,6 +243,8 @@ export function useLibraryCatalogViewModel() {
     isLoading: false,
     isScanningShelves,
     isUpdatingShelf,
+    markBookCompleted,
+    pendingCompletedBookIds,
     pendingFavoriteBookIds,
     refreshCatalog: loadCatalog,
     refreshVersion,

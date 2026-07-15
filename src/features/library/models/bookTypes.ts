@@ -20,6 +20,8 @@ export interface BookBase {
 }
 
 export interface LibraryBook extends BookBase {
+  isCompleted: boolean;
+  isFavorite: boolean;
   likes?: string;
   views?: string;
   avatar?: string;
@@ -32,9 +34,19 @@ export interface LibraryBook extends BookBase {
   lastReadParagraphOffsetPx?: number;
 }
 
+export interface BookCardActions {
+  deletingBookId: string | null;
+  onDeleteBook: (bookId: string, options: {deleteSourceFiles: boolean}) => Promise<void>;
+  onToggleCompleted: (book: LibraryBook) => Promise<void>;
+  onToggleFavorite: (book: LibraryBook) => Promise<void>;
+  pendingCompletedBookIds: ReadonlySet<string>;
+  pendingFavoriteBookIds: ReadonlySet<string>;
+}
+
 export type ShelfBooksByShelfId = Record<string, LibraryBook[]>;
 
 export interface ReadingBook extends BookBase {
+  isCompleted: boolean;
   progress: number;
   chapter: string;
   lastRead: string;

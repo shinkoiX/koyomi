@@ -3,11 +3,11 @@ import {useLocation, useNavigate} from 'react-router-dom';
 import {appRoutes} from '@/app/router/paths';
 import {ErrorPanel, LoadingPanel} from '@/app/router/RoutePanels';
 import {navigateToBook, navigateWithBackTarget} from '@/app/router/routeNavigation';
-import type {RefreshableRouteProps} from '@/app/router/routeTypes';
+import type {BookCardRouteProps} from '@/app/router/routeTypes';
 import {useLibraryCatalogRouteData} from '@/app/router/useCatalogRouteData';
 import {LibraryView} from '@/features/library/pages/LibraryView';
 
-export default function LibraryRoute({refreshVersion}: RefreshableRouteProps) {
+export default function LibraryRoute({bookActions, refreshVersion}: BookCardRouteProps) {
   const location = useLocation();
   const navigate = useNavigate();
   const libraryData = useLibraryCatalogRouteData(refreshVersion);
@@ -27,6 +27,7 @@ export default function LibraryRoute({refreshVersion}: RefreshableRouteProps) {
 
   return (
     <LibraryView
+      bookActions={bookActions}
       books={books}
       collections={collections}
       hasMore={libraryData.hasMore}

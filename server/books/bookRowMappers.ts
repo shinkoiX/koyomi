@@ -47,6 +47,8 @@ export interface CatalogBookRow {
   id: string;
   shelf_id: string;
   book_type: ShelfRecord['bookType'];
+  is_completed: number;
+  is_favorite: number;
   title: string;
   author: string;
   cover: string;
@@ -109,6 +111,8 @@ export function mapCatalogBookRow(row: CatalogBookRow): CatalogBookRecord {
     id: row.id,
     shelfId: row.shelf_id,
     bookType: row.book_type,
+    isCompleted: row.is_completed === 1,
+    isFavorite: row.is_favorite === 1,
     title: row.title,
     author: row.author || 'Unknown author',
     cover: row.cover,

@@ -8,9 +8,10 @@ import {useIncrementalVisibleItems} from '@/features/library/hooks/useIncrementa
 import {messages} from '@/i18n';
 import {themeClasses} from '@/theme/tokens';
 
-import type {LibraryBook, Shelf, ShelfCollectionDetail} from '../models/types';
+import type {BookCardActions, LibraryBook, Shelf, ShelfCollectionDetail} from '../models/types';
 
 interface ShelfCollectionDetailViewProps {
+  bookActions: BookCardActions;
   collection: ShelfCollectionDetail;
   onBack: () => void;
   onOpenBook: (book: LibraryBook) => void;
@@ -18,6 +19,7 @@ interface ShelfCollectionDetailViewProps {
 }
 
 export function ShelfCollectionDetailView({
+  bookActions,
   collection,
   onBack,
   onOpenBook,
@@ -79,7 +81,7 @@ export function ShelfCollectionDetailView({
                 initial={{opacity: 0, y: 10}}
                 transition={{duration: 0.3, delay: index * 0.05}}
               >
-                <LibraryBookCard book={book} index={index} onOpenBook={onOpenBook} />
+                <LibraryBookCard actions={bookActions} book={book} index={index} onOpenBook={onOpenBook} />
               </motion.div>
             ))}
           </div>

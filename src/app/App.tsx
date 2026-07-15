@@ -156,6 +156,7 @@ function CatalogAppShell({
   const {
     activeScanShelfId,
     addFavoriteBook,
+    clearBookCompleted,
     createShelf,
     deleteBook,
     deleteShelf,
@@ -166,6 +167,8 @@ function CatalogAppShell({
     isLoading,
     isScanningShelves,
     isUpdatingShelf,
+    markBookCompleted,
+    pendingCompletedBookIds,
     pendingFavoriteBookIds,
     refreshCatalog,
     refreshVersion,
@@ -226,12 +229,15 @@ function CatalogAppShell({
           isScanningShelves={isScanningShelves}
           isUpdatingShelf={isUpdatingShelf}
           onCreateShelf={createShelf}
+          onClearBookCompleted={clearBookCompleted}
           onDeleteBook={deleteBook}
           onDeleteShelf={deleteShelf}
           onAddFavoriteBook={addFavoriteBook}
+          onMarkBookCompleted={markBookCompleted}
           onRemoveFavoriteBook={removeFavoriteBook}
           onSignOut={onSignOut}
           pendingFavoriteBookIds={pendingFavoriteBookIds}
+          pendingCompletedBookIds={pendingCompletedBookIds}
           onCatalogRefresh={refreshCatalog}
           refreshVersion={refreshVersion}
           onScanShelf={scanShelf}

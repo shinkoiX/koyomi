@@ -4,6 +4,7 @@ import {ChevronLeft, ChevronRight, Library} from 'lucide-react';
 import {motion} from 'motion/react';
 
 import {CoverImage} from '@/components/shared/CoverImage';
+import {BookCompletionBadge} from '@/features/library/components/BookCompletionBadge';
 import {EmptyActionCard} from '@/components/shared/EmptyActionCard';
 import {HorizontalScroller} from '@/components/shared/HorizontalScroller';
 import {warmImageUrls} from '@/components/shared/imageWarmCache';
@@ -418,12 +419,17 @@ function ReadingProgressCard({
       tabIndex={0}
     >
       <div className="flex w-full max-w-2xl items-center gap-5 md:gap-6">
-        <CoverImage
-          cover={selectBookListCover(book)}
-          imageClassName="aspect-[2/3] w-20 shrink-0 rounded-lg border border-border-subtle object-cover shadow-sm transition-transform duration-500 group-hover:scale-105 sm:w-24 md:w-28"
-          loading="eager"
-          title={book.title}
-        />
+        <div className="relative w-20 shrink-0 sm:w-24 md:w-28">
+          <CoverImage
+            cover={selectBookListCover(book)}
+            imageClassName="aspect-[2/3] w-full rounded-lg border border-border-subtle object-cover shadow-sm transition-transform duration-500 group-hover:scale-105"
+            loading="eager"
+            title={book.title}
+          />
+          {book.isCompleted ? (
+            <BookCompletionBadge className="pointer-events-none absolute left-2 top-2 z-10" />
+          ) : null}
+        </div>
 
         <div className="min-w-0 flex-1 space-y-4">
           <div>

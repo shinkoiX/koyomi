@@ -118,11 +118,9 @@ export function getBookDetail(bookId: string): BookDetailPayload | null {
   }
 
   const progress = getRecentProgressByBookId().get(book.id) ?? null;
-  const favoriteBooks = Object.values(getFavoriteBooksByShelfIdRecord(listShelves())).flat();
 
   return {
     book: toProgressAwareBookRecord(book, progress),
-    isFavorite: favoriteBooks.some((favoriteBook) => favoriteBook.id === book.id),
   };
 }
 

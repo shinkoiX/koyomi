@@ -3,11 +3,11 @@ import {useLocation, useNavigate} from 'react-router-dom';
 import {appRoutes} from '@/app/router/paths';
 import {ErrorPanel, LoadingPanel} from '@/app/router/RoutePanels';
 import {navigateToBook} from '@/app/router/routeNavigation';
-import type {RefreshableRouteProps} from '@/app/router/routeTypes';
+import type {BookCardRouteProps} from '@/app/router/routeTypes';
 import {useFavoriteCatalogRouteData} from '@/app/router/useCatalogRouteData';
 import {FavoriteView} from '@/features/library/pages/FavoriteView';
 
-export default function FavoriteRoute({refreshVersion}: RefreshableRouteProps) {
+export default function FavoriteRoute({bookActions, refreshVersion}: BookCardRouteProps) {
   const location = useLocation();
   const navigate = useNavigate();
   const favoriteData = useFavoriteCatalogRouteData(refreshVersion);
@@ -21,6 +21,7 @@ export default function FavoriteRoute({refreshVersion}: RefreshableRouteProps) {
 
   return (
     <FavoriteView
+      bookActions={bookActions}
       books={favoriteData.items}
       hasMore={favoriteData.hasMore}
       isLoadingMore={favoriteData.isLoadingMore}

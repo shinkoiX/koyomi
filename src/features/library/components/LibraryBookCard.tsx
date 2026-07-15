@@ -1,53 +1,192 @@
-import {Bookmark, Heart} from 'lucide-react';
+import {useEffect, useRef, useState} from 'react';
+
+import {Ellipsis} from 'lucide-react';
 
 import {CoverImage} from '@/components/shared/CoverImage';
+import {BookActionMenu} from '@/features/library/components/BookActionMenu';
+import {BookCompletionBadge} from '@/features/library/components/BookCompletionBadge';
+import {BookDeleteDialog} from '@/features/library/components/BookDeleteDialog';
 import {selectBookListCover} from '@/features/library/models/coverPresentation';
+import {messages} from '@/i18n';
 import {themeClasses} from '@/theme/tokens';
 
-import type {LibraryBook} from '../models/types';
+import type {BookCardActions, LibraryBook} from '../models/types';
+import {useBookActionMenu} from './useBookActionMenu';
 
 interface LibraryBookCardProps {
+  actions: BookCardActions;
   book: LibraryBook;
   index?: number;
   onOpenBook: (book: LibraryBook) => void;
 }
 
-export function LibraryBookCard({book, index = 0, onOpenBook}: LibraryBookCardProps) {
-  return (
-    <div className="group flex flex-col gap-3" data-index={index}>
-      <button
-        className={`relative aspect-[2/3] cursor-pointer overflow-hidden rounded-lg ${themeClasses.panel}`}
-        onClick={() => onOpenBook(book)}
-        type="button"
-      >
-        <CoverImage
-          cover={selectBookListCover(book)}
-          imageClassName="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-          title={book.title}
-        />
+export function LibraryBookCard({actions, book, index = 0, onOpenBook}: LibraryBookCardProps) {
+  const cardRef = useRef<HTMLDivElement | null>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const [completedOverride, setCompletedOverride] = useState<OptimisticBookState | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [favoriteOverride, setFavoriteOverride] = useState<OptimisticBookState | null>(null);
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+  const actionMenu = useBookActionMenu({cardRef, triggerRef});
+  const displayBook = {
+    ...book,
+    isCompleted:
+      completedOverride?.bookId === book.id ? completedOverride.value : book.isCompleted,
+    isFavorite:
+      favoriteOverride?.bookId === book.id ? favoriteOverride.value : book.isFavorite,
+  };
 
-        <div className="absolute inset-0 flex flex-col justify-end bg-gradient-to-t from-black/60 via-black/0 to-transparent p-3 opacity-0 transition-opacity duration-300 group-hover:opacity-100">
-          <div className="flex translate-y-2 justify-end gap-2 transition-transform duration-300 group-hover:translate-y-0">
-            <span className="rounded-full bg-surface p-2 text-fg-primary shadow-sm transition-colors hover:text-accent">
-              <Bookmark className="h-3.5 w-3.5 fill-current" />
-            </span>
-            <span className="rounded-full bg-surface p-2 text-fg-primary shadow-sm transition-colors hover:text-accent">
-              <Heart className="h-3.5 w-3.5 fill-current" />
-            </span>
-          </div>
-        </div>
-      </button>
+  useEffect(() => {
+    if (
+      completedOverride?.bookId === book.id &&
+      book.isCompleted === completedOverride.value
+    ) {
+      setCompletedOverride(null);
+    }
+  }, [book.id, book.isCompleted, completedOverride]);
+
+  useEffect(() => {
+    if (
+      favoriteOverride?.bookId === book.id &&
+      book.isFavorite === favoriteOverride.value
+    ) {
+      setFavoriteOverride(null);
+    }
+  }, [book.id, book.isFavorite, favoriteOverride]);
+
+  function handleOpenBook() {
+    actionMenu.closeMenu();
+    onOpenBook(displayBook);
+  }
+
+  async function handleToggleFavorite() {
+    actionMenu.closeMenu();
+    setFavoriteOverride({bookId: book.id, value: !displayBook.isFavorite});
+
+    try {
+      await actions.onToggleFavorite(displayBook);
+    } catch {
+      setFavoriteOverride(null);
+    }
+  }
+
+  async function handleToggleCompleted() {
+    actionMenu.closeMenu();
+    setCompletedOverride({bookId: book.id, value: !displayBook.isCompleted});
+
+    try {
+      await actions.onToggleCompleted(displayBook);
+    } catch {
+      setCompletedOverride(null);
+    }
+  }
+
+  function handleOpenDeleteDialog() {
+    actionMenu.closeMenu();
+    setDeleteError(null);
+    setIsDeleteDialogOpen(true);
+  }
+
+  async function handleDeleteBook(options: {deleteSourceFiles: boolean}) {
+    try {
+      setDeleteError(null);
+      await actions.onDeleteBook(book.id, options);
+    } catch (error) {
+      setDeleteError(getErrorMessage(error));
+      throw error;
+    }
+  }
+
+  return (
+    <div
+      {...actionMenu.cardInteractionProps}
+      ref={cardRef}
+      className="book-card group flex touch-pan-y select-none flex-col gap-3"
+      data-index={index}
+      data-menu-open={actionMenu.isOpen}
+      onDragStart={(event) => event.preventDefault()}
+    >
+      <div
+        className={`relative aspect-[2/3] overflow-hidden rounded-lg ${themeClasses.panel}`}
+      >
+        <button
+          className="absolute inset-0 cursor-pointer"
+          onClick={handleOpenBook}
+          type="button"
+        >
+          <CoverImage
+            cover={selectBookListCover(book)}
+            imageClassName="book-card-cover-image h-full w-full object-cover transition-transform duration-500"
+            title={book.title}
+          />
+        </button>
+
+        <div className="book-card-hover-overlay pointer-events-none absolute inset-0 bg-gradient-to-t from-black/55 via-black/0 to-transparent" />
+
+        {displayBook.isCompleted ? (
+          <BookCompletionBadge className="pointer-events-none absolute left-3 top-3 z-10" />
+        ) : null}
+
+        <button
+          ref={triggerRef}
+          aria-controls={actionMenu.menuId}
+          aria-expanded={actionMenu.isOpen}
+          aria-haspopup="menu"
+          aria-label={messages.book.actionsFor(book.title)}
+          className="book-card-action-trigger absolute bottom-3 right-3 flex h-9 w-9 items-center justify-center rounded-full bg-surface text-fg-primary shadow-lg transition-colors hover:text-accent focus:outline-none focus:ring-2 focus:ring-accent"
+          onClick={actionMenu.handleTriggerClick}
+          onPointerDown={(event) => event.stopPropagation()}
+          type="button"
+        >
+          <Ellipsis className="h-4 w-4" />
+        </button>
+      </div>
 
       <div className="px-1">
         <button
-          className="line-clamp-1 cursor-pointer text-left text-sm font-semibold leading-snug text-fg-primary transition-colors group-hover:text-accent"
-          onClick={() => onOpenBook(book)}
+          className="book-card-title line-clamp-1 cursor-pointer text-left text-sm font-semibold leading-snug text-fg-primary transition-colors"
+          onClick={handleOpenBook}
           title={book.title}
           type="button"
         >
           {book.title}
         </button>
       </div>
+
+      <BookActionMenu
+        book={displayBook}
+        id={actionMenu.menuId}
+        isCompletedPending={actions.pendingCompletedBookIds.has(book.id)}
+        isFavoritePending={actions.pendingFavoriteBookIds.has(book.id)}
+        isOpen={actionMenu.isOpen}
+        menuRef={actionMenu.menuRef}
+        onClose={actionMenu.closeMenu}
+        onDelete={handleOpenDeleteDialog}
+        onOpenBook={handleOpenBook}
+        onToggleCompleted={handleToggleCompleted}
+        onToggleFavorite={handleToggleFavorite}
+        position={actionMenu.position}
+      />
+      <BookDeleteDialog
+        error={deleteError}
+        isDeleting={actions.deletingBookId === book.id}
+        isOpen={isDeleteDialogOpen}
+        onClose={() => setIsDeleteDialogOpen(false)}
+        onDelete={handleDeleteBook}
+      />
     </div>
   );
+}
+
+interface OptimisticBookState {
+  bookId: string;
+  value: boolean;
+}
+
+function getErrorMessage(error: unknown) {
+  if (error instanceof Error && error.message) {
+    return error.message;
+  }
+
+  return messages.book.deleteFailed;
 }

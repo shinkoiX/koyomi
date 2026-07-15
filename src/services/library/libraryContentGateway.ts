@@ -30,6 +30,7 @@ import {uploadShelfFileRequest, type UploadShelfFileOptions} from '@/services/li
 
 export interface LibraryContentGateway {
   addFavoriteBook(bookId: string): Promise<void>;
+  clearBookCompleted(bookId: string): Promise<void>;
   browseDirectories(path: string): Promise<DirectoryBrowseResult>;
   createShelf(input: CreateShelfRequest): Promise<Shelf>;
   deleteBook(bookId: string, options: {deleteSourceFiles: boolean}): Promise<void>;
@@ -59,6 +60,7 @@ export interface LibraryContentGateway {
   ): Promise<CoverPreviewBatch>;
   peekShelfCollectionDetail(shelfId: string, collectionId: string): ShelfCollectionDetail | null;
   previewShelfUploads(shelfId: string, items: UploadPreviewCandidate[]): Promise<UploadPreviewPayload>;
+  markBookCompleted(bookId: string): Promise<void>;
   removeFavoriteBook(bookId: string): Promise<void>;
   scanShelf(shelfId: string, options?: {notify?: boolean}): Promise<ScanShelfResult>;
   searchBooks(query: string, options?: {limit?: number}): Promise<BookSearchResult[]>;
@@ -81,6 +83,12 @@ export function createLibraryContentGateway(): LibraryContentGateway {
     async addFavoriteBook(bookId) {
       await apiRequest(`/api/books/${bookId}/favorite`, {
         method: 'PUT',
+      });
+    },
+
+    async clearBookCompleted(bookId) {
+      await apiRequest(`/api/books/${bookId}/completion`, {
+        method: 'DELETE',
       });
     },
 
@@ -218,6 +226,12 @@ export function createLibraryContentGateway(): LibraryContentGateway {
       return apiRequest<UploadPreviewPayload>(`/api/shelves/${shelfId}/upload/preview`, {
         body: JSON.stringify({items}),
         method: 'POST',
+      });
+    },
+
+    async markBookCompleted(bookId) {
+      await apiRequest(`/api/books/${bookId}/completion`, {
+        method: 'PUT',
       });
     },
 

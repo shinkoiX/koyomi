@@ -3,14 +3,14 @@ import {useLocation, useNavigate, useParams} from 'react-router-dom';
 import {appRoutes} from '@/app/router/paths';
 import {ErrorPanel, LoadingPanel, NotFoundRoute} from '@/app/router/RoutePanels';
 import {getBackTarget, navigateToBook} from '@/app/router/routeNavigation';
-import type {RefreshableRouteProps} from '@/app/router/routeTypes';
+import type {BookCardRouteProps} from '@/app/router/routeTypes';
 import {useShelfCatalogRouteData} from '@/app/router/useCatalogRouteData';
 import {useShelfCollectionRouteViewModel} from '@/app/router/useShelfCollectionRouteViewModel';
 import {ShelfCollectionDetailView} from '@/features/library/pages/ShelfCollectionDetailView';
 import {messages} from '@/i18n';
 import {themeClasses} from '@/theme/tokens';
 
-export default function ShelfCollectionRoute({refreshVersion}: RefreshableRouteProps) {
+export default function ShelfCollectionRoute({bookActions, refreshVersion}: BookCardRouteProps) {
   const location = useLocation();
   const navigate = useNavigate();
   const {collectionId = '', shelfId = ''} = useParams();
@@ -18,6 +18,7 @@ export default function ShelfCollectionRoute({refreshVersion}: RefreshableRouteP
   const collectionViewModel = useShelfCollectionRouteViewModel({
     collectionId,
     isShelfAvailable: Boolean(shelfData.data?.shelf),
+    refreshVersion,
     shelfId,
   });
 
@@ -31,7 +32,7 @@ export default function ShelfCollectionRoute({refreshVersion}: RefreshableRouteP
   if (collectionViewModel.isNotFound) {
     return <NotFoundRoute />;
   }
-  if (collectionViewModel.error || !collectionViewModel.collection) {
+  if (collectionViewModel.error && !collectionViewModel.collection) {
     return (
       <div className={`space-y-4 rounded-2xl p-10 text-center ${themeClasses.panel}`}>
         <p className={themeClasses.textSecondary}>{collectionViewModel.error ?? messages.common.notFound}</p>
@@ -57,6 +58,7 @@ export default function ShelfCollectionRoute({refreshVersion}: RefreshableRouteP
 
   return (
     <ShelfCollectionDetailView
+      bookActions={bookActions}
       collection={collectionViewModel.collection}
       onBack={() => navigate(getBackTarget(location.state, appRoutes.shelf(shelfData.data.shelf.id)))}
       onOpenBook={(book) => navigateToBook(navigate, book.id, location)}

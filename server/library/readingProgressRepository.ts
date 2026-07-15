@@ -92,7 +92,7 @@ export function listRecentReadingProgress(limit: number) {
   return rows.map(mapReadingProgressRow);
 }
 
-export function upsertReadingProgress(input: UpdateReadingProgressInput) {
+export function upsertReadingProgress(input: Omit<UpdateReadingProgressInput, 'contentRevision'>) {
   const progress: ReadingProgressRecord = {
     bookId: input.bookId,
     bookProgress: clampProgress(input.bookProgress),

@@ -60,6 +60,7 @@ function createMangaReaderPayload(sourcePageIndexes: number[][]): MangaReaderPay
   return {
     author: '',
     bookId: 'book-id',
+    contentRevision: 'revision',
     pages: sourcePageIndexes.map((pageSourcePageIndexes, index) => ({
       imageUrl: `page-${index}.webp`,
       index,

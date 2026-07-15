@@ -13,6 +13,12 @@ test('adds and removes favorite books idempotently', async () => {
 
       const {createBook} = await import('../books/bookRepository.js');
       const {createBookFile} = await import('../books/bookFileRepository.js');
+      const {
+        getBookDetail,
+        getFavoriteCatalogPage,
+        getLibraryCatalogPage,
+        getShelfCatalogPage,
+      } = await import('../catalogService.js');
       const {createShelf} = await import('./shelfRepository.js');
       const {
         addFavoriteBook,
@@ -56,6 +62,12 @@ test('adds and removes favorite books idempotently', async () => {
       });
 
       assert.deepEqual(listFavoriteBooksByShelfId().get(shelf.id) ?? [], []);
+      assert.equal(getBookDetail(book.id)?.book.isFavorite, false);
+      assert.equal(getShelfCatalogPage(shelf.id, 0, 20)?.books.items[0].isFavorite, false);
+      const libraryBookBeforeFavorite = getLibraryCatalogPage(0, 20).items.find(
+        (item) => item.type === 'book' && item.book.id === book.id,
+      );
+      assert.equal(libraryBookBeforeFavorite?.type === 'book' && libraryBookBeforeFavorite.book.isFavorite, false);
 
       addFavoriteBook(book.id);
       addFavoriteBook(book.id);
@@ -64,11 +76,20 @@ test('adds and removes favorite books idempotently', async () => {
         (listFavoriteBooksByShelfId().get(shelf.id) ?? []).map((favoriteBook) => favoriteBook.id),
         [book.id],
       );
+      assert.equal(getBookDetail(book.id)?.book.isFavorite, true);
+      assert.equal(getShelfCatalogPage(shelf.id, 0, 20)?.books.items[0].isFavorite, true);
+      assert.equal(getFavoriteCatalogPage(0, 20).items[0].isFavorite, true);
+      const libraryBookAfterFavorite = getLibraryCatalogPage(0, 20).items.find(
+        (item) => item.type === 'book' && item.book.id === book.id,
+      );
+      assert.equal(libraryBookAfterFavorite?.type === 'book' && libraryBookAfterFavorite.book.isFavorite, true);
 
       removeFavoriteBook(book.id);
       removeFavoriteBook(book.id);
 
       assert.deepEqual(listFavoriteBooksByShelfId().get(shelf.id) ?? [], []);
+      assert.equal(getBookDetail(book.id)?.book.isFavorite, false);
+      assert.deepEqual(getFavoriteCatalogPage(0, 20).items, []);
     } finally {
       process.chdir(originalCwd);
     }

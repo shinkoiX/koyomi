@@ -1,6 +1,7 @@
 import type {Express} from 'express';
 
 import {deleteLibraryBook} from '../../books/bookDeletionService.js';
+import {broadcastCatalogChanged} from '../../catalog/catalogEvents.js';
 import {getBookDetail} from '../../catalogService.js';
 import {BookNotFoundError} from '../../books/bookRepository.js';
 import {getCatalogBookById, searchCatalogBooks} from '../../books/catalogBookRepository.js';
@@ -14,9 +15,11 @@ import {
 } from '../../epub/epubReaderService.js';
 import {parseDeleteBookInput, parseReaderChapterBatchInput} from '../bookRequestParsers.js';
 import {addFavoriteBook, removeFavoriteBook} from '../../library/favoriteBookRepository.js';
+import {clearBookCompleted, markBookCompleted} from '../../library/completedBookRepository.js';
 import {getRequestLogger} from '../../logger.js';
-import {getReadingProgress, upsertReadingProgress} from '../../library/readingProgressRepository.js';
+import {getReadingProgress} from '../../library/readingProgressRepository.js';
 import {parseReadingProgressInput} from '../../library/readingProgressRequest.js';
+import {saveReadingProgress} from '../../library/readingProgressService.js';
 import {getMangaReaderBook, getMangaReaderPage} from '../../manga/mangaReaderService.js';
 import {getMangaBookVolumes} from '../../manga/mangaVolumeService.js';
 import type {MangaReaderPageTurnDirection, MangaReaderResolvedPageLayout} from '../../types.js';
@@ -86,6 +89,34 @@ export function registerBookRoutes(app: Express) {
     }
 
     removeFavoriteBook(request.params.bookId);
+    response.status(204).end();
+  });
+
+  app.put('/api/books/:bookId/completion', (request, response) => {
+    const book = getCatalogBookById(request.params.bookId);
+
+    if (!book) {
+      response.status(404).json({error: 'Book not found.'});
+      return;
+    }
+
+    if (markBookCompleted(book.id)) {
+      broadcastCatalogChanged({shelfId: book.shelfId});
+    }
+    response.status(204).end();
+  });
+
+  app.delete('/api/books/:bookId/completion', (request, response) => {
+    const book = getCatalogBookById(request.params.bookId);
+
+    if (!book) {
+      response.status(404).json({error: 'Book not found.'});
+      return;
+    }
+
+    if (clearBookCompleted(book.id)) {
+      broadcastCatalogChanged({shelfId: book.shelfId});
+    }
     response.status(204).end();
   });
 
@@ -222,7 +253,9 @@ export function registerBookRoutes(app: Express) {
   });
 
   app.put('/api/books/:bookId/progress', (request, response) => {
-    if (!getCatalogBookById(request.params.bookId)) {
+    const book = getCatalogBookById(request.params.bookId);
+
+    if (!book) {
       response.status(404).json({error: 'Book not found.'});
       return;
     }
@@ -234,7 +267,12 @@ export function registerBookRoutes(app: Express) {
       return;
     }
 
-    response.json(upsertReadingProgress(parsedInput.data));
+    const savedProgress = saveReadingProgress(parsedInput.data);
+
+    if (savedProgress.completionChanged) {
+      broadcastCatalogChanged({shelfId: book.shelfId});
+    }
+    response.json(savedProgress.progress);
   });
 
   app.get('/api/books/:bookId/resource', async (request, response) => {

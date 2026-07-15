@@ -15,7 +15,7 @@ test('builds manga reader payload and serves cached webp pages', async () => {
       process.chdir(tempDirectoryPath);
 
       const {createBook} = await import('../books/bookRepository.js');
-      const {createBookFile, markBookFileMissing} = await import('../books/bookFileRepository.js');
+      const {createBookFile, getBookContentRevision, markBookFileMissing} = await import('../books/bookFileRepository.js');
       const {createShelf} = await import('../library/shelfRepository.js');
       const {upsertReadingProgress} = await import('../library/readingProgressRepository.js');
       const {ReaderResourceUnavailableError} = await import('../readerErrors.js');
@@ -59,6 +59,7 @@ test('builds manga reader payload and serves cached webp pages', async () => {
       assert.deepEqual(await getMangaReaderBook(book.id), {
         author: 'Unknown author',
         bookId: book.id,
+        contentRevision: getBookContentRevision(book.id),
         pages: [
           {
             imageUrl: buildExpectedMangaPageUrl(book.id, volume2.id, 0, 'original', 'rightToLeft', 'series-vol-2'),

@@ -395,6 +395,7 @@ export function useMangaReaderRouteViewModel({
         chapterId: readerData.selectedVolumeId,
         chapterProgress,
         chapterTitle: readerData.selectedVolumeTitle,
+        contentRevision: readerData.contentRevision,
         paragraphIndex: sourcePageIndex,
         paragraphOffsetPx: sourcePageOffset,
       });

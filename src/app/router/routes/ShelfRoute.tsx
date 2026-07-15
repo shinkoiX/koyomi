@@ -3,11 +3,11 @@ import {useLocation, useNavigate, useParams} from 'react-router-dom';
 import {appRoutes} from '@/app/router/paths';
 import {ErrorPanel, LoadingPanel} from '@/app/router/RoutePanels';
 import {getBackTarget, navigateToBook, navigateWithBackTarget} from '@/app/router/routeNavigation';
-import type {RefreshableRouteProps} from '@/app/router/routeTypes';
+import type {BookCardRouteProps} from '@/app/router/routeTypes';
 import {useShelfCatalogRouteData} from '@/app/router/useCatalogRouteData';
 import {ShelfDetailView} from '@/features/library/pages/ShelfDetailView';
 
-export default function ShelfRoute({refreshVersion}: RefreshableRouteProps) {
+export default function ShelfRoute({bookActions, refreshVersion}: BookCardRouteProps) {
   const location = useLocation();
   const navigate = useNavigate();
   const {shelfId = ''} = useParams();
@@ -22,6 +22,7 @@ export default function ShelfRoute({refreshVersion}: RefreshableRouteProps) {
 
   return (
     <ShelfDetailView
+      bookActions={bookActions}
       collections={shelfData.data.collections}
       hasMoreBooks={shelfData.hasMoreBooks}
       isLoadingMore={shelfData.isLoadingMore}

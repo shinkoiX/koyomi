@@ -1,24 +1,27 @@
 import {useEffect, useRef, useState} from 'react';
 import {ArrowLeft, BookOpen, Clock, Gauge, Heart, HeartOff, Trash2} from 'lucide-react';
-import {AnimatePresence, motion} from 'motion/react';
+import {motion} from 'motion/react';
 
 import {CoverImage} from '@/components/shared/CoverImage';
 import {BookContentViewToggle, type BookContentView} from '@/features/library/components/BookContentViewToggle';
+import {BookCompletionBadge} from '@/features/library/components/BookCompletionBadge';
+import {BookDeleteDialog} from '@/features/library/components/BookDeleteDialog';
 import {ChapterDirectoryList} from '@/features/library/components/ChapterDirectoryList';
 import {VolumeCoverGrid} from '@/features/library/components/VolumeCoverGrid';
 import {messages} from '@/i18n';
 import {themeClasses} from '@/theme/tokens';
 
 import type {BookContentLabels} from '../models/bookContentLabels';
-import type {BookChapter, ReadingBook, SelectableBook} from '../models/types';
+import type {BookChapter, LibraryBook, ReadingBook, SelectableBook} from '../models/types';
 
 interface BookDetailViewProps {
-  book: SelectableBook;
+  book: LibraryBook;
   chapters: BookChapter[];
   chapterError: string | null;
   contentLabels: BookContentLabels;
   deleteError: string | null;
   isChapterLoading: boolean;
+  isCompletedPending: boolean;
   isDeletingBook: boolean;
   isFavorite: boolean;
   isFavoritePending: boolean;
@@ -27,6 +30,7 @@ interface BookDetailViewProps {
   onSelectChapter: (chapterId: string) => void;
   onStartReading: () => void;
   onRetryChapters: () => void;
+  onToggleCompleted: () => void;
   onToggleFavorite: () => void;
 }
 
@@ -37,6 +41,7 @@ export function BookDetailView({
   contentLabels,
   deleteError,
   isChapterLoading,
+  isCompletedPending,
   isDeletingBook,
   isFavorite,
   isFavoritePending,
@@ -45,6 +50,7 @@ export function BookDetailView({
   onRetryChapters,
   onSelectChapter,
   onStartReading,
+  onToggleCompleted,
   onToggleFavorite,
 }: BookDetailViewProps) {
   const readingProgress = getReadingProgressLabel(book);
@@ -54,7 +60,6 @@ export function BookDetailView({
     : messages.book.startReading;
   const FavoriteActionIcon = isFavorite ? HeartOff : Heart;
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
-  const [deleteSourceFiles, setDeleteSourceFiles] = useState(false);
   const [isDescriptionExpanded, setIsDescriptionExpanded] = useState(false);
   const [isDescriptionFoldable, setIsDescriptionFoldable] = useState(false);
   const [contentView, setContentView] = useState<BookContentView>('covers');
@@ -99,13 +104,7 @@ export function BookDetailView({
   }, [descriptionText]);
 
   function openDeleteDialog() {
-    setDeleteSourceFiles(false);
     setIsDeleteDialogOpen(true);
-  }
-
-  async function confirmDeleteBook() {
-    await onDeleteBook({deleteSourceFiles});
-    setIsDeleteDialogOpen(false);
   }
 
   return (
@@ -128,11 +127,19 @@ export function BookDetailView({
           </button>
 
           <div className="flex flex-col items-start gap-8 md:flex-row md:gap-12">
-            <CoverImage
-              cover={book.cover}
-              imageClassName="aspect-[2/3] w-40 shrink-0 rounded-xl border border-border-subtle object-cover shadow-lg md:w-56"
-              title={book.title}
-            />
+            <div className="relative w-40 shrink-0 md:w-56">
+              <CoverImage
+                cover={book.cover}
+                imageClassName="aspect-[2/3] w-full rounded-xl border border-border-subtle object-cover shadow-lg"
+                title={book.title}
+              />
+              <BookCompletionBadge
+                className="absolute left-3 top-3 z-10"
+                isCompleted={book.isCompleted}
+                isPending={isCompletedPending}
+                onToggle={onToggleCompleted}
+              />
+            </div>
 
             <div className="flex-1 space-y-6">
               <div>
@@ -256,75 +263,13 @@ export function BookDetailView({
         </div>
       </motion.div>
 
-      <AnimatePresence>
-        {isDeleteDialogOpen ? (
-          <motion.div
-            animate={{opacity: 1}}
-            className={themeClasses.dialogBackdropStrong}
-            exit={{opacity: 0}}
-            initial={{opacity: 0}}
-            role="presentation"
-          >
-            <motion.div
-              animate={{scale: 1, y: 0}}
-              aria-labelledby="delete-book-dialog-title"
-              aria-modal="true"
-              className="w-full max-w-md rounded-3xl bg-surface p-7 shadow-2xl"
-              exit={{scale: 0.98, y: 8}}
-              initial={{scale: 0.98, y: 8}}
-              role="dialog"
-            >
-              <div className="flex items-start gap-4">
-                <span className="rounded-full bg-danger-soft p-3 text-danger">
-                  <Trash2 className="h-5 w-5" />
-                </span>
-                <div className="min-w-0">
-                  <h2 id="delete-book-dialog-title" className="text-lg font-semibold text-fg-primary">
-                    {messages.book.deleteDialogTitle}
-                  </h2>
-                  <p className={`mt-2 text-sm leading-6 ${themeClasses.textSecondary}`}>
-                    {messages.book.deleteDialogDescription}
-                  </p>
-                </div>
-              </div>
-
-              <label className="mt-6 flex cursor-pointer items-center gap-3 px-1">
-                <input
-                  checked={deleteSourceFiles}
-                  className="mt-1 h-4 w-4 accent-current"
-                  disabled={isDeletingBook}
-                  onChange={(event) => setDeleteSourceFiles(event.target.checked)}
-                  type="checkbox"
-                />
-                <span className="text-xs font-medium text-fg-secondary">
-                  {messages.book.deleteSourceFilesLabel}
-                </span>
-              </label>
-
-              <div className="mt-7 flex justify-end gap-3">
-                <button
-                  className={themeClasses.dialogActionSecondary}
-                  disabled={isDeletingBook}
-                  onClick={() => setIsDeleteDialogOpen(false)}
-                  type="button"
-                >
-                  {messages.common.cancel}
-                </button>
-                <button
-                  aria-busy={isDeletingBook}
-                  className={themeClasses.dialogActionDanger}
-                  disabled={isDeletingBook}
-                  onClick={() => void confirmDeleteBook()}
-                  type="button"
-                >
-                  <Trash2 className="h-4 w-4" />
-                  {isDeletingBook ? messages.book.deletingAction : messages.book.deleteConfirmAction}
-                </button>
-              </div>
-            </motion.div>
-          </motion.div>
-        ) : null}
-      </AnimatePresence>
+      <BookDeleteDialog
+        error={deleteError}
+        isDeleting={isDeletingBook}
+        isOpen={isDeleteDialogOpen}
+        onClose={() => setIsDeleteDialogOpen(false)}
+        onDelete={async (options) => onDeleteBook(options)}
+      />
     </>
   );
 }
