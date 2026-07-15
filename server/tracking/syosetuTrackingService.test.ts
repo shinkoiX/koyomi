@@ -16,6 +16,7 @@ test('registers Syosetu tracking and downloads only new chapters during updates'
 
       const {database} = await import('../database.js');
       const {createShelf} = await import('../library/shelfRepository.js');
+      const {isBookCompleted, markBookCompleted} = await import('../library/completedBookRepository.js');
       const {listNotifications} = await import('../notifications/notificationRepository.js');
       const {updatePluginSettings} = await import('../settings/pluginSettingsRepository.js');
       const {
@@ -82,6 +83,8 @@ test('registers Syosetu tracking and downloads only new chapters during updates'
       assert.ok(downloadedBook);
       assert.equal(completedSubscription?.bookId, downloadedBook.id);
       assert.equal(downloadCompletedNotification?.title, 'Syosetu downloaded: Syosetu Work');
+      assert.equal(markBookCompleted(downloadedBook.id), true);
+      assert.equal(isBookCompleted(downloadedBook.id), true);
 
       let oldChapterRequestCount = 0;
       let newChapterRequestCount = 0;
@@ -127,9 +130,41 @@ test('registers Syosetu tracking and downloads only new chapters during updates'
       ) as {chapters: Array<{id: string}>};
 
       assert.equal(incrementalJob.status, 'completed');
+      assert.equal(isBookCompleted(downloadedBook.id), false);
       assert.equal(oldChapterRequestCount, 0);
       assert.equal(newChapterRequestCount, 1);
       assert.deepEqual(updatedManifest.chapters.map((chapter) => chapter.id), ['1', '2']);
+
+      assert.equal(markBookCompleted(downloadedBook.id), true);
+      globalThis.fetch = async (request) => {
+        const requestUrl = request instanceof Request ? request.url : String(request);
+
+        if (requestUrl === 'https://ncode.syosetu.com/n8810eu/') {
+          return new Response(createSyosetuCatalogPage(3), {
+            headers: {'Content-Type': 'text/html'},
+            status: 200,
+          });
+        }
+
+        if (requestUrl === 'https://ncode.syosetu.com/n8810eu/3/') {
+          throw new Error('Incremental download failed.');
+        }
+
+        throw new Error(`Unexpected fetch URL: ${requestUrl}`);
+      };
+
+      await runTrackingUpdateScan();
+
+      const failedUpdateSubscription = listTrackingSubscriptions('syosetu')
+        .subscriptions.find((item) => item.externalId === 'n8810eu');
+      const failedUpdateJob = await waitForTrackingDownloadJob({
+        getTrackingSubscriptionDownloadJob,
+        jobId: failedUpdateSubscription?.lastDownloadJobId ?? '',
+        pluginId: 'syosetu',
+      });
+
+      assert.equal(failedUpdateJob.status, 'error');
+      assert.equal(isBookCompleted(downloadedBook.id), true);
     } finally {
       globalThis.fetch = originalFetch;
       process.chdir(originalCwd);

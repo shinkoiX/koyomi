@@ -61,5 +61,4 @@ export interface ShelfCatalogPayload {
 
 export interface BookDetailPayload {
   book: LibraryBook;
-  isFavorite: boolean;
 }

@@ -10,13 +10,14 @@ import {ShelfCollectionCard} from '@/features/library/components/ShelfCollection
 import {useIncrementalVisibleItems} from '@/features/library/hooks/useIncrementalVisibleItems';
 import {messages} from '@/i18n';
 
-import type {LibraryBook, LibraryCollectionItem} from '../models/types';
+import type {BookCardActions, LibraryBook, LibraryCollectionItem} from '../models/types';
 
 type LibraryGridItem =
   | {collection: LibraryCollectionItem; id: string; type: 'collection'}
   | {book: LibraryBook; id: string; type: 'book'};
 
 interface LibraryViewProps {
+  bookActions: BookCardActions;
   collections: LibraryCollectionItem[];
   books: LibraryBook[];
   hasMore: boolean;
@@ -28,6 +29,7 @@ interface LibraryViewProps {
 }
 
 export function LibraryView({
+  bookActions,
   books,
   collections,
   hasMore: serverHasMore,
@@ -98,6 +100,7 @@ export function LibraryView({
                   />
                 ) : (
                   <LibraryBookCard
+                    actions={bookActions}
                     book={item.book}
                     index={index}
                     onOpenBook={(nextBook) => onOpenBook(nextBook.id)}

@@ -7,6 +7,7 @@ interface FavoriteBookRow {
   id: string;
   shelf_id: string;
   book_type: CatalogLibraryBookRecord['bookType'];
+  is_completed: number;
   title: string;
   author: string;
   cover: string;
@@ -33,6 +34,11 @@ const favoriteBookColumns = `
   b.id,
   b.shelf_id,
   s.book_type,
+  EXISTS (
+    SELECT 1
+    FROM completed_books cb
+    WHERE cb.book_id = b.id
+  ) AS is_completed,
   b.title,
   b.author,
   b.cover,
@@ -113,6 +119,8 @@ function mapFavoriteBookRow(row: FavoriteBookRow): FavoriteBookRecord {
       bookType: row.book_type,
       description: row.description || undefined,
       id: row.id,
+      isCompleted: row.is_completed === 1,
+      isFavorite: true,
       isbn: row.isbn || undefined,
       language: row.language || undefined,
       publishedAt: row.published_at || undefined,

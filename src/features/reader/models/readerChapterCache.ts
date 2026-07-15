@@ -187,6 +187,7 @@ function createCachedChapterEntryFromContent(
     bookId: readerBook.bookId,
     chapterParagraphs: chapterContent.chapterParagraphs,
     chapters: readerBook.chapters,
+    contentRevision: readerBook.contentRevision,
     selectedChapterId: chapterContent.chapterId,
     selectedChapterTitle: chapterContent.chapterTitle,
     title: readerBook.title,

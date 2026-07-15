@@ -9,6 +9,7 @@ export interface ReaderChapterRecord {
 
 export interface ReaderBookPayload {
   bookId: string;
+  contentRevision: string;
   title: string;
   author: string;
   chapters: ReaderChapterRecord[];
@@ -25,6 +26,7 @@ export interface ReaderChapterContentRecord {
 
 export interface ReaderBookChaptersPayload {
   bookId: string;
+  contentRevision: string;
   title: string;
   author: string;
   chapters: ReaderChapterRecord[];
@@ -45,6 +47,7 @@ export interface MangaReaderPageRecord {
 export interface MangaReaderPayload {
   author: string;
   bookId: string;
+  contentRevision: string;
   pages: MangaReaderPageRecord[];
   readerKind: 'manga';
   selectedVolumeId: string;
@@ -150,6 +153,7 @@ export interface ReadingProgressRecord {
 
 export interface UpdateReadingProgressInput {
   bookId: string;
+  contentRevision: string;
   chapterId: string;
   chapterTitle: string;
   paragraphIndex: number;

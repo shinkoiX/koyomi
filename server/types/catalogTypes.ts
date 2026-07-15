@@ -5,6 +5,8 @@ export interface CatalogLibraryBookRecord {
   id: string;
   shelfId: string;
   bookType: ShelfRecord['bookType'];
+  isCompleted: boolean;
+  isFavorite: boolean;
   title: string;
   author: string;
   cover: string;
@@ -30,6 +32,8 @@ export interface CatalogBookRecord {
   id: string;
   shelfId: string;
   bookType: ShelfRecord['bookType'];
+  isCompleted: boolean;
+  isFavorite: boolean;
   title: string;
   author: string;
   cover: string;
@@ -150,5 +154,4 @@ export interface ShelfCatalogPayload {
 
 export interface BookDetailPayload {
   book: CatalogLibraryBookRecord;
-  isFavorite: boolean;
 }

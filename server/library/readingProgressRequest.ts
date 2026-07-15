@@ -8,14 +8,15 @@ export function parseReadingProgressInput(bookId: string, body: unknown):
   }
 
   const chapterId = typeof body.chapterId === 'string' ? body.chapterId.trim() : '';
+  const contentRevision = typeof body.contentRevision === 'string' ? body.contentRevision.trim() : '';
   const chapterTitle = typeof body.chapterTitle === 'string' ? body.chapterTitle.trim() : '';
   const paragraphIndex = parseNonNegativeInteger(body.paragraphIndex);
   const paragraphOffsetPx = parseFiniteNumber(body.paragraphOffsetPx);
   const chapterProgress = parseUnitInterval(body.chapterProgress);
   const bookProgress = parseUnitInterval(body.bookProgress);
 
-  if (!chapterId) {
-    return {success: false, error: 'Chapter id is required.'};
+  if (!chapterId || !contentRevision) {
+    return {success: false, error: 'Chapter id and content revision are required.'};
   }
 
   if (
@@ -34,6 +35,7 @@ export function parseReadingProgressInput(bookId: string, body: unknown):
       bookProgress,
       chapterId,
       chapterTitle: chapterTitle || chapterId,
+      contentRevision,
       chapterProgress,
       paragraphIndex,
       paragraphOffsetPx,

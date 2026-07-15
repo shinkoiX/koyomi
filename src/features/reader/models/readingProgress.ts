@@ -50,6 +50,7 @@ export function captureReaderProgress(
     chapterId: readerData.selectedChapterId,
     chapterProgress,
     chapterTitle: readerData.selectedChapterTitle,
+    contentRevision: readerData.contentRevision,
     paragraphIndex: paragraphPosition?.paragraphIndex ?? 0,
     paragraphOffsetPx: paragraphPosition?.paragraphOffsetPx ?? 0,
   };

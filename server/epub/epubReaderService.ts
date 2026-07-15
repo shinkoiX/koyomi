@@ -1,4 +1,4 @@
-import {getActiveBookFileByBookId} from '../books/bookFileRepository.js';
+import {getActiveBookFileByBookId, getBookContentRevision} from '../books/bookFileRepository.js';
 import {getCatalogBookById} from '../books/catalogBookRepository.js';
 import {readEpubChapters, selectChapter} from './epubChapterReader.js';
 import {getReaderResource} from './epubReaderResourceService.js';
@@ -25,6 +25,7 @@ export async function getReaderBook(bookId: string, chapterId?: string): Promise
     bookId,
     chapterParagraphs: selectedChapter.paragraphs,
     chapters: readerDocument.chapters.map(({id, majorTitle, order, title}) => ({id, majorTitle, order, title})),
+    contentRevision: getBookContentRevision(bookId),
     selectedChapterId: selectedChapter.id,
     selectedChapterTitle: selectedChapter.title,
     title: readerDocument.title,
@@ -60,6 +61,7 @@ export async function getReaderBookChapters(
     bookId,
     chapterContents,
     chapters,
+    contentRevision: getBookContentRevision(bookId),
     title: readerDocument.title,
   };
 }

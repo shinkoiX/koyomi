@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import {getBookFileById} from '../books/bookFileRepository.js';
+import {getBookContentRevision, getBookFileById} from '../books/bookFileRepository.js';
 import {getCatalogBookById} from '../books/catalogBookRepository.js';
 import {mangaPageAssetsDirectoryPath} from '../dataPaths.js';
 import {getReadingProgress} from '../library/readingProgressRepository.js';
@@ -73,6 +73,7 @@ export async function getMangaReaderBook(
   return {
     author: book.author,
     bookId,
+    contentRevision: getBookContentRevision(bookId),
     pages: buildMangaPageRecords(
       bookId,
       selectedVolume,

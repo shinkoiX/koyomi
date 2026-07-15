@@ -12,6 +12,7 @@ import ReaderRoute from '@/app/router/routes/ReaderRoute';
 import SettingsRoute from '@/app/router/routes/SettingsRoute';
 import ShelfCollectionRoute from '@/app/router/routes/ShelfCollectionRoute';
 import ShelfRoute from '@/app/router/routes/ShelfRoute';
+import type {LibraryBook} from '@/features/library/models/types';
 
 export function AppRoutes({
   activeScanShelfId,
@@ -22,24 +23,38 @@ export function AppRoutes({
   isScanningShelves,
   isUpdatingShelf,
   onCreateShelf,
+  onClearBookCompleted,
   onDeleteBook,
   onDeleteShelf,
   onAddFavoriteBook,
   onCatalogRefresh,
+  onMarkBookCompleted,
   onRemoveFavoriteBook,
   onScanShelf,
   onScanShelves,
   onSignOut,
   onUpdateShelf,
+  pendingCompletedBookIds,
   pendingFavoriteBookIds,
   refreshVersion,
 }: AppRoutesProps) {
+  const bookActions = {
+    deletingBookId,
+    onDeleteBook,
+    onToggleCompleted: (book: LibraryBook) =>
+      book.isCompleted ? onClearBookCompleted(book.id) : onMarkBookCompleted(book.id),
+    onToggleFavorite: (book: LibraryBook) =>
+      book.isFavorite ? onRemoveFavoriteBook(book.id) : onAddFavoriteBook(book.id),
+    pendingCompletedBookIds,
+    pendingFavoriteBookIds,
+  };
+
   return (
     <Routes>
       <Route element={<HomeRoute refreshVersion={refreshVersion} />} path={appRoutes.home} />
-      <Route element={<FavoriteRoute refreshVersion={refreshVersion} />} path={appRoutes.favorite} />
+      <Route element={<FavoriteRoute bookActions={bookActions} refreshVersion={refreshVersion} />} path={appRoutes.favorite} />
       <Route element={<BookshelfCollectionsRoute refreshVersion={refreshVersion} />} path={appRoutes.bookshelfCollections} />
-      <Route element={<LibraryRoute refreshVersion={refreshVersion} />} path={appRoutes.library} />
+      <Route element={<LibraryRoute bookActions={bookActions} refreshVersion={refreshVersion} />} path={appRoutes.library} />
       <Route
         element={
           <SettingsRoute
@@ -61,16 +76,12 @@ export function AppRoutes({
         }
         path={appRoutes.settings}
       />
-      <Route element={<ShelfRoute refreshVersion={refreshVersion} />} path="/shelf/:shelfId" />
-      <Route element={<ShelfCollectionRoute refreshVersion={refreshVersion} />} path="/shelf/:shelfId/collection/:collectionId" />
+      <Route element={<ShelfRoute bookActions={bookActions} refreshVersion={refreshVersion} />} path="/shelf/:shelfId" />
+      <Route element={<ShelfCollectionRoute bookActions={bookActions} refreshVersion={refreshVersion} />} path="/shelf/:shelfId/collection/:collectionId" />
       <Route
         element={(
           <BookRoute
-            deletingBookId={deletingBookId}
-            onAddFavoriteBook={onAddFavoriteBook}
-            onDeleteBook={onDeleteBook}
-            onRemoveFavoriteBook={onRemoveFavoriteBook}
-            pendingFavoriteBookIds={pendingFavoriteBookIds}
+            bookActions={bookActions}
             refreshVersion={refreshVersion}
           />
         )}

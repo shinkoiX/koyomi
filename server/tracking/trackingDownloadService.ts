@@ -1,4 +1,6 @@
 import {getBookById} from '../books/bookRepository.js';
+import {broadcastCatalogChanged} from '../catalog/catalogEvents.js';
+import {clearBookCompleted} from '../library/completedBookRepository.js';
 import {getShelfById} from '../library/shelfRepository.js';
 import type {SubscriptionTrackingPlugin} from '../plugins/pluginContracts.js';
 import {scanShelf} from '../scanning/shelfScanner.js';
@@ -130,6 +132,10 @@ export async function runTrackingDownloadJob(jobId: string, options: {incrementa
     markTrackingDownloadJobCompleted(jobId, result.outputPath);
     const completedSubscription = markTrackingDownloadUpdateCheckCompleted(job.pluginId, job.subscriptionId, jobId)
       ?? subscription;
+
+    if (options.incremental && completedSubscription.bookId && clearBookCompleted(completedSubscription.bookId)) {
+      broadcastCatalogChanged({shelfId: completedSubscription.shelfId});
+    }
     trackingLogger.info(
       {
         downloadedEpisodeCount,

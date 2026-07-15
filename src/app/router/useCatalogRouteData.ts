@@ -125,7 +125,6 @@ function useRouteData<T>(load: () => Promise<T>, deps: ReadonlyArray<unknown>, c
       return;
     }
 
-    setIsLoading(cachedValue === null);
     setError(null);
 
     try {
@@ -188,7 +187,6 @@ function usePaginatedRouteData<T>(
       return;
     }
 
-    setIsInitialLoading(cachedValue === null);
     setError(null);
 
     try {

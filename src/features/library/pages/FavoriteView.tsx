@@ -1,4 +1,4 @@
-import {useMemo} from 'react';
+import {useEffect, useMemo, useState} from 'react';
 
 import {Heart} from 'lucide-react';
 import {motion} from 'motion/react';
@@ -8,9 +8,10 @@ import {LibraryBookCard} from '@/features/library/components/LibraryBookCard';
 import {useIncrementalVisibleItems} from '@/features/library/hooks/useIncrementalVisibleItems';
 import {messages} from '@/i18n';
 
-import type {LibraryBook} from '../models/types';
+import type {BookCardActions, LibraryBook} from '../models/types';
 
 interface FavoriteViewProps {
+  bookActions: BookCardActions;
   books: LibraryBook[];
   hasMore: boolean;
   isLoadingMore: boolean;
@@ -20,6 +21,7 @@ interface FavoriteViewProps {
 }
 
 export function FavoriteView({
+  bookActions,
   books,
   hasMore: serverHasMore,
   isLoadingMore,
@@ -27,8 +29,51 @@ export function FavoriteView({
   onOpenBook,
   onOpenLibrary,
 }: FavoriteViewProps) {
-  const hasContent = books.length > 0;
-  const gridResetKey = useMemo(() => books.map((book) => book.id).join('|'), [books]);
+  const [optimisticallyRemovedBookIds, setOptimisticallyRemovedBookIds] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
+  const visibleFavoriteBooks = useMemo(
+    () => books.filter((book) => !optimisticallyRemovedBookIds.has(book.id)),
+    [books, optimisticallyRemovedBookIds],
+  );
+  const optimisticBookActions = useMemo<BookCardActions>(() => ({
+    ...bookActions,
+    async onToggleFavorite(book) {
+      if (!book.isFavorite) {
+        await bookActions.onToggleFavorite(book);
+        return;
+      }
+
+      setOptimisticallyRemovedBookIds((current) => new Set(current).add(book.id));
+
+      try {
+        await bookActions.onToggleFavorite(book);
+      } catch (error) {
+        setOptimisticallyRemovedBookIds((current) => {
+          const next = new Set(current);
+          next.delete(book.id);
+          return next;
+        });
+        throw error;
+      }
+    },
+  }), [bookActions]);
+  const hasContent = visibleFavoriteBooks.length > 0;
+  const gridResetKey = useMemo(
+    () => visibleFavoriteBooks.map((book) => book.id).join('|'),
+    [visibleFavoriteBooks],
+  );
+
+  useEffect(() => {
+    setOptimisticallyRemovedBookIds((current) => {
+      const next = new Set(
+        [...current].filter((bookId) => books.some((book) => book.id === bookId)),
+      );
+
+      return next.size === current.size ? current : next;
+    });
+  }, [books]);
+
   const {
     hasMore,
     sentinelRef,
@@ -37,7 +82,7 @@ export function FavoriteView({
     incrementCount: 60,
     initialCount: 30,
     isLoadingMore,
-    items: books,
+    items: visibleFavoriteBooks,
     onLoadMore,
     resetKey: gridResetKey,
     serverHasMore,
@@ -66,6 +111,7 @@ export function FavoriteView({
                 transition={{duration: 0.25, delay: index * 0.03}}
               >
                 <LibraryBookCard
+                  actions={optimisticBookActions}
                   book={book}
                   index={index}
                   onOpenBook={(nextBook) => onOpenBook(nextBook.id)}

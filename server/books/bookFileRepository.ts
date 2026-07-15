@@ -1,4 +1,4 @@
-import {randomUUID} from 'node:crypto';
+import {createHash, randomUUID} from 'node:crypto';
 
 import {database} from '../database.js';
 import type {BookFileRecord, BookFileSourceType} from '../types.js';
@@ -131,6 +131,22 @@ export function listBookFilesByBookId(bookId: string) {
     .all(bookId) as BookFileRow[];
 
   return rows.map(mapBookFileRow);
+}
+
+export function getBookContentRevision(bookId: string) {
+  const rows = database
+    .prepare(`
+      SELECT id, content_fingerprint, file_mtime
+      FROM book_files
+      WHERE book_id = ?
+        AND is_missing = 0
+      ORDER BY id ASC
+    `)
+    .all(bookId) as Array<{id: string; content_fingerprint: string; file_mtime: number}>;
+
+  return createHash('sha256')
+    .update(rows.map((row) => `${row.id}:${row.content_fingerprint}:${row.file_mtime}`).join('|'))
+    .digest('hex');
 }
 
 export function createBookFile(input: {

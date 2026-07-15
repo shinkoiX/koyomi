@@ -8,6 +8,7 @@ export interface TocChapter {
 
 export interface ReaderBookPayload {
   bookId: string;
+  contentRevision: string;
   title: string;
   author: string;
   chapters: Array<{
@@ -29,6 +30,7 @@ export interface ReaderChapterContent {
 
 export interface ReaderBookChaptersPayload {
   bookId: string;
+  contentRevision: string;
   title: string;
   author: string;
   chapters: ReaderBookPayload['chapters'];
@@ -58,6 +60,7 @@ export interface MangaReaderPage {
 export interface MangaReaderPayload {
   author: string;
   bookId: string;
+  contentRevision: string;
   pages: MangaReaderPage[];
   readerKind: 'manga';
   selectedVolumeId: string;
@@ -194,6 +197,7 @@ export interface ReadingProgress {
 export interface UpdateReadingProgressRequest {
   chapterId: string;
   chapterTitle: string;
+  contentRevision: string;
   paragraphIndex: number;
   paragraphOffsetPx: number;
   chapterProgress: number;

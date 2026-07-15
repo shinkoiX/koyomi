@@ -10,13 +10,14 @@ import {useIncrementalVisibleItems} from '@/features/library/hooks/useIncrementa
 import {messages} from '@/i18n';
 import {themeClasses} from '@/theme/tokens';
 
-import type {LibraryBook, Shelf, ShelfCollectionSummary} from '../models/types';
+import type {BookCardActions, LibraryBook, Shelf, ShelfCollectionSummary} from '../models/types';
 
 type ShelfGridItem =
   | {collection: ShelfCollectionSummary; id: string; type: 'collection'}
   | {book: LibraryBook; id: string; type: 'book'};
 
 interface ShelfDetailViewProps {
+  bookActions: BookCardActions;
   collections: ShelfCollectionSummary[];
   hasMoreBooks: boolean;
   isLoadingMore: boolean;
@@ -30,6 +31,7 @@ interface ShelfDetailViewProps {
 }
 
 export function ShelfDetailView({
+  bookActions,
   collections,
   hasMoreBooks,
   isLoadingMore,
@@ -120,6 +122,7 @@ export function ShelfDetailView({
                   />
                 ) : (
                   <LibraryBookCard
+                    actions={bookActions}
                     book={item.book}
                     index={index}
                     onOpenBook={onOpenBook}

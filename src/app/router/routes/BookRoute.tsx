@@ -1,4 +1,4 @@
-import {useState} from 'react';
+import {useEffect, useState} from 'react';
 import {useLocation, useNavigate, useParams} from 'react-router-dom';
 
 import {appRoutes} from '@/app/router/paths';
@@ -13,25 +13,46 @@ import {BookDetailView} from '@/features/library/pages/BookDetailView';
 import {messages} from '@/i18n';
 
 export default function BookRoute({
-  deletingBookId,
-  onAddFavoriteBook,
-  onDeleteBook,
-  onRemoveFavoriteBook,
-  pendingFavoriteBookIds,
+  bookActions,
   refreshVersion,
 }: BookRouteProps) {
   const location = useLocation();
   const navigate = useNavigate();
   const {bookId = ''} = useParams();
   const backTo = getBackTarget(location.state, appRoutes.home);
+  const [completedOverride, setCompletedOverride] = useState<OptimisticBookState | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [favoriteOverride, setFavoriteOverride] = useState<OptimisticBookState | null>(null);
   const bookDetail = useBookDetailRouteData(bookId, refreshVersion);
+  const serverBook = bookDetail.data?.book;
   const bookContentLabels = getBookContentLabels(bookDetail.data?.book.bookType ?? 'NovelPublished');
   const bookChapters = useBookChapters({
     bookId,
     enabled: Boolean(bookDetail.data?.book),
     loadFailedMessage: bookContentLabels.loadFailed,
   });
+
+  useEffect(() => {
+    if (
+      completedOverride &&
+      serverBook &&
+      (completedOverride.bookId !== serverBook.id ||
+        completedOverride.value === serverBook.isCompleted)
+    ) {
+      setCompletedOverride(null);
+    }
+  }, [completedOverride, serverBook]);
+
+  useEffect(() => {
+    if (
+      favoriteOverride &&
+      serverBook &&
+      (favoriteOverride.bookId !== serverBook.id ||
+        favoriteOverride.value === serverBook.isFavorite)
+    ) {
+      setFavoriteOverride(null);
+    }
+  }, [favoriteOverride, serverBook]);
 
   if (bookDetail.error && !bookDetail.data) {
     return <ErrorPanel message={bookDetail.error} onRetry={() => void bookDetail.retry()} />;
@@ -40,18 +61,45 @@ export default function BookRoute({
     return <LoadingPanel />;
   }
 
-  const book = bookDetail.data.book;
-  const isFavorite = bookDetail.data.isFavorite;
-  const handleToggleFavorite = () => {
-    void (isFavorite ? onRemoveFavoriteBook(book.id) : onAddFavoriteBook(book.id));
+  const sourceBook = bookDetail.data.book;
+  const book = {
+    ...sourceBook,
+    isCompleted:
+      completedOverride?.bookId === sourceBook.id
+        ? completedOverride.value
+        : sourceBook.isCompleted,
+    isFavorite:
+      favoriteOverride?.bookId === sourceBook.id
+        ? favoriteOverride.value
+        : sourceBook.isFavorite,
+  };
+  const isFavorite = book.isFavorite;
+  const handleToggleFavorite = async () => {
+    setFavoriteOverride({bookId: book.id, value: !book.isFavorite});
+
+    try {
+      await bookActions.onToggleFavorite(book);
+    } catch {
+      setFavoriteOverride(null);
+    }
+  };
+  const handleToggleCompleted = async () => {
+    setCompletedOverride({bookId: book.id, value: !book.isCompleted});
+
+    try {
+      await bookActions.onToggleCompleted(book);
+    } catch {
+      setCompletedOverride(null);
+    }
   };
   const handleDeleteBook = async (options: {deleteSourceFiles: boolean}) => {
     try {
       setDeleteError(null);
-      await onDeleteBook(book.id, options);
+      await bookActions.onDeleteBook(book.id, options);
       navigate(backTo, {replace: true});
     } catch (error) {
       setDeleteError(getRouteErrorMessage(error, messages.book.deleteFailed));
+      throw error;
     }
   };
 
@@ -63,9 +111,10 @@ export default function BookRoute({
       contentLabels={bookContentLabels}
       deleteError={deleteError}
       isChapterLoading={bookChapters.isLoading}
-      isDeletingBook={deletingBookId === book.id}
+      isCompletedPending={bookActions.pendingCompletedBookIds.has(book.id)}
+      isDeletingBook={bookActions.deletingBookId === book.id}
       isFavorite={isFavorite}
-      isFavoritePending={pendingFavoriteBookIds.has(book.id)}
+      isFavoritePending={bookActions.pendingFavoriteBookIds.has(book.id)}
       onBack={() => navigate(backTo, {replace: true})}
       onDeleteBook={handleDeleteBook}
       onRetryChapters={bookChapters.retry}
@@ -83,7 +132,13 @@ export default function BookRoute({
             restoreProgress: hasReadingProgress(book),
           } satisfies BookRouteState,
         })}
+      onToggleCompleted={handleToggleCompleted}
       onToggleFavorite={handleToggleFavorite}
     />
   );
+}
+
+interface OptimisticBookState {
+  bookId: string;
+  value: boolean;
 }

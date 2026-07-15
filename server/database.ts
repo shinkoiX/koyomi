@@ -113,6 +113,12 @@ function initializeDatabase() {
       CREATE INDEX IF NOT EXISTS idx_reading_progress_updated_at
         ON reading_progress (updated_at);
 
+      CREATE TABLE IF NOT EXISTS completed_books (
+        book_id TEXT PRIMARY KEY,
+        completed_at TEXT NOT NULL,
+        FOREIGN KEY (book_id) REFERENCES books(id) ON DELETE CASCADE
+      );
+
       CREATE TABLE IF NOT EXISTS favorite_books (
         book_id TEXT PRIMARY KEY,
         created_at TEXT NOT NULL,
