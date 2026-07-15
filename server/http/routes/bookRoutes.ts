@@ -386,6 +386,7 @@ export function registerBookRoutes(app: Express) {
   app.get('/api/books/:bookId/resource', async (request, response) => {
     const requestLogger = getRequestLogger(response).child({bookId: request.params.bookId});
     const resourcePath = typeof request.query.path === 'string' ? request.query.path : '';
+    const requestedVersion = typeof request.query.v === 'string' ? request.query.v : '';
 
     if (!resourcePath) {
       response.status(400).json({error: 'Book resource path is required.'});
@@ -394,7 +395,12 @@ export function registerBookRoutes(app: Express) {
 
     try {
       const resource = await getReaderResource(request.params.bookId, resourcePath);
-      response.setHeader('Cache-Control', 'public, max-age=3600');
+      response.setHeader(
+        'Cache-Control',
+        requestedVersion === resource.contentVersion
+          ? 'private, max-age=31536000, immutable'
+          : 'private, no-cache',
+      );
       response.type(resource.contentType).send(resource.buffer);
     } catch (error) {
       if (error instanceof ReaderResourceUnavailableError) {

@@ -62,6 +62,7 @@ function initializeDatabase() {
         file_name TEXT NOT NULL,
         file_size INTEGER NOT NULL,
         file_mtime INTEGER NOT NULL,
+        page_count INTEGER NOT NULL DEFAULT 0,
         content_fingerprint TEXT NOT NULL,
         is_missing INTEGER NOT NULL DEFAULT 0,
         last_scanned_at TEXT NOT NULL,
@@ -308,6 +309,7 @@ function initializeDatabase() {
 
     const addedColumns = [
       ...ensureBooksTableColumns(database).map((column) => `books.${column}`),
+      ...ensureBookFilesTableColumns(database).map((column) => `book_files.${column}`),
       ...ensureReadingProgressTableColumns(database).map((column) => `reading_progress.${column}`),
       ...ensureTrackingUpdateCheckColumns(database).map((column) => `tracking_update_checks.${column}`),
       ...ensureTrackingDownloadJobColumns(database).map((column) => `tracking_download_jobs.${column}`),
@@ -332,6 +334,23 @@ function initializeDatabase() {
     databaseLogger.error({databasePath, err: error}, 'Failed to initialize database');
     throw error;
   }
+}
+
+function ensureBookFilesTableColumns(database: Database.Database) {
+  const existingColumns = new Set(
+    (
+      database
+        .prepare('PRAGMA table_info(book_files)')
+        .all() as Array<{name: string}>
+    ).map((column) => column.name),
+  );
+
+  if (existingColumns.has('page_count')) {
+    return [];
+  }
+
+  database.exec('ALTER TABLE book_files ADD COLUMN page_count INTEGER NOT NULL DEFAULT 0');
+  return ['page_count'];
 }
 
 function ensureReadingProgressTableColumns(database: Database.Database) {

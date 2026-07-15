@@ -17,6 +17,7 @@ export function listBookFilesByShelfId(shelfId: string) {
         file_name,
         file_size,
         file_mtime,
+        page_count,
         content_fingerprint,
         is_missing,
         last_scanned_at,
@@ -42,6 +43,7 @@ export function getBookFileByPath(shelfId: string, storedPath: string) {
         file_name,
         file_size,
         file_mtime,
+        page_count,
         content_fingerprint,
         is_missing,
         last_scanned_at,
@@ -67,6 +69,7 @@ export function getBookFileById(bookFileId: string) {
         file_name,
         file_size,
         file_mtime,
+        page_count,
         content_fingerprint,
         is_missing,
         last_scanned_at,
@@ -93,6 +96,7 @@ export function getActiveBookFileByBookId(bookId: string) {
         file_name,
         file_size,
         file_mtime,
+        page_count,
         content_fingerprint,
         is_missing,
         last_scanned_at,
@@ -121,6 +125,7 @@ export function listBookFilesByBookId(bookId: string) {
         file_name,
         file_size,
         file_mtime,
+        page_count,
         content_fingerprint,
         is_missing,
         last_scanned_at,
@@ -160,6 +165,7 @@ export function createBookFile(input: {
   fileName: string;
   fileSize: number;
   fileMtime: number;
+  pageCount?: number;
   contentFingerprint: string;
   lastScannedAt: string;
 }) {
@@ -173,6 +179,7 @@ export function createBookFile(input: {
     fileName: input.fileName,
     fileSize: input.fileSize,
     fileMtime: input.fileMtime,
+    pageCount: input.pageCount ?? 0,
     contentFingerprint: input.contentFingerprint,
     isMissing: false,
     lastScannedAt: input.lastScannedAt,
@@ -191,6 +198,7 @@ export function createBookFile(input: {
         file_name,
         file_size,
         file_mtime,
+        page_count,
         content_fingerprint,
         is_missing,
         last_scanned_at,
@@ -206,6 +214,7 @@ export function createBookFile(input: {
         @file_name,
         @file_size,
         @file_mtime,
+        @page_count,
         @content_fingerprint,
         @is_missing,
         @last_scanned_at,
@@ -222,6 +231,7 @@ export function createBookFile(input: {
       file_name: bookFile.fileName,
       file_size: bookFile.fileSize,
       file_mtime: bookFile.fileMtime,
+      page_count: bookFile.pageCount,
       content_fingerprint: bookFile.contentFingerprint,
       is_missing: 0,
       last_scanned_at: bookFile.lastScannedAt,
@@ -240,6 +250,7 @@ export function updateBookFileFromScan(
     fileName: string;
     fileSize: number;
     fileMtime: number;
+    pageCount?: number;
     contentFingerprint: string;
     lastScannedAt: string;
   },
@@ -254,6 +265,7 @@ export function updateBookFileFromScan(
           file_name = @file_name,
           file_size = @file_size,
           file_mtime = @file_mtime,
+          page_count = COALESCE(@page_count, page_count),
           content_fingerprint = @content_fingerprint,
           is_missing = 0,
           last_scanned_at = @last_scanned_at,
@@ -267,10 +279,22 @@ export function updateBookFileFromScan(
       file_name: input.fileName,
       file_size: input.fileSize,
       file_mtime: input.fileMtime,
+      page_count: input.pageCount ?? null,
       content_fingerprint: input.contentFingerprint,
       last_scanned_at: input.lastScannedAt,
       updated_at: updatedAt,
     });
+}
+
+export function updateBookFilePageCount(id: string, pageCount: number) {
+  database
+    .prepare(`
+      UPDATE book_files
+      SET page_count = ?,
+          updated_at = ?
+      WHERE id = ?
+    `)
+    .run(pageCount, new Date().toISOString(), id);
 }
 
 export function markBookFileMissing(id: string, lastScannedAt: string) {

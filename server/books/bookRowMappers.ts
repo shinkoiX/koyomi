@@ -36,6 +36,7 @@ export interface BookFileRow {
   file_name: string;
   file_size: number;
   file_mtime: number;
+  page_count: number;
   content_fingerprint: string;
   is_missing: number;
   last_scanned_at: string;
@@ -98,6 +99,7 @@ export function mapBookFileRow(row: BookFileRow): BookFileRecord {
     fileName: row.file_name,
     fileSize: row.file_size,
     fileMtime: row.file_mtime,
+    pageCount: row.page_count,
     contentFingerprint: row.content_fingerprint,
     isMissing: row.is_missing === 1,
     lastScannedAt: row.last_scanned_at,

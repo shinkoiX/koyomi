@@ -30,6 +30,7 @@ export interface BookFileRecord {
   fileName: string;
   fileSize: number;
   fileMtime: number;
+  pageCount: number;
   contentFingerprint: string;
   isMissing: boolean;
   lastScannedAt: string;

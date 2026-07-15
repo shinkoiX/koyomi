@@ -78,6 +78,7 @@ async function createVolumeFile(
     fileMtime: Date.now(),
     fileName,
     fileSize: 1024,
+    pageCount,
     lastScannedAt: new Date().toISOString(),
     shelfId,
     sourceType: 'upload',
