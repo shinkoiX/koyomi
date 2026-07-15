@@ -114,18 +114,19 @@ export function LibraryBookCard({actions, book, index = 0, onOpenBook}: LibraryB
           onClick={handleOpenBook}
           type="button"
         >
-          <CoverImage
-            cover={selectBookListCover(book)}
-            imageClassName="book-card-cover-image h-full w-full object-cover transition-transform duration-500"
-            title={book.title}
-          />
+          <div className="cover-hover-content relative h-full w-full">
+            <CoverImage
+              cover={selectBookListCover(book)}
+              imageClassName="h-full w-full object-cover"
+              title={book.title}
+            />
+            {displayBook.isCompleted ? (
+              <BookCompletionBadge className="pointer-events-none absolute left-3 top-3 z-10" />
+            ) : null}
+          </div>
         </button>
 
         <div className="book-card-hover-overlay pointer-events-none absolute inset-0 bg-gradient-to-t from-black/55 via-black/0 to-transparent" />
-
-        {displayBook.isCompleted ? (
-          <BookCompletionBadge className="pointer-events-none absolute left-3 top-3 z-10" />
-        ) : null}
 
         <button
           ref={triggerRef}
@@ -133,7 +134,7 @@ export function LibraryBookCard({actions, book, index = 0, onOpenBook}: LibraryB
           aria-expanded={actionMenu.isOpen}
           aria-haspopup="menu"
           aria-label={messages.book.actionsFor(book.title)}
-          className="book-card-action-trigger absolute bottom-3 right-3 flex h-9 w-9 items-center justify-center rounded-full bg-surface text-fg-primary shadow-lg transition-colors hover:text-accent focus:outline-none focus:ring-2 focus:ring-accent"
+          className={`book-card-action-trigger absolute bottom-3 right-3 flex h-9 w-9 items-center justify-center rounded-full shadow-lg ${themeClasses.floatingMenuTrigger}`}
           onClick={actionMenu.handleTriggerClick}
           onPointerDown={(event) => event.stopPropagation()}
           type="button"

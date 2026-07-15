@@ -1,5 +1,15 @@
 export const readerChapterBatchLimit = 50;
 
+export function parseMangaVolumeCompletionInput(body: unknown):
+  | {success: true; data: {scope: 'through' | 'volume'}}
+  | {success: false; error: string} {
+  if (!isRecord(body) || (body.scope !== 'through' && body.scope !== 'volume')) {
+    return {success: false, error: 'Manga volume completion scope must be volume or through.'};
+  }
+
+  return {success: true, data: {scope: body.scope}};
+}
+
 export function parseReaderChapterBatchInput(body: unknown):
   | {success: true; data: {chapterIds: string[]}}
   | {success: false; error: string} {

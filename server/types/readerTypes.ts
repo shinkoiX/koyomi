@@ -1,6 +1,7 @@
 export interface ReaderChapterRecord {
   coverThumbnail?: string;
   id: string;
+  isCompleted?: boolean;
   majorTitle?: string;
   title: string;
   order: number;

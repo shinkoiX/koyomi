@@ -1,6 +1,7 @@
 export interface GroupableChapter {
   id: string;
   isActive?: boolean;
+  isCompleted?: boolean;
   majorTitle?: string;
   order?: number;
   pageCount?: number;

@@ -56,13 +56,20 @@ export function getMangaDisplayPageSourceOffset(readerData: MangaReaderPayload, 
 }
 
 export function getMangaSourcePageProgress(readerData: MangaReaderPayload, pageIndex: number) {
+  const currentPage = readerData.pages[pageIndex];
   const maxSourcePageIndex = getMangaMaxSourcePageIndex(readerData);
 
-  if (maxSourcePageIndex <= 0) {
+  if (!currentPage) {
     return 0;
   }
 
-  return Math.min(Math.max(getMangaDisplayPageSourceIndex(readerData, pageIndex) / maxSourcePageIndex, 0), 1);
+  if (maxSourcePageIndex === 0) {
+    return currentPage.sourcePageIndexes.includes(0) ? 1 : 0;
+  }
+
+  const furthestSourcePageIndex = Math.max(...currentPage.sourcePageIndexes);
+
+  return Math.min(Math.max(furthestSourcePageIndex / maxSourcePageIndex, 0), 1);
 }
 
 export function findMangaDisplayPageIndexBySourcePage(

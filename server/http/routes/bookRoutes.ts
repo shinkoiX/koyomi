@@ -13,7 +13,11 @@ import {
   ReaderBookUnavailableError,
   ReaderResourceUnavailableError,
 } from '../../epub/epubReaderService.js';
-import {parseDeleteBookInput, parseReaderChapterBatchInput} from '../bookRequestParsers.js';
+import {
+  parseDeleteBookInput,
+  parseMangaVolumeCompletionInput,
+  parseReaderChapterBatchInput,
+} from '../bookRequestParsers.js';
 import {addFavoriteBook, removeFavoriteBook} from '../../library/favoriteBookRepository.js';
 import {clearBookCompleted, markBookCompleted} from '../../library/completedBookRepository.js';
 import {getRequestLogger} from '../../logger.js';
@@ -21,6 +25,11 @@ import {getReadingProgress} from '../../library/readingProgressRepository.js';
 import {parseReadingProgressInput} from '../../library/readingProgressRequest.js';
 import {saveReadingProgress} from '../../library/readingProgressService.js';
 import {getMangaReaderBook, getMangaReaderPage} from '../../manga/mangaReaderService.js';
+import {
+  clearMangaVolumesCompleted,
+  markAllMangaVolumesCompleted,
+  markMangaVolumesCompleted,
+} from '../../manga/mangaVolumeCompletionService.js';
 import {getMangaBookVolumes} from '../../manga/mangaVolumeService.js';
 import type {MangaReaderPageTurnDirection, MangaReaderResolvedPageLayout} from '../../types.js';
 
@@ -100,6 +109,21 @@ export function registerBookRoutes(app: Express) {
       return;
     }
 
+    if (book.bookType === 'Manga') {
+      const change = markAllMangaVolumesCompleted(book.id);
+
+      if (!change) {
+        response.status(422).json({error: 'This manga does not contain readable volumes.'});
+        return;
+      }
+
+      if (change.bookCompletionChanged || change.volumeCompletionChanged) {
+        broadcastCatalogChanged({shelfId: book.shelfId});
+      }
+      response.status(204).end();
+      return;
+    }
+
     if (markBookCompleted(book.id)) {
       broadcastCatalogChanged({shelfId: book.shelfId});
     }
@@ -114,7 +138,76 @@ export function registerBookRoutes(app: Express) {
       return;
     }
 
+    if (book.bookType === 'Manga') {
+      response.status(409).json({error: 'Manga completion is managed through volume completion.'});
+      return;
+    }
+
     if (clearBookCompleted(book.id)) {
+      broadcastCatalogChanged({shelfId: book.shelfId});
+    }
+    response.status(204).end();
+  });
+
+  app.put('/api/books/:bookId/manga/volumes/:volumeId/completion', (request, response) => {
+    const book = getCatalogBookById(request.params.bookId);
+
+    if (!book || book.bookType !== 'Manga') {
+      response.status(404).json({error: 'Manga not found.'});
+      return;
+    }
+
+    const parsedInput = parseMangaVolumeCompletionInput(request.body);
+
+    if (parsedInput.success === false) {
+      response.status(400).json({error: parsedInput.error});
+      return;
+    }
+
+    const change = markMangaVolumesCompleted(
+      book.id,
+      request.params.volumeId,
+      parsedInput.data.scope,
+    );
+
+    if (!change) {
+      response.status(404).json({error: 'Manga volume not found.'});
+      return;
+    }
+
+    if (change.bookCompletionChanged || change.volumeCompletionChanged) {
+      broadcastCatalogChanged({shelfId: book.shelfId});
+    }
+    response.status(204).end();
+  });
+
+  app.delete('/api/books/:bookId/manga/volumes/:volumeId/completion', (request, response) => {
+    const book = getCatalogBookById(request.params.bookId);
+
+    if (!book || book.bookType !== 'Manga') {
+      response.status(404).json({error: 'Manga not found.'});
+      return;
+    }
+
+    const parsedInput = parseMangaVolumeCompletionInput(request.body);
+
+    if (parsedInput.success === false) {
+      response.status(400).json({error: parsedInput.error});
+      return;
+    }
+
+    const change = clearMangaVolumesCompleted(
+      book.id,
+      request.params.volumeId,
+      parsedInput.data.scope,
+    );
+
+    if (!change) {
+      response.status(404).json({error: 'Manga volume not found.'});
+      return;
+    }
+
+    if (change.bookCompletionChanged || change.volumeCompletionChanged) {
       broadcastCatalogChanged({shelfId: book.shelfId});
     }
     response.status(204).end();
@@ -269,7 +362,7 @@ export function registerBookRoutes(app: Express) {
 
     const savedProgress = saveReadingProgress(parsedInput.data);
 
-    if (savedProgress.completionChanged) {
+    if (savedProgress.completionChanged || savedProgress.volumeCompletionChanged) {
       broadcastCatalogChanged({shelfId: book.shelfId});
     }
     response.json(savedProgress.progress);

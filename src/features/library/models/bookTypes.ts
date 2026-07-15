@@ -1,4 +1,5 @@
 import type {ShelfBookType} from './shelfTypes';
+import type {MangaVolumeCompletionScope} from './readerTypes';
 
 export interface BookBase {
   id: string;
@@ -41,6 +42,27 @@ export interface BookCardActions {
   onToggleFavorite: (book: LibraryBook) => Promise<void>;
   pendingCompletedBookIds: ReadonlySet<string>;
   pendingFavoriteBookIds: ReadonlySet<string>;
+}
+
+export interface MangaVolumeMutationActions {
+  onClearCompleted: (
+    bookId: string,
+    volumeId: string,
+    scope: MangaVolumeCompletionScope,
+  ) => Promise<void>;
+  onMarkCompleted: (
+    bookId: string,
+    volumeId: string,
+    scope: MangaVolumeCompletionScope,
+  ) => Promise<void>;
+  pendingBookIds: ReadonlySet<string>;
+}
+
+export interface MangaVolumeItemActions {
+  isPending: boolean;
+  onClearThrough: (volumeId: string) => void;
+  onMarkThrough: (volumeId: string) => void;
+  onToggle: (volumeId: string) => void;
 }
 
 export type ShelfBooksByShelfId = Record<string, LibraryBook[]>;

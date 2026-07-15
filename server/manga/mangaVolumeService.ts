@@ -7,6 +7,7 @@ import {resolveStoredShelfPath} from '../pathUtils.js';
 import {compareNaturalText} from '../sortUtils.js';
 import type {BookChaptersPayload, BookFileRecord, ReaderChapterRecord} from '../types.js';
 import {extractMangaArchiveCoverAssets, readMangaArchiveImageEntries} from './mangaArchiveScanner.js';
+import {listCompletedMangaVolumeIds} from './mangaVolumeCompletionRepository.js';
 
 export interface MangaBookVolumeRecord extends ReaderChapterRecord {
   bookFile: BookFileRecord;
@@ -29,6 +30,7 @@ export async function getMangaBookVolumes(bookId: string): Promise<BookChaptersP
 
 export async function getMangaBookVolumeRecords(bookId: string): Promise<MangaBookVolumeRecord[]> {
   const bookFiles = getSortedActiveVolumeFiles(listBookFilesByBookId(bookId));
+  const completedVolumeIds = new Set(listCompletedMangaVolumeIds(bookId));
 
   return Promise.all(bookFiles.map(async (bookFile, index) => {
     const filePath = resolveStoredShelfPath(bookFile.storedPath);
@@ -38,6 +40,7 @@ export async function getMangaBookVolumeRecords(bookId: string): Promise<MangaBo
       bookFile,
       coverThumbnail: await getMangaVolumeCoverThumbnail(bookFile, filePath, imageEntries),
       id: bookFile.id,
+      isCompleted: completedVolumeIds.has(bookFile.id),
       order: index,
       pageCount: imageEntries.length,
       title: getVolumeTitle(bookFile.fileName),

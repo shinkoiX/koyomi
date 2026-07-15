@@ -30,6 +30,7 @@ const menuGap = 8;
 const viewportMargin = 12;
 const defaultMenuWidth = 208;
 const defaultMenuHeight = 180;
+const actionMenuOpenedEventName = 'koyomi:action-menu-opened';
 
 export function useBookActionMenu({cardRef, triggerRef}: UseBookActionMenuInput) {
   const menuId = useId();
@@ -90,10 +91,11 @@ export function useBookActionMenu({cardRef, triggerRef}: UseBookActionMenuInput)
   }, [cardRef, triggerRef]);
 
   const openMenu = useCallback((anchor: MenuAnchor) => {
+    window.dispatchEvent(new CustomEvent<string>(actionMenuOpenedEventName, {detail: menuId}));
     menuAnchorRef.current = anchor;
     setPosition(calculatePosition(anchor, defaultMenuWidth, defaultMenuHeight));
     setIsOpen(true);
-  }, [calculatePosition]);
+  }, [calculatePosition, menuId]);
 
   const closeMenu = useCallback((restoreFocus = false) => {
     setIsOpen(false);
@@ -102,6 +104,18 @@ export function useBookActionMenu({cardRef, triggerRef}: UseBookActionMenuInput)
       window.requestAnimationFrame(() => triggerRef.current?.focus());
     }
   }, [triggerRef]);
+
+  useEffect(() => {
+    function closeOnAnotherMenuOpen(event: Event) {
+      if ((event as CustomEvent<string>).detail !== menuId) {
+        closeMenu();
+      }
+    }
+
+    window.addEventListener(actionMenuOpenedEventName, closeOnAnotherMenuOpen);
+
+    return () => window.removeEventListener(actionMenuOpenedEventName, closeOnAnotherMenuOpen);
+  }, [closeMenu, menuId]);
 
   useLayoutEffect(() => {
     if (!isOpen || !menuAnchorRef.current || !menuRef.current) {
@@ -120,7 +134,7 @@ export function useBookActionMenu({cardRef, triggerRef}: UseBookActionMenuInput)
     function closeOnOutsidePointerDown(event: globalThis.PointerEvent) {
       if (
         event.target instanceof Node
-        && (cardRef.current?.contains(event.target) || menuRef.current?.contains(event.target))
+        && (triggerRef.current?.contains(event.target) || menuRef.current?.contains(event.target))
       ) {
         return;
       }
@@ -149,7 +163,7 @@ export function useBookActionMenu({cardRef, triggerRef}: UseBookActionMenuInput)
       window.removeEventListener('resize', closeOnViewportChange);
       window.removeEventListener('scroll', closeOnViewportChange, true);
     };
-  }, [cardRef, closeMenu, isOpen]);
+  }, [closeMenu, isOpen, triggerRef]);
 
   useEffect(() => () => {
     clearLongPress();
@@ -224,9 +238,13 @@ export function useBookActionMenu({cardRef, triggerRef}: UseBookActionMenuInput)
     }
   }
 
-  function handleTriggerClick() {
+  function handleTriggerClick(event: ReactMouseEvent<HTMLButtonElement>) {
     if (isOpen) {
       closeMenu();
+
+      if (event.detail > 0) {
+        triggerRef.current?.blur();
+      }
       return;
     }
 

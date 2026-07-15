@@ -71,7 +71,8 @@ body {
 }
 
 .book-card-action-trigger,
-.book-card-hover-overlay {
+.book-card-hover-overlay,
+.manga-volume-action-trigger {
   opacity: 0;
   transition-duration: 200ms;
   transition-property: opacity, transform;
@@ -84,6 +85,19 @@ body {
 .book-card-action-trigger {
   pointer-events: none;
   transform: translateY(0.5rem);
+}
+
+.manga-volume-item {
+  -webkit-touch-callout: none;
+}
+
+.manga-volume-action-trigger {
+  pointer-events: none;
+}
+
+.cover-hover-content {
+  transition-duration: 500ms;
+  transition-property: transform;
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -101,12 +115,21 @@ body {
     opacity: 1;
   }
 
-  .book-card:hover .book-card-cover-image {
+  .book-card:hover .cover-hover-content,
+  .manga-volume-item:hover .cover-hover-content,
+  .reading-progress-card:hover .cover-hover-content {
     transform: scale(1.05);
   }
 
   .book-card:hover .book-card-title {
     color: var(--color-accent);
+  }
+
+  .manga-volume-item:hover .manga-volume-action-trigger,
+  .manga-volume-item:focus-within .manga-volume-action-trigger,
+  .manga-volume-item[data-menu-open="true"] .manga-volume-action-trigger {
+    opacity: 1;
+    pointer-events: auto;
   }
 }
 

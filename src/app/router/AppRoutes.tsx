@@ -24,11 +24,13 @@ export function AppRoutes({
   isUpdatingShelf,
   onCreateShelf,
   onClearBookCompleted,
+  onClearMangaVolumesCompleted,
   onDeleteBook,
   onDeleteShelf,
   onAddFavoriteBook,
   onCatalogRefresh,
   onMarkBookCompleted,
+  onMarkMangaVolumesCompleted,
   onRemoveFavoriteBook,
   onScanShelf,
   onScanShelves,
@@ -36,17 +38,25 @@ export function AppRoutes({
   onUpdateShelf,
   pendingCompletedBookIds,
   pendingFavoriteBookIds,
+  pendingMangaVolumeBookIds,
   refreshVersion,
 }: AppRoutesProps) {
   const bookActions = {
     deletingBookId,
     onDeleteBook,
     onToggleCompleted: (book: LibraryBook) =>
-      book.isCompleted ? onClearBookCompleted(book.id) : onMarkBookCompleted(book.id),
+      book.bookType === 'Manga'
+        ? book.isCompleted ? Promise.resolve() : onMarkBookCompleted(book.id)
+        : book.isCompleted ? onClearBookCompleted(book.id) : onMarkBookCompleted(book.id),
     onToggleFavorite: (book: LibraryBook) =>
       book.isFavorite ? onRemoveFavoriteBook(book.id) : onAddFavoriteBook(book.id),
     pendingCompletedBookIds,
     pendingFavoriteBookIds,
+  };
+  const mangaVolumeActions = {
+    onClearCompleted: onClearMangaVolumesCompleted,
+    onMarkCompleted: onMarkMangaVolumesCompleted,
+    pendingBookIds: pendingMangaVolumeBookIds,
   };
 
   return (
@@ -82,6 +92,7 @@ export function AppRoutes({
         element={(
           <BookRoute
             bookActions={bookActions}
+            mangaVolumeActions={mangaVolumeActions}
             refreshVersion={refreshVersion}
           />
         )}

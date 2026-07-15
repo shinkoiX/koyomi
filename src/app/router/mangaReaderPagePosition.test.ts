@@ -25,7 +25,7 @@ test('maps manga display pages to source image page progress', () => {
   ]);
 
   assert.equal(getMangaDisplayPageSourceIndex(doublePageReaderData, 2), 3);
-  assert.equal(getMangaSourcePageProgress(doublePageReaderData, 2), 0.75);
+  assert.equal(getMangaSourcePageProgress(doublePageReaderData, 2), 1);
   assert.equal(findMangaDisplayPageIndexBySourcePage(singlePageReaderData, 3), 3);
   assert.equal(getVisibleMangaDisplayPageIndex({
     currentPageIndex: 10,
@@ -34,6 +34,12 @@ test('maps manga display pages to source image page progress', () => {
     pendingRestoreSourcePageOffset: 0,
     readerData: doublePageReaderData,
   }), 2);
+});
+
+test('treats the only source page in a manga volume as complete', () => {
+  const singleSourcePageReaderData = createMangaReaderPayload([[0]]);
+
+  assert.equal(getMangaSourcePageProgress(singleSourcePageReaderData, 0), 1);
 });
 
 test('restores the later split page for a shared source image page', () => {
