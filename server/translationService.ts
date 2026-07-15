@@ -28,6 +28,7 @@ export function isReaderTranslationConfigured() {
 export async function streamReaderSelectionTranslation(
   input: TranslateReaderSelectionInput,
   response: Response,
+  signal?: AbortSignal,
 ) {
   const runtimeSettings = getTranslationRuntimeSettings();
   const requestId = getRequestId(response);
@@ -104,6 +105,7 @@ export async function streamReaderSelectionTranslation(
         baseUrl: runtimeSettings.baseUrl,
         onDelta: (text) => writeSseEvent(response, 'delta', {text}),
         selectedText,
+        signal,
         targetLang: runtimeSettings.targetLang,
       })
       : await streamOpenAiTranslation({
@@ -113,6 +115,7 @@ export async function streamReaderSelectionTranslation(
         onDelta: (text) => writeSseEvent(response, 'delta', {text}),
         prompt,
         selectedText,
+        signal,
       });
 
     upsertTranslationCache({

@@ -1,7 +1,9 @@
 import type {Request} from 'express';
-import {isIP} from 'node:net';
+import {BlockList, isIP} from 'node:net';
 
 const unknownClientAddress = 'unknown';
+let cachedTrustedProxyConfiguration = '';
+let cachedTrustedProxyBlockList = new BlockList();
 
 export function getRateLimitClientAddress(request: Request) {
   const socketAddress = normalizeIpAddress(request.socket.remoteAddress);
@@ -66,34 +68,44 @@ function isTrustedProxyAddress(address: string | null) {
     return false;
   }
 
-  return isTrustedIpv4ProxyAddress(address) || isTrustedIpv6ProxyAddress(address);
+  return getTrustedProxyBlockList().check(address, isIP(address) === 4 ? 'ipv4' : 'ipv6');
 }
 
-function isTrustedIpv4ProxyAddress(address: string) {
-  const parts = address.split('.').map(Number);
+function getTrustedProxyBlockList() {
+  const configuration = process.env.KOYOMI_TRUSTED_PROXIES?.trim() ?? '';
 
-  if (parts.length !== 4 || parts.some((part) => Number.isNaN(part))) {
-    return false;
+  if (configuration === cachedTrustedProxyConfiguration) {
+    return cachedTrustedProxyBlockList;
   }
 
-  const [first = 0, second = 0] = parts;
+  const blockList = new BlockList();
 
-  return (
-    first === 10
-    || first === 127
-    || (first === 169 && second === 254)
-    || (first === 172 && second >= 16 && second <= 31)
-    || (first === 192 && second === 168)
-  );
-}
+  for (const entry of configuration.split(',').map((value) => value.trim()).filter(Boolean)) {
+    const [address = '', rawPrefixLength] = entry.split('/');
+    const addressType = isIP(address);
 
-function isTrustedIpv6ProxyAddress(address: string) {
-  const normalizedAddress = address.toLowerCase();
-  const firstSegment = Number.parseInt(normalizedAddress.split(':')[0] ?? '', 16);
+    if (!addressType) {
+      throw new Error(`KOYOMI_TRUSTED_PROXIES contains an invalid IP address: ${entry}`);
+    }
 
-  return (
-    normalizedAddress === '::1'
-    || (firstSegment >= 0xfc00 && firstSegment <= 0xfdff)
-    || (firstSegment >= 0xfe80 && firstSegment <= 0xfebf)
-  );
+    const family = addressType === 4 ? 'ipv4' : 'ipv6';
+
+    if (rawPrefixLength === undefined) {
+      blockList.addAddress(address, family);
+      continue;
+    }
+
+    const prefixLength = Number(rawPrefixLength);
+    const maxPrefixLength = addressType === 4 ? 32 : 128;
+
+    if (!Number.isInteger(prefixLength) || prefixLength < 0 || prefixLength > maxPrefixLength) {
+      throw new Error(`KOYOMI_TRUSTED_PROXIES contains an invalid CIDR prefix: ${entry}`);
+    }
+
+    blockList.addSubnet(address, prefixLength, family);
+  }
+
+  cachedTrustedProxyConfiguration = configuration;
+  cachedTrustedProxyBlockList = blockList;
+  return blockList;
 }

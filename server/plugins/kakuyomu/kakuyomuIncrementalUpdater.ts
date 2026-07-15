@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 
 import {getActiveBookFileByBookId} from '../../books/bookFileRepository.js';
-import {resolveStoredShelfPath} from '../../pathUtils.js';
+import {resolveAllowedStoredLibraryPath} from '../../library/libraryPathPolicy.js';
 import type {
   BookRecord,
   ShelfRecord,
@@ -83,7 +83,10 @@ export async function updateKakuyomuSubscription(input: {
       delayMs: input.settings.downloadIntervalMs,
       onProgress: input.onProgress,
     });
-    const outputPath = await writeKakuyomuEpub(downloadedBook, resolveStoredShelfPath(input.shelf.uploadsPath));
+    const outputPath = await writeKakuyomuEpub(
+      downloadedBook,
+      resolveAllowedStoredLibraryPath(input.shelf.uploadsPath),
+    );
 
     return {outputPath};
   }
@@ -125,7 +128,7 @@ async function readLocalKakuyomuState(book: BookRecord) {
     return null;
   }
 
-  const outputPath = resolveStoredShelfPath(bookFile.storedPath);
+  const outputPath = resolveAllowedStoredLibraryPath(bookFile.storedPath);
 
   if (!fs.existsSync(outputPath)) {
     return null;

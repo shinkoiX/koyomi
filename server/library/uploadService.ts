@@ -5,8 +5,15 @@ import {pipeline} from 'node:stream/promises';
 
 import type {Logger} from 'pino';
 
-import {isPathWithinDirectory, resolveStoredShelfPath, toClientPath} from '../pathUtils.js';
+import {isPathWithinDirectory, toClientPath} from '../pathUtils.js';
 import type {UploadedShelfFile, UploadPreviewCandidate, UploadPreviewPayload} from '../types.js';
+import {resolveAllowedStoredLibraryPath} from './libraryPathPolicy.js';
+import {
+  assertUploadStorageCapacity,
+  createUploadByteLimitStream,
+  getMaxUploadSizeBytes,
+  UploadTooLargeError,
+} from './uploadLimits.js';
 
 export function parseUploadRelativePath(
   uploadPathValue: string | undefined,
@@ -55,8 +62,10 @@ export async function saveUploadedShelfFile(input: {
   requestedRelativePath: string;
   inputStream: NodeJS.ReadableStream;
   logger: Logger;
+  expectedSizeBytes?: number;
+  maxSizeBytes?: number;
 }): Promise<SavedUploadedShelfFile> {
-  const targetDirectoryPath = resolveStoredShelfPath(input.uploadsPath);
+  const targetDirectoryPath = resolveAllowedStoredLibraryPath(input.uploadsPath);
   const requestedTarget = getRequestedUploadPath(targetDirectoryPath, input.requestedRelativePath);
   const targetFilePath = requestedTarget.absolutePath;
   const tempFilePath = path.join(
@@ -67,12 +76,26 @@ export async function saveUploadedShelfFile(input: {
   fs.mkdirSync(path.dirname(tempFilePath), {recursive: true});
 
   try {
-    await pipeline(input.inputStream, fs.createWriteStream(tempFilePath));
+    const maxSizeBytes = input.maxSizeBytes ?? getMaxUploadSizeBytes();
+
+    if (input.expectedSizeBytes !== undefined) {
+      if (input.expectedSizeBytes > maxSizeBytes) {
+        throw new UploadTooLargeError(maxSizeBytes);
+      }
+
+      await assertUploadStorageCapacity(targetDirectoryPath, input.expectedSizeBytes);
+    }
+
+    await pipeline(
+      input.inputStream,
+      createUploadByteLimitStream(maxSizeBytes),
+      fs.createWriteStream(tempFilePath),
+    );
     const fileStat = await fs.promises.stat(tempFilePath);
 
     if (fileStat.size === 0) {
       await fs.promises.rm(tempFilePath, {force: true});
-      input.logger.warn({absolutePath: tempFilePath}, 'Removed empty uploaded file');
+      input.logger.warn('Removed empty uploaded file');
       throw new EmptyUploadBodyError();
     }
 
@@ -118,7 +141,7 @@ export async function previewShelfUploads(input: {
   uploadsPath: string;
   candidates: UploadPreviewCandidate[];
 }): Promise<UploadPreviewPayload> {
-  const targetDirectoryPath = resolveStoredShelfPath(input.uploadsPath);
+  const targetDirectoryPath = resolveAllowedStoredLibraryPath(input.uploadsPath);
   const items = await Promise.all(input.candidates.map(async (candidate) => {
     const requestedTarget = getRequestedUploadPath(targetDirectoryPath, candidate.relativePath);
 

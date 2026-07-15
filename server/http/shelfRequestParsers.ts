@@ -5,6 +5,11 @@ import {
   toAbsoluteClientPath,
   toStoredRelativePath,
 } from '../pathUtils.js';
+import {
+  getAllowedLibraryRootPaths,
+  LibraryPathOutsideRootsError,
+  resolveAllowedLibraryPath,
+} from '../library/libraryPathPolicy.js';
 import type {
   ChunkedUploadCreateInput,
   CreateShelfInput,
@@ -63,20 +68,30 @@ export function parseShelfPathInput(
 
   if (!rawValue) {
     if (options.allowEmpty) {
-      return {success: true, absolutePath: appRootPath, storedPath: ''};
+      return {success: true, absolutePath: getAllowedLibraryRootPaths()[0]!, storedPath: ''};
     }
 
     return {success: false, error: 'Uploads path is required.'};
   }
 
   const isAbsolutePath = path.isAbsolute(rawValue);
-  const resolvedPath = isAbsolutePath ? path.resolve(rawValue) : path.resolve(appRootPath, rawValue);
+  const requestedPath = isAbsolutePath ? path.resolve(rawValue) : path.resolve(appRootPath, rawValue);
 
-  return {
-    success: true,
-    absolutePath: resolvedPath,
-    storedPath: isAbsolutePath ? toAbsoluteClientPath(resolvedPath) : toStoredRelativePath(rawValue),
-  };
+  try {
+    const {absolutePath} = resolveAllowedLibraryPath(requestedPath);
+
+    return {
+      success: true,
+      absolutePath,
+      storedPath: isAbsolutePath ? toAbsoluteClientPath(absolutePath) : toStoredRelativePath(path.relative(appRootPath, absolutePath)),
+    };
+  } catch (error) {
+    if (error instanceof LibraryPathOutsideRootsError) {
+      return {success: false, error: error.message};
+    }
+
+    throw error;
+  }
 }
 
 export function getPathQueryValue(value: unknown) {

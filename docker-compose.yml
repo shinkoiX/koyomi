@@ -10,6 +10,7 @@ services:
       HOST: 0.0.0.0
       PORT: 4000
       LOG_FILE: ./data/logs/koyomi-server.log
+      KOYOMI_LIBRARY_ROOTS: /app/library
     ports:
       - "${KOYOMI_HTTP_PORT:-4000}:4000"
     volumes:
