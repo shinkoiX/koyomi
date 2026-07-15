@@ -86,6 +86,7 @@ test('persists and lists reading progress for active books', async () => {
         chapterId: 'chapter-1',
         chapterTitle: 'Chapter One',
         chapterProgress: 0.5,
+        contentRevision: 'active-revision',
         paragraphIndex: 3,
         paragraphOffsetPx: -12,
       });
@@ -93,6 +94,7 @@ test('persists and lists reading progress for active books', async () => {
       assert.equal(firstProgress.bookId, activeBook.id);
       assert.equal(firstProgress.chapterId, 'chapter-1');
       assert.equal(firstProgress.chapterTitle, 'Chapter One');
+      assert.equal(firstProgress.contentRevision, 'active-revision');
       assert.equal(firstProgress.paragraphIndex, 3);
       assert.equal(getReadingProgress(activeBook.id)?.bookProgress, 0.25);
 
@@ -102,6 +104,7 @@ test('persists and lists reading progress for active books', async () => {
         chapterId: 'chapter-2',
         chapterTitle: 'Chapter Two',
         chapterProgress: 0.25,
+        contentRevision: 'active-revision',
         paragraphIndex: 9,
         paragraphOffsetPx: 4,
       });
@@ -111,6 +114,7 @@ test('persists and lists reading progress for active books', async () => {
         chapterId: 'chapter-hidden',
         chapterTitle: 'Hidden Chapter',
         chapterProgress: 0.5,
+        contentRevision: 'missing-revision',
         paragraphIndex: 1,
         paragraphOffsetPx: 0,
       });

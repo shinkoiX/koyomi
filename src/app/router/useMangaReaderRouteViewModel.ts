@@ -28,8 +28,8 @@ import {useMangaReaderAppearanceSettings} from '@/features/reader/hooks/useManga
 import {useMangaReaderInitialProgress} from '@/features/reader/hooks/useMangaReaderInitialProgress';
 import {useMangaReaderResolvedPageLayout} from '@/features/reader/hooks/useMangaReaderResolvedPageLayout';
 import {useMangaReaderViewModel} from '@/features/reader/hooks/useMangaReaderViewModel';
+import {useReadingProgressSaveQueue} from '@/features/reader/hooks/useReadingProgressSaveQueue';
 import type {ReaderAppearanceScope} from '@/features/reader/models/readerAppearanceSettings';
-import {libraryGateway} from '@/services/library/libraryGateway';
 
 const progressSaveDelayMs = 800;
 
@@ -69,6 +69,7 @@ export function useMangaReaderRouteViewModel({
   const resolvedPageLayoutRef = useRef<string | null>(null);
   const restoredInitialProgressKeyRef = useRef<string | null>(null);
   const saveTimeoutRef = useRef<number | null>(null);
+  const progressSaveQueue = useReadingProgressSaveQueue();
   const initialProgressRestore = useMangaReaderInitialProgress({
     bookId,
     enabled: book !== null,
@@ -356,16 +357,16 @@ export function useMangaReaderRouteViewModel({
     clearScheduledProgressSave();
     saveTimeoutRef.current = window.setTimeout(() => {
       saveTimeoutRef.current = null;
-      void saveProgress();
+      saveProgress();
     }, progressSaveDelayMs);
   }
 
   function flushProgress() {
     clearScheduledProgressSave();
-    void saveProgress();
+    saveProgress();
   }
 
-  async function saveProgress() {
+  function saveProgress() {
     if (isReaderLoadingRef.current) {
       return;
     }
@@ -387,8 +388,9 @@ export function useMangaReaderRouteViewModel({
     const sourcePageIndex = getMangaDisplayPageSourceIndex(readerData, pageIndex);
     const chapterProgress = getMangaSourcePageProgress(readerData, pageIndex);
 
-    try {
-      await libraryGateway.updateReadingProgress(bookId, {
+    void progressSaveQueue.enqueue({
+      bookId,
+      progress: {
         bookProgress: readerData.volumes.length > 0
           ? (volumeIndex + chapterProgress) / readerData.volumes.length
           : chapterProgress,
@@ -398,10 +400,8 @@ export function useMangaReaderRouteViewModel({
         contentRevision: readerData.contentRevision,
         paragraphIndex: sourcePageIndex,
         paragraphOffsetPx: sourcePageOffset,
-      });
-    } catch {
-      // Saving progress should not interrupt reading.
-    }
+      },
+    });
   }
 
   function restorePagePosition(pageIndex: number) {

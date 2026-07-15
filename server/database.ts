@@ -4,6 +4,7 @@ import path from 'node:path';
 import Database from 'better-sqlite3';
 
 import {dataDirectoryPath} from './dataPaths.js';
+import {backfillReadingProgressContentRevisions} from './library/readingProgressMigration.js';
 import {createLogger} from './logger.js';
 
 const databasePath = path.join(dataDirectoryPath, 'koyomi.sqlite');
@@ -100,6 +101,7 @@ function initializeDatabase() {
 
       CREATE TABLE IF NOT EXISTS reading_progress (
         book_id TEXT PRIMARY KEY,
+        content_revision TEXT NOT NULL,
         chapter_id TEXT NOT NULL,
         chapter_title TEXT NOT NULL DEFAULT '',
         paragraph_index INTEGER NOT NULL,
@@ -310,12 +312,14 @@ function initializeDatabase() {
       ...ensureTrackingUpdateCheckColumns(database).map((column) => `tracking_update_checks.${column}`),
       ...ensureTrackingDownloadJobColumns(database).map((column) => `tracking_download_jobs.${column}`),
     ];
+    const backfilledReadingProgressCount = backfillReadingProgressContentRevisions(database);
     const migratedNotificationTypes = migrateNotificationTypes(database);
     const migratedShelfBookTypes = migrateShelfBookTypes(database);
 
     databaseLogger.info(
       {
         addedColumns,
+        backfilledReadingProgressCount,
         databasePath,
         migratedNotificationTypes,
         migratedShelfBookTypes,
@@ -341,6 +345,7 @@ function ensureReadingProgressTableColumns(database: Database.Database) {
 
   const requiredColumns = [
     {name: 'chapter_title', definition: "TEXT NOT NULL DEFAULT ''"},
+    {name: 'content_revision', definition: "TEXT NOT NULL DEFAULT ''"},
   ] as const;
   const addedColumns: string[] = [];
 

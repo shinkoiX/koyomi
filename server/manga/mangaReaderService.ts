@@ -4,7 +4,7 @@ import path from 'node:path';
 import {getBookContentRevision, getBookFileById} from '../books/bookFileRepository.js';
 import {getCatalogBookById} from '../books/catalogBookRepository.js';
 import {mangaPageAssetsDirectoryPath} from '../dataPaths.js';
-import {getReadingProgress} from '../library/readingProgressRepository.js';
+import {getReadingProgressForRevision} from '../library/readingProgressQueryService.js';
 import {resolveStoredShelfPath} from '../pathUtils.js';
 import {ReaderBookUnavailableError, ReaderResourceUnavailableError} from '../readerErrors.js';
 import type {
@@ -50,7 +50,10 @@ export async function getMangaReaderBook(
     throw new ReaderBookUnavailableError('This manga does not contain readable volumes.');
   }
 
-  const progressVolumeId = volumeId ? undefined : getReadingProgress(bookId)?.chapterId;
+  const contentRevision = getBookContentRevision(bookId);
+  const progressVolumeId = volumeId
+    ? undefined
+    : getReadingProgressForRevision(bookId, contentRevision)?.chapterId;
   const selectedVolume = selectMangaVolume(volumes, volumeId ?? progressVolumeId);
   const archivePath = resolveStoredShelfPath(selectedVolume.bookFile.storedPath);
   const imageEntries = await readMangaArchiveImageEntries(archivePath);
@@ -73,7 +76,7 @@ export async function getMangaReaderBook(
   return {
     author: book.author,
     bookId,
-    contentRevision: getBookContentRevision(bookId),
+    contentRevision,
     pages: buildMangaPageRecords(
       bookId,
       selectedVolume,

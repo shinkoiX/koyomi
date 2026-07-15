@@ -52,6 +52,7 @@ test('builds manga reader payload and serves cached webp pages', async () => {
         chapterId: volume2.id,
         chapterProgress: 1,
         chapterTitle: 'Series Vol 2',
+        contentRevision: getBookContentRevision(book.id),
         paragraphIndex: 1,
         paragraphOffsetPx: 0,
       });

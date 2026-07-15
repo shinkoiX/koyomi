@@ -21,9 +21,12 @@ import {
 import {addFavoriteBook, removeFavoriteBook} from '../../library/favoriteBookRepository.js';
 import {clearBookCompleted, markBookCompleted} from '../../library/completedBookRepository.js';
 import {getRequestLogger} from '../../logger.js';
-import {getReadingProgress} from '../../library/readingProgressRepository.js';
+import {getCurrentReadingProgress} from '../../library/readingProgressQueryService.js';
 import {parseReadingProgressInput} from '../../library/readingProgressRequest.js';
-import {saveReadingProgress} from '../../library/readingProgressService.js';
+import {
+  ReadingProgressRevisionConflictError,
+  saveReadingProgress,
+} from '../../library/readingProgressService.js';
 import {getMangaReaderBook, getMangaReaderPage} from '../../manga/mangaReaderService.js';
 import {
   clearMangaVolumesCompleted,
@@ -342,10 +345,11 @@ export function registerBookRoutes(app: Express) {
   });
 
   app.get('/api/books/:bookId/progress', (request, response) => {
-    response.json(getReadingProgress(request.params.bookId));
+    response.json(getCurrentReadingProgress(request.params.bookId));
   });
 
   app.put('/api/books/:bookId/progress', (request, response) => {
+    const requestLogger = getRequestLogger(response).child({bookId: request.params.bookId});
     const book = getCatalogBookById(request.params.bookId);
 
     if (!book) {
@@ -360,12 +364,23 @@ export function registerBookRoutes(app: Express) {
       return;
     }
 
-    const savedProgress = saveReadingProgress(parsedInput.data);
+    try {
+      const savedProgress = saveReadingProgress(parsedInput.data);
 
-    if (savedProgress.completionChanged || savedProgress.volumeCompletionChanged) {
-      broadcastCatalogChanged({shelfId: book.shelfId});
+      if (savedProgress.completionChanged || savedProgress.volumeCompletionChanged) {
+        broadcastCatalogChanged({shelfId: book.shelfId});
+      }
+      response.json(savedProgress.progress);
+    } catch (error) {
+      if (error instanceof ReadingProgressRevisionConflictError) {
+        requestLogger.warn('Rejected reading progress for an outdated content revision');
+        response.status(409).json({error: error.message});
+        return;
+      }
+
+      requestLogger.error({err: error}, 'Failed to save reading progress');
+      response.status(500).json({error: 'Failed to save reading progress.'});
     }
-    response.json(savedProgress.progress);
   });
 
   app.get('/api/books/:bookId/resource', async (request, response) => {
