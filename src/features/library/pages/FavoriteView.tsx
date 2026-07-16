@@ -18,6 +18,7 @@ interface FavoriteViewProps {
   onLoadMore: () => void;
   onOpenBook: (bookId: string) => void;
   onOpenLibrary: () => void;
+  onPrefetchBook: (bookId: string) => void;
 }
 
 export function FavoriteView({
@@ -28,6 +29,7 @@ export function FavoriteView({
   onLoadMore,
   onOpenBook,
   onOpenLibrary,
+  onPrefetchBook,
 }: FavoriteViewProps) {
   const [optimisticallyRemovedBookIds, setOptimisticallyRemovedBookIds] = useState<ReadonlySet<string>>(
     () => new Set(),
@@ -86,6 +88,7 @@ export function FavoriteView({
     onLoadMore,
     resetKey: gridResetKey,
     serverHasMore,
+    stateKey: 'favorites',
   });
 
   return (
@@ -115,6 +118,7 @@ export function FavoriteView({
                   book={book}
                   index={index}
                   onOpenBook={(nextBook) => onOpenBook(nextBook.id)}
+                  onPrefetchBook={(nextBook) => onPrefetchBook(nextBook.id)}
                 />
               </motion.div>
             ))}

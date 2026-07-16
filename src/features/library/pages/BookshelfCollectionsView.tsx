@@ -16,6 +16,7 @@ interface BookshelfCollectionsViewProps {
   onBack: () => void;
   onOpenCreateShelf: () => void;
   onOpenShelf: (shelfId: string) => void;
+  onPrefetchShelf: (shelfId: string) => void;
 }
 
 export function BookshelfCollectionsView({
@@ -23,6 +24,7 @@ export function BookshelfCollectionsView({
   onBack,
   onOpenCreateShelf,
   onOpenShelf,
+  onPrefetchShelf,
 }: BookshelfCollectionsViewProps) {
   const shelfResetKey = useMemo(() => shelves.map((shelf) => shelf.id).join('|'), [shelves]);
   const {
@@ -34,6 +36,7 @@ export function BookshelfCollectionsView({
     initialCount: 30,
     items: shelves,
     resetKey: shelfResetKey,
+    stateKey: 'bookshelf-collections',
   });
 
   return (
@@ -68,7 +71,10 @@ export function BookshelfCollectionsView({
                 animate={{opacity: 1, y: 0}}
                 className="group flex cursor-pointer flex-col gap-3 text-left"
                 initial={{opacity: 0, y: 10}}
+                onFocus={() => onPrefetchShelf(shelf.id)}
                 onClick={() => onOpenShelf(shelf.id)}
+                onPointerEnter={() => onPrefetchShelf(shelf.id)}
+                onTouchStart={() => onPrefetchShelf(shelf.id)}
                 title={shelf.name}
                 transition={{duration: 0.25, delay: index * 0.03}}
                 type="button"

@@ -13,9 +13,10 @@ import {themeClasses} from '@/theme/tokens';
 interface AppHeaderProps {
   onHomeClick: () => void;
   onOpenBook?: (bookId: string) => void;
+  onPrefetchBook?: (bookId: string) => void;
 }
 
-export function AppHeader({onHomeClick, onOpenBook}: AppHeaderProps) {
+export function AppHeader({onHomeClick, onOpenBook, onPrefetchBook}: AppHeaderProps) {
   const [isMobileSearchOpen, setIsMobileSearchOpen] = useState(false);
   const isSearchAvailable = onOpenBook !== undefined;
   const getNavClassName = ({isActive}: {isActive: boolean}) =>
@@ -60,6 +61,7 @@ export function AppHeader({onHomeClick, onOpenBook}: AppHeaderProps) {
           <DesktopBookSearch
             isAvailable={isSearchAvailable}
             onOpenBook={(bookId) => onOpenBook?.(bookId)}
+            onPrefetchBook={(bookId) => onPrefetchBook?.(bookId)}
           />
 
           <Link
@@ -86,6 +88,7 @@ export function AppHeader({onHomeClick, onOpenBook}: AppHeaderProps) {
           isOpen={isMobileSearchOpen}
           onClose={() => setIsMobileSearchOpen(false)}
           onOpenBook={onOpenBook}
+          onPrefetchBook={(bookId) => onPrefetchBook?.(bookId)}
         />
       ) : null}
     </header>

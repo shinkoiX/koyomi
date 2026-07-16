@@ -26,7 +26,13 @@ import type {
 } from '@/features/library/models/types';
 import {mapLibraryCatalogPayload} from '@/features/library/models/catalogMapper';
 import {apiRequest} from '@/services/http/apiClient';
-import {readRouteDataCache, writeRouteDataCache} from '@/services/library/routeDataCache';
+import {
+  invalidateRouteDataCachePrefix,
+  loadRouteData,
+  prefetchRouteData,
+  readRouteDataCache,
+  writeRouteDataCache,
+} from '@/services/library/routeDataCache';
 import {uploadShelfFileRequest, type UploadShelfFileOptions} from '@/services/library/shelfFileUploadGateway';
 
 export interface LibraryContentGateway {
@@ -84,10 +90,8 @@ export interface LibraryContentGateway {
 }
 
 export function createLibraryContentGateway(): LibraryContentGateway {
-  const shelfCollectionDetailCache = new Map<string, ShelfCollectionDetail>();
-
   function clearShelfCollectionDetailCache() {
-    shelfCollectionDetailCache.clear();
+    invalidateRouteDataCachePrefix('collection:');
   }
 
   return {
@@ -207,21 +211,13 @@ export function createLibraryContentGateway(): LibraryContentGateway {
 
     async getShelfCollectionDetail(shelfId, collectionId, options) {
       const cacheKey = toShelfCollectionCacheKey(shelfId, collectionId);
-
-      if (!options?.force) {
-        const cachedDetail = shelfCollectionDetailCache.get(cacheKey);
-
-        if (cachedDetail) {
-          return cachedDetail;
-        }
-      }
-
-      const detail = await apiRequest<ShelfCollectionDetail>(
+      const loadCollection = () => apiRequest<ShelfCollectionDetail>(
         `/api/shelves/${shelfId}/collections/${encodeURIComponent(collectionId)}`,
       );
 
-      shelfCollectionDetailCache.set(cacheKey, detail);
-      return detail;
+      return options?.force
+        ? loadRouteData(cacheKey, loadCollection, {force: true})
+        : prefetchRouteData(cacheKey, loadCollection);
     },
 
     async getShelfCoverPreviewBatch(shelfId, options) {
@@ -240,7 +236,9 @@ export function createLibraryContentGateway(): LibraryContentGateway {
     },
 
     peekShelfCollectionDetail(shelfId, collectionId) {
-      return shelfCollectionDetailCache.get(toShelfCollectionCacheKey(shelfId, collectionId)) ?? null;
+      return readRouteDataCache<ShelfCollectionDetail>(
+        toShelfCollectionCacheKey(shelfId, collectionId),
+      );
     },
 
     async previewShelfUploads(shelfId, items) {
@@ -330,7 +328,7 @@ function toPaginationQuery(options: {offset?: number; limit?: number} | undefine
 }
 
 function toShelfCollectionCacheKey(shelfId: string, collectionId: string) {
-  return `${shelfId}::${collectionId}`;
+  return `collection:${shelfId}:${collectionId}`;
 }
 
 function toCoverBatchQuery(options: {count?: number; excludedCovers?: string[]} | undefined) {

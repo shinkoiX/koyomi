@@ -28,6 +28,8 @@ interface ShelfDetailViewProps {
   onLoadMoreBooks: () => void;
   onOpenBook: (book: LibraryBook) => void;
   onOpenCollection: (collection: ShelfCollectionSummary) => void;
+  onPrefetchBook: (book: LibraryBook) => void;
+  onPrefetchCollection: (collection: ShelfCollectionSummary) => void;
 }
 
 export function ShelfDetailView({
@@ -42,6 +44,8 @@ export function ShelfDetailView({
   onLoadMoreBooks,
   onOpenBook,
   onOpenCollection,
+  onPrefetchBook,
+  onPrefetchCollection,
 }: ShelfDetailViewProps) {
   const hasContent = collections.length > 0 || standaloneBooks.length > 0;
   const [slideshowPlaybackSeed] = useState(createCoverSlideshowPlaybackSeed);
@@ -70,6 +74,7 @@ export function ShelfDetailView({
     onLoadMore: onLoadMoreBooks,
     resetKey: gridResetKey,
     serverHasMore: hasMoreBooks,
+    stateKey: `shelf:${shelf.id}`,
   });
 
   return (
@@ -117,6 +122,7 @@ export function ShelfDetailView({
                     collection={item.collection}
                     index={index}
                     onOpenCollection={onOpenCollection}
+                    onPrefetchCollection={onPrefetchCollection}
                     shelfId={shelf.id}
                     slideshowPlaybackSeed={slideshowPlaybackSeed}
                   />
@@ -126,6 +132,7 @@ export function ShelfDetailView({
                     book={item.book}
                     index={index}
                     onOpenBook={onOpenBook}
+                    onPrefetchBook={onPrefetchBook}
                   />
                 )}
               </motion.div>

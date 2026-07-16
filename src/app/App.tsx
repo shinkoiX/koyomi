@@ -1,13 +1,15 @@
-import {useCallback, useEffect, useLayoutEffect, useState} from 'react';
+import {useCallback, useEffect, useState} from 'react';
 
 import {useLocation, useNavigate} from 'react-router-dom';
 
 import {appConfig} from '@/app/config';
 import {AppRoutes} from '@/app/router/AppRoutes';
+import {warmBookRouteData} from '@/app/router/catalogRoutePreload';
 import {appRoutes} from '@/app/router/paths';
 import {navigateWithBackTarget, type BookRouteState} from '@/app/router/routeNavigation';
 import {readStartupReaderRouteState, writeStartupRouteState} from '@/app/router/startupRouteState';
-import {homeCatalogRouteCacheKey} from '@/app/router/useCatalogRouteData';
+import {useCatalogRoutePrewarm} from '@/app/router/useCatalogRoutePrewarm';
+import {useRouteScrollRestoration} from '@/app/router/useRouteScrollRestoration';
 import {AppHeader} from '@/components/shared/AppHeader';
 import {useAuthViewModel} from '@/features/auth/hooks/useAuthViewModel';
 import type {AuthSession} from '@/features/auth/models/authSession';
@@ -15,31 +17,23 @@ import {AuthView} from '@/features/auth/pages/AuthView';
 import {useLibraryCatalogViewModel} from '@/features/library/hooks/useLibraryCatalogViewModel';
 import {messages} from '@/i18n';
 import {libraryGateway} from '@/services/library/libraryGateway';
-import {prefetchRouteData} from '@/services/library/routeDataCache';
 import {themeClasses} from '@/theme/tokens';
 
 export default function App() {
   const location = useLocation();
   const authViewModel = useAuthViewModel();
+  const authSession = authViewModel.session;
+  const routePrewarmSessionKey = authSession
+    ? `${authSession.username}:${authSession.issuedAt}`
+    : null;
+  const isRoutePrewarmReady = useCatalogRoutePrewarm(
+    routePrewarmSessionKey,
+    location.pathname,
+  );
 
   useEffect(() => {
     document.title = appConfig.appName;
   }, []);
-
-  useLayoutEffect(() => {
-    window.scrollTo({top: 0, left: 0});
-    document.scrollingElement?.scrollTo({top: 0, left: 0});
-  }, [location.pathname, location.search]);
-
-  const authSession = authViewModel.session;
-
-  useEffect(() => {
-    if (!authSession) {
-      return;
-    }
-
-    void prefetchRouteData(homeCatalogRouteCacheKey, () => libraryGateway.getHomeCatalog()).catch(() => undefined);
-  }, [authSession]);
 
   if (!authSession) {
     if (authViewModel.isInitializing) {
@@ -51,6 +45,10 @@ export default function App() {
     }
 
     return <AuthView viewModel={authViewModel} />;
+  }
+
+  if (!isRoutePrewarmReady) {
+    return <LoadingAppShell />;
   }
 
   return <AuthenticatedApp authSession={authSession} onSignOut={authViewModel.signOut} />;
@@ -153,6 +151,7 @@ function CatalogAppShell({
 }) {
   const location = useLocation();
   const navigate = useNavigate();
+  const routeScrollKey = `${location.pathname}${location.search}`;
   const {
     activeScanShelfId,
     addFavoriteBook,
@@ -181,6 +180,8 @@ function CatalogAppShell({
     scanShelves,
     updateShelf,
   } = useLibraryCatalogViewModel();
+
+  useRouteScrollRestoration(routeScrollKey);
 
   if (error) {
     return (
@@ -220,6 +221,7 @@ function CatalogAppShell({
       <AppHeader
         onHomeClick={() => navigate(appRoutes.home)}
         onOpenBook={(bookId) => navigateWithBackTarget(navigate, appRoutes.book(bookId), `${location.pathname}${location.search}`)}
+        onPrefetchBook={warmBookRouteData}
       />
 
       <main className={themeClasses.pageContainer}>
