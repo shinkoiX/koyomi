@@ -273,11 +273,17 @@ export function useReaderPagination({
     onChange: () => void,
   ) {
     if (previousInput) {
-      cacheRef.current.ensure(previousInput, {onChange});
+      cacheRef.current.ensure(previousInput, {
+        onChange,
+        priority: 'preload',
+      });
     }
 
     if (nextInput) {
-      cacheRef.current.ensure(nextInput, {onChange});
+      cacheRef.current.ensure(nextInput, {
+        onChange,
+        priority: 'preload',
+      });
     }
   }
 

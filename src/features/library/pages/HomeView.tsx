@@ -74,12 +74,15 @@ export function HomeView({
   ].join('::'), [currentlyReading, recentlyAdded, recentlyReading, visibleShelves]);
 
   useEffect(() => {
-    warmImageUrls(selectHomeWarmImageUrls({
+    const imageUrls = selectHomeWarmImageUrls({
       currentlyReading,
       recentlyAdded,
       recentlyReading,
       shelves: visibleShelves,
-    }));
+    });
+
+    warmImageUrls(imageUrls.slice(0, 8), 'critical');
+    warmImageUrls(imageUrls.slice(8), 'background');
   }, [warmImageKey]);
 
   useEffect(() => {
@@ -231,13 +234,7 @@ export function HomeView({
   };
 
   return (
-    <motion.div
-      animate={{opacity: 1, y: 0}}
-      className="space-y-20"
-      exit={{opacity: 0, y: -15}}
-      initial={{opacity: 0, y: 15}}
-      transition={{duration: 0.3, ease: 'easeOut'}}
-    >
+    <div className="space-y-20">
       <section>
         <div className="mb-6 flex items-end justify-between gap-4">
           <h2 className="text-sm font-bold text-fg-primary">{messages.home.bookshelfCollections}</h2>
@@ -373,7 +370,7 @@ export function HomeView({
       <section>
         <h2 className="mb-6 text-sm font-bold text-fg-primary">{messages.home.recentlyAdded}</h2>
         <div className="flex flex-col">
-          {recentlyAdded.map((book) => (
+          {recentlyAdded.map((book, index) => (
             <button
               key={book.id}
               className="group -mx-4 flex cursor-pointer items-center gap-4 rounded-xl border-b border-border-subtle px-4 py-4 text-left transition-colors hover:bg-surface-muted"
@@ -385,7 +382,9 @@ export function HomeView({
             >
               <CoverImage
                 cover={selectBookListCover(book)}
+                fetchPriority={index < 4 ? 'high' : 'auto'}
                 imageClassName="aspect-[2/3] w-12 rounded border border-border-subtle object-cover shadow-sm"
+                loading={index < 4 ? 'eager' : 'lazy'}
                 title={book.title}
               />
               <div className="min-w-0 flex-1">
@@ -406,7 +405,7 @@ export function HomeView({
           ))}
         </div>
       </section>
-    </motion.div>
+    </div>
   );
 }
 

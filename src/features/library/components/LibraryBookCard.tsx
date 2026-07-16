@@ -127,7 +127,9 @@ export function LibraryBookCard({
           <div className="cover-hover-content relative h-full w-full">
             <CoverImage
               cover={selectBookListCover(book)}
+              fetchPriority={index < 10 ? 'high' : 'auto'}
               imageClassName="h-full w-full object-cover"
+              loading={index < 10 ? 'eager' : 'lazy'}
               title={book.title}
             />
             {displayBook.isCompleted ? (

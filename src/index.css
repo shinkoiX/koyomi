@@ -70,6 +70,16 @@ body {
   color: var(--color-fg-primary);
 }
 
+.catalog-grid-item {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 24rem;
+}
+
+.manga-scroll-page {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 70vh;
+}
+
 .book-card-action-trigger,
 .book-card-hover-overlay,
 .manga-volume-action-trigger {
