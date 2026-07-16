@@ -10,12 +10,14 @@ interface MobileBookSearchOverlayProps {
   isOpen: boolean;
   onClose: () => void;
   onOpenBook: (bookId: string) => void;
+  onPrefetchBook: (bookId: string) => void;
 }
 
 export function MobileBookSearchOverlay({
   isOpen,
   onClose,
   onOpenBook,
+  onPrefetchBook,
 }: MobileBookSearchOverlayProps) {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const search = useBookSearch({isEnabled: isOpen});
@@ -93,6 +95,7 @@ export function MobileBookSearchOverlay({
             isLoading={search.isLoading}
             itemClassName="flex w-full items-center gap-3 rounded-xl px-2 py-3 text-left transition-colors hover:bg-surface-muted focus:bg-surface-muted focus:outline-none"
             onOpenBook={openResult}
+            onPrefetchBook={onPrefetchBook}
             results={search.results}
             variant="mobile"
           />

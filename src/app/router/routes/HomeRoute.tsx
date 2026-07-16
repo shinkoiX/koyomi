@@ -1,6 +1,10 @@
 import {useLocation, useNavigate} from 'react-router-dom';
 
 import {appRoutes} from '@/app/router/paths';
+import {
+  warmBookRouteData,
+  warmShelfRouteData,
+} from '@/app/router/catalogRoutePreload';
 import {ErrorPanel, LoadingPanel} from '@/app/router/RoutePanels';
 import {navigateToBook, navigateWithBackTarget, type BookRouteState} from '@/app/router/routeNavigation';
 import type {RefreshableRouteProps} from '@/app/router/routeTypes';
@@ -32,6 +36,8 @@ export function HomeRoute({refreshVersion}: RefreshableRouteProps) {
       onOpenBook={(book) => navigateToBook(navigate, book.id, location)}
       onOpenCreateShelf={() => navigate(`${appRoutes.settings}?tab=shelves&create=1`)}
       onOpenShelf={(shelfId) => navigate(appRoutes.shelf(shelfId))}
+      onPrefetchBook={(book) => warmBookRouteData(book.id)}
+      onPrefetchShelf={warmShelfRouteData}
       onViewAllShelves={() =>
         navigateWithBackTarget(navigate, appRoutes.bookshelfCollections, `${location.pathname}${location.search}`)
       }

@@ -9,6 +9,10 @@ import type {
 } from '@/features/library/models/types';
 import {toAuthenticatedReaderResourceHtml} from '@/features/auth/models/authSession';
 import {apiRequest} from '@/services/http/apiClient';
+import {
+  loadStaleWhileRevalidateRouteData,
+  writeRouteDataCache,
+} from '@/services/library/routeDataCache';
 
 export interface ReaderGateway {
   getMangaReaderBook(bookId: string, options?: {
@@ -82,16 +86,26 @@ export const readerGateway: ReaderGateway = {
   },
 
   async getReadingProgress(bookId) {
-    return apiRequest<ReadingProgress | null>(`/api/books/${bookId}/progress`);
+    return loadStaleWhileRevalidateRouteData(
+      getReadingProgressCacheKey(bookId),
+      () => apiRequest<ReadingProgress | null>(`/api/books/${bookId}/progress`),
+    );
   },
 
   async updateReadingProgress(bookId, input) {
-    return apiRequest<ReadingProgress>(`/api/books/${bookId}/progress`, {
+    const progress = await apiRequest<ReadingProgress>(`/api/books/${bookId}/progress`, {
       body: JSON.stringify(input),
       method: 'PUT',
     });
+
+    writeRouteDataCache(getReadingProgressCacheKey(bookId), progress);
+    return progress;
   },
 };
+
+function getReadingProgressCacheKey(bookId: string) {
+  return `reading-progress:${bookId}`;
+}
 
 function toAuthenticatedReaderBookPayload(payload: ReaderBookPayload): ReaderBookPayload {
   return {

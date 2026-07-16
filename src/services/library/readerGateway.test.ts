@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
+import {clearRouteDataCache} from './routeDataCache';
 import {readerGateway} from './readerGateway';
 
 test('forwards reader cancellation signals to every content request', async () => {
@@ -38,6 +39,61 @@ test('forwards reader cancellation signals to every content request', async () =
       abortController.signal,
     ]);
   } finally {
+    globalThis.fetch = originalFetch;
+
+    if (hadWindow) {
+      Object.defineProperty(globalThis, 'window', {
+        configurable: true,
+        value: originalWindow,
+        writable: true,
+      });
+    } else {
+      Reflect.deleteProperty(globalThis, 'window');
+    }
+  }
+});
+
+test('reuses prefetched reading progress and publishes saved progress', async () => {
+  const originalFetch = globalThis.fetch;
+  const originalWindow = globalThis.window;
+  const hadWindow = 'window' in globalThis;
+  let fetchCount = 0;
+
+  Object.defineProperty(globalThis, 'window', {
+    configurable: true,
+    value: {
+      localStorage: createStorage(),
+      sessionStorage: createStorage(),
+    },
+    writable: true,
+  });
+  clearRouteDataCache();
+  globalThis.fetch = async (_input, init) => {
+    fetchCount += 1;
+    const chapterId = init?.method === 'PUT' ? 'chapter-2' : 'chapter-1';
+
+    return Response.json(createReadingProgress(chapterId));
+  };
+
+  try {
+    assert.equal((await readerGateway.getReadingProgress('book-1'))?.chapterId, 'chapter-1');
+    assert.equal((await readerGateway.getReadingProgress('book-1'))?.chapterId, 'chapter-1');
+    assert.equal(fetchCount, 1);
+
+    await readerGateway.updateReadingProgress('book-1', {
+      bookProgress: 40,
+      chapterId: 'chapter-2',
+      chapterProgress: 10,
+      chapterTitle: 'Chapter 2',
+      contentRevision: 'revision-1',
+      paragraphIndex: 0,
+      paragraphOffsetPx: 0,
+    });
+
+    assert.equal((await readerGateway.getReadingProgress('book-1'))?.chapterId, 'chapter-2');
+    assert.equal(fetchCount, 2);
+  } finally {
+    clearRouteDataCache();
     globalThis.fetch = originalFetch;
 
     if (hadWindow) {
@@ -102,5 +158,19 @@ function createReaderResponse(requestUrl: string) {
     selectedChapterId: 'chapter-1',
     selectedChapterTitle: 'Chapter 1',
     title: 'Book',
+  };
+}
+
+function createReadingProgress(chapterId: string) {
+  return {
+    bookId: 'book-1',
+    bookProgress: 20,
+    chapterId,
+    chapterProgress: 30,
+    chapterTitle: chapterId,
+    contentRevision: 'revision-1',
+    paragraphIndex: 0,
+    paragraphOffsetPx: 0,
+    updatedAt: '',
   };
 }

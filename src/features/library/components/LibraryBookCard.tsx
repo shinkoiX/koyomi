@@ -18,9 +18,16 @@ interface LibraryBookCardProps {
   book: LibraryBook;
   index?: number;
   onOpenBook: (book: LibraryBook) => void;
+  onPrefetchBook?: (book: LibraryBook) => void;
 }
 
-export function LibraryBookCard({actions, book, index = 0, onOpenBook}: LibraryBookCardProps) {
+export function LibraryBookCard({
+  actions,
+  book,
+  index = 0,
+  onOpenBook,
+  onPrefetchBook,
+}: LibraryBookCardProps) {
   const cardRef = useRef<HTMLDivElement | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const [completedOverride, setCompletedOverride] = useState<OptimisticBookState | null>(null);
@@ -105,6 +112,9 @@ export function LibraryBookCard({actions, book, index = 0, onOpenBook}: LibraryB
       data-index={index}
       data-menu-open={actionMenu.isOpen}
       onDragStart={(event) => event.preventDefault()}
+      onFocusCapture={() => onPrefetchBook?.(displayBook)}
+      onPointerEnter={() => onPrefetchBook?.(displayBook)}
+      onTouchStart={() => onPrefetchBook?.(displayBook)}
     >
       <div
         className={`relative aspect-[2/3] overflow-hidden rounded-lg ${themeClasses.panel}`}

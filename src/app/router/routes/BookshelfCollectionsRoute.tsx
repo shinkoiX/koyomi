@@ -1,6 +1,7 @@
 import {useLocation, useNavigate} from 'react-router-dom';
 
 import {appRoutes} from '@/app/router/paths';
+import {warmShelfRouteData} from '@/app/router/catalogRoutePreload';
 import {ErrorPanel, LoadingPanel} from '@/app/router/RoutePanels';
 import {getBackTarget, navigateWithBackTarget} from '@/app/router/routeNavigation';
 import type {RefreshableRouteProps} from '@/app/router/routeTypes';
@@ -24,6 +25,7 @@ export default function BookshelfCollectionsRoute({refreshVersion}: RefreshableR
       onBack={() => navigate(getBackTarget(location.state, appRoutes.home))}
       onOpenCreateShelf={() => navigate(`${appRoutes.settings}?tab=shelves&create=1`)}
       onOpenShelf={(shelfId) => navigateWithBackTarget(navigate, appRoutes.shelf(shelfId), appRoutes.bookshelfCollections)}
+      onPrefetchShelf={warmShelfRouteData}
       shelves={homeData.data.shelves}
     />
   );

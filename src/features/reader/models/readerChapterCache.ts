@@ -6,6 +6,7 @@ import {
   buildRetainedIndexSet,
   sortIndexesForEviction,
 } from '@/features/reader/models/preloadScheduler';
+import {loadTextReaderRoutePayload} from '@/features/reader/models/readerRoutePayloadCache';
 import {libraryGateway} from '@/services/library/libraryGateway';
 
 import type {AbortableReaderRequestCache} from './abortableReaderRequestCache';
@@ -154,7 +155,11 @@ export async function getChapterEntry(
   const requestKey = chapterId ?? '__default__';
 
   return requests.getOrCreate(requestKey, (signal) => (
-    libraryGateway.getReaderBook(bookId, {chapterId, signal})
+    loadTextReaderRoutePayload(
+      bookId,
+      chapterId ?? null,
+      () => libraryGateway.getReaderBook(bookId, {chapterId, signal}),
+    )
       .then((readerBook) => createCachedChapterEntry(readerBook))
   ));
 }

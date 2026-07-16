@@ -9,9 +9,14 @@ import {messages} from '@/i18n';
 interface DesktopBookSearchProps {
   isAvailable: boolean;
   onOpenBook: (bookId: string) => void;
+  onPrefetchBook: (bookId: string) => void;
 }
 
-export function DesktopBookSearch({isAvailable, onOpenBook}: DesktopBookSearchProps) {
+export function DesktopBookSearch({
+  isAvailable,
+  onOpenBook,
+  onPrefetchBook,
+}: DesktopBookSearchProps) {
   const [isFocused, setIsFocused] = useState(false);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const search = useBookSearch({isEnabled: isAvailable});
@@ -88,6 +93,7 @@ export function DesktopBookSearch({isAvailable, onOpenBook}: DesktopBookSearchPr
             isLoading={search.isLoading}
             itemClassName="flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors hover:bg-surface-muted focus:bg-surface-muted focus:outline-none"
             onOpenBook={openResult}
+            onPrefetchBook={onPrefetchBook}
             results={search.results}
             variant="desktop"
           />

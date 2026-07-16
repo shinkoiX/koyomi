@@ -1,5 +1,10 @@
 import {useEffect, useMemo, useRef, useState, type RefObject} from 'react';
 
+import {
+  readIncrementalVisibleItemCount,
+  writeIncrementalVisibleItemCount,
+} from '@/features/library/models/incrementalVisibleItemsState';
+
 interface IncrementalVisibleItemsOptions<T> {
   incrementCount: number;
   initialCount: number;
@@ -8,6 +13,7 @@ interface IncrementalVisibleItemsOptions<T> {
   onLoadMore?: () => void;
   rootRef?: RefObject<Element | null>;
   serverHasMore?: boolean;
+  stateKey: string;
   resetKey: string;
 }
 
@@ -19,20 +25,32 @@ export function useIncrementalVisibleItems<T>({
   onLoadMore,
   rootRef,
   serverHasMore = false,
+  stateKey,
   resetKey,
 }: IncrementalVisibleItemsOptions<T>) {
-  const [visibleCount, setVisibleCount] = useState(initialCount);
+  const [visibleCount, setVisibleCount] = useState(
+    () => readIncrementalVisibleItemCount(stateKey) ?? initialCount,
+  );
   const sentinelRef = useRef<HTMLDivElement | null>(null);
   const hasLocalMore = visibleCount < items.length;
   const hasMore = hasLocalMore || serverHasMore;
 
   useEffect(() => {
-    setVisibleCount(initialCount);
-  }, [initialCount, resetKey]);
+    const retainedVisibleCount = readIncrementalVisibleItemCount(stateKey) ?? initialCount;
+
+    setVisibleCount(Math.min(
+      Math.max(retainedVisibleCount, initialCount),
+      Math.max(items.length, initialCount),
+    ));
+  }, [initialCount, items.length, resetKey, stateKey]);
 
   useEffect(() => {
     setVisibleCount((currentCount) => Math.min(currentCount, Math.max(items.length, initialCount)));
   }, [initialCount, items.length]);
+
+  useEffect(() => {
+    writeIncrementalVisibleItemCount(stateKey, visibleCount);
+  }, [stateKey, visibleCount]);
 
   useEffect(() => {
     const sentinel = sentinelRef.current;

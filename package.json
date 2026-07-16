@@ -18,6 +18,7 @@
     "bench:reader": "node --expose-gc --import tsx server/benchmarks/readerBaseline.ts",
     "test": "npm run test:client && npm run test:server",
     "test:client": "find src -name '*.test.ts' -exec node --import tsx --test --test-concurrency=1 {} +",
+    "test:performance": "node --import tsx --test src/services/library/routeDataCache.performance.test.ts",
     "test:server": "find server -name '*.test.ts' -exec node --import tsx --test --test-concurrency=1 {} +",
     "lint": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.server.json",
     "verify": "npm run lint && npm test"

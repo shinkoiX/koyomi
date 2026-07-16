@@ -15,6 +15,7 @@ interface ShelfCollectionDetailViewProps {
   collection: ShelfCollectionDetail;
   onBack: () => void;
   onOpenBook: (book: LibraryBook) => void;
+  onPrefetchBook: (book: LibraryBook) => void;
   shelf: Shelf;
 }
 
@@ -23,6 +24,7 @@ export function ShelfCollectionDetailView({
   collection,
   onBack,
   onOpenBook,
+  onPrefetchBook,
   shelf,
 }: ShelfCollectionDetailViewProps) {
   const bookResetKey = useMemo(
@@ -38,6 +40,7 @@ export function ShelfCollectionDetailView({
     initialCount: 60,
     items: collection.books,
     resetKey: bookResetKey,
+    stateKey: `collection:${shelf.id}:${collection.id}`,
   });
 
   return (
@@ -81,7 +84,13 @@ export function ShelfCollectionDetailView({
                 initial={{opacity: 0, y: 10}}
                 transition={{duration: 0.3, delay: index * 0.05}}
               >
-                <LibraryBookCard actions={bookActions} book={book} index={index} onOpenBook={onOpenBook} />
+                <LibraryBookCard
+                  actions={bookActions}
+                  book={book}
+                  index={index}
+                  onOpenBook={onOpenBook}
+                  onPrefetchBook={onPrefetchBook}
+                />
               </motion.div>
             ))}
           </div>

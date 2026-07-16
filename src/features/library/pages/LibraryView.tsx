@@ -26,6 +26,8 @@ interface LibraryViewProps {
   onOpenCreateShelf: () => void;
   onOpenBook: (bookId: string) => void;
   onOpenCollection: (shelfId: string, collectionId: string) => void;
+  onPrefetchBook: (bookId: string) => void;
+  onPrefetchCollection: (shelfId: string, collectionId: string) => void;
 }
 
 export function LibraryView({
@@ -38,6 +40,8 @@ export function LibraryView({
   onOpenBook,
   onOpenCollection,
   onOpenCreateShelf,
+  onPrefetchBook,
+  onPrefetchCollection,
 }: LibraryViewProps) {
   const hasContent = collections.length > 0 || books.length > 0;
   const [slideshowPlaybackSeed] = useState(createCoverSlideshowPlaybackSeed);
@@ -66,6 +70,7 @@ export function LibraryView({
     onLoadMore,
     resetKey: gridResetKey,
     serverHasMore,
+    stateKey: 'library',
   });
 
   return (
@@ -95,6 +100,9 @@ export function LibraryView({
                     collection={item.collection}
                     index={index}
                     onOpenCollection={() => onOpenCollection(item.collection.shelfId, item.collection.id)}
+                    onPrefetchCollection={() => (
+                      onPrefetchCollection(item.collection.shelfId, item.collection.id)
+                    )}
                     shelfId={item.collection.shelfId}
                     slideshowPlaybackSeed={slideshowPlaybackSeed}
                   />
@@ -104,6 +112,7 @@ export function LibraryView({
                     book={item.book}
                     index={index}
                     onOpenBook={(nextBook) => onOpenBook(nextBook.id)}
+                    onPrefetchBook={(nextBook) => onPrefetchBook(nextBook.id)}
                   />
                 )}
               </motion.div>

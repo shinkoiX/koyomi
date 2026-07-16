@@ -12,6 +12,7 @@ import {
   isReaderRequestAbortError,
 } from '@/features/reader/models/abortableReaderRequestCache';
 import {createMangaReaderPayloadCache} from '@/features/reader/models/mangaReaderPayloadCache';
+import {loadMangaReaderRoutePayload} from '@/features/reader/models/readerRoutePayloadCache';
 import {messages} from '@/i18n';
 import {libraryGateway} from '@/services/library/libraryGateway';
 
@@ -258,13 +259,19 @@ export function useMangaReaderViewModel({
     const requestKey = getMangaReaderRequestKey(volumeId);
 
     return payloadRequestsRef.current.getOrCreate(requestKey, (signal) => (
-      libraryGateway.getMangaReaderBook(bookId, {
+      loadMangaReaderRoutePayload({
+        bookId,
+        doublePageIncludesCover,
         pageLayout,
         pageTurnDirection,
+        volumeId,
+      }, () => libraryGateway.getMangaReaderBook(bookId, {
         doublePageIncludesCover,
+        pageLayout,
+        pageTurnDirection,
         signal,
         volumeId: volumeId ?? undefined,
-      }).then((payload) => {
+      })).then((payload) => {
         if (payloadCacheGenerationRef.current === generation) {
           cacheMangaReaderPayload(payload);
         }

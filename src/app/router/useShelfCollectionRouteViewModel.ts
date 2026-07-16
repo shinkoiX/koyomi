@@ -52,16 +52,19 @@ export function useShelfCollectionRouteViewModel({
         isNotFound: false,
         routeKey,
       });
-      return;
     }
 
     let isCancelled = false;
 
     async function loadCollectionDetail() {
       setRouteState((current) => ({
-        collection: current.routeKey === routeKey ? current.collection : null,
+        collection: current.routeKey === routeKey
+          ? current.collection
+          : cachedCollection,
         error: null,
-        isLoading: current.routeKey !== routeKey || current.collection === null,
+        isLoading: current.routeKey !== routeKey
+          ? cachedCollection === null
+          : current.collection === null,
         isNotFound: false,
         routeKey,
       }));

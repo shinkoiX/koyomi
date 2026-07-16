@@ -10,6 +10,7 @@ interface BookSearchResultsProps {
   results: BookSearchResult[];
   variant: 'desktop' | 'mobile';
   onOpenBook: (bookId: string) => void;
+  onPrefetchBook: (bookId: string) => void;
 }
 
 export function BookSearchResults({
@@ -17,6 +18,7 @@ export function BookSearchResults({
   isLoading,
   itemClassName,
   onOpenBook,
+  onPrefetchBook,
   results,
   variant,
 }: BookSearchResultsProps) {
@@ -38,7 +40,10 @@ export function BookSearchResults({
         <button
           className={itemClassName}
           key={book.id}
+          onFocus={() => onPrefetchBook(book.id)}
           onClick={() => onOpenBook(book.id)}
+          onPointerEnter={() => onPrefetchBook(book.id)}
+          onTouchStart={() => onPrefetchBook(book.id)}
           type="button"
         >
           <div className={variant === 'desktop'
