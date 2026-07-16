@@ -1,6 +1,5 @@
 import {useEffect, useRef, useState} from 'react';
 import {ArrowLeft, BookOpen, Clock, Gauge, Heart, HeartOff, Trash2} from 'lucide-react';
-import {motion} from 'motion/react';
 
 import {CoverImage} from '@/components/shared/CoverImage';
 import {BookContentViewToggle, type BookContentView} from '@/features/library/components/BookContentViewToggle';
@@ -117,13 +116,7 @@ export function BookDetailView({
 
   return (
     <>
-      <motion.div
-        animate={{opacity: 1, scale: 1, y: 0}}
-        className="space-y-12"
-        exit={{opacity: 0, scale: 0.98, y: -15}}
-        initial={{opacity: 0, scale: 0.98, y: 15}}
-        transition={{duration: 0.3, ease: 'easeOut'}}
-      >
+      <div className="space-y-12">
         <div>
           <button
             className={`group mb-8 flex items-center gap-2 text-sm font-semibold transition-colors hover:text-fg-primary ${themeClasses.textSecondary}`}
@@ -271,7 +264,7 @@ export function BookDetailView({
             />
           )}
         </div>
-      </motion.div>
+      </div>
 
       <BookDeleteDialog
         error={deleteError}

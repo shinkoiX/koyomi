@@ -38,6 +38,7 @@ export function HomeReadingProgressCard({
           <div className="cover-hover-content relative">
             <CoverImage
               cover={selectBookListCover(book)}
+              fetchPriority="high"
               imageClassName="aspect-[2/3] w-full rounded-lg border border-border-subtle object-cover shadow-sm"
               loading="eager"
               title={book.title}

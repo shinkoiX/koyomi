@@ -1,6 +1,5 @@
 import {useEffect} from 'react';
 
-import {motion} from 'motion/react';
 import {useSearchParams} from 'react-router-dom';
 
 import type {AuthSession} from '@/features/auth/models/authSession';
@@ -137,13 +136,7 @@ export function SettingsView({
 
   return (
     <>
-      <motion.div
-        animate={{opacity: 1, scale: 1, y: 0}}
-        className="flex min-h-[60vh] flex-col gap-8 md:flex-row md:gap-16"
-        exit={{opacity: 0, scale: 0.98, y: -15}}
-        initial={{opacity: 0, scale: 0.98, y: 15}}
-        transition={{duration: 0.3, ease: 'easeOut'}}
-      >
+      <div className="flex min-h-[60vh] flex-col gap-8 md:flex-row md:gap-16">
         <aside className="w-full shrink-0 md:w-64">
           <h1 className="mb-6 px-4 text-2xl font-bold text-fg-primary">{messages.settings.title}</h1>
           <nav className="space-y-1">
@@ -175,7 +168,7 @@ export function SettingsView({
         </aside>
 
         <section className="min-w-0 flex-1 pt-2">{content}</section>
-      </motion.div>
+      </div>
 
       <CreateShelfModal
         bookType={shelfManagement.createShelfFormValues.bookType}

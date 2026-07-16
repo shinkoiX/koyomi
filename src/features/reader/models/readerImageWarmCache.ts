@@ -9,7 +9,7 @@ import {
 
 import type {CachedChapterEntry} from './readerChapterCache';
 
-const readerImageWarmChapterBatchLimit = 50;
+const readerImageWarmChapterConcurrency = 2;
 
 interface WarmedImageEntry {
   estimatedBytes: number;
@@ -45,7 +45,7 @@ export async function preloadChapterImages(input: {
     .filter((chapterId) => !input.cache.has(chapterId))
     .filter((chapterId) => input.chapterCache.has(chapterId));
 
-  for (let startIndex = 0; startIndex < chapterIds.length; startIndex += readerImageWarmChapterBatchLimit) {
+  for (let startIndex = 0; startIndex < chapterIds.length; startIndex += readerImageWarmChapterConcurrency) {
     if (input.signal.aborted || input.staleGenerationRef.current !== input.generation) {
       return;
     }
@@ -54,7 +54,7 @@ export async function preloadChapterImages(input: {
       return;
     }
 
-    const batchChapterIds = chapterIds.slice(startIndex, startIndex + readerImageWarmChapterBatchLimit);
+    const batchChapterIds = chapterIds.slice(startIndex, startIndex + readerImageWarmChapterConcurrency);
     const warmedChapterEntries = await Promise.all(
       batchChapterIds.map((chapterId) => {
         const nextEntry = input.chapterCache.get(chapterId);
@@ -248,29 +248,49 @@ function warmImage(url: string, signal: AbortSignal) {
     }
 
     const image = new Image();
+    let isSettled = false;
     const cleanup = () => {
       image.onload = null;
       image.onerror = null;
       signal.removeEventListener('abort', handleAbort);
     };
-    const handleAbort = () => {
+    const settle = (value: WarmedImageEntry | null) => {
+      if (isSettled) {
+        return;
+      }
+
+      isSettled = true;
       cleanup();
+      resolve(value);
+    };
+    const handleAbort = () => {
       releaseImageElement(image);
-      resolve(null);
+      settle(null);
     };
 
     image.onload = () => {
-      cleanup();
-      resolve({
-        estimatedBytes: estimateDecodedImageBytes(image),
-        image,
-        url,
-      });
+      void image.decode()
+        .then(() => {
+          if (signal.aborted) {
+            releaseImageElement(image);
+            settle(null);
+            return;
+          }
+
+          settle({
+            estimatedBytes: estimateDecodedImageBytes(image),
+            image,
+            url,
+          });
+        })
+        .catch(() => {
+          releaseImageElement(image);
+          settle(null);
+        });
     };
     image.onerror = () => {
-      cleanup();
       releaseImageElement(image);
-      resolve(null);
+      settle(null);
     };
     signal.addEventListener('abort', handleAbort, {once: true});
     image.src = url;

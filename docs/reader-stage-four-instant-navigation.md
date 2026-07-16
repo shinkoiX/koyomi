@@ -63,7 +63,7 @@ Returning to a list restores its rendered height and scroll position before pain
 Run the dedicated route cache performance tests with:
 
 ```sh
-npm run test:performance
+npm run test:performance:cache
 ```
 
 The Stage 4 reference run on Node.js v24.18.0 measured:

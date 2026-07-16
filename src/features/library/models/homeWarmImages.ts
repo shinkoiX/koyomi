@@ -17,10 +17,10 @@ export function selectHomeWarmImageUrls({
   shelves: ShelfCard[];
 }) {
   const urls = [
-    ...shelves.slice(0, 10).flatMap((shelf) => shelf.covers),
     ...(currentlyReading ? [selectBookListCover(currentlyReading)] : []),
     ...recentlyReading.slice(0, 6).map(selectBookListCover),
     ...recentlyAdded.slice(0, 8).map(selectBookListCover),
+    ...shelves.slice(0, 10).flatMap((shelf) => shelf.covers),
   ];
 
   return urls.filter(Boolean);
