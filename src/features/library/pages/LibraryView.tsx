@@ -82,7 +82,7 @@ export function LibraryView({
 
       {hasContent ? (
         <>
-          <div className="grid grid-cols-2 gap-6 md:grid-cols-3 lg:grid-cols-5">
+          <div className="grid grid-cols-2 gap-[var(--koyomi-spacing-catalog-grid)] md:grid-cols-3 lg:grid-cols-5">
             {visibleItems.map((item, index) => (
               <motion.div
                 key={item.id}

@@ -1,7 +1,10 @@
+export {designTokens} from './generatedTokens';
+
 export const themeClasses = {
   appShell:
     'min-h-screen bg-surface text-fg-primary font-sans selection:bg-accent-soft selection:text-accent-strong overflow-x-hidden',
-  pageContainer: 'mx-auto max-w-5xl px-6 py-12',
+  pageContainer:
+    'mx-auto max-w-[var(--koyomi-size-page-max-width)] px-[var(--koyomi-spacing-page-horizontal)] py-[var(--koyomi-spacing-page-vertical)]',
   panel: 'border border-border-subtle bg-surface shadow-sm',
   panelMuted: 'border border-border-subtle bg-surface-muted',
   dialogBackdrop: 'fixed inset-0 z-[100] flex items-center justify-center bg-overlay/40 p-4 backdrop-blur-sm',
