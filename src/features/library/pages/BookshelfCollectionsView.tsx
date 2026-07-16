@@ -62,7 +62,7 @@ export function BookshelfCollectionsView({
             {visibleShelves.map((shelf, index) => (
               <CatalogGridItem key={shelf.id} index={index}>
                 <button
-                  className="group flex cursor-pointer flex-col gap-3 text-left transition-transform duration-200 hover:-translate-y-1"
+                  className="group flex w-full cursor-pointer flex-col gap-3 text-left transition-transform duration-200 hover:-translate-y-1"
                   onFocus={() => onPrefetchShelf(shelf.id)}
                   onClick={() => onOpenShelf(shelf.id)}
                   onPointerEnter={() => onPrefetchShelf(shelf.id)}
