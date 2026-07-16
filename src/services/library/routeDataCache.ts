@@ -45,7 +45,7 @@ export function loadRouteData<T>(key: string, load: () => Promise<T>, options: {
   } else {
     const cachedData = readRouteDataCache<T>(key);
 
-    if (cachedData) {
+    if (cachedData !== null) {
       return Promise.resolve(cachedData);
     }
 

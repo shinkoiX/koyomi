@@ -1,4 +1,4 @@
-import {useEffect, useRef, useState, type ReactNode} from 'react';
+import {useCallback, useEffect, useRef, useState, type ReactNode} from 'react';
 
 import {ChevronLeft, ChevronRight} from 'lucide-react';
 
@@ -24,6 +24,31 @@ export function HorizontalScroller({
   const [activeControl, setActiveControl] = useState<'left' | 'right' | null>(null);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(false);
+
+  const clearControlsHideTimeout = useCallback(() => {
+    if (controlsHideTimeoutRef.current !== null) {
+      window.clearTimeout(controlsHideTimeoutRef.current);
+      controlsHideTimeoutRef.current = null;
+    }
+  }, []);
+
+  const scheduleControlsHide = useCallback((delay = 900) => {
+    clearControlsHideTimeout();
+    controlsHideTimeoutRef.current = window.setTimeout(() => {
+      setActiveControl(null);
+      controlsHideTimeoutRef.current = null;
+    }, delay);
+  }, [clearControlsHideTimeout]);
+
+  const showControl = useCallback((direction: 'left' | 'right') => {
+    if ((direction === 'left' && !canScrollLeft) || (direction === 'right' && !canScrollRight)) {
+      setActiveControl(null);
+      return;
+    }
+
+    clearControlsHideTimeout();
+    setActiveControl(direction);
+  }, [canScrollLeft, canScrollRight, clearControlsHideTimeout]);
 
   useEffect(() => {
     const scroller = scrollerRef.current;
@@ -53,11 +78,7 @@ export function HorizontalScroller({
     };
   }, [children]);
 
-  useEffect(() => {
-    return () => {
-      clearControlsHideTimeout();
-    };
-  }, []);
+  useEffect(() => () => clearControlsHideTimeout(), [clearControlsHideTimeout]);
 
   useEffect(() => {
     if (activeControl === 'left' && !canScrollLeft) {
@@ -123,32 +144,7 @@ export function HorizontalScroller({
       window.removeEventListener('mousemove', handleMouseMove);
       window.removeEventListener('mouseout', handleMouseLeaveWindow);
     };
-  }, [canScrollLeft, canScrollRight]);
-
-  const clearControlsHideTimeout = () => {
-    if (controlsHideTimeoutRef.current !== null) {
-      window.clearTimeout(controlsHideTimeoutRef.current);
-      controlsHideTimeoutRef.current = null;
-    }
-  };
-
-  const scheduleControlsHide = (delay = 900) => {
-    clearControlsHideTimeout();
-    controlsHideTimeoutRef.current = window.setTimeout(() => {
-      setActiveControl(null);
-      controlsHideTimeoutRef.current = null;
-    }, delay);
-  };
-
-  const showControl = (direction: 'left' | 'right') => {
-    if ((direction === 'left' && !canScrollLeft) || (direction === 'right' && !canScrollRight)) {
-      setActiveControl(null);
-      return;
-    }
-
-    clearControlsHideTimeout();
-    setActiveControl(direction);
-  };
+  }, [canScrollLeft, canScrollRight, scheduleControlsHide, showControl]);
 
   const scrollItems = (direction: 'left' | 'right') => {
     const scroller = scrollerRef.current;

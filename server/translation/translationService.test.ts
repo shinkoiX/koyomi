@@ -11,14 +11,17 @@ test('streams reader selection translations and caches results through the share
     const originalCwd = process.cwd();
     const originalFetch = globalThis.fetch;
     const originalSecretKey = process.env.KOYOMI_SECRET_KEY;
+    let closeDatabase: (() => void) | null = null;
 
     try {
       process.chdir(tempDirectoryPath);
       process.env.KOYOMI_SECRET_KEY = 'translation-service-test-secret';
 
+      const {database} = await import('../database.js');
       const {updateReaderSelectionMenuSettings} = await import('../settings/readerSelectionMenuSettingsRepository.js');
       const {updateTranslationSettings} = await import('../settings/translationSettingsRepository.js');
       const {streamReaderSelectionTranslation} = await import('../translationService.js');
+      closeDatabase = () => database.close();
 
       updateReaderSelectionMenuSettings({
         actions: [
@@ -118,6 +121,7 @@ test('streams reader selection translations and caches results through the share
         {event: 'done', data: {cacheHit: true}},
       ]);
     } finally {
+      closeDatabase?.();
       process.chdir(originalCwd);
       globalThis.fetch = originalFetch;
 

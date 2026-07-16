@@ -13,6 +13,14 @@ export function mapLibraryCatalogPayload(payload: LibraryCatalogPayload): Librar
   };
 }
 
-function mapShelfDto(shelf: ShelfDto): Shelf {
-  return shelf;
+export function mapShelfDto(shelf: ShelfDto): Shelf {
+  return {
+    bookType: shelf.bookType,
+    createdAt: shelf.createdAt,
+    id: shelf.id,
+    name: shelf.name,
+    updatedAt: shelf.updatedAt,
+    uploadsPath: shelf.uploadsPath,
+    watchedPath: shelf.watchedPath,
+  };
 }

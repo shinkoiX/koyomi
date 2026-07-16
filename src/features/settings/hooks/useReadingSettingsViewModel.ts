@@ -12,16 +12,17 @@ import {
   type MangaReaderAppearanceSettingKey,
   type MangaReaderAppearanceSettings,
 } from '@/features/reader/config/mangaAppearanceSettings';
+import {
+  loadMangaTargetSettings,
+  loadReaderTargetSettings,
+  readingSettingsGlobalTargetId,
+  resetMangaTargetSettings as resetMangaSettingsTarget,
+  resetReaderTargetSettings as resetReaderSettingsTarget,
+  updateMangaTargetSettings,
+  updateReaderTargetSettings,
+  type ReadingSettingsTargetId,
+} from '@/features/settings/models/readingSettingsTarget';
 import {messages} from '@/i18n';
-import {libraryGateway} from '@/services/library/libraryGateway';
-
-export const readingSettingsGlobalTargetId = 'global';
-
-export type ReadingSettingsTargetId = typeof readingSettingsGlobalTargetId | `shelf:${string}`;
-
-export function toReadingSettingsShelfTargetId(shelfId: string): ReadingSettingsTargetId {
-  return `shelf:${shelfId}`;
-}
 
 export function useReadingSettingsViewModel() {
   const [settings, setSettings] = useState<ReaderAppearanceSettings>(readerAppearanceSettingsDefaults);
@@ -44,7 +45,7 @@ export function useReadingSettingsViewModel() {
 
       try {
         const [nextSettings, nextMangaSettings] = await Promise.all([
-          loadTargetSettings(targetId),
+          loadReaderTargetSettings(targetId),
           loadMangaTargetSettings(targetId),
         ]);
 
@@ -144,7 +145,7 @@ export function useReadingSettingsViewModel() {
     setIsReaderSaving(true);
 
     try {
-      const savedSettings = await updateTargetSettings(targetId, nextSettings);
+      const savedSettings = await updateReaderTargetSettings(targetId, nextSettings);
 
       if (readerSaveRequestIdRef.current !== requestId) {
         return;
@@ -196,7 +197,7 @@ export function useReadingSettingsViewModel() {
     setIsReaderSaving(true);
 
     try {
-      const nextSettings = await resetTarget(targetId);
+      const nextSettings = await resetReaderSettingsTarget(targetId);
 
       if (readerSaveRequestIdRef.current !== requestId) {
         return;
@@ -222,7 +223,7 @@ export function useReadingSettingsViewModel() {
     setIsMangaSaving(true);
 
     try {
-      const nextSettings = await resetMangaTarget(targetId);
+      const nextSettings = await resetMangaSettingsTarget(targetId);
 
       if (mangaSaveRequestIdRef.current !== requestId) {
         return;
@@ -260,79 +261,4 @@ export function useReadingSettingsViewModel() {
   };
 }
 
-async function loadMangaTargetSettings(targetId: ReadingSettingsTargetId) {
-  const globalSettings = normalizeMangaReaderAppearanceSettings(
-    await libraryGateway.getMangaReaderAppearanceSettings(),
-  );
-
-  if (targetId === readingSettingsGlobalTargetId) {
-    return globalSettings;
-  }
-
-  const shelfSettings = await libraryGateway.getShelfMangaReaderAppearanceSettings(getShelfIdFromTargetId(targetId));
-
-  return shelfSettings ? normalizeMangaReaderAppearanceSettings(shelfSettings) : globalSettings;
-}
-
-async function loadTargetSettings(targetId: ReadingSettingsTargetId) {
-  const globalSettings = normalizeReaderAppearanceSettings(await libraryGateway.getReaderAppearanceSettings());
-
-  if (targetId === readingSettingsGlobalTargetId) {
-    return globalSettings;
-  }
-
-  const shelfSettings = await libraryGateway.getShelfReaderAppearanceSettings(getShelfIdFromTargetId(targetId));
-
-  return shelfSettings ? normalizeReaderAppearanceSettings(shelfSettings) : globalSettings;
-}
-
-async function updateTargetSettings(targetId: ReadingSettingsTargetId, settings: ReaderAppearanceSettings) {
-  if (targetId === readingSettingsGlobalTargetId) {
-    return normalizeReaderAppearanceSettings(await libraryGateway.updateReaderAppearanceSettings(settings));
-  }
-
-  return normalizeReaderAppearanceSettings(
-    await libraryGateway.updateShelfReaderAppearanceSettings(getShelfIdFromTargetId(targetId), settings),
-  );
-}
-
-async function updateMangaTargetSettings(
-  targetId: ReadingSettingsTargetId,
-  settings: MangaReaderAppearanceSettings,
-) {
-  if (targetId === readingSettingsGlobalTargetId) {
-    return normalizeMangaReaderAppearanceSettings(await libraryGateway.updateMangaReaderAppearanceSettings(settings));
-  }
-
-  return normalizeMangaReaderAppearanceSettings(
-    await libraryGateway.updateShelfMangaReaderAppearanceSettings(getShelfIdFromTargetId(targetId), settings),
-  );
-}
-
-async function resetTarget(targetId: ReadingSettingsTargetId) {
-  if (targetId === readingSettingsGlobalTargetId) {
-    return normalizeReaderAppearanceSettings(
-      await libraryGateway.updateReaderAppearanceSettings(readerAppearanceSettingsDefaults),
-    );
-  }
-
-  await libraryGateway.deleteShelfReaderAppearanceSettings(getShelfIdFromTargetId(targetId));
-
-  return normalizeReaderAppearanceSettings(await libraryGateway.getReaderAppearanceSettings());
-}
-
-async function resetMangaTarget(targetId: ReadingSettingsTargetId) {
-  if (targetId === readingSettingsGlobalTargetId) {
-    return normalizeMangaReaderAppearanceSettings(
-      await libraryGateway.updateMangaReaderAppearanceSettings(mangaReaderAppearanceSettingsDefaults),
-    );
-  }
-
-  await libraryGateway.deleteShelfMangaReaderAppearanceSettings(getShelfIdFromTargetId(targetId));
-
-  return normalizeMangaReaderAppearanceSettings(await libraryGateway.getMangaReaderAppearanceSettings());
-}
-
-function getShelfIdFromTargetId(targetId: ReadingSettingsTargetId) {
-  return targetId.slice('shelf:'.length);
-}
+export type ReadingSettingsViewModel = ReturnType<typeof useReadingSettingsViewModel>;
