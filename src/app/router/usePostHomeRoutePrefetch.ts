@@ -1,6 +1,12 @@
 import {useEffect} from 'react';
 
+import {
+  startPostHomePrefetchPerformance,
+  type AppPerformanceSpan,
+} from '@/app/performance/appPerformance';
+
 import {createCatalogRoutePrefetchTasks} from './catalogRoutePrefetch';
+import {shouldStartCatalogPrefetch} from './homeRoutePrefetchPolicy';
 import {createIdlePrefetchScheduler} from './idlePrefetchScheduler';
 
 const activityEvents = [
@@ -19,10 +25,17 @@ export function usePostHomeRoutePrefetch(
   prefetchVersion: number,
 ) {
   useEffect(() => {
-    if (!isHomeReady || shouldRespectDataSaver()) {
+    const connection = getNetworkConnection();
+
+    if (!shouldStartCatalogPrefetch({
+      effectiveType: connection?.effectiveType,
+      isHomeReady,
+      saveData: connection?.saveData === true,
+    })) {
       return;
     }
 
+    let performanceSpan: AppPerformanceSpan | null = null;
     const scheduler = createIdlePrefetchScheduler({
       environment: {
         cancelIdle: cancelBrowserIdle,
@@ -32,6 +45,10 @@ export function usePostHomeRoutePrefetch(
         requestIdle: scheduleBrowserIdle,
         setTimer: (callback, delayMs) => window.setTimeout(callback, delayMs),
       },
+      onComplete: () => {
+        performanceSpan?.complete();
+        performanceSpan = null;
+      },
     });
     const handleActivity = () => scheduler.notifyActivity();
     const handleVisibilityChange = () => scheduler.notifyVisibilityChange();
@@ -39,6 +56,7 @@ export function usePostHomeRoutePrefetch(
     const firstFrameId = window.requestAnimationFrame(() => {
       secondFrameId = window.requestAnimationFrame(() => {
         scheduler.notifyActivity();
+        performanceSpan = startPostHomePrefetchPerformance();
         scheduler.start(createCatalogRoutePrefetchTasks());
       });
     });
@@ -50,6 +68,8 @@ export function usePostHomeRoutePrefetch(
 
     return () => {
       scheduler.cancel();
+      performanceSpan?.cancel();
+      performanceSpan = null;
       window.cancelAnimationFrame(firstFrameId);
 
       if (secondFrameId !== null) {
@@ -87,10 +107,13 @@ function cancelBrowserIdle(handle: number) {
   window.cancelIdleCallback(handle);
 }
 
-function shouldRespectDataSaver() {
-  const connection = (
-    navigator as Navigator & {connection?: {saveData?: boolean}}
+function getNetworkConnection() {
+  return (
+    navigator as Navigator & {
+      connection?: {
+        effectiveType?: string;
+        saveData?: boolean;
+      };
+    }
   ).connection;
-
-  return connection?.saveData === true;
 }

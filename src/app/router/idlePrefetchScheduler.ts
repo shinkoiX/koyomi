@@ -14,9 +14,11 @@ interface IdlePrefetchSchedulerEnvironment {
 
 export function createIdlePrefetchScheduler({
   environment,
+  onComplete = () => undefined,
   quietPeriodMs = 1200,
 }: {
   environment: IdlePrefetchSchedulerEnvironment;
+  onComplete?: () => void;
   quietPeriodMs?: number;
 }) {
   let blockedUntil = 0;
@@ -96,6 +98,10 @@ export function createIdlePrefetchScheduler({
     } finally {
       isRunning = false;
       nextTaskIndex += 1;
+
+      if (!isCancelled && nextTaskIndex >= tasks.length) {
+        onComplete();
+      }
       scheduleNextTask();
     }
   }

@@ -83,6 +83,32 @@ test('waits while hidden and cancels scheduled work permanently', () => {
   assert.equal(fakeEnvironment.idleCallbackCount(), 0);
 });
 
+test('reports completion only after every queued task finishes', async () => {
+  const fakeEnvironment = createFakeEnvironment();
+  let completionCount = 0;
+  const scheduler = createIdlePrefetchScheduler({
+    environment: fakeEnvironment.environment,
+    onComplete: () => {
+      completionCount += 1;
+    },
+  });
+
+  scheduler.start([
+    {id: 'first', run: async () => undefined},
+    {id: 'second', run: async () => undefined},
+  ]);
+  fakeEnvironment.runNextIdleCallback();
+  await flushPromises();
+  assert.equal(completionCount, 0);
+
+  fakeEnvironment.runNextIdleCallback();
+  await flushPromises();
+  assert.equal(completionCount, 1);
+
+  scheduler.cancel();
+  assert.equal(completionCount, 1);
+});
+
 function createFakeEnvironment() {
   let currentTime = 0;
   let isVisible = true;

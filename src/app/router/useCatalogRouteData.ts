@@ -1,5 +1,6 @@
 import {useCallback, useEffect, useRef, useState} from 'react';
 
+import {startHomeCatalogRequestPerformance} from '@/app/performance/appPerformance';
 import type {
   HomeCatalogPayload,
   LibraryBook,
@@ -22,7 +23,15 @@ import {
 const nextPageLimit = 60;
 
 export function useHomeCatalogRouteData(refreshVersion: number) {
-  const loadHomeCatalog = useCallback(() => libraryGateway.getHomeCatalog(), []);
+  const loadHomeCatalog = useCallback(async () => {
+    const performanceSpan = startHomeCatalogRequestPerformance();
+
+    try {
+      return await libraryGateway.getHomeCatalog();
+    } finally {
+      performanceSpan.complete();
+    }
+  }, []);
 
   return useRouteData(loadHomeCatalog, catalogRouteCacheKeys.home, refreshVersion);
 }

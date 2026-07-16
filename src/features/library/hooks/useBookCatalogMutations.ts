@@ -40,8 +40,11 @@ export function useBookCatalogMutations({
       completeOptimisticBookUpdate(cacheUpdate.book !== null, cacheUpdate.shelfId);
       setError(null);
     } catch (error) {
-      cacheUpdate.rollback();
-      notifyCatalogDataChanged();
+      if (cacheUpdate.rollback()) {
+        notifyCatalogDataChanged();
+      } else {
+        refreshBookShelf(cacheUpdate.shelfId);
+      }
       setError(getErrorMessage(error, messages.library.favoriteUpdateFailed));
       throw error;
     } finally {
@@ -61,8 +64,11 @@ export function useBookCatalogMutations({
       completeOptimisticBookUpdate(cacheUpdate.book !== null, cacheUpdate.shelfId);
       setError(null);
     } catch (error) {
-      cacheUpdate.rollback();
-      notifyCatalogDataChanged();
+      if (cacheUpdate.rollback()) {
+        notifyCatalogDataChanged();
+      } else {
+        refreshBookShelf(cacheUpdate.shelfId);
+      }
       setError(getErrorMessage(error, messages.library.completionUpdateFailed));
       throw error;
     } finally {
