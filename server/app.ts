@@ -58,7 +58,7 @@ export function createKoyomiApp() {
     app.use(express.static(clientDistPath, {index: false}));
 
     app.get(/^(?!\/api\/).*/, (_request, response) => {
-      response.sendFile(clientIndexPath);
+      response.sendFile('index.html', {root: clientDistPath});
     });
   }
 

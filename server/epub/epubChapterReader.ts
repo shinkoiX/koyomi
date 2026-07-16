@@ -1,4 +1,3 @@
-import fs from 'node:fs';
 import path from 'node:path';
 
 import JSZip from 'jszip';
@@ -21,9 +20,12 @@ import {
 } from './epubXmlUtils.js';
 import {ReaderBookUnavailableError} from '../readerErrors.js';
 
-export async function readEpubChapters(bookId: string, filePath: string, fallbackTitle: string): Promise<ParsedChapter[]> {
-  const epubBuffer = await fs.promises.readFile(filePath);
-  const zip = await JSZip.loadAsync(epubBuffer);
+export async function readEpubChapters(
+  bookId: string,
+  zip: JSZip,
+  fallbackTitle: string,
+  resourceVersion: string,
+): Promise<ParsedChapter[]> {
   const opfPath = await findPackageDocumentPath(zip);
   const opfDocument = await readZipText(zip, opfPath);
   const opf = parseXmlRecord(opfDocument);
@@ -58,6 +60,7 @@ export async function readEpubChapters(bookId: string, filePath: string, fallbac
       spineItems,
       fallbackTitle,
       buildStandaloneChapterIdByPath(opfDirectoryPath, manifestById, spineItems),
+      resourceVersion,
     );
   }
 
@@ -68,6 +71,7 @@ export async function readEpubChapters(bookId: string, filePath: string, fallbac
     opfDirectoryPath,
     spineItems,
     tocEntries,
+    resourceVersion,
     zip,
   });
 }
@@ -91,6 +95,7 @@ async function readTocGroupedChapters(input: {
   opfDirectoryPath: string;
   spineItems: SpineItemRef[];
   tocEntries: TocEntry[];
+  resourceVersion: string;
   zip: JSZip;
 }) {
   const tocEntryByPath = new Map<string, TocEntry>();
@@ -120,7 +125,13 @@ async function readTocGroupedChapters(input: {
 
     const chapterZipPath = resolveZipHref(input.opfDirectoryPath, manifestItem.href);
     const chapterMarkup = await readZipText(input.zip, chapterZipPath);
-    const paragraphs = extractParagraphsFromMarkup(input.bookId, chapterZipPath, chapterMarkup, chapterIdByPath);
+    const paragraphs = extractParagraphsFromMarkup(
+      input.bookId,
+      chapterZipPath,
+      chapterMarkup,
+      chapterIdByPath,
+      input.resourceVersion,
+    );
     const chapterPath = stripFragment(chapterZipPath);
     const tocEntry = tocEntryByPath.get(chapterPath) ?? null;
 
@@ -189,6 +200,7 @@ async function readSpineAsStandaloneChapters(
   spineItems: SpineItemRef[],
   fallbackTitle: string,
   chapterIdByPath: Map<string, string>,
+  resourceVersion: string,
 ) {
   const chapters: ParsedChapter[] = [];
 
@@ -201,7 +213,13 @@ async function readSpineAsStandaloneChapters(
 
     const chapterZipPath = resolveZipHref(opfDirectoryPath, manifestItem.href);
     const chapterMarkup = await readZipText(zip, chapterZipPath);
-    const paragraphs = extractParagraphsFromMarkup(bookId, chapterZipPath, chapterMarkup, chapterIdByPath);
+    const paragraphs = extractParagraphsFromMarkup(
+      bookId,
+      chapterZipPath,
+      chapterMarkup,
+      chapterIdByPath,
+      resourceVersion,
+    );
     const title = extractDocumentTitle(chapterMarkup) || `Chapter ${chapters.length + 1}`;
 
     if (paragraphs.length === 0) {

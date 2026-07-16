@@ -9,7 +9,7 @@ import {
 
 import type {CachedChapterEntry} from './readerChapterCache';
 
-const readerImageWarmChapterBatchLimit = 50;
+const readerImageWarmChapterConcurrency = 2;
 
 interface WarmedImageEntry {
   estimatedBytes: number;
@@ -35,6 +35,7 @@ export async function preloadChapterImages(input: {
   orderedIndexes: number[];
   retainedAheadCount: number;
   retainedBehindCount: number;
+  signal: AbortSignal;
   staleGenerationRef: MutableRefObject<number>;
 }) {
   const chapterIds = input.orderedIndexes
@@ -44,8 +45,8 @@ export async function preloadChapterImages(input: {
     .filter((chapterId) => !input.cache.has(chapterId))
     .filter((chapterId) => input.chapterCache.has(chapterId));
 
-  for (let startIndex = 0; startIndex < chapterIds.length; startIndex += readerImageWarmChapterBatchLimit) {
-    if (input.staleGenerationRef.current !== input.generation) {
+  for (let startIndex = 0; startIndex < chapterIds.length; startIndex += readerImageWarmChapterConcurrency) {
+    if (input.signal.aborted || input.staleGenerationRef.current !== input.generation) {
       return;
     }
 
@@ -53,18 +54,25 @@ export async function preloadChapterImages(input: {
       return;
     }
 
-    const batchChapterIds = chapterIds.slice(startIndex, startIndex + readerImageWarmChapterBatchLimit);
+    const batchChapterIds = chapterIds.slice(startIndex, startIndex + readerImageWarmChapterConcurrency);
     const warmedChapterEntries = await Promise.all(
       batchChapterIds.map((chapterId) => {
         const nextEntry = input.chapterCache.get(chapterId);
 
         return nextEntry
-          ? warmChapterImages(nextEntry, input.maxImageBytes, input.cache, input.staleGenerationRef, input.generation)
+          ? warmChapterImages(
+            nextEntry,
+            input.maxImageBytes,
+            input.cache,
+            input.signal,
+            input.staleGenerationRef,
+            input.generation,
+          )
           : Promise.resolve(null);
       }),
     );
 
-    if (input.staleGenerationRef.current !== input.generation) {
+    if (input.signal.aborted || input.staleGenerationRef.current !== input.generation) {
       for (const warmedChapterEntry of warmedChapterEntries) {
         if (warmedChapterEntry) {
           releaseWarmedChapter(warmedChapterEntry);
@@ -174,6 +182,7 @@ async function warmChapterImages(
   chapterEntry: CachedChapterEntry,
   maxImageBytes: number | null,
   warmedImages: Map<string, WarmedChapterEntry>,
+  signal: AbortSignal,
   staleGenerationRef: MutableRefObject<number>,
   generation: number,
 ) {
@@ -194,14 +203,14 @@ async function warmChapterImages(
   };
 
   for (const imageUrl of chapterEntry.imageUrls) {
-    if (staleGenerationRef.current !== generation) {
+    if (signal.aborted || staleGenerationRef.current !== generation) {
       releaseWarmedChapter(warmedChapterEntry);
       return null;
     }
 
-    const warmedImage = await warmImage(imageUrl);
+    const warmedImage = await warmImage(imageUrl, signal);
 
-    if (staleGenerationRef.current !== generation) {
+    if (signal.aborted || staleGenerationRef.current !== generation) {
       if (warmedImage) {
         releaseWarmedImage(warmedImage);
       }
@@ -231,21 +240,59 @@ async function warmChapterImages(
   return warmedChapterEntry;
 }
 
-function warmImage(url: string) {
+function warmImage(url: string, signal: AbortSignal) {
   return new Promise<WarmedImageEntry | null>((resolve) => {
+    if (signal.aborted) {
+      resolve(null);
+      return;
+    }
+
     const image = new Image();
+    let isSettled = false;
+    const cleanup = () => {
+      image.onload = null;
+      image.onerror = null;
+      signal.removeEventListener('abort', handleAbort);
+    };
+    const settle = (value: WarmedImageEntry | null) => {
+      if (isSettled) {
+        return;
+      }
+
+      isSettled = true;
+      cleanup();
+      resolve(value);
+    };
+    const handleAbort = () => {
+      releaseImageElement(image);
+      settle(null);
+    };
 
     image.onload = () => {
-      resolve({
-        estimatedBytes: estimateDecodedImageBytes(image),
-        image,
-        url,
-      });
+      void image.decode()
+        .then(() => {
+          if (signal.aborted) {
+            releaseImageElement(image);
+            settle(null);
+            return;
+          }
+
+          settle({
+            estimatedBytes: estimateDecodedImageBytes(image),
+            image,
+            url,
+          });
+        })
+        .catch(() => {
+          releaseImageElement(image);
+          settle(null);
+        });
     };
     image.onerror = () => {
       releaseImageElement(image);
-      resolve(null);
+      settle(null);
     };
+    signal.addEventListener('abort', handleAbort, {once: true});
     image.src = url;
   });
 }

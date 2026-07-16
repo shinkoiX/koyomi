@@ -1,8 +1,8 @@
 import {useMemo} from 'react';
 
 import {ArrowLeft} from 'lucide-react';
-import {motion} from 'motion/react';
 
+import {CatalogGridItem} from '@/features/library/components/CatalogGridItem';
 import {LibraryBookCard} from '@/features/library/components/LibraryBookCard';
 import {useIncrementalVisibleItems} from '@/features/library/hooks/useIncrementalVisibleItems';
 import {messages} from '@/i18n';
@@ -15,6 +15,7 @@ interface ShelfCollectionDetailViewProps {
   collection: ShelfCollectionDetail;
   onBack: () => void;
   onOpenBook: (book: LibraryBook) => void;
+  onPrefetchBook: (book: LibraryBook) => void;
   shelf: Shelf;
 }
 
@@ -23,6 +24,7 @@ export function ShelfCollectionDetailView({
   collection,
   onBack,
   onOpenBook,
+  onPrefetchBook,
   shelf,
 }: ShelfCollectionDetailViewProps) {
   const bookResetKey = useMemo(
@@ -38,16 +40,11 @@ export function ShelfCollectionDetailView({
     initialCount: 60,
     items: collection.books,
     resetKey: bookResetKey,
+    stateKey: `collection:${shelf.id}:${collection.id}`,
   });
 
   return (
-    <motion.div
-      animate={{opacity: 1, scale: 1, y: 0}}
-      className="space-y-8"
-      exit={{opacity: 0, scale: 0.98, y: -10}}
-      initial={{opacity: 0, scale: 0.98, y: 10}}
-      transition={{duration: 0.3, ease: 'easeOut'}}
-    >
+    <div className="space-y-8">
       <div className="mb-10 flex items-center gap-4">
         <button
           className={`-ml-2 rounded-full p-2 transition-colors hover:bg-surface-muted hover:text-fg-primary ${themeClasses.textTertiary}`}
@@ -75,19 +72,20 @@ export function ShelfCollectionDetailView({
         <>
           <div className="grid grid-cols-2 gap-6 md:grid-cols-3 lg:grid-cols-5">
             {visibleBooks.map((book, index) => (
-              <motion.div
-                key={book.id}
-                animate={{opacity: 1, y: 0}}
-                initial={{opacity: 0, y: 10}}
-                transition={{duration: 0.3, delay: index * 0.05}}
-              >
-                <LibraryBookCard actions={bookActions} book={book} index={index} onOpenBook={onOpenBook} />
-              </motion.div>
+              <CatalogGridItem key={book.id} index={index}>
+                <LibraryBookCard
+                  actions={bookActions}
+                  book={book}
+                  index={index}
+                  onOpenBook={onOpenBook}
+                  onPrefetchBook={onPrefetchBook}
+                />
+              </CatalogGridItem>
             ))}
           </div>
           {hasMore ? <div ref={sentinelRef} aria-hidden="true" className="h-1" /> : null}
         </>
       )}
-    </motion.div>
+    </div>
   );
 }

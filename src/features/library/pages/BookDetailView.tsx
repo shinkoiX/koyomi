@@ -1,7 +1,6 @@
 import {useState} from 'react';
 
 import {ArrowLeft} from 'lucide-react';
-import {motion} from 'motion/react';
 
 import {BookContentSection} from '@/features/library/components/BookContentSection';
 import {BookDeleteDialog} from '@/features/library/components/BookDeleteDialog';
@@ -41,13 +40,7 @@ export function BookDetailView(props: BookDetailViewProps) {
 
   return (
     <>
-      <motion.div
-        animate={{opacity: 1, scale: 1, y: 0}}
-        className="space-y-12"
-        exit={{opacity: 0, scale: 0.98, y: -15}}
-        initial={{opacity: 0, scale: 0.98, y: 15}}
-        transition={{duration: 0.3, ease: 'easeOut'}}
-      >
+      <div className="space-y-12">
         <div>
           <button
             className={`group mb-8 flex items-center gap-2 text-sm font-semibold transition-colors hover:text-fg-primary ${themeClasses.textSecondary}`}
@@ -73,7 +66,8 @@ export function BookDetailView(props: BookDetailViewProps) {
           onRetry={props.onRetryChapters}
           onSelectChapter={props.onSelectChapter}
         />
-      </motion.div>
+      </div>
+
       <BookDeleteDialog
         error={props.deleteError}
         isDeleting={props.isDeletingBook}

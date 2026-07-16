@@ -6,7 +6,6 @@ import {
   createCatalogGateway,
   type CatalogGateway,
 } from './catalogGateway';
-import {createLibraryCollectionCache} from './libraryCollectionCache';
 import {metadataGateway, type MetadataGateway} from './metadataGateway';
 import {notificationGateway, type NotificationGateway} from './notificationGateway';
 import {readerGateway, type ReaderGateway} from './readerGateway';
@@ -29,16 +28,14 @@ export type LibraryGateway =
   & SettingsGateway
   & TrackingGateway;
 
-const collectionCache = createLibraryCollectionCache();
-
 export const libraryGateway: LibraryGateway = {
   ...createBookGateway(),
-  ...createCatalogGateway(collectionCache),
+  ...createCatalogGateway(),
   ...metadataGateway,
   ...notificationGateway,
   ...readerGateway,
   ...readerTranslationGateway,
-  ...createShelfGateway(collectionCache),
+  ...createShelfGateway(),
   ...settingsGateway,
   ...trackingGateway,
 };

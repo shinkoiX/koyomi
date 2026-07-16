@@ -21,6 +21,7 @@ export function useHomeShelfScroller(shelves: ShelfCard[]) {
     items: shelves,
     resetKey,
     rootRef: scrollerRef,
+    stateKey: 'home:shelves',
   });
 
   const clearControlsHideTimeout = useCallback(() => {

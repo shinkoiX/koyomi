@@ -5,6 +5,7 @@ import {
   updateCachedBookCompletion,
   updateCachedBookFavorite,
 } from '@/app/router/catalogRouteCacheBookUpdates';
+import {invalidateShelfCollectionRouteData} from '@/app/router/catalogRouteCacheInvalidation';
 import type {MangaVolumeCompletionScope} from '@/features/library/models/types';
 import {messages} from '@/i18n';
 import {libraryGateway} from '@/services/library/libraryGateway';
@@ -15,9 +16,12 @@ export function useBookCatalogMutations({
   refreshCatalogData,
   setError,
 }: {
-  invalidateShelfCatalogData: (shelfIds: string | readonly string[]) => void;
+  invalidateShelfCatalogData: (
+    shelfIds: string | readonly string[],
+    options?: {contentChanged?: boolean},
+  ) => void;
   notifyCatalogDataChanged: () => void;
-  refreshCatalogData: () => void;
+  refreshCatalogData: (options?: {contentChanged?: boolean}) => void;
   setError: Dispatch<SetStateAction<string | null>>;
 }) {
   const [deletingBookId, setDeletingBookId] = useState<string | null>(null);
@@ -105,7 +109,7 @@ export function useBookCatalogMutations({
 
     try {
       await libraryGateway.deleteBook(bookId, options);
-      refreshBookShelf(shelfId);
+      refreshBookShelf(shelfId, {contentChanged: true});
       setError(null);
     } catch (error) {
       setError(getErrorMessage(error, messages.common.requestFailed));
@@ -115,13 +119,16 @@ export function useBookCatalogMutations({
     }
   }
 
-  function refreshBookShelf(shelfId: string | null) {
+  function refreshBookShelf(
+    shelfId: string | null,
+    options: {contentChanged?: boolean} = {},
+  ) {
     if (shelfId) {
-      invalidateShelfCatalogData(shelfId);
+      invalidateShelfCatalogData(shelfId, options);
       return;
     }
 
-    refreshCatalogData();
+    refreshCatalogData(options);
   }
 
   function refreshShelfCollectionDetails(shelfId: string | null) {
@@ -129,7 +136,7 @@ export function useBookCatalogMutations({
       return;
     }
 
-    libraryGateway.invalidateShelfCollectionDetails(shelfId);
+    invalidateShelfCollectionRouteData(shelfId);
     notifyCatalogDataChanged();
   }
 

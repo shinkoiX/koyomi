@@ -12,8 +12,10 @@ import {
   updateRouteDataCache,
 } from '@/services/library/routeDataCache';
 
-import {catalogRouteCacheKeys} from './catalogRouteCache';
-import {toShelfCatalogCacheKey} from './catalogRouteCacheInvalidation';
+import {
+  catalogRouteCacheKeys,
+  getShelfCatalogRouteCacheKey,
+} from './catalogRouteCache';
 
 export function updateCachedShelf(
   shelfId: string,
@@ -47,7 +49,7 @@ export function updateCachedShelf(
         : shelf),
   );
   updateRouteDataCache<ShelfCatalogPayload>(
-    toShelfCatalogCacheKey(shelfId),
+    getShelfCatalogRouteCacheKey(shelfId),
     (current) => ({
       ...current,
       shelf: {
@@ -88,7 +90,7 @@ export function deleteCachedShelf(shelfId: string) {
   deleteRouteDataCache(catalogRouteCacheKeys.library);
   deleteRouteDataCache(catalogRouteCacheKeys.favorite);
   deleteRouteDataCacheWhere((key, data) => (
-    key === toShelfCatalogCacheKey(shelfId)
+    key === getShelfCatalogRouteCacheKey(shelfId)
     || key.startsWith(`covers:shelf:${shelfId}:`)
     || key.startsWith(`covers:collection:${shelfId}:`)
     || (key.startsWith('book:') && isBookDetailForShelf(data, shelfId))
@@ -102,7 +104,7 @@ function isShelfUpdateCacheKey(key: string, shelfId: string) {
   return (
     key === catalogRouteCacheKeys.home
     || key === catalogRouteCacheKeys.settingsShelves
-    || key === toShelfCatalogCacheKey(shelfId)
+    || key === getShelfCatalogRouteCacheKey(shelfId)
   );
 }
 
@@ -116,7 +118,7 @@ function isShelfDeleteCacheEntry(
     || key === catalogRouteCacheKeys.library
     || key === catalogRouteCacheKeys.favorite
     || key === catalogRouteCacheKeys.settingsShelves
-    || key === toShelfCatalogCacheKey(shelfId)
+    || key === getShelfCatalogRouteCacheKey(shelfId)
     || key.startsWith(`covers:shelf:${shelfId}:`)
     || key.startsWith(`covers:collection:${shelfId}:`)
     || (key.startsWith('book:') && (data === null || isBookDetailForShelf(data, shelfId)))

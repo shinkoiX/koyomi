@@ -44,6 +44,7 @@ export function createDatabaseSchema(database: Database.Database) {
       file_name TEXT NOT NULL,
       file_size INTEGER NOT NULL,
       file_mtime INTEGER NOT NULL,
+      page_count INTEGER NOT NULL DEFAULT 0,
       content_fingerprint TEXT NOT NULL,
       is_missing INTEGER NOT NULL DEFAULT 0,
       last_scanned_at TEXT NOT NULL,
@@ -77,6 +78,7 @@ export function createDatabaseSchema(database: Database.Database) {
 
     CREATE TABLE IF NOT EXISTS reading_progress (
       book_id TEXT PRIMARY KEY,
+      content_revision TEXT NOT NULL,
       chapter_id TEXT NOT NULL,
       chapter_title TEXT NOT NULL DEFAULT '',
       paragraph_index INTEGER NOT NULL,

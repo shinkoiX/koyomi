@@ -1,11 +1,8 @@
-import fs from 'node:fs';
 import path from 'node:path';
 
-import JSZip from 'jszip';
-
+import {getReaderZipArchive, getReaderZipArchiveVersion} from '../archive/readerZipArchiveCache.js';
 import {getActiveBookFileByBookId} from '../books/bookFileRepository.js';
 import {normalizeZipPath} from './epubXmlUtils.js';
-import {resolveStoredShelfPath} from '../pathUtils.js';
 import {ReaderResourceUnavailableError} from '../readerErrors.js';
 
 export async function getReaderResource(bookId: string, resourcePath: string) {
@@ -15,7 +12,7 @@ export async function getReaderResource(bookId: string, resourcePath: string) {
     throw new ReaderResourceUnavailableError('Book resource not found.');
   }
 
-  const zip = await JSZip.loadAsync(await fs.promises.readFile(resolveStoredShelfPath(activeBookFile.storedPath)));
+  const zip = await getReaderZipArchive(activeBookFile);
   const normalizedResourcePath = normalizeZipPath(resourcePath);
   const file = zip.file(normalizedResourcePath);
 
@@ -25,6 +22,7 @@ export async function getReaderResource(bookId: string, resourcePath: string) {
 
   return {
     buffer: await file.async('nodebuffer'),
+    contentVersion: getReaderZipArchiveVersion(activeBookFile),
     contentType: guessContentType(normalizedResourcePath),
     path: normalizedResourcePath,
   };

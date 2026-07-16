@@ -8,11 +8,13 @@ import {
   writeRouteDataCache,
 } from '@/services/library/routeDataCache';
 
-import {catalogRouteCacheKeys} from './catalogRouteCache';
+import {
+  catalogRouteCacheKeys,
+  getShelfCatalogRouteCacheKey,
+} from './catalogRouteCache';
 import {
   invalidateShelfCatalogRouteData,
   parseCatalogChangeEvent,
-  toShelfCatalogCacheKey,
 } from './catalogRouteCacheInvalidation';
 
 test.afterEach(() => {
@@ -32,8 +34,8 @@ test('invalidates aggregates and the affected shelf while preserving unrelated d
   writeRouteDataCache(catalogRouteCacheKeys.library, 'library');
   writeRouteDataCache(catalogRouteCacheKeys.favorite, 'favorites');
   writeRouteDataCache(catalogRouteCacheKeys.settingsShelves, 'settings');
-  writeRouteDataCache(toShelfCatalogCacheKey('shelf-a'), 'shelf-a');
-  writeRouteDataCache(toShelfCatalogCacheKey('shelf-b'), 'shelf-b');
+  writeRouteDataCache(getShelfCatalogRouteCacheKey('shelf-a'), 'shelf-a');
+  writeRouteDataCache(getShelfCatalogRouteCacheKey('shelf-b'), 'shelf-b');
   writeRouteDataCache('covers:shelf:shelf-a:0', ['a']);
   writeRouteDataCache('covers:shelf:shelf-b:0', ['b']);
   writeRouteDataCache<BookDetailPayload>('book:book-a', {
@@ -49,10 +51,13 @@ test('invalidates aggregates and the affected shelf while preserving unrelated d
   assert.equal(readRouteDataCache(catalogRouteCacheKeys.library), null);
   assert.equal(readRouteDataCache(catalogRouteCacheKeys.favorite), null);
   assert.equal(readRouteDataCache(catalogRouteCacheKeys.settingsShelves), null);
-  assert.equal(readRouteDataCache(toShelfCatalogCacheKey('shelf-a')), null);
+  assert.equal(readRouteDataCache(getShelfCatalogRouteCacheKey('shelf-a')), null);
   assert.equal(readRouteDataCache('covers:shelf:shelf-a:0'), null);
   assert.equal(readRouteDataCache('book:book-a'), null);
-  assert.equal(readRouteDataCache(toShelfCatalogCacheKey('shelf-b')), 'shelf-b');
+  assert.equal(
+    readRouteDataCache(getShelfCatalogRouteCacheKey('shelf-b')),
+    'shelf-b',
+  );
   assert.deepEqual(readRouteDataCache('covers:shelf:shelf-b:0'), ['b']);
   assert.equal(
     readRouteDataCache<BookDetailPayload>('book:book-b')?.book.id,

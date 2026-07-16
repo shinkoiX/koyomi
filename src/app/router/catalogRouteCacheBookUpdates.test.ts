@@ -16,16 +16,14 @@ import {
 
 import {
   catalogRouteCacheKeys,
+  getShelfCatalogRouteCacheKey,
   type PaginatedRouteCache,
 } from './catalogRouteCache';
 import {
   updateCachedBookCompletion,
   updateCachedBookFavorite,
 } from './catalogRouteCacheBookUpdates';
-import {
-  invalidateShelfCatalogRouteData,
-  toShelfCatalogCacheKey,
-} from './catalogRouteCacheInvalidation';
+import {invalidateShelfCatalogRouteData} from './catalogRouteCacheInvalidation';
 
 test.afterEach(() => {
   clearRouteDataCache();
@@ -83,7 +81,10 @@ test('keeps SSE invalidation authoritative when an optimistic mutation later fai
 
   assert.equal(update.rollback(), false);
   assert.equal(readRouteDataCache(`book:${book.id}`), null);
-  assert.equal(readRouteDataCache(toShelfCatalogCacheKey(book.shelfId)), null);
+  assert.equal(
+    readRouteDataCache(getShelfCatalogRouteCacheKey(book.shelfId)),
+    null,
+  );
   assert.equal(readRouteDataCache(catalogRouteCacheKeys.home), null);
 });
 
@@ -92,7 +93,7 @@ function seedBookCaches() {
   const libraryItems: LibraryCatalogItem[] = [{book, type: 'book'}];
   writeRouteDataCache<BookDetailPayload>(`book:${book.id}`, {book});
   writeRouteDataCache(
-    toShelfCatalogCacheKey(book.shelfId),
+    getShelfCatalogRouteCacheKey(book.shelfId),
     createShelfCatalog(book),
   );
   writeRouteDataCache<PaginatedRouteCache<LibraryCatalogItem>>(
@@ -183,7 +184,7 @@ function readBookDetail(bookId: string) {
 
 function readShelfBook(shelfId: string) {
   return readRouteDataCache<ShelfCatalogPayload>(
-    toShelfCatalogCacheKey(shelfId),
+    getShelfCatalogRouteCacheKey(shelfId),
   )!.books.items[0];
 }
 

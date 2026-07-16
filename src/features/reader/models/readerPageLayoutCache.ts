@@ -9,14 +9,16 @@ import {
   createReaderPaginator,
   type ReaderPaginator,
 } from '@/features/reader/models/readerPaginator';
+import {
+  getReaderPaginationPriorityRank,
+  scheduleReaderPaginationTask,
+  type ReaderPageLayoutPriority,
+  type ReaderPaginationScheduledTask,
+} from '@/features/reader/models/readerPaginationScheduler';
 
-const paginationFrameBudgetMs = 12;
-const paginationFrameDelayMs = 16;
-const restorePaginationFrameBudgetMs = 32;
-const restorePaginationFrameDelayMs = 0;
 const retainedLayoutEntryLimit = 3;
 
-export type ReaderPageLayoutPriority = 'normal' | 'restore';
+export type {ReaderPageLayoutPriority} from '@/features/reader/models/readerPaginationScheduler';
 
 export interface ReaderPageLayoutChapter {
   bookId: string;
@@ -48,8 +50,8 @@ interface ReaderPageLayoutEntry {
   lastUsed: number;
   pages: string[];
   paginator: ReaderPaginator | null;
-  timer: number | null;
-  timerPriority: ReaderPageLayoutPriority | null;
+  scheduledTask: ReaderPaginationScheduledTask | null;
+  scheduledTaskPriority: ReaderPageLayoutPriority | null;
 }
 
 export interface ReaderPageLayoutCache {
@@ -86,7 +88,7 @@ export function createReaderPageLayoutCache(): ReaderPageLayoutCache {
     }
 
     if (options.minimumPageCount !== undefined) {
-      appendPagesUntil(entry, options.minimumPageCount);
+      appendRequestedPage(entry, options.minimumPageCount);
     }
 
     schedulePagination(entry, options.onChange, options.priority ?? 'normal');
@@ -163,13 +165,13 @@ function createEntry(
     lastUsed,
     pages: [],
     paginator,
-    timer: null,
-    timerPriority: null,
+    scheduledTask: null,
+    scheduledTaskPriority: null,
   };
 }
 
-function appendPagesUntil(entry: ReaderPageLayoutEntry, pageCount: number) {
-  while (!entry.isComplete && entry.pages.length < pageCount) {
+function appendRequestedPage(entry: ReaderPageLayoutEntry, pageCount: number) {
+  if (!entry.isComplete && entry.pages.length < pageCount) {
     appendNextPage(entry);
   }
 }
@@ -204,22 +206,23 @@ function schedulePagination(
     return;
   }
 
-  if (entry.timer !== null) {
-    if (entry.timerPriority === priority) {
+  if (entry.scheduledTask !== null && entry.scheduledTaskPriority !== null) {
+    if (
+      getReaderPaginationPriorityRank(entry.scheduledTaskPriority)
+      >= getReaderPaginationPriorityRank(priority)
+    ) {
       return;
     }
 
-    window.clearTimeout(entry.timer);
-    entry.timer = null;
-    entry.timerPriority = null;
+    entry.scheduledTask.cancel();
+    entry.scheduledTask = null;
+    entry.scheduledTaskPriority = null;
   }
 
-  const frameBudgetMs = priority === 'restore' ? restorePaginationFrameBudgetMs : paginationFrameBudgetMs;
-  const frameDelayMs = priority === 'restore' ? restorePaginationFrameDelayMs : paginationFrameDelayMs;
-  entry.timerPriority = priority;
-  entry.timer = window.setTimeout(() => {
-    entry.timer = null;
-    entry.timerPriority = null;
+  entry.scheduledTaskPriority = priority;
+  entry.scheduledTask = scheduleReaderPaginationTask(priority, (frameBudgetMs) => {
+    entry.scheduledTask = null;
+    entry.scheduledTaskPriority = null;
     const startedAt = performance.now();
     let didChange = false;
 
@@ -232,7 +235,7 @@ function schedulePagination(
     }
 
     schedulePagination(entry, onChange, priority);
-  }, frameDelayMs);
+  });
 }
 
 function completeEntry(entry: ReaderPageLayoutEntry) {
@@ -240,18 +243,18 @@ function completeEntry(entry: ReaderPageLayoutEntry) {
   entry.paginator?.dispose();
   entry.paginator = null;
 
-  if (entry.timer !== null) {
-    window.clearTimeout(entry.timer);
-    entry.timer = null;
-    entry.timerPriority = null;
+  if (entry.scheduledTask !== null) {
+    entry.scheduledTask.cancel();
+    entry.scheduledTask = null;
+    entry.scheduledTaskPriority = null;
   }
 }
 
 function disposeEntry(entry: ReaderPageLayoutEntry) {
-  if (entry.timer !== null) {
-    window.clearTimeout(entry.timer);
-    entry.timer = null;
-    entry.timerPriority = null;
+  if (entry.scheduledTask !== null) {
+    entry.scheduledTask.cancel();
+    entry.scheduledTask = null;
+    entry.scheduledTaskPriority = null;
   }
 
   entry.paginator?.dispose();

@@ -1,6 +1,5 @@
 import {useEffect} from 'react';
 
-import {motion} from 'motion/react';
 import {useSearchParams} from 'react-router-dom';
 
 import type {AuthSession} from '@/features/auth/models/authSession';
@@ -82,13 +81,7 @@ export function SettingsView({
 
   return (
     <>
-      <motion.div
-        animate={{opacity: 1, scale: 1, y: 0}}
-        className="flex min-h-[60vh] flex-col gap-8 md:flex-row md:gap-16"
-        exit={{opacity: 0, scale: 0.98, y: -15}}
-        initial={{opacity: 0, scale: 0.98, y: 15}}
-        transition={{duration: 0.3, ease: 'easeOut'}}
-      >
+      <div className="flex min-h-[60vh] flex-col gap-8 md:flex-row md:gap-16">
         <SettingsSidebar
           activeTab={activeTab}
           onSelectTab={(tabId) => setSearchParams({tab: tabId})}
@@ -105,7 +98,7 @@ export function SettingsView({
             shelves={shelves}
           />
         </section>
-      </motion.div>
+      </div>
 
       <ShelfManagementDialogs
         notifications={notifications}

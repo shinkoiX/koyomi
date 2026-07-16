@@ -12,7 +12,12 @@ import {
 } from './epubXmlUtils.js';
 import {getOrderedNodeAttributes} from './epubHtmlNodeUtils.js';
 
-export function renderImageNode(bookId: string, documentPath: string, node: OrderedXmlNode) {
+export function renderImageNode(
+  bookId: string,
+  documentPath: string,
+  node: OrderedXmlNode,
+  resourceVersion: string,
+) {
   const attributes = getOrderedNodeAttributes(node);
   const rawSource = firstString(attributes['@_src'], attributes['@_href'], attributes['@_xlink:href']);
 
@@ -21,7 +26,7 @@ export function renderImageNode(bookId: string, documentPath: string, node: Orde
   }
 
   const resourcePath = stripFragment(resolveZipHref(path.posix.dirname(documentPath), rawSource));
-  const source = buildReaderResourceUrl(bookId, resourcePath);
+  const source = buildReaderResourceUrl(bookId, resourcePath, resourceVersion);
   const alt = escapeHtml(firstString(attributes['@_alt'], attributes['@_title']) ?? '');
   const originalClassName = firstString(attributes['@_class']) ?? '';
   const imageClassName = getReaderImageClassName(originalClassName);
@@ -123,8 +128,8 @@ function renderAnchorTargets(attributes: Record<string, unknown>) {
     .join('');
 }
 
-function buildReaderResourceUrl(bookId: string, resourcePath: string) {
-  const searchParams = new URLSearchParams({path: resourcePath});
+function buildReaderResourceUrl(bookId: string, resourcePath: string, resourceVersion: string) {
+  const searchParams = new URLSearchParams({path: resourcePath, v: resourceVersion});
   return `/api/books/${encodeURIComponent(bookId)}/resource?${searchParams.toString()}`;
 }
 

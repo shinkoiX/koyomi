@@ -1,9 +1,9 @@
 import {useEffect, useMemo, useState} from 'react';
 
 import {Heart} from 'lucide-react';
-import {motion} from 'motion/react';
 
 import {EmptyActionCard} from '@/components/shared/EmptyActionCard';
+import {CatalogGridItem} from '@/features/library/components/CatalogGridItem';
 import {LibraryBookCard} from '@/features/library/components/LibraryBookCard';
 import {useIncrementalVisibleItems} from '@/features/library/hooks/useIncrementalVisibleItems';
 import {messages} from '@/i18n';
@@ -18,6 +18,7 @@ interface FavoriteViewProps {
   onLoadMore: () => void;
   onOpenBook: (bookId: string) => void;
   onOpenLibrary: () => void;
+  onPrefetchBook: (bookId: string) => void;
 }
 
 export function FavoriteView({
@@ -28,6 +29,7 @@ export function FavoriteView({
   onLoadMore,
   onOpenBook,
   onOpenLibrary,
+  onPrefetchBook,
 }: FavoriteViewProps) {
   const [optimisticallyRemovedBookIds, setOptimisticallyRemovedBookIds] = useState<ReadonlySet<string>>(
     () => new Set(),
@@ -86,16 +88,11 @@ export function FavoriteView({
     onLoadMore,
     resetKey: gridResetKey,
     serverHasMore,
+    stateKey: 'favorites',
   });
 
   return (
-    <motion.div
-      animate={{opacity: 1, y: 0}}
-      className="space-y-8"
-      exit={{opacity: 0, y: -12}}
-      initial={{opacity: 0, y: 12}}
-      transition={{duration: 0.3, ease: 'easeOut'}}
-    >
+    <div className="space-y-8">
       <div className="space-y-2">
         <h1 className="text-3xl font-bold tracking-tight text-fg-primary">{messages.header.nav.favorite}</h1>
       </div>
@@ -104,19 +101,15 @@ export function FavoriteView({
         <>
           <div className="grid grid-cols-2 gap-6 md:grid-cols-3 lg:grid-cols-5">
             {visibleBooks.map((book, index) => (
-              <motion.div
-                key={book.id}
-                animate={{opacity: 1, y: 0}}
-                initial={{opacity: 0, y: 10}}
-                transition={{duration: 0.25, delay: index * 0.03}}
-              >
+              <CatalogGridItem key={book.id} index={index}>
                 <LibraryBookCard
                   actions={optimisticBookActions}
                   book={book}
                   index={index}
                   onOpenBook={(nextBook) => onOpenBook(nextBook.id)}
+                  onPrefetchBook={(nextBook) => onPrefetchBook(nextBook.id)}
                 />
-              </motion.div>
+              </CatalogGridItem>
             ))}
           </div>
           {hasMore ? <div ref={sentinelRef} aria-hidden="true" className="h-1" /> : null}
@@ -129,6 +122,6 @@ export function FavoriteView({
           title={messages.favorite.emptyTitle}
         />
       )}
-    </motion.div>
+    </div>
   );
 }

@@ -52,6 +52,7 @@ test('builds manga reader payload and serves cached webp pages', async () => {
         chapterId: volume2.id,
         chapterProgress: 1,
         chapterTitle: 'Series Vol 2',
+        contentRevision: getBookContentRevision(book.id),
         paragraphIndex: 1,
         paragraphOffsetPx: 0,
       });
@@ -242,7 +243,7 @@ async function assertTransformedMangaReaderPages(input: {
   );
   assert.equal(
     includedCoverPayload?.volumes.find((readerVolume) => readerVolume.id === volume.id)?.pageCount,
-    3,
+    undefined,
   );
   assert.equal(
     includedCoverPayload?.pages[0]?.imageUrl,
@@ -346,6 +347,7 @@ async function createVolumeFile(
     fileMtime: Date.now(),
     fileName,
     fileSize: 1024,
+    pageCount,
     lastScannedAt: new Date().toISOString(),
     shelfId,
     sourceType: 'upload',
@@ -369,6 +371,7 @@ async function createVolumeFileWithEntries(
     fileMtime: Date.now(),
     fileName,
     fileSize: 1024,
+    pageCount: Object.keys(entries).length,
     lastScannedAt: new Date().toISOString(),
     shelfId,
     sourceType: 'upload',

@@ -6,6 +6,7 @@ import {
   buildMangaAdjacentPageImageLoadIndexes,
   buildMangaPageImageLoadIndexes,
   buildMangaPageImageRetainedIndexSet,
+  releaseMangaReaderPageImageEntry,
   sumMangaPageImageCacheBytes,
   trimMangaPageImageCache,
   type MangaPageImageCacheEntry,
@@ -169,6 +170,36 @@ test('retains extra manga page image urls outside the current volume window', ()
   assert.deepEqual(removedImageUrls, ['page-0', 'page-4']);
   assert.deepEqual(releasedImageUrls, ['page-0', 'page-4']);
   assert.deepEqual([...cache.keys()], ['page-1', 'page-2', 'page-3', 'next-page-0']);
+});
+
+test('aborts pending image work and revokes the object url when releasing an entry', () => {
+  const abortController = new AbortController();
+  const entry: MangaPageImageCacheEntry = {
+    abortController,
+    estimatedBytes: 10,
+    imageUrl: 'page-1',
+    loadedBytes: 10,
+    objectUrl: 'blob:page-1',
+    pageIndex: 1,
+    speedBytesPerSecond: null,
+    status: 'loaded',
+    totalBytes: 10,
+  };
+  const revokedObjectUrls: string[] = [];
+  const originalRevokeObjectUrl = URL.revokeObjectURL;
+
+  URL.revokeObjectURL = (objectUrl) => {
+    revokedObjectUrls.push(objectUrl);
+  };
+
+  try {
+    releaseMangaReaderPageImageEntry(entry);
+  } finally {
+    URL.revokeObjectURL = originalRevokeObjectUrl;
+  }
+
+  assert.equal(abortController.signal.aborted, true);
+  assert.deepEqual(revokedObjectUrls, ['blob:page-1']);
 });
 
 function createPages(pageCount: number): MangaReaderPage[] {

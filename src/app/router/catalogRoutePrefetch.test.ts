@@ -13,11 +13,13 @@ import {
   writeRouteDataCache,
 } from '@/services/library/routeDataCache';
 
-import {catalogRouteCacheKeys} from './catalogRouteCache';
+import {
+  catalogRouteCacheKeys,
+  getShelfCatalogRouteCacheKey,
+} from './catalogRouteCache';
 import {
   createCatalogRoutePrefetchTasks,
 } from './catalogRoutePrefetch';
-import {toShelfCatalogCacheKey} from './catalogRouteCacheInvalidation';
 
 test.afterEach(() => {
   clearRouteDataCache();
@@ -100,7 +102,7 @@ test('prefetches high-priority routes, covers, and shelf first pages in order', 
   ]]);
   assert.equal(
     readRouteDataCache<ShelfCatalogPayload>(
-      toShelfCatalogCacheKey('shelf-b'),
+      getShelfCatalogRouteCacheKey('shelf-b'),
     )?.shelf.id,
     'shelf-b',
   );
@@ -121,6 +123,36 @@ test('prefetches high-priority routes, covers, and shelf first pages in order', 
   }
 
   assert.equal(calls.some((call) => call.startsWith('reloaded:')), false);
+});
+
+test('limits background shelf prefetching to the first ten home shelves', () => {
+  writeRouteDataCache<HomeCatalogPayload>(catalogRouteCacheKeys.home, {
+    currentlyReading: null,
+    recentlyAdded: [],
+    recentlyReading: [],
+    shelves: Array.from({length: 12}, (_, index) => (
+      createShelfCard(`shelf-${index + 1}`)
+    )),
+  });
+
+  const shelfTaskIds = createCatalogRoutePrefetchTasks({
+    gateway: {
+      getFavoriteCatalogPage: async () => createPage([]),
+      getLibraryCatalogPage: async () => createPage([]),
+      getSettingsShelfCards: async () => [],
+      getShelfCatalogPage: async (shelfId) => createShelfCatalog(shelfId),
+    },
+    warmImages: () => undefined,
+  })
+    .map(({id}) => id)
+    .filter((id) => id.startsWith('shelf:'));
+
+  assert.deepEqual(
+    shelfTaskIds,
+    Array.from({length: 10}, (_, index) => (
+      getShelfCatalogRouteCacheKey(`shelf-${index + 1}`)
+    )),
+  );
 });
 
 function createBook(id: string): LibraryBook {

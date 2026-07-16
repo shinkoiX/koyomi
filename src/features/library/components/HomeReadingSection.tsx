@@ -10,11 +10,13 @@ export function HomeReadingSection({
   currentlyReading,
   onContinueReading,
   onOpenBook,
+  onPrefetchBook,
   recentlyReading,
 }: {
   currentlyReading: ReadingBook | null;
   onContinueReading: (book: ReadingBook) => void;
   onOpenBook: (book: RecentBook | ReadingBook) => void;
+  onPrefetchBook: (book: RecentBook | ReadingBook) => void;
   recentlyReading: ReadingBook[];
 }) {
   const books = recentlyReading.length > 0
@@ -41,6 +43,7 @@ export function HomeReadingSection({
               book={book}
               onContinueReading={onContinueReading}
               onOpenBook={onOpenBook}
+              onPrefetchBook={onPrefetchBook}
             />
           </div>
         ))}
@@ -53,20 +56,25 @@ function ReadingProgressCard({
   book,
   onContinueReading,
   onOpenBook,
+  onPrefetchBook,
 }: {
   book: ReadingBook;
   onContinueReading: (book: ReadingBook) => void;
   onOpenBook: (book: ReadingBook) => void;
+  onPrefetchBook: (book: ReadingBook) => void;
 }) {
   return (
     <div
       className={`reading-progress-card group flex w-full cursor-pointer flex-col items-start justify-between gap-6 rounded-2xl p-6 text-left transition-shadow hover:shadow-md md:flex-row md:items-center md:gap-8 md:p-8 ${themeClasses.panel}`}
+      onFocus={() => onPrefetchBook(book)}
       onClick={() => onOpenBook(book)}
       onKeyDown={(event) => {
         if (event.key === 'Enter' || event.key === ' ') {
           onOpenBook(book);
         }
       }}
+      onPointerEnter={() => onPrefetchBook(book)}
+      onTouchStart={() => onPrefetchBook(book)}
       role="button"
       tabIndex={0}
     >

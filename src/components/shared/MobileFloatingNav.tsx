@@ -6,7 +6,15 @@ import {NavLink} from 'react-router-dom';
 import {appRoutes} from '@/app/router/paths';
 import {messages} from '@/i18n';
 
-export function MobileFloatingNav() {
+interface MobileFloatingNavProps {
+  onPrefetchFavorite?: () => void;
+  onPrefetchLibrary?: () => void;
+}
+
+export function MobileFloatingNav({
+  onPrefetchFavorite,
+  onPrefetchLibrary,
+}: MobileFloatingNavProps) {
   const [isVisible, setIsVisible] = useState(true);
   const lastScrollYRef = useRef(0);
 
@@ -62,6 +70,9 @@ export function MobileFloatingNav() {
         aria-label={messages.header.nav.library}
         className={getMobileNavClassName}
         end
+        onFocus={onPrefetchLibrary}
+        onPointerEnter={onPrefetchLibrary}
+        onTouchStart={onPrefetchLibrary}
         title={messages.header.nav.library}
         to={appRoutes.library}
       >
@@ -71,6 +82,9 @@ export function MobileFloatingNav() {
         aria-label={messages.header.nav.favorite}
         className={getMobileNavClassName}
         end
+        onFocus={onPrefetchFavorite}
+        onPointerEnter={onPrefetchFavorite}
+        onTouchStart={onPrefetchFavorite}
         title={messages.header.nav.favorite}
         to={appRoutes.favorite}
       >

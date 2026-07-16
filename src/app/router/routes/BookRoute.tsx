@@ -2,6 +2,7 @@ import {useEffect, useMemo, useState} from 'react';
 import {useLocation, useNavigate, useParams} from 'react-router-dom';
 
 import {appRoutes} from '@/app/router/paths';
+import {warmReaderRouteData} from '@/app/router/catalogRoutePreload';
 import {ErrorPanel, LoadingPanel} from '@/app/router/RoutePanels';
 import {getBackTarget, type BookRouteState} from '@/app/router/routeNavigation';
 import {getRouteErrorMessage, hasReadingProgress} from '@/app/router/routeStateHelpers';
@@ -74,6 +75,12 @@ export default function BookRoute({
       setMangaVolumeOverride(null);
     }
   }, [bookId, mangaVolumeOverride, serverCompletedVolumeIds]);
+
+  useEffect(() => {
+    if (serverBook) {
+      warmReaderRouteData(serverBook);
+    }
+  }, [serverBook]);
 
   if (bookDetail.error && !bookDetail.data) {
     return <ErrorPanel message={bookDetail.error} onRetry={() => void bookDetail.retry()} />;

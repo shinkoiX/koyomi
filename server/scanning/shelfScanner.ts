@@ -148,7 +148,7 @@ export async function scanShelf(shelf: ShelfRecord): Promise<ShelfScanResult> {
       bookType: shelf.bookType,
       existingBookFile: candidate.existingBookFile,
       shouldExtractMangaCover: shelf.bookType === 'Manga',
-      shouldRescanMetadata: shouldRescanExistingMetadata(shelf, candidate.existingBookFile, existingBooksById),
+      shouldRescanMetadata: shouldRescanExistingBookFile(shelf, candidate.existingBookFile, existingBooksById),
       shouldUpdateBookMetadata: shelf.bookType !== 'Manga' || primaryMangaStoredPaths.has(candidate.storedPath),
       sourceType: candidate.sourceType,
       storedPath: candidate.storedPath,
@@ -315,11 +315,15 @@ function getPrimaryMangaStoredPaths(candidates: PendingFileScanCandidate[]) {
   return primaryPaths;
 }
 
-function shouldRescanExistingMetadata(
+function shouldRescanExistingBookFile(
   shelf: ShelfRecord,
   existingBookFile: BookFileRecord | null,
   existingBooksById: Map<string, BookRecord>,
 ) {
+  if (shelf.bookType === 'Manga' && existingBookFile?.pageCount === 0) {
+    return true;
+  }
+
   if (shelf.bookType !== 'NovelWeb' || !existingBookFile) {
     return false;
   }

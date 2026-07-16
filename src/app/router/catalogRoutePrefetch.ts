@@ -15,12 +15,14 @@ import {
 
 import {
   catalogRouteCacheKeys,
+  getShelfCatalogRouteCacheKey,
   initialCatalogPageLimit,
   loadPaginatedRouteCache,
   type PaginatedRouteCache,
 } from './catalogRouteCache';
-import {toShelfCatalogCacheKey} from './catalogRouteCacheInvalidation';
 import type {IdlePrefetchTask} from './idlePrefetchScheduler';
+
+const maximumPrefetchedShelfCount = 10;
 
 interface CatalogRoutePrefetchGateway {
   getFavoriteCatalogPage(
@@ -51,28 +53,19 @@ export function createCatalogRoutePrefetchTasks({
     {
       id: catalogRouteCacheKeys.library,
       run: async () => {
-        await loadPaginatedRouteCache(
-          catalogRouteCacheKeys.library,
-          (offset, limit) => gateway.getLibraryCatalogPage({limit, offset}),
-        );
+        await prefetchLibraryCatalogRouteData(gateway);
       },
     },
     {
       id: catalogRouteCacheKeys.favorite,
       run: async () => {
-        await loadPaginatedRouteCache(
-          catalogRouteCacheKeys.favorite,
-          (offset, limit) => gateway.getFavoriteCatalogPage({limit, offset}),
-        );
+        await prefetchFavoriteCatalogRouteData(gateway);
       },
     },
     {
       id: catalogRouteCacheKeys.settingsShelves,
       run: async () => {
-        await prefetchRouteData(
-          catalogRouteCacheKeys.settingsShelves,
-          () => gateway.getSettingsShelfCards(),
-        );
+        await prefetchSettingsShelvesRouteData(gateway);
       },
     },
     {
@@ -88,15 +81,48 @@ export function createCatalogRoutePrefetchTasks({
   ];
 }
 
+export function warmLibraryCatalogRouteData() {
+  void prefetchLibraryCatalogRouteData(libraryGateway).catch(() => undefined);
+}
+
+export function warmFavoriteCatalogRouteData() {
+  void prefetchFavoriteCatalogRouteData(libraryGateway).catch(() => undefined);
+}
+
+export function warmSettingsShelvesRouteData() {
+  void prefetchSettingsShelvesRouteData(libraryGateway).catch(() => undefined);
+}
+
+function prefetchLibraryCatalogRouteData(gateway: CatalogRoutePrefetchGateway) {
+  return loadPaginatedRouteCache(
+    catalogRouteCacheKeys.library,
+    (offset, limit) => gateway.getLibraryCatalogPage({limit, offset}),
+  );
+}
+
+function prefetchFavoriteCatalogRouteData(gateway: CatalogRoutePrefetchGateway) {
+  return loadPaginatedRouteCache(
+    catalogRouteCacheKeys.favorite,
+    (offset, limit) => gateway.getFavoriteCatalogPage({limit, offset}),
+  );
+}
+
+function prefetchSettingsShelvesRouteData(gateway: CatalogRoutePrefetchGateway) {
+  return prefetchRouteData(
+    catalogRouteCacheKeys.settingsShelves,
+    () => gateway.getSettingsShelfCards(),
+  );
+}
+
 function createShelfCatalogPrefetchTasks(
   shelfIds: string[],
   gateway: CatalogRoutePrefetchGateway,
 ): IdlePrefetchTask[] {
-  return shelfIds.map((shelfId) => ({
-    id: toShelfCatalogCacheKey(shelfId),
+  return shelfIds.slice(0, maximumPrefetchedShelfCount).map((shelfId) => ({
+    id: getShelfCatalogRouteCacheKey(shelfId),
     run: async () => {
       await prefetchRouteData(
-        toShelfCatalogCacheKey(shelfId),
+        getShelfCatalogRouteCacheKey(shelfId),
         () => gateway.getShelfCatalogPage(shelfId, {
           limit: initialCatalogPageLimit,
           offset: 0,

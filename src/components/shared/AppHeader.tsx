@@ -13,9 +13,20 @@ import {themeClasses} from '@/theme/tokens';
 interface AppHeaderProps {
   onHomeClick: () => void;
   onOpenBook?: (bookId: string) => void;
+  onPrefetchBook?: (bookId: string) => void;
+  onPrefetchFavorite?: () => void;
+  onPrefetchLibrary?: () => void;
+  onPrefetchSettings?: () => void;
 }
 
-export function AppHeader({onHomeClick, onOpenBook}: AppHeaderProps) {
+export function AppHeader({
+  onHomeClick,
+  onOpenBook,
+  onPrefetchBook,
+  onPrefetchFavorite,
+  onPrefetchLibrary,
+  onPrefetchSettings,
+}: AppHeaderProps) {
   const [isMobileSearchOpen, setIsMobileSearchOpen] = useState(false);
   const isSearchAvailable = onOpenBook !== undefined;
   const getNavClassName = ({isActive}: {isActive: boolean}) =>
@@ -37,10 +48,24 @@ export function AppHeader({onHomeClick, onOpenBook}: AppHeaderProps) {
             <NavLink className={getNavClassName} end to={appRoutes.home}>
               {messages.header.nav.home}
             </NavLink>
-            <NavLink className={getNavClassName} end to={appRoutes.library}>
+            <NavLink
+              className={getNavClassName}
+              end
+              onFocus={onPrefetchLibrary}
+              onPointerEnter={onPrefetchLibrary}
+              onTouchStart={onPrefetchLibrary}
+              to={appRoutes.library}
+            >
               {messages.header.nav.library}
             </NavLink>
-            <NavLink className={getNavClassName} end to={appRoutes.favorite}>
+            <NavLink
+              className={getNavClassName}
+              end
+              onFocus={onPrefetchFavorite}
+              onPointerEnter={onPrefetchFavorite}
+              onTouchStart={onPrefetchFavorite}
+              to={appRoutes.favorite}
+            >
               {messages.header.nav.favorite}
             </NavLink>
           </nav>
@@ -60,11 +85,15 @@ export function AppHeader({onHomeClick, onOpenBook}: AppHeaderProps) {
           <DesktopBookSearch
             isAvailable={isSearchAvailable}
             onOpenBook={(bookId) => onOpenBook?.(bookId)}
+            onPrefetchBook={(bookId) => onPrefetchBook?.(bookId)}
           />
 
           <Link
             aria-label={messages.header.settings}
             className="rounded-full p-2.5 text-fg-secondary transition-colors hover:bg-accent-soft hover:text-accent"
+            onFocus={onPrefetchSettings}
+            onPointerEnter={onPrefetchSettings}
+            onTouchStart={onPrefetchSettings}
             to={`${appRoutes.settings}?tab=theme`}
           >
             <Settings className="h-[var(--koyomi-size-icon-default)] w-[var(--koyomi-size-icon-default)]" />
@@ -72,6 +101,9 @@ export function AppHeader({onHomeClick, onOpenBook}: AppHeaderProps) {
           <Link
             aria-label={messages.header.profile}
             className="rounded-full p-2.5 text-fg-secondary transition-colors hover:bg-accent-soft hover:text-accent"
+            onFocus={onPrefetchSettings}
+            onPointerEnter={onPrefetchSettings}
+            onTouchStart={onPrefetchSettings}
             to={`${appRoutes.settings}?tab=user`}
           >
             <User className="h-[var(--koyomi-size-icon-default)] w-[var(--koyomi-size-icon-default)]" />
@@ -79,13 +111,17 @@ export function AppHeader({onHomeClick, onOpenBook}: AppHeaderProps) {
         </div>
       </div>
 
-      <MobileFloatingNav />
+      <MobileFloatingNav
+        onPrefetchFavorite={onPrefetchFavorite}
+        onPrefetchLibrary={onPrefetchLibrary}
+      />
 
       {onOpenBook ? (
         <MobileBookSearchOverlay
           isOpen={isMobileSearchOpen}
           onClose={() => setIsMobileSearchOpen(false)}
           onOpenBook={onOpenBook}
+          onPrefetchBook={(bookId) => onPrefetchBook?.(bookId)}
         />
       ) : null}
     </header>

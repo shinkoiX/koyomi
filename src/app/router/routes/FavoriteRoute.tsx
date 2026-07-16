@@ -1,6 +1,7 @@
 import {useLocation, useNavigate} from 'react-router-dom';
 
 import {appRoutes} from '@/app/router/paths';
+import {warmBookRouteData} from '@/app/router/catalogRoutePreload';
 import {ErrorPanel, LoadingPanel} from '@/app/router/RoutePanels';
 import {navigateToBook} from '@/app/router/routeNavigation';
 import type {BookCardRouteProps} from '@/app/router/routeTypes';
@@ -28,6 +29,7 @@ export default function FavoriteRoute({bookActions, refreshVersion}: BookCardRou
       onLoadMore={favoriteData.loadMore}
       onOpenBook={(bookId) => navigateToBook(navigate, bookId, location)}
       onOpenLibrary={() => navigate(appRoutes.library)}
+      onPrefetchBook={warmBookRouteData}
     />
   );
 }

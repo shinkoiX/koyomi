@@ -24,7 +24,8 @@ export function useHomeImageWarmup(input: {
   ]);
 
   useEffect(() => {
-    warmImageUrls(urls);
+    warmImageUrls(urls.slice(0, 8), 'critical');
+    warmImageUrls(urls.slice(8), 'background');
   }, [urls]);
 }
 

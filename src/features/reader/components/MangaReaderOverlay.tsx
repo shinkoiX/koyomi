@@ -411,7 +411,7 @@ function MangaReaderScrollPages({
 
         return (
           <div
-            className="min-h-[60vh] w-full bg-surface-muted"
+            className="manga-scroll-page min-h-[60vh] w-full bg-surface-muted"
             data-manga-page-index={page.index}
             key={page.index}
           >
@@ -420,7 +420,8 @@ function MangaReaderScrollPages({
                 alt={`${selectedVolumeTitle} ${messages.reader.pageLabel} ${index + 1}`}
                 className="block h-auto w-full"
                 decoding="async"
-                loading="eager"
+                fetchPriority={index === currentPageIndex ? 'high' : 'auto'}
+                loading={index === currentPageIndex ? 'eager' : 'lazy'}
                 onLoad={() => onPageImageLoad(page.index)}
                 src={imageLoadState.objectUrl}
               />

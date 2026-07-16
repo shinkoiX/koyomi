@@ -16,6 +16,7 @@ test('skips unchanged EPUB files on subsequent scans', async () => {
       const {listBookFilesByShelfId} = await import('../books/bookFileRepository.js');
       const {listBooksByShelfId} = await import('../books/bookRepository.js');
       const {getShelfCatalogPage, getShelfCollectionDetail} = await import('../catalogService.js');
+      const {database} = await import('../database.js');
       const {isBookCompleted} = await import('../library/completedBookRepository.js');
       const {createShelf} = await import('../library/shelfRepository.js');
       const {listCompletedMangaVolumeIds} = await import('../manga/mangaVolumeCompletionRepository.js');
@@ -90,6 +91,7 @@ test('skips unchanged EPUB files on subsequent scans', async () => {
       assert.equal(mangaBookFiles.length, 2);
       assert.ok(mangaBookFiles.every((bookFile) => bookFile.bookId === mangaBooks[0].id));
       assert.ok(mangaBookFiles.every((bookFile) => bookFile.contentFingerprint !== mangaBooks[0].contentFingerprint));
+      assert.ok(mangaBookFiles.every((bookFile) => bookFile.pageCount === 1));
       for (const bookFile of mangaBookFiles) {
         const thumbnailPath = path.join(tempDirectoryPath, 'data/covers', `${bookFile.contentFingerprint}.thumb.webp`);
 
@@ -103,8 +105,11 @@ test('skips unchanged EPUB files on subsequent scans', async () => {
       markAllMangaVolumesCompleted(mangaBook.id);
       assert.equal(isBookCompleted(mangaBook.id), true);
 
+      database.prepare('UPDATE book_files SET page_count = 0 WHERE id = ?').run(mangaBookFiles[0].id);
       const unchangedMangaScanResult = await scanShelf(mangaShelf);
-      assert.equal(unchangedMangaScanResult.unchangedFileCount, 2);
+      assert.equal(unchangedMangaScanResult.unchangedFileCount, 1);
+      assert.equal(unchangedMangaScanResult.updatedFileCount, 1);
+      assert.ok(listBookFilesByShelfId(mangaShelf.id).every((bookFile) => bookFile.pageCount === 1));
       assert.equal(isBookCompleted(mangaBook.id), true);
 
       await writeMangaArchive(path.join(mangaUploadsDirectoryPath, 'OnePiece', 'onepiece-v3.cbz'), {
@@ -131,6 +136,7 @@ test('skips unchanged EPUB files on subsequent scans', async () => {
       const completedAfterReplacement = new Set(listCompletedMangaVolumeIds(mangaBook.id));
 
       assert.ok(replacedVolume);
+      assert.equal(replacedVolume.pageCount, 2);
       assert.equal(completedAfterReplacement.has(replacedVolume.id), false);
       assert.equal(completedAfterReplacement.size, 2);
       assert.equal(isBookCompleted(mangaBook.id), false);
