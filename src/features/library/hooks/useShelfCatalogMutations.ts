@@ -51,8 +51,7 @@ export function useShelfCatalogMutations({
       await libraryGateway.updateShelf(shelfId, input);
       completeMutation();
     } catch (error) {
-      rollback();
-      notifyCatalogDataChanged();
+      rollbackShelfMutation(rollback, shelfId);
       failMutation(error);
       throw error;
     } finally {
@@ -69,8 +68,7 @@ export function useShelfCatalogMutations({
       await libraryGateway.deleteShelf(shelfId);
       completeMutation();
     } catch (error) {
-      rollback();
-      notifyCatalogDataChanged();
+      rollbackShelfMutation(rollback, shelfId);
       failMutation(error);
       throw error;
     } finally {
@@ -122,6 +120,18 @@ export function useShelfCatalogMutations({
 
   function failMutation(error: unknown) {
     setError(getErrorMessage(error));
+  }
+
+  function rollbackShelfMutation(
+    rollback: () => boolean,
+    shelfId: string,
+  ) {
+    if (rollback()) {
+      notifyCatalogDataChanged();
+      return;
+    }
+
+    invalidateShelfCatalogData(shelfId);
   }
 
   return {

@@ -19,7 +19,7 @@ export function updateCachedShelf(
   shelfId: string,
   input: UpdateShelfRequest,
 ) {
-  const rollback = createRouteDataCacheRollback(
+  const cacheRollback = createRouteDataCacheRollback(
     (key) => isShelfUpdateCacheKey(key, shelfId),
   );
 
@@ -60,11 +60,12 @@ export function updateCachedShelf(
     }),
   );
 
-  return rollback;
+  cacheRollback.seal();
+  return cacheRollback.rollback;
 }
 
 export function deleteCachedShelf(shelfId: string) {
-  const rollback = createRouteDataCacheRollback(
+  const cacheRollback = createRouteDataCacheRollback(
     (key, data) => isShelfDeleteCacheEntry(key, data, shelfId),
   );
 
@@ -93,7 +94,8 @@ export function deleteCachedShelf(shelfId: string) {
     || (key.startsWith('book:') && isBookDetailForShelf(data, shelfId))
   ));
 
-  return rollback;
+  cacheRollback.seal();
+  return cacheRollback.rollback;
 }
 
 function isShelfUpdateCacheKey(key: string, shelfId: string) {

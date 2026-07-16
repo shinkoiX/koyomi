@@ -5,6 +5,7 @@ import {
   parseCatalogChangeEvent,
 } from '@/app/router/catalogRouteCacheInvalidation';
 import {toAuthenticatedEventSourceUrl} from '@/features/auth/models/authSession';
+import {createCatalogRefreshBatch} from '@/features/library/models/catalogRefreshBatch';
 import {libraryGateway} from '@/services/library/libraryGateway';
 import {clearRouteDataCache} from '@/services/library/routeDataCache';
 
@@ -35,18 +36,12 @@ export function useCatalogRefresh() {
   }, [notifyCatalogDataChanged]);
 
   useEffect(() => {
-    const pendingShelfIds = new Set<string>();
+    const refreshBatch = createCatalogRefreshBatch();
     const eventSource = new EventSource(toAuthenticatedEventSourceUrl('/api/catalog/events'));
     let refreshTimeout: ReturnType<typeof setTimeout> | null = null;
-    let shouldFullyRefresh = false;
     const handleCatalogChanged = (event: Event) => {
       const change = parseCatalogChangeEvent((event as MessageEvent<string>).data);
-
-      if (change) {
-        pendingShelfIds.add(change.shelfId);
-      } else {
-        shouldFullyRefresh = true;
-      }
+      refreshBatch.add(change);
 
       if (refreshTimeout) {
         clearTimeout(refreshTimeout);
@@ -54,21 +49,19 @@ export function useCatalogRefresh() {
 
       refreshTimeout = setTimeout(() => {
         refreshTimeout = null;
-        const shelfIds = [...pendingShelfIds];
-        pendingShelfIds.clear();
+        const result = refreshBatch.flush();
 
-        if (shouldFullyRefresh) {
-          shouldFullyRefresh = false;
+        if (result.requiresFullRefresh) {
           refreshCatalogData();
           return;
         }
 
-        for (const shelfId of shelfIds) {
+        for (const shelfId of result.shelfIds) {
           invalidateShelfCatalogRouteData(shelfId);
           libraryGateway.invalidateShelfCollectionDetails(shelfId);
         }
 
-        if (shelfIds.length > 0) {
+        if (result.shelfIds.length > 0) {
           notifyCatalogDataChanged();
         }
       }, 150);
@@ -80,8 +73,7 @@ export function useCatalogRefresh() {
       if (refreshTimeout) {
         clearTimeout(refreshTimeout);
       }
-      pendingShelfIds.clear();
-      shouldFullyRefresh = false;
+      refreshBatch.flush();
       eventSource.removeEventListener('catalog-changed', handleCatalogChanged);
       eventSource.close();
     };

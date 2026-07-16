@@ -22,7 +22,10 @@ import {
   updateCachedBookCompletion,
   updateCachedBookFavorite,
 } from './catalogRouteCacheBookUpdates';
-import {toShelfCatalogCacheKey} from './catalogRouteCacheInvalidation';
+import {
+  invalidateShelfCatalogRouteData,
+  toShelfCatalogCacheKey,
+} from './catalogRouteCacheInvalidation';
 
 test.afterEach(() => {
   clearRouteDataCache();
@@ -70,6 +73,18 @@ test('optimistically updates completion across route caches and restores it on r
       ?.currentlyReading?.isCompleted,
     false,
   );
+});
+
+test('keeps SSE invalidation authoritative when an optimistic mutation later fails', () => {
+  const book = seedBookCaches();
+  const update = updateCachedBookCompletion(book.id, true);
+
+  invalidateShelfCatalogRouteData(book.shelfId);
+
+  assert.equal(update.rollback(), false);
+  assert.equal(readRouteDataCache(`book:${book.id}`), null);
+  assert.equal(readRouteDataCache(toShelfCatalogCacheKey(book.shelfId)), null);
+  assert.equal(readRouteDataCache(catalogRouteCacheKeys.home), null);
 });
 
 function seedBookCaches() {

@@ -78,6 +78,7 @@ test('updates, searches, and rolls back selected cache entries', () => {
     true,
   );
   deleteRouteDataCacheWhere((key) => key === 'shelf:b');
+  rollback.seal();
 
   assert.equal(
     findRouteDataCache<number>((key, data) =>
@@ -85,7 +86,7 @@ test('updates, searches, and rolls back selected cache entries', () => {
     2,
   );
 
-  rollback();
+  assert.equal(rollback.rollback(), true);
 
   assert.deepEqual(readRouteDataCache('shelf:a'), {count: 1});
   assert.deepEqual(readRouteDataCache('shelf:b'), {count: 2});
@@ -105,6 +106,21 @@ test('prefix invalidation cancels matching pending requests without touching oth
   assert.equal(await retained, 'retained');
   assert.equal(readRouteDataCache('covers:shelf:a:0'), null);
   assert.equal(readRouteDataCache('covers:shelf:b:0'), 'retained');
+});
+
+test('does not restore a rollback snapshot after a newer cache invalidation', () => {
+  writeRouteDataCache('book:one', {completed: false});
+  const rollback = createRouteDataCacheRollback((key) => key === 'book:one');
+  updateRouteDataCache<{completed: boolean}>(
+    'book:one',
+    (current) => ({...current, completed: true}),
+  );
+  rollback.seal();
+
+  deleteRouteDataCacheWhere((key) => key === 'book:one');
+
+  assert.equal(rollback.rollback(), false);
+  assert.equal(readRouteDataCache('book:one'), null);
 });
 
 function createDeferred<T>() {

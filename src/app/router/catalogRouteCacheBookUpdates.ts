@@ -20,7 +20,7 @@ import {toShelfCatalogCacheKey} from './catalogRouteCacheInvalidation';
 
 export interface BookCacheUpdate {
   book: LibraryBook | null;
-  rollback: () => void;
+  rollback: () => boolean;
   shelfId: string | null;
 }
 
@@ -30,7 +30,7 @@ export function updateCachedBookFavorite(
 ): BookCacheUpdate {
   const book = findCachedBook(bookId);
   const shelfId = book?.shelfId ?? null;
-  const rollback = createRouteDataCacheRollback(
+  const cacheRollback = createRouteDataCacheRollback(
     (key) => isBookMutationCacheKey(key, bookId, shelfId),
   );
 
@@ -44,7 +44,8 @@ export function updateCachedBookFavorite(
     removeFavoriteBook(bookId);
   }
 
-  return {book, rollback, shelfId};
+  cacheRollback.seal();
+  return {book, rollback: cacheRollback.rollback, shelfId};
 }
 
 export function updateCachedBookCompletion(
@@ -53,7 +54,7 @@ export function updateCachedBookCompletion(
 ): BookCacheUpdate {
   const book = findCachedBook(bookId);
   const shelfId = book?.shelfId ?? null;
-  const rollback = createRouteDataCacheRollback(
+  const cacheRollback = createRouteDataCacheRollback(
     (key) => isBookMutationCacheKey(key, bookId, shelfId),
   );
 
@@ -70,7 +71,8 @@ export function updateCachedBookCompletion(
     }),
   );
 
-  return {book, rollback, shelfId};
+  cacheRollback.seal();
+  return {book, rollback: cacheRollback.rollback, shelfId};
 }
 
 export function findCachedBook(bookId: string) {
