@@ -27,6 +27,30 @@ test('selects bounded and ordered home image warmup urls', () => {
   ]);
 });
 
+test('keeps home warmup bounded without dropping reading covers', () => {
+  const urls = selectHomeWarmImageUrls({
+    currentlyReading: createReadingBook('current'),
+    recentlyAdded: Array.from({length: 12}, (_, index) => createRecentBook(`recent-${index}`)),
+    recentlyReading: Array.from({length: 12}, (_, index) => createReadingBook(`reading-${index}`)),
+    shelves: Array.from({length: 10}, (_, shelfIndex) => ({
+      bookType: 'Manga' as const,
+      count: 8,
+      cover: `/shelf-${shelfIndex}`,
+      covers: Array.from(
+        {length: 8},
+        (_, coverIndex) => `/shelf-${shelfIndex}-${coverIndex}`,
+      ),
+      id: `shelf-${shelfIndex}`,
+      name: `Shelf ${shelfIndex}`,
+    })),
+  });
+
+  assert.equal(urls.length, 28);
+  assert.ok(urls.includes('/current'));
+  assert.ok(urls.includes('/reading-0'));
+  assert.ok(urls.includes('/recent-0'));
+});
+
 function createReadingBook(id: string) {
   return {
     author: 'Author',

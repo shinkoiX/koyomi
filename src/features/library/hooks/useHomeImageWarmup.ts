@@ -39,10 +39,16 @@ export function selectHomeWarmImageUrls({
   recentlyReading: ReadingBook[];
   shelves: ShelfCard[];
 }) {
-  return [
-    ...shelves.slice(0, 10).flatMap((shelf) => shelf.covers),
+  const shelfUrls = shelves
+    .slice(0, 6)
+    .flatMap((shelf) => shelf.covers.slice(0, 4));
+  const urls = [
+    ...shelfUrls.slice(0, 12),
     ...(currentlyReading ? [selectBookListCover(currentlyReading)] : []),
     ...recentlyReading.slice(0, 6).map(selectBookListCover),
-    ...recentlyAdded.slice(0, 8).map(selectBookListCover),
-  ].filter(Boolean);
+    ...recentlyAdded.slice(0, 6).map(selectBookListCover),
+    ...shelfUrls.slice(12),
+  ];
+
+  return [...new Set(urls.filter(Boolean))].slice(0, 28);
 }

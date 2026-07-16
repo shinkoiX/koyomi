@@ -5,12 +5,17 @@ import {ErrorPanel, LoadingPanel} from '@/app/router/RoutePanels';
 import {navigateToBook, navigateWithBackTarget, type BookRouteState} from '@/app/router/routeNavigation';
 import type {RefreshableRouteProps} from '@/app/router/routeTypes';
 import {useHomeCatalogRouteData} from '@/app/router/useCatalogRouteData';
+import {usePostHomeRoutePrefetch} from '@/app/router/usePostHomeRoutePrefetch';
 import {HomeView} from '@/features/library/pages/HomeView';
 
 export function HomeRoute({refreshVersion}: RefreshableRouteProps) {
   const location = useLocation();
   const navigate = useNavigate();
   const homeData = useHomeCatalogRouteData(refreshVersion);
+
+  usePostHomeRoutePrefetch(
+    homeData.data !== null && !homeData.isLoading && homeData.error === null,
+  );
 
   if (homeData.error && !homeData.data) {
     return <ErrorPanel message={homeData.error} onRetry={() => void homeData.retry()} />;
