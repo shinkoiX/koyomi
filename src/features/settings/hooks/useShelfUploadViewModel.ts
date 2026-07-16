@@ -1,4 +1,4 @@
-import {useEffect, useRef, useState, type ChangeEvent, type DragEvent, type RefObject} from 'react';
+import {useEffect, useRef, useState} from 'react';
 
 import type {ShelfBookType} from '@/features/library/models/types';
 import {
@@ -6,14 +6,7 @@ import {
   isShelfFileCompatible,
 } from '@/features/library/models/shelfFileCompatibility';
 import {messages} from '@/i18n';
-import {libraryGateway} from '@/services/library/libraryGateway';
-
-import {collectCollectionCandidates, toFiles} from '../models/shelfUploadDrop';
-import {
-  buildShelfUploadPathOptions,
-  joinUploadTargetPath,
-  type ShelfUploadPathOption,
-} from '../models/shelfUploadPath';
+import {joinUploadTargetPath} from '../models/shelfUploadPath';
 import {runPreviewedUploads, type UploadRunResult} from '../models/shelfUploadRunner';
 import {
   createUploadBatch,
@@ -25,6 +18,14 @@ import {
   type UploadBatchItem,
   type UploadCandidate,
 } from '../models/shelfUpload';
+import {
+  clearUploadDismissTimer,
+  resetUploadInputValues,
+  updateUploadBatchItem,
+} from '../models/shelfUploadBatchState';
+import {createUploadBatchNotification} from '../models/shelfUploadNotification';
+import {useShelfUploadInputHandlers} from './useShelfUploadInputHandlers';
+import {useShelfUploadPaths} from './useShelfUploadPaths';
 
 const uploadSuccessDismissDelayMs = 1600;
 
@@ -47,8 +48,6 @@ export function useShelfUploadViewModel({
   shelfName,
   shelfUploadsPath,
 }: UseShelfUploadViewModelOptions) {
-  const collectionInputRef = useRef<HTMLInputElement>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
   const successDismissTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const uploadRunIdRef = useRef(0);
   const [dragTarget, setDragTarget] = useState<'files' | 'collection' | null>(null);
@@ -56,50 +55,18 @@ export function useShelfUploadViewModel({
   const [uploadTarget, setUploadTarget] = useState<ShelfUploadTarget | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const [uploadBatch, setUploadBatch] = useState<UploadBatchItem[]>([]);
-  const [selectedUploadPath, setSelectedUploadPath] = useState('');
-  const [uploadPathOptions, setUploadPathOptions] = useState<ShelfUploadPathOption[]>([]);
-  const [isLoadingUploadCollections, setIsLoadingUploadCollections] = useState(false);
-
-  useEffect(() => {
-    if (!isOpen || !shelfId || !shelfUploadsPath) {
-      setSelectedUploadPath('');
-      setUploadPathOptions([]);
-      setIsLoadingUploadCollections(false);
-      return;
-    }
-
-    let isCurrentRequest = true;
-
-    setSelectedUploadPath('');
-    setIsLoadingUploadCollections(true);
-    void Promise.allSettled([
-      libraryGateway.getShelfCatalogPage(shelfId, {limit: 1, offset: 0}),
-      libraryGateway.browseDirectories(shelfUploadsPath),
-    ])
-      .then(([catalogResult, directoryResult]) => {
-        if (!isCurrentRequest) {
-          return;
-        }
-
-        const collections = catalogResult.status === 'fulfilled'
-          ? catalogResult.value.collections.filter((collection) => collection.sourceType === 'upload')
-          : [];
-        const directories = directoryResult.status === 'fulfilled'
-          ? directoryResult.value.directories
-          : [];
-
-        setUploadPathOptions(buildShelfUploadPathOptions(collections, directories));
-      })
-      .finally(() => {
-        if (isCurrentRequest) {
-          setIsLoadingUploadCollections(false);
-        }
-      });
-
-    return () => {
-      isCurrentRequest = false;
-    };
-  }, [isOpen, shelfId, shelfUploadsPath]);
+  const {
+    isLoadingUploadCollections,
+    selectedUploadPath,
+    setSelectedUploadPath,
+    uploadPathOptions,
+  } = useShelfUploadPaths({isOpen, shelfId, shelfUploadsPath});
+  const inputHandlers = useShelfUploadInputHandlers({
+    setDragTarget,
+    setError,
+    startUpload,
+  });
+  const {collectionInputRef, fileInputRef} = inputHandlers;
 
   useEffect(() => {
     if (isOpen) {
@@ -107,17 +74,17 @@ export function useShelfUploadViewModel({
     }
 
     uploadRunIdRef.current += 1;
-    clearSuccessDismissTimer(successDismissTimeoutRef);
+    clearUploadDismissTimer(successDismissTimeoutRef);
     setDragTarget(null);
     setError(null);
     setIsUploading(false);
     setSelectedUploadPath('');
     setUploadTarget(null);
     setUploadBatch([]);
-    resetInputValues(fileInputRef, collectionInputRef);
-  }, [isOpen]);
+    resetUploadInputValues(fileInputRef, collectionInputRef);
+  }, [collectionInputRef, fileInputRef, isOpen, setSelectedUploadPath]);
 
-  useEffect(() => () => clearSuccessDismissTimer(successDismissTimeoutRef), []);
+  useEffect(() => () => clearUploadDismissTimer(successDismissTimeoutRef), []);
 
   const summary = getUploadBatchSummary(uploadBatch, isUploading);
 
@@ -133,7 +100,7 @@ export function useShelfUploadViewModel({
       sourcePath: joinUploadTargetPath(selectedUploadPath, candidate.sourcePath),
     }));
 
-    clearSuccessDismissTimer(successDismissTimeoutRef);
+    clearUploadDismissTimer(successDismissTimeoutRef);
     setError(null);
     setIsUploading(true);
     setUploadTarget(target);
@@ -247,7 +214,7 @@ export function useShelfUploadViewModel({
             successDismissTimeoutRef.current = null;
           }, uploadSuccessDismissDelayMs);
         }
-        resetInputValues(fileInputRef, collectionInputRef);
+        resetUploadInputValues(fileInputRef, collectionInputRef);
       }
     }
   }
@@ -257,81 +224,17 @@ export function useShelfUploadViewModel({
       return;
     }
 
-    clearSuccessDismissTimer(successDismissTimeoutRef);
+    clearUploadDismissTimer(successDismissTimeoutRef);
     setUploadBatch([]);
     setUploadTarget(null);
     setError(null);
   }
 
-  function handleFileInputChange(event: ChangeEvent<HTMLInputElement>) {
-    const files = toFiles(event.target.files);
-
-    if (files.length === 0) {
-      return;
-    }
-
-    void startUpload('files', files.map((file) => ({file, sourcePath: file.name})));
-  }
-
-  function handleCollectionInputChange(event: ChangeEvent<HTMLInputElement>) {
-    const candidates = toFiles(event.target.files).map((file) => ({
-      file,
-      sourcePath: getUploadSourcePath(file),
-    }));
-
-    if (candidates.length === 0) {
-      setError(messages.settings.shelfUpload.emptyCollection);
-      return;
-    }
-
-    void startUpload('collection', candidates);
-  }
-
-  function handleFileDrop(event: DragEvent<HTMLButtonElement>) {
-    event.preventDefault();
-    setDragTarget(null);
-
-    const files = toFiles(event.dataTransfer.files);
-
-    if (files.length === 0) {
-      return;
-    }
-
-    void startUpload('files', files.map((file) => ({file, sourcePath: file.name})));
-  }
-
-  async function handleCollectionDrop(event: DragEvent<HTMLButtonElement>) {
-    event.preventDefault();
-    setDragTarget(null);
-
-    const candidates = await collectCollectionCandidates(
-      Array.from(event.dataTransfer.items ?? []),
-      event.dataTransfer.files,
-    );
-
-    if (candidates.success === false) {
-      setError(candidates.error);
-      return;
-    }
-
-    if (candidates.items.length === 0) {
-      setError(messages.settings.shelfUpload.emptyCollection);
-      return;
-    }
-
-    void startUpload('collection', candidates.items);
-  }
-
   return {
-    collectionInputRef,
+    ...inputHandlers,
     dragTarget,
     dismissUploadResult,
     error,
-    fileInputRef,
-    handleCollectionDrop,
-    handleCollectionInputChange,
-    handleFileDrop,
-    handleFileInputChange,
     isUploading,
     isLoadingUploadCollections,
     selectedUploadPath,
@@ -342,61 +245,4 @@ export function useShelfUploadViewModel({
     uploadTarget,
     uploadBatch,
   };
-}
-
-async function createUploadBatchNotification(input: {
-  failedCount: number;
-  onNotificationCreated?: () => void;
-  shelfId: string;
-  shelfName: string;
-  successCount: number;
-  target: ShelfUploadTarget;
-  totalCount: number;
-}) {
-  try {
-    await libraryGateway.createUploadNotification({
-      ...input,
-      kind: 'shelf-upload',
-    });
-    input.onNotificationCreated?.();
-  } catch {
-    // Upload completion remains authoritative even if the notification inbox update fails.
-  }
-}
-
-function updateUploadBatchItem(
-  uploadBatch: UploadBatchItem[],
-  itemIndex: number,
-  nextValues: Partial<UploadBatchItem>,
-) {
-  return uploadBatch.map((item, index) =>
-    index === itemIndex
-      ? {
-          ...item,
-          ...nextValues,
-        }
-      : item,
-  );
-}
-
-function resetInputValues(
-  fileInputRef: RefObject<HTMLInputElement | null>,
-  collectionInputRef: RefObject<HTMLInputElement | null>,
-) {
-  if (fileInputRef.current) {
-    fileInputRef.current.value = '';
-  }
-
-  if (collectionInputRef.current) {
-    collectionInputRef.current.value = '';
-  }
-}
-
-function clearSuccessDismissTimer(timeoutRef: RefObject<ReturnType<typeof setTimeout> | null>) {
-  if (!timeoutRef.current) {
-    return;
-  }
-
-  clearTimeout(timeoutRef.current);
-  timeoutRef.current = null;
 }
