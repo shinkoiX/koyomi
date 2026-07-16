@@ -1,8 +1,10 @@
 import {warmImageUrls} from '@/components/shared/imageWarmCache';
 import type {
+  HomeCatalogPayload,
   LibraryBook,
   LibraryCatalogItem,
   SettingsShelfCard,
+  ShelfCatalogPayload,
 } from '@/features/library/models/types';
 import {selectBookListCover} from '@/features/library/models/coverPresentation';
 import {libraryGateway} from '@/services/library/libraryGateway';
@@ -13,9 +15,11 @@ import {
 
 import {
   catalogRouteCacheKeys,
+  initialCatalogPageLimit,
   loadPaginatedRouteCache,
   type PaginatedRouteCache,
 } from './catalogRouteCache';
+import {toShelfCatalogCacheKey} from './catalogRouteCacheInvalidation';
 import type {IdlePrefetchTask} from './idlePrefetchScheduler';
 
 interface CatalogRoutePrefetchGateway {
@@ -26,6 +30,10 @@ interface CatalogRoutePrefetchGateway {
     options: {limit: number; offset: number},
   ): Promise<PaginatedRouteCache<LibraryCatalogItem>['page']>;
   getSettingsShelfCards(): Promise<SettingsShelfCard[]>;
+  getShelfCatalogPage(
+    shelfId: string,
+    options: {limit: number; offset: number},
+  ): Promise<ShelfCatalogPayload>;
 }
 
 export function createCatalogRoutePrefetchTasks({
@@ -35,6 +43,10 @@ export function createCatalogRoutePrefetchTasks({
   gateway?: CatalogRoutePrefetchGateway;
   warmImages?: (urls: string[]) => void;
 } = {}): IdlePrefetchTask[] {
+  const home = readRouteDataCache<HomeCatalogPayload>(
+    catalogRouteCacheKeys.home,
+  );
+
   return [
     {
       id: catalogRouteCacheKeys.library,
@@ -69,7 +81,29 @@ export function createCatalogRoutePrefetchTasks({
         warmImages(selectPrefetchedCatalogCoverUrls());
       },
     },
+    ...createShelfCatalogPrefetchTasks(
+      home?.shelves.map((shelf) => shelf.id) ?? [],
+      gateway,
+    ),
   ];
+}
+
+function createShelfCatalogPrefetchTasks(
+  shelfIds: string[],
+  gateway: CatalogRoutePrefetchGateway,
+): IdlePrefetchTask[] {
+  return shelfIds.map((shelfId) => ({
+    id: toShelfCatalogCacheKey(shelfId),
+    run: async () => {
+      await prefetchRouteData(
+        toShelfCatalogCacheKey(shelfId),
+        () => gateway.getShelfCatalogPage(shelfId, {
+          limit: initialCatalogPageLimit,
+          offset: 0,
+        }),
+      );
+    },
+  }));
 }
 
 export function selectPrefetchedCatalogCoverUrls() {
