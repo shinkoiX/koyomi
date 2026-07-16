@@ -10,21 +10,11 @@ import type {
   SettingsShelfCard,
   UpdateShelfRequest,
 } from '@/features/library/models/types';
-import {messages} from '@/i18n';
-import {settingsTabs, isSettingsTabId} from '@/features/settings/models/settingsTabs';
+import {isSettingsTabId} from '@/features/settings/models/settingsTabs';
 
-import {CreateShelfModal} from '../components/CreateShelfModal';
-import {MetadataManagerPanel} from '../components/MetadataManagerPanel';
-import {MenuSettingsPanel} from '../components/MenuSettingsPanel';
-import {NotificationsPanel} from '../components/NotificationsPanel';
-import {PluginSettingsPanel} from '../components/PluginSettingsPanel';
-import {ReaderCacheSettingsPanel} from '../components/ReaderCacheSettingsPanel';
-import {ReadingSettingsPanel} from '../components/ReadingSettingsPanel';
-import {ShelfManagementPanel} from '../components/ShelfManagementPanel';
-import {ShelfSettingsModal} from '../components/ShelfSettingsModal';
-import {ShelfUploadModal} from '../components/ShelfUploadModal';
-import {ThemeSettingsPanel} from '../components/ThemeSettingsPanel';
-import {UserSettingsPanel} from '../components/UserSettingsPanel';
+import {SettingsSidebar} from '../components/SettingsSidebar';
+import {SettingsTabContent} from '../components/SettingsTabContent';
+import {ShelfManagementDialogs} from '../components/ShelfManagementDialogs';
 import {useNotificationsViewModel} from '../hooks/useNotificationsViewModel';
 import {useShelfManagementViewModel} from '../hooks/useShelfManagementViewModel';
 
@@ -79,61 +69,16 @@ export function SettingsView({
     onScanShelves,
     onUpdateShelf,
   });
+  const {openCreateShelfModal} = shelfManagement;
 
   useEffect(() => {
     if (!shouldOpenCreateShelf || activeTab !== 'shelves') {
       return;
     }
 
-    shelfManagement.openCreateShelfModal();
+    openCreateShelfModal();
     setSearchParams({tab: 'shelves'});
-  }, [activeTab, setSearchParams, shelfManagement.openCreateShelfModal, shouldOpenCreateShelf]);
-
-  let content = <ThemeSettingsPanel />;
-
-  if (activeTab === 'user') {
-    content = <UserSettingsPanel authSession={authSession} onSignOut={onSignOut} />;
-  }
-
-  if (activeTab === 'reading') {
-    content = <ReadingSettingsPanel shelves={shelves} />;
-  }
-
-  if (activeTab === 'reader-cache') {
-    content = <ReaderCacheSettingsPanel />;
-  }
-
-  if (activeTab === 'menu') {
-    content = <MenuSettingsPanel />;
-  }
-
-  if (activeTab === 'plugins') {
-    content = <PluginSettingsPanel onCatalogRefresh={onCatalogRefresh} />;
-  }
-
-  if (activeTab === 'metadata') {
-    content = <MetadataManagerPanel />;
-  }
-
-  if (activeTab === 'notifications') {
-    content = <NotificationsPanel viewModel={notifications} />;
-  }
-
-  if (activeTab === 'shelves') {
-    content = (
-      <ShelfManagementPanel
-        onCreateShelf={shelfManagement.openCreateShelfModal}
-        onOpenSettings={shelfManagement.openShelfSettingsModal}
-        onOpenUpload={shelfManagement.openUploadModal}
-        onScanShelves={shelfManagement.scanSupportedShelves}
-        canScanShelves={shelfManagement.hasSupportedScanShelves}
-        hasUnsupportedShelves={shelfManagement.hasUnsupportedScanShelves}
-        isScanningShelves={shelfManagement.isScanningShelves}
-        scanFeedback={shelfManagement.scanFeedback}
-        shelves={shelfManagement.shelfListItems}
-      />
-    );
-  }
+  }, [activeTab, openCreateShelfModal, setSearchParams, shouldOpenCreateShelf]);
 
   return (
     <>
@@ -144,80 +89,28 @@ export function SettingsView({
         initial={{opacity: 0, scale: 0.98, y: 15}}
         transition={{duration: 0.3, ease: 'easeOut'}}
       >
-        <aside className="w-full shrink-0 md:w-64">
-          <h1 className="mb-6 px-4 text-2xl font-bold text-fg-primary">{messages.settings.title}</h1>
-          <nav className="space-y-1">
-            {settingsTabs.map(({id, icon: Icon, label}) => {
-              const isActive = id === activeTab;
-
-              return (
-                <button
-                  key={id}
-                  className={`flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left text-sm font-medium transition-colors ${
-                    isActive
-                      ? 'bg-accent-soft text-accent'
-                      : 'text-fg-secondary hover:bg-surface-muted hover:text-fg-primary'
-                  }`}
-                  onClick={() => setSearchParams({tab: id})}
-                  type="button"
-                >
-                  <Icon className="h-5 w-5" />
-                  {label}
-                  {id === 'notifications' && notifications.unreadCount > 0 ? (
-                    <span className="ml-auto rounded-full bg-accent px-2 py-0.5 text-xs font-semibold text-surface">
-                      {notifications.unreadCount}
-                    </span>
-                  ) : null}
-                </button>
-              );
-            })}
-          </nav>
-        </aside>
-
-        <section className="min-w-0 flex-1 pt-2">{content}</section>
+        <SettingsSidebar
+          activeTab={activeTab}
+          onSelectTab={(tabId) => setSearchParams({tab: tabId})}
+          unreadCount={notifications.unreadCount}
+        />
+        <section className="min-w-0 flex-1 pt-2">
+          <SettingsTabContent
+            activeTab={activeTab}
+            authSession={authSession}
+            notifications={notifications}
+            onCatalogRefresh={onCatalogRefresh}
+            onSignOut={onSignOut}
+            shelfManagement={shelfManagement}
+            shelves={shelves}
+          />
+        </section>
       </motion.div>
 
-      <CreateShelfModal
-        bookType={shelfManagement.createShelfFormValues.bookType}
-        error={shelfManagement.createShelfError}
-        isOpen={shelfManagement.isCreateShelfOpen}
-        isSubmitting={shelfManagement.isCreatingShelf}
-        name={shelfManagement.createShelfFormValues.name}
-        onBookTypeChange={shelfManagement.setCreateShelfBookType}
-        onClose={shelfManagement.closeCreateShelfModal}
-        onNameChange={shelfManagement.setCreateShelfName}
-        onUploadsPathChange={shelfManagement.setCreateShelfUploadsPath}
-        onWatchedPathChange={shelfManagement.setCreateShelfWatchedPath}
-        onSubmit={shelfManagement.submitCreateShelf}
-        uploadsPath={shelfManagement.createShelfFormValues.uploadsPath}
-        watchedPath={shelfManagement.createShelfFormValues.watchedPath}
-      />
-
-      <ShelfUploadModal
-        isOpen={shelfManagement.activeUploadShelf !== null}
-        onClose={shelfManagement.closeUploadModal}
+      <ShelfManagementDialogs
+        notifications={notifications}
         onCatalogRefresh={onCatalogRefresh}
-        onNotificationCreated={notifications.loadNotifications}
-        shelf={shelfManagement.activeUploadShelf}
-      />
-
-      <ShelfSettingsModal
-        bookType={shelfManagement.editShelfFormValues.bookType}
-        error={shelfManagement.editShelfError}
-        isOpen={shelfManagement.activeShelfSettings !== null}
-        isDeleting={shelfManagement.isDeletingShelf}
-        isSubmitting={shelfManagement.isUpdatingShelf}
-        name={shelfManagement.editShelfFormValues.name}
-        onClose={shelfManagement.closeShelfSettingsModal}
-        onBookTypeChange={shelfManagement.setEditShelfBookType}
-        onDelete={shelfManagement.deleteActiveShelf}
-        onNameChange={shelfManagement.setEditShelfName}
-        onSubmit={shelfManagement.submitShelfSettings}
-        onUploadsPathChange={shelfManagement.setEditShelfUploadsPath}
-        onWatchedPathChange={shelfManagement.setEditShelfWatchedPath}
-        shelf={shelfManagement.activeShelfSettings}
-        uploadsPath={shelfManagement.editShelfFormValues.uploadsPath}
-        watchedPath={shelfManagement.editShelfFormValues.watchedPath}
+        shelfManagement={shelfManagement}
       />
     </>
   );

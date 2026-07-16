@@ -208,13 +208,13 @@ export function useReaderRouteViewModel({
       return;
     }
 
-    readingProgress.flushProgress();
+    void readingProgress.flushProgress();
     if (closeTo) {
-      navigate(closeTo);
+      void navigate(closeTo);
       return;
     }
 
-    navigate(appRoutes.book(book.id), {
+    void navigate(appRoutes.book(book.id), {
       state: {
         backTo,
       } satisfies BookRouteState,

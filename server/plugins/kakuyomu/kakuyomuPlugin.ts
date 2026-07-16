@@ -4,7 +4,7 @@ import {
   type TrackingNotificationInput,
 } from '../pluginContracts.js';
 import type {TrackingSubscriptionRecord} from '../../types.js';
-import {resolveStoredShelfPath} from '../../pathUtils.js';
+import {resolveAllowedStoredLibraryPath} from '../../library/libraryPathPolicy.js';
 import {downloadKakuyomuWork} from './kakuyomuDownloader.js';
 import {writeKakuyomuEpub} from './kakuyomuEpubWriter.js';
 import {
@@ -62,7 +62,10 @@ export const kakuyomuPlugin: KoyomiPlugin = {
         delayMs: settings.downloadIntervalMs,
         onProgress,
       });
-      const outputPath = await writeKakuyomuEpub(book, resolveStoredShelfPath(shelf.uploadsPath));
+      const outputPath = await writeKakuyomuEpub(
+        book,
+        resolveAllowedStoredLibraryPath(shelf.uploadsPath),
+      );
 
       return {outputPath};
     },

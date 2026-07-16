@@ -1,4 +1,5 @@
 import type {Express, Request} from 'express';
+import {createHash} from 'node:crypto';
 
 import {
   AuthNotConfiguredError,
@@ -11,6 +12,7 @@ import {
   AuthLoginRateLimitError,
   clearFailedAuthLogins,
   recordFailedAuthLogin,
+  globalAuthLoginRateLimitKey,
 } from '../../auth/authLoginRateLimiter.js';
 import {
   AuthSessionStorageNotConfiguredError,
@@ -49,26 +51,27 @@ export function registerAuthRoutes(app: Express) {
   app.post('/api/auth/login', (request, response) => {
     const requestLogger = getRequestLogger(response);
     const parsedInput = parseAuthLoginInput(request.body);
-    const loginAttemptKey = getLoginAttemptKey(request);
-
     if (parsedInput.success === false) {
       response.status(400).json({error: parsedInput.error});
       return;
     }
 
+    const loginAttemptKeys = getLoginAttemptKeys(request, parsedInput.data.username);
+    const enforcedLoginAttemptKeys = [...loginAttemptKeys, globalAuthLoginRateLimitKey];
+
     try {
-      assertAuthLoginAllowed(loginAttemptKey);
+      assertAuthLoginAllowed(enforcedLoginAttemptKeys);
 
       const session = createAuthSession(parsedInput.data);
 
       deleteExpiredAuthSessions();
       saveAuthSession(session);
-      clearFailedAuthLogins(loginAttemptKey);
+      clearFailedAuthLogins(loginAttemptKeys);
       setAuthSessionCookie(request, response, session.token, session.expiresAt);
       response.json({session: toAuthSessionRecord(session, session.token)});
     } catch (error) {
       if (error instanceof InvalidAuthCredentialsError) {
-        recordFailedAuthLogin(loginAttemptKey);
+        recordFailedAuthLogin(enforcedLoginAttemptKeys);
         response.status(401).json({error: error.message});
         return;
       }
@@ -108,6 +111,11 @@ export function registerAuthRoutes(app: Express) {
   });
 }
 
-function getLoginAttemptKey(request: Request) {
-  return `ip:${getRateLimitClientAddress(request)}`;
+function getLoginAttemptKeys(request: Request, username: string) {
+  const accountIdentity = createHash('sha256').update(username.toLocaleLowerCase('en-US')).digest('hex');
+
+  return [
+    `ip:${getRateLimitClientAddress(request)}`,
+    `account:${accountIdentity}`,
+  ];
 }

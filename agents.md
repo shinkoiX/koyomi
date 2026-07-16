@@ -24,8 +24,11 @@ All implementation work should optimize for maintainability, clear ownership, an
 - `npm run dev:client`: run only the Vite client on port 3000.
 - `npm run dev:server`: run only the Express server through `tsx watch`.
 - `npm run build`: build the client and server.
+- `npm test`: run all client and server tests.
+- `npm run test:client`: run frontend model and router tests.
 - `npm run test:server`: run Node tests for server modules serially.
-- `npm run lint`: run TypeScript checks for both client and server.
+- `npm run lint`: run ESLint and TypeScript checks for both client and server.
+- `npm run check`: run lint, all tests, and the production build.
 
 ## Architecture
 

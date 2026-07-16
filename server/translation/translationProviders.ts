@@ -1,4 +1,7 @@
+import {fetchWithTimeout, readTimeoutEnvironmentVariable} from '../http/upstreamRequest.js';
 import {parseSseStream} from './sseEvents.js';
+
+const defaultTranslationTimeoutMs = 120_000;
 
 export async function streamOpenAiTranslation({
   apiKey,
@@ -7,6 +10,7 @@ export async function streamOpenAiTranslation({
   onDelta,
   prompt,
   selectedText,
+  signal,
 }: {
   apiKey: string;
   baseUrl: string;
@@ -14,8 +18,9 @@ export async function streamOpenAiTranslation({
   onDelta: (text: string) => void;
   prompt: string;
   selectedText: string;
+  signal?: AbortSignal;
 }) {
-  const upstreamResponse = await fetch(`${baseUrl}/responses`, {
+  const upstreamResponse = await fetchWithTimeout(`${baseUrl}/responses`, {
     body: JSON.stringify({
       input: buildTranslationPrompt(prompt, selectedText),
       model,
@@ -26,7 +31,8 @@ export async function streamOpenAiTranslation({
       'Content-Type': 'application/json',
     },
     method: 'POST',
-  });
+    signal,
+  }, getTranslationTimeoutMs());
 
   if (!upstreamResponse.ok) {
     throw new Error(`Translation provider rejected the request (${upstreamResponse.status}).`);
@@ -61,15 +67,17 @@ export async function translateWithDeepLx({
   baseUrl,
   onDelta,
   selectedText,
+  signal,
   targetLang,
 }: {
   apiKey: string;
   baseUrl: string;
   onDelta: (text: string) => void;
   selectedText: string;
+  signal?: AbortSignal;
   targetLang: string;
 }) {
-  const upstreamResponse = await fetch(getDeepLxTranslateUrl(baseUrl), {
+  const upstreamResponse = await fetchWithTimeout(getDeepLxTranslateUrl(baseUrl), {
     body: JSON.stringify({
       source_lang: 'auto',
       target_lang: targetLang,
@@ -80,7 +88,8 @@ export async function translateWithDeepLx({
       'Content-Type': 'application/json',
     },
     method: 'POST',
-  });
+    signal,
+  }, getTranslationTimeoutMs());
 
   if (!upstreamResponse.ok) {
     throw new Error(`Translation provider rejected the request (${upstreamResponse.status}).`);
@@ -89,7 +98,7 @@ export async function translateWithDeepLx({
   const payload = await upstreamResponse.json() as {data?: unknown; message?: unknown};
 
   if (typeof payload.data !== 'string') {
-    throw new Error(typeof payload.message === 'string' ? payload.message : 'DeepLX response did not include translated text.');
+    throw new Error('DeepLX response did not include translated text.');
   }
 
   onDelta(payload.data);
@@ -131,4 +140,8 @@ function buildTranslationPrompt(prompt: string, selectedText: string) {
 
 function getDeepLxTranslateUrl(baseUrl: string) {
   return baseUrl.endsWith('/translate') ? baseUrl : `${baseUrl}/translate`;
+}
+
+function getTranslationTimeoutMs() {
+  return readTimeoutEnvironmentVariable('KOYOMI_TRANSLATION_TIMEOUT_MS', defaultTranslationTimeoutMs);
 }

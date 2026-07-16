@@ -128,3 +128,5 @@ export function useNotificationsViewModel() {
     unreadCount,
   };
 }
+
+export type NotificationsViewModel = ReturnType<typeof useNotificationsViewModel>;

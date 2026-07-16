@@ -146,7 +146,7 @@ export async function getChapterEntry(
   const requestKey = chapterId ?? '__default__';
   const inflightRequest = inflightRequests.get(requestKey);
 
-  if (inflightRequest) {
+  if (inflightRequest !== undefined) {
     return inflightRequest;
   }
 

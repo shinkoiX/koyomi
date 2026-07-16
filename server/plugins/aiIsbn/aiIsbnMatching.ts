@@ -38,7 +38,7 @@ export function normalizeAiIsbnResult(result: {confidence: number; isbn: string}
 export function extractAiIsbnVolume(value: string) {
   const normalizedValue = value.normalize('NFKC');
   const explicitMatch = normalizedValue.match(
-    /(?:^|[\s.．:：#＃(（\[])(?:vol(?:ume)?|巻|第)?\s*([0-9]{1,3}|[ivxlcdm]{1,8}|[IVXLCDM]{1,8})(?:\s*(?:巻|上|下))?(?:$|[\s.．:：)）\]、,，])/u,
+    /(?:^|[\s.．:：#＃(（[])(?:vol(?:ume)?|巻|第)?\s*([0-9]{1,3}|[ivxlcdm]{1,8}|[IVXLCDM]{1,8})(?:\s*(?:巻|上|下))?(?:$|[\s.．:：)）\]、,，])/u,
   );
 
   if (explicitMatch?.[1]) {

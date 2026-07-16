@@ -1,12 +1,8 @@
+import {fetchWithTimeout} from '../../http/upstreamRequest.js';
 import {AiIsbnMetadataError, type AiMetadataResult, type AiIsbnRuntimeConfig} from './aiIsbnTypes.js';
 
 export async function requestAiMetadata(config: AiIsbnRuntimeConfig, prompt: string): Promise<AiMetadataResult | null> {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => {
-    controller.abort();
-  }, config.timeoutMs);
-
-  const response = await fetch(`${config.baseUrl}/responses`, {
+  const response = await fetchWithTimeout(`${config.baseUrl}/responses`, {
     body: JSON.stringify({
       input: prompt,
       model: config.model,
@@ -19,28 +15,23 @@ export async function requestAiMetadata(config: AiIsbnRuntimeConfig, prompt: str
       'Content-Type': 'application/json',
     },
     method: 'POST',
-    signal: controller.signal,
-  });
+  }, config.timeoutMs);
 
-  try {
-    if (!response.ok) {
-      throw new AiIsbnMetadataError(`AI ISBN provider rejected the request (${response.status}).`);
-    }
-
-    if (!response.body) {
-      throw new AiIsbnMetadataError('AI ISBN provider did not return a stream.');
-    }
-
-    const text = await readResponsesStreamText(response.body);
-
-    if (!text) {
-      return null;
-    }
-
-    return parseAiMetadataResult(text);
-  } finally {
-    clearTimeout(timeout);
+  if (!response.ok) {
+    throw new AiIsbnMetadataError(`AI ISBN provider rejected the request (${response.status}).`);
   }
+
+  if (!response.body) {
+    throw new AiIsbnMetadataError('AI ISBN provider did not return a stream.');
+  }
+
+  const text = await readResponsesStreamText(response.body);
+
+  if (!text) {
+    return null;
+  }
+
+  return parseAiMetadataResult(text);
 }
 
 async function readResponsesStreamText(stream: ReadableStream<Uint8Array>) {

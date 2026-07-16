@@ -109,7 +109,6 @@ export function CoverCollage({
         <CoverImage
           cover={previewCovers[0] ?? ''}
           imageClassName={className}
-          loading="eager"
           title={title}
         />
     );
@@ -168,7 +167,6 @@ function CoverGridPage({
           <CoverImage
             cover={cover}
             imageClassName="h-full w-full brightness-110"
-            loading="eager"
             title={`${title} ${index + 1}`}
           />
         </div>
