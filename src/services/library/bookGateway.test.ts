@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {createBookGateway} from './bookGateway';
-import {createLibraryCollectionCache} from './libraryCollectionCache';
 
 test('encodes book route segments and preserves mutation request contracts', async () => {
   const requests: Array<{input: string; init?: RequestInit}> = [];
@@ -10,7 +9,7 @@ test('encodes book route segments and preserves mutation request contracts', asy
     requests.push({input: String(input), init});
     return undefined as T;
   };
-  const gateway = createBookGateway(createLibraryCollectionCache(), request);
+  const gateway = createBookGateway(request);
 
   await gateway.addFavoriteBook('book/1');
   await gateway.markMangaVolumesCompleted('book/1', 'volume 2', 'through');

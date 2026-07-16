@@ -32,7 +32,7 @@ export type LibraryGateway =
 const collectionCache = createLibraryCollectionCache();
 
 export const libraryGateway: LibraryGateway = {
-  ...createBookGateway(collectionCache),
+  ...createBookGateway(),
   ...createCatalogGateway(collectionCache),
   ...metadataGateway,
   ...notificationGateway,

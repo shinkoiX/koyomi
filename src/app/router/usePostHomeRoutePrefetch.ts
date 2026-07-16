@@ -14,7 +14,10 @@ const activityEvents = [
 const idleFallbackDelayMs = 1000;
 const fallbackIdleHandles = new Set<number>();
 
-export function usePostHomeRoutePrefetch(isHomeReady: boolean) {
+export function usePostHomeRoutePrefetch(
+  isHomeReady: boolean,
+  prefetchVersion: number,
+) {
   useEffect(() => {
     if (!isHomeReady || shouldRespectDataSaver()) {
       return;
@@ -58,7 +61,7 @@ export function usePostHomeRoutePrefetch(isHomeReady: boolean) {
       }
       document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
-  }, [isHomeReady]);
+  }, [isHomeReady, prefetchVersion]);
 }
 
 function scheduleBrowserIdle(callback: () => void) {

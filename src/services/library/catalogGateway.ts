@@ -40,6 +40,8 @@ export interface CatalogGateway {
     options?: {force?: boolean},
   ): Promise<ShelfCollectionDetail>;
   getShelfCoverPreviewBatch(shelfId: string, options?: CoverBatchOptions): Promise<CoverPreviewBatch>;
+  invalidateAllShelfCollectionDetails(): void;
+  invalidateShelfCollectionDetails(shelfId: string): void;
   peekShelfCollectionDetail(shelfId: string, collectionId: string): ShelfCollectionDetail | null;
 }
 
@@ -119,6 +121,12 @@ export function createCatalogGateway(
       );
       writeRouteDataCache(cacheKey, batch);
       return batch;
+    },
+    invalidateAllShelfCollectionDetails() {
+      collectionCache.clear();
+    },
+    invalidateShelfCollectionDetails(shelfId) {
+      collectionCache.clearShelf(shelfId);
     },
     peekShelfCollectionDetail(shelfId, collectionId) {
       return collectionCache.get(shelfId, collectionId);

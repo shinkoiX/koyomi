@@ -9,6 +9,8 @@ interface PendingRouteDataRequest<T> {
   request: Promise<T>;
 }
 
+export type RouteDataCachePredicate = (key: string, data: unknown | null) => boolean;
+
 const routeDataCache = new Map<string, RouteDataCacheEntry<unknown>>();
 const pendingRouteDataRequests = new Map<string, PendingRouteDataRequest<unknown>>();
 
@@ -32,6 +34,38 @@ export function writeRouteDataCache<T>(key: string, data: T) {
     data,
     updatedAt: Date.now(),
   });
+}
+
+export function updateRouteDataCache<T>(key: string, update: (data: T) => T) {
+  const data = readRouteDataCache<T>(key);
+
+  if (data === null) {
+    return false;
+  }
+
+  pendingRouteDataRequests.delete(key);
+  writeRouteDataCache(key, update(data));
+  return true;
+}
+
+export function findRouteDataCache<TResult>(
+  select: (key: string, data: unknown) => TResult | null,
+) {
+  for (const key of routeDataCache.keys()) {
+    const data = readRouteDataCache<unknown>(key);
+
+    if (data === null) {
+      continue;
+    }
+
+    const result = select(key, data);
+
+    if (result !== null) {
+      return result;
+    }
+  }
+
+  return null;
 }
 
 export function prefetchRouteData<T>(key: string, load: () => Promise<T>) {
@@ -72,6 +106,43 @@ export function loadRouteData<T>(key: string, load: () => Promise<T>, options: {
 
   pendingRouteDataRequests.set(key, {request});
   return request;
+}
+
+export function deleteRouteDataCache(key: string) {
+  routeDataCache.delete(key);
+  pendingRouteDataRequests.delete(key);
+}
+
+export function deleteRouteDataCacheByPrefix(prefix: string) {
+  deleteRouteDataCacheWhere((key) => key.startsWith(prefix));
+}
+
+export function deleteRouteDataCacheWhere(predicate: RouteDataCachePredicate) {
+  for (const [key, entry] of routeDataCache) {
+    if (predicate(key, entry.data)) {
+      routeDataCache.delete(key);
+    }
+  }
+
+  for (const key of pendingRouteDataRequests.keys()) {
+    if (predicate(key, null)) {
+      pendingRouteDataRequests.delete(key);
+    }
+  }
+}
+
+export function createRouteDataCacheRollback(predicate: RouteDataCachePredicate) {
+  const entries = [...routeDataCache.entries()]
+    .filter(([key, entry]) => predicate(key, entry.data))
+    .map(([key, entry]) => [key, {...entry}] as const);
+
+  return () => {
+    deleteRouteDataCacheWhere(predicate);
+
+    for (const [key, entry] of entries) {
+      routeDataCache.set(key, entry);
+    }
+  };
 }
 
 export function clearRouteDataCache() {

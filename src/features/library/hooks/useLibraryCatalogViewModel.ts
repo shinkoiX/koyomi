@@ -6,9 +6,23 @@ import {useShelfCatalogMutations} from './useShelfCatalogMutations';
 
 export function useLibraryCatalogViewModel() {
   const [error, setError] = useState<string | null>(null);
-  const {refreshCatalogData, refreshVersion} = useCatalogRefresh();
-  const bookMutations = useBookCatalogMutations({refreshCatalogData, setError});
-  const shelfMutations = useShelfCatalogMutations({refreshCatalogData, setError});
+  const {
+    invalidateShelfCatalogData,
+    notifyCatalogDataChanged,
+    refreshCatalogData,
+    refreshVersion,
+  } = useCatalogRefresh();
+  const bookMutations = useBookCatalogMutations({
+    invalidateShelfCatalogData,
+    notifyCatalogDataChanged,
+    refreshCatalogData,
+    setError,
+  });
+  const shelfMutations = useShelfCatalogMutations({
+    invalidateShelfCatalogData,
+    notifyCatalogDataChanged,
+    setError,
+  });
   const loadCatalog = useCallback(async () => {
     setError(null);
     refreshCatalogData();

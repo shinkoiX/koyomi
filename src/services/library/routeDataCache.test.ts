@@ -3,8 +3,13 @@ import test from 'node:test';
 
 import {
   clearRouteDataCache,
+  createRouteDataCacheRollback,
+  deleteRouteDataCacheByPrefix,
+  deleteRouteDataCacheWhere,
+  findRouteDataCache,
   loadRouteData,
   readRouteDataCache,
+  updateRouteDataCache,
   writeRouteDataCache,
 } from './routeDataCache';
 
@@ -59,6 +64,47 @@ test('returns cached falsy route data without reloading', async () => {
 
   assert.equal(result, 0);
   assert.equal(loadCount, 0);
+});
+
+test('updates, searches, and rolls back selected cache entries', () => {
+  writeRouteDataCache('shelf:a', {count: 1});
+  writeRouteDataCache('shelf:b', {count: 2});
+  const rollback = createRouteDataCacheRollback((key) => key.startsWith('shelf:'));
+
+  assert.equal(
+    updateRouteDataCache<{count: number}>('shelf:a', (current) => ({
+      count: current.count + 1,
+    })),
+    true,
+  );
+  deleteRouteDataCacheWhere((key) => key === 'shelf:b');
+
+  assert.equal(
+    findRouteDataCache<number>((key, data) =>
+      key === 'shelf:a' ? (data as {count: number}).count : null),
+    2,
+  );
+
+  rollback();
+
+  assert.deepEqual(readRouteDataCache('shelf:a'), {count: 1});
+  assert.deepEqual(readRouteDataCache('shelf:b'), {count: 2});
+});
+
+test('prefix invalidation cancels matching pending requests without touching others', async () => {
+  const staleRequest = createDeferred<string>();
+  const retainedRequest = createDeferred<string>();
+  const stale = loadRouteData('covers:shelf:a:0', () => staleRequest.promise);
+  const retained = loadRouteData('covers:shelf:b:0', () => retainedRequest.promise);
+
+  deleteRouteDataCacheByPrefix('covers:shelf:a:');
+  staleRequest.resolve('stale');
+  retainedRequest.resolve('retained');
+
+  assert.equal(await stale, 'stale');
+  assert.equal(await retained, 'retained');
+  assert.equal(readRouteDataCache('covers:shelf:a:0'), null);
+  assert.equal(readRouteDataCache('covers:shelf:b:0'), 'retained');
 });
 
 function createDeferred<T>() {
