@@ -101,13 +101,13 @@ export function LibraryBookCard({actions, book, index = 0, onOpenBook}: LibraryB
     <div
       {...actionMenu.cardInteractionProps}
       ref={cardRef}
-      className="book-card group flex touch-pan-y select-none flex-col gap-3"
+      className="book-card group flex touch-pan-y select-none flex-col gap-[var(--koyomi-spacing-card-content-gap)]"
       data-index={index}
       data-menu-open={actionMenu.isOpen}
       onDragStart={(event) => event.preventDefault()}
     >
       <div
-        className={`relative aspect-[2/3] overflow-hidden rounded-lg ${themeClasses.panel}`}
+        className={`relative aspect-[var(--koyomi-ratio-book-cover)] overflow-hidden rounded-[var(--koyomi-radius-cover)] ${themeClasses.panel}`}
       >
         <button
           className="absolute inset-0 cursor-pointer"
@@ -134,12 +134,12 @@ export function LibraryBookCard({actions, book, index = 0, onOpenBook}: LibraryB
           aria-expanded={actionMenu.isOpen}
           aria-haspopup="menu"
           aria-label={messages.book.actionsFor(book.title)}
-          className={`book-card-action-trigger absolute bottom-3 right-3 flex h-9 w-9 items-center justify-center rounded-full shadow-lg ${themeClasses.floatingMenuTrigger}`}
+          className={`book-card-action-trigger absolute bottom-3 right-3 flex h-[var(--koyomi-size-book-action)] w-[var(--koyomi-size-book-action)] items-center justify-center rounded-full shadow-lg ${themeClasses.floatingMenuTrigger}`}
           onClick={actionMenu.handleTriggerClick}
           onPointerDown={(event) => event.stopPropagation()}
           type="button"
         >
-          <Ellipsis className="h-4 w-4" />
+          <Ellipsis className="h-[var(--koyomi-size-icon-small)] w-[var(--koyomi-size-icon-small)]" />
         </button>
       </div>
 

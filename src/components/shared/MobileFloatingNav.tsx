@@ -36,14 +36,14 @@ export function MobileFloatingNav() {
   }, []);
 
   const getMobileNavClassName = ({isActive}: {isActive: boolean}) =>
-    `flex h-11 w-11 items-center justify-center rounded-full transition-colors ${
+    `flex h-[var(--koyomi-size-mobile-navigation-item)] w-[var(--koyomi-size-mobile-navigation-item)] items-center justify-center rounded-full transition-colors ${
       isActive ? 'bg-fg-primary text-surface shadow-sm' : 'text-fg-secondary hover:bg-surface-muted hover:text-fg-primary'
     }`;
 
   return (
     <nav
       aria-label={messages.header.mobileNavigation}
-      className={`fixed bottom-[calc(env(safe-area-inset-bottom)+1.25rem)] left-1/2 z-40 flex -translate-x-1/2 items-center gap-1 rounded-full border border-border-subtle bg-surface/95 p-1.5 shadow-lg shadow-fg-primary/10 backdrop-blur transition-all duration-300 lg:hidden ${
+      className={`fixed bottom-[calc(env(safe-area-inset-bottom)+var(--koyomi-spacing-mobile-navigation-bottom))] left-1/2 z-40 flex -translate-x-1/2 items-center gap-[var(--koyomi-spacing-mobile-navigation-gap)] rounded-full border border-border-subtle bg-surface/95 p-[var(--koyomi-spacing-mobile-navigation-padding)] shadow-lg shadow-fg-primary/10 backdrop-blur transition-all duration-[var(--koyomi-duration-page)] lg:hidden ${
         isVisible
           ? 'pointer-events-auto translate-y-0 opacity-100'
           : 'pointer-events-none translate-y-6 opacity-0'
@@ -56,7 +56,7 @@ export function MobileFloatingNav() {
         title={messages.header.nav.home}
         to={appRoutes.home}
       >
-        <Home className="h-5 w-5" />
+        <Home className="h-[var(--koyomi-size-icon-default)] w-[var(--koyomi-size-icon-default)]" />
       </NavLink>
       <NavLink
         aria-label={messages.header.nav.library}
@@ -65,7 +65,7 @@ export function MobileFloatingNav() {
         title={messages.header.nav.library}
         to={appRoutes.library}
       >
-        <LibraryBig className="h-5 w-5" />
+        <LibraryBig className="h-[var(--koyomi-size-icon-default)] w-[var(--koyomi-size-icon-default)]" />
       </NavLink>
       <NavLink
         aria-label={messages.header.nav.favorite}
@@ -74,7 +74,7 @@ export function MobileFloatingNav() {
         title={messages.header.nav.favorite}
         to={appRoutes.favorite}
       >
-        <Heart className="h-5 w-5" />
+        <Heart className="h-[var(--koyomi-size-icon-default)] w-[var(--koyomi-size-icon-default)]" />
       </NavLink>
     </nav>
   );

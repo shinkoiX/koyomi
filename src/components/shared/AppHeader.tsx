@@ -22,7 +22,7 @@ export function AppHeader({onHomeClick, onOpenBook}: AppHeaderProps) {
     isActive ? 'text-fg-primary' : 'transition-colors hover:text-fg-primary';
 
   return (
-    <header className="sticky top-0 z-50 border-b border-border-subtle bg-surface px-6 py-4">
+    <header className="sticky top-0 z-50 border-b border-border-subtle bg-surface px-[var(--koyomi-spacing-header-horizontal)] py-[var(--koyomi-spacing-header-vertical)]">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-8">
           <button
@@ -54,7 +54,7 @@ export function AppHeader({onHomeClick, onOpenBook}: AppHeaderProps) {
             onClick={() => setIsMobileSearchOpen(true)}
             type="button"
           >
-            <Search className="h-5 w-5" />
+            <Search className="h-[var(--koyomi-size-icon-default)] w-[var(--koyomi-size-icon-default)]" />
           </button>
 
           <DesktopBookSearch
@@ -67,14 +67,14 @@ export function AppHeader({onHomeClick, onOpenBook}: AppHeaderProps) {
             className="rounded-full p-2.5 text-fg-secondary transition-colors hover:bg-accent-soft hover:text-accent"
             to={`${appRoutes.settings}?tab=theme`}
           >
-            <Settings className="h-5 w-5" />
+            <Settings className="h-[var(--koyomi-size-icon-default)] w-[var(--koyomi-size-icon-default)]" />
           </Link>
           <Link
             aria-label={messages.header.profile}
             className="rounded-full p-2.5 text-fg-secondary transition-colors hover:bg-accent-soft hover:text-accent"
             to={`${appRoutes.settings}?tab=user`}
           >
-            <User className="h-5 w-5" />
+            <User className="h-[var(--koyomi-size-icon-default)] w-[var(--koyomi-size-icon-default)]" />
           </Link>
         </div>
       </div>

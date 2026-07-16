@@ -223,7 +223,7 @@ export function ReaderSettingsSheet({
                       key={readingDirection}
                       className={`rounded-xl p-3 text-sm font-semibold transition-colors ${
                         settings.readingDirection === readingDirection
-                          ? 'bg-accent-soft text-accent ring-1 ring-pink-200'
+                          ? 'bg-accent-soft text-accent ring-1 ring-accent-soft'
                           : 'bg-surface-muted text-fg-secondary hover:bg-surface'
                       }`}
                       onClick={() => {
@@ -247,7 +247,7 @@ export function ReaderSettingsSheet({
                       key={readingMode}
                       className={`rounded-xl p-3 text-sm font-semibold transition-colors ${
                         settings.readingMode === readingMode
-                          ? 'bg-accent-soft text-accent ring-1 ring-pink-200'
+                          ? 'bg-accent-soft text-accent ring-1 ring-accent-soft'
                           : 'bg-surface-muted text-fg-secondary hover:bg-surface disabled:cursor-not-allowed disabled:opacity-40'
                       }`}
                       onClick={() => onUpdateSetting('readingMode', readingMode)}

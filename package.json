@@ -4,6 +4,8 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
+    "design:generate": "tsx scripts/generateDesignTokens.ts",
+    "design:check": "tsx scripts/generateDesignTokens.ts --check",
     "dev": "concurrently -k -n client,server \"npm run dev:client\" \"npm run dev:server\"",
     "dev:client": "vite --port=3000 --host=0.0.0.0",
     "dev:server": "tsx watch server/index.ts",
@@ -16,7 +18,7 @@
     "clean": "rm -rf dist",
     "auth:hash-password": "tsx server/auth/hashAuthPasswordCli.ts",
     "test:server": "node --import tsx --test --test-concurrency=1 server/*/*.test.ts",
-    "lint": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.server.json"
+    "lint": "npm run design:check && tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.server.json"
   },
   "dependencies": {
     "better-sqlite3": "^12.9.0",

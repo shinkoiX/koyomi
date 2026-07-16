@@ -1,0 +1,86 @@
+{
+  "schemaVersion": 1,
+  "environment": {
+    "locale": "en-US",
+    "colorScheme": "light",
+    "fontScale": 1,
+    "animationScale": 0,
+    "reducedMotion": true,
+    "fixedTime": "2026-01-15T12:00:00Z"
+  },
+  "viewports": [
+    {
+      "id": "phone-small-portrait",
+      "width": 360,
+      "height": 800,
+      "orientation": "portrait"
+    },
+    {
+      "id": "phone-reference-portrait",
+      "width": 393,
+      "height": 873,
+      "orientation": "portrait"
+    },
+    {
+      "id": "phone-large-portrait",
+      "width": 412,
+      "height": 915,
+      "orientation": "portrait"
+    },
+    {
+      "id": "phone-reference-landscape",
+      "width": 800,
+      "height": 360,
+      "orientation": "landscape"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "auth-default",
+      "route": "/",
+      "fixture": "auth-signed-out"
+    },
+    {
+      "id": "home-populated",
+      "route": "/",
+      "fixture": "catalog-populated"
+    },
+    {
+      "id": "library-populated",
+      "route": "/library",
+      "fixture": "catalog-populated"
+    },
+    {
+      "id": "library-empty",
+      "route": "/library",
+      "fixture": "catalog-empty"
+    },
+    {
+      "id": "book-detail",
+      "route": "/book/fixture-novel",
+      "fixture": "book-detail"
+    },
+    {
+      "id": "settings-theme",
+      "route": "/settings?tab=theme",
+      "fixture": "catalog-populated"
+    },
+    {
+      "id": "reader-overlay",
+      "route": "/read/fixture-novel",
+      "fixture": "reader-horizontal"
+    },
+    {
+      "id": "manga-reader-overlay",
+      "route": "/read/fixture-manga",
+      "fixture": "reader-manga"
+    }
+  ],
+  "comparison": {
+    "geometryToleranceDp": 1,
+    "requireMatchingTextWrap": true,
+    "requireMatchingGridColumns": true,
+    "requireMatchingCoverAspectRatio": true,
+    "textAntialiasing": "manual-review"
+  }
+}
