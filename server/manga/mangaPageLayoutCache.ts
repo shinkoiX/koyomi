@@ -51,7 +51,7 @@ export async function getMangaReaderDisplayPages(
 
   const pendingBuild = pendingDisplayPageBuilds.get(manifestPath);
 
-  if (pendingBuild) {
+  if (pendingBuild !== undefined) {
     return pendingBuild;
   }
 

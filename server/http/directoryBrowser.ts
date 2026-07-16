@@ -1,11 +1,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+import {resolveAllowedLibraryPath} from '../library/libraryPathPolicy.js';
 import {toClientPath} from '../pathUtils.js';
 import type {DirectoryBrowseResult} from '../types.js';
 
 export function browseDirectories(requestedAbsolutePath: string): DirectoryBrowseResult {
-  const currentAbsolutePath = findNearestExistingDirectory(requestedAbsolutePath);
+  const requestedPath = resolveAllowedLibraryPath(requestedAbsolutePath);
+  const currentAbsolutePath = findNearestExistingDirectory(requestedPath.absolutePath);
+  const {rootPath} = resolveAllowedLibraryPath(currentAbsolutePath);
   const currentPath = toClientPath(currentAbsolutePath);
   const directories = fs
     .readdirSync(currentAbsolutePath, {withFileTypes: true})
@@ -20,12 +23,10 @@ export function browseDirectories(requestedAbsolutePath: string): DirectoryBrows
       };
     });
 
-  const filesystemRoot = path.parse(currentAbsolutePath).root;
-
   return {
     currentPath,
     directories,
-    parentPath: currentAbsolutePath === filesystemRoot ? null : toClientPath(path.dirname(currentAbsolutePath)),
+    parentPath: currentAbsolutePath === rootPath ? null : toClientPath(path.dirname(currentAbsolutePath)),
   };
 }
 

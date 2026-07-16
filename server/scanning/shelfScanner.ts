@@ -11,6 +11,7 @@ import {
   markBookFileMissing,
 } from '../books/bookFileRepository.js';
 import {getAllowedShelfFileExtensions} from '../library/shelfFileCompatibility.js';
+import {resolveAllowedStoredLibraryPath} from '../library/libraryPathPolicy.js';
 import {createLogger} from '../logger.js';
 import {describeMangaBookFile, type MangaBookFileDescriptor} from '../manga/mangaBookGrouping.js';
 import {
@@ -251,8 +252,8 @@ export async function scanShelf(shelf: ShelfRecord): Promise<ShelfScanResult> {
 
 function getScanRoots(shelf: ShelfRecord) {
   const roots: ScanRoot[] = [];
-  const uploadsPath = resolveStoredShelfPath(shelf.uploadsPath);
-  const watchedPath = shelf.watchedPath ? resolveStoredShelfPath(shelf.watchedPath) : null;
+  const uploadsPath = resolveAllowedStoredLibraryPath(shelf.uploadsPath);
+  const watchedPath = shelf.watchedPath ? resolveAllowedStoredLibraryPath(shelf.watchedPath) : null;
 
   roots.push({absolutePath: uploadsPath, sourceType: 'upload'});
 

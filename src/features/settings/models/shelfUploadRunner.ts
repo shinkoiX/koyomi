@@ -1,6 +1,5 @@
 import type {UploadPreviewItem} from '@/features/library/models/types';
 import {messages} from '@/i18n';
-import {ApiError} from '@/services/http/apiClient';
 import {
   createUploadRequestLimiter,
   type UploadProgress,
@@ -10,6 +9,7 @@ import {libraryGateway} from '@/services/library/libraryGateway';
 import {defaultChunkUploadConcurrency} from '@/services/library/uploadConfig';
 
 import {defaultShelfUploadMaxAttempts, type UploadCandidate} from './shelfUpload';
+import {runUploadWithRetries} from './uploadRetry';
 
 export interface UploadRunResult {
   failedCount: number;
@@ -210,44 +210,26 @@ async function uploadShelfFileWithRetries(input: {
   onStart: (index: number, attempt: number, maxAttempts: number) => void;
   shelfId: string;
 }) {
-  let lastError: unknown = null;
-
-  for (let attempt = 1; attempt <= defaultShelfUploadMaxAttempts; attempt += 1) {
-    if (!input.isRunActive()) {
-      throw lastError ?? new Error(messages.settings.shelfUpload.failed);
-    }
-
-    input.onStart(input.index, attempt, defaultShelfUploadMaxAttempts);
-
-    try {
-      return await libraryGateway.uploadShelfFile(input.shelfId, input.candidate.file, {
+  return runUploadWithRetries({
+    createInactiveError: () => new Error(messages.settings.shelfUpload.failed),
+    isActive: input.isRunActive,
+    maxAttempts: defaultShelfUploadMaxAttempts,
+    onAttemptStart: (attempt, maxAttempts) => input.onStart(input.index, attempt, maxAttempts),
+    onRetryScheduled: (attempt, maxAttempts) => input.onStart(input.index, attempt, maxAttempts),
+    runAttempt: () =>
+      libraryGateway.uploadShelfFile(input.shelfId, input.candidate.file, {
         deferScan: true,
         chunkLimiter: input.chunkLimiter,
         isUploadActive: input.isRunActive,
         onProgress: (progress) => input.onProgress(input.index, progress),
         relativePath: input.candidate.sourcePath,
-      });
-    } catch (error) {
-      lastError = error;
-
-      if (attempt === defaultShelfUploadMaxAttempts || !isRetryableUploadError(error)) {
-        throw error;
-      }
-
-      input.onStart(input.index, attempt + 1, defaultShelfUploadMaxAttempts);
-      await waitForRetry(attempt);
-    }
-  }
-
-  throw lastError ?? new Error(messages.settings.shelfUpload.failed);
-}
-
-function isRetryableUploadError(error: unknown) {
-  return !(error instanceof ApiError) || error.status >= 500;
+      }),
+    waitForRetry,
+  });
 }
 
 function waitForRetry(attempt: number) {
-  return new Promise((resolve) => {
+  return new Promise<void>((resolve) => {
     window.setTimeout(resolve, attempt * 750);
   });
 }

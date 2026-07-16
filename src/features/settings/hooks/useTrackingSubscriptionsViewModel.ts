@@ -1,4 +1,4 @@
-import {useEffect, useState} from 'react';
+import {useCallback, useEffect, useState} from 'react';
 
 import type {
   PluginDescriptor,
@@ -7,6 +7,10 @@ import type {
   TrackingSettings,
   TrackingSubscription,
 } from '@/features/library/models/types';
+import {
+  selectVisibleJobSubscriptions,
+  upsertTrackingSubscription,
+} from '@/features/settings/models/trackingSubscriptionState';
 import {messages} from '@/i18n';
 import {libraryGateway} from '@/services/library/libraryGateway';
 
@@ -34,6 +38,35 @@ export function useTrackingSubscriptionsViewModel({
     updateIntervalMinutes: 60,
   });
   const [downloadJobsBySubscriptionId, setDownloadJobsBySubscriptionId] = useState<Record<string, TrackingDownloadJob>>({});
+
+  const pollDownloadJobs = useCallback(async (jobs: TrackingDownloadJob[]) => {
+    const responses = await Promise.all(
+      jobs.map((job) => libraryGateway.getTrackingDownloadJob(plugin.id, job.id)),
+    );
+    const hasFinishedJob = responses.some((response) => (
+      response.job.status === 'completed' || response.job.status === 'error'
+    ));
+
+    setDownloadJobsBySubscriptionId((current) => {
+      const next = {...current};
+
+      for (const response of responses) {
+        next[response.job.subscriptionId] = response.job;
+      }
+
+      return next;
+    });
+
+    if (hasFinishedJob) {
+      const payload = await libraryGateway.getPluginTracking(plugin.id);
+
+      setSubscriptions(payload.subscriptions);
+      setShelves(payload.shelves);
+      if (responses.some((response) => response.job.status === 'completed')) {
+        await onCatalogRefresh();
+      }
+    }
+  }, [onCatalogRefresh, plugin.id]);
 
   useEffect(() => {
     let isCancelled = false;
@@ -94,7 +127,7 @@ export function useTrackingSubscriptionsViewModel({
     }, 1500);
 
     return () => window.clearInterval(intervalId);
-  }, [downloadJobsBySubscriptionId, plugin.id]);
+  }, [downloadJobsBySubscriptionId, pollDownloadJobs]);
 
   function openAddDialog() {
     setDraftUrl('');
@@ -122,7 +155,7 @@ export function useTrackingSubscriptionsViewModel({
         url: draftUrl,
       });
 
-      setSubscriptions((current) => upsertSubscription(current, subscription));
+      setSubscriptions((current) => upsertTrackingSubscription(current, subscription));
       if (subscription.lastDownloadJobId) {
         const {job} = await libraryGateway.getTrackingDownloadJob(plugin.id, subscription.lastDownloadJobId);
 
@@ -178,7 +211,7 @@ export function useTrackingSubscriptionsViewModel({
     try {
       const updatedSubscription = await libraryGateway.updateTrackingSubscription(plugin.id, subscription.id, {enabled});
 
-      setSubscriptions((current) => upsertSubscription(current, updatedSubscription));
+      setSubscriptions((current) => upsertTrackingSubscription(current, updatedSubscription));
     } catch (error) {
       setSubscriptions((current) => current.map((item) => (
         item.id === subscription.id ? subscription : item
@@ -226,33 +259,6 @@ export function useTrackingSubscriptionsViewModel({
     }
   }
 
-  async function pollDownloadJobs(jobs: TrackingDownloadJob[]) {
-    const responses = await Promise.all(jobs.map((job) => libraryGateway.getTrackingDownloadJob(plugin.id, job.id)));
-    const hasFinishedJob = responses.some((response) => (
-      response.job.status === 'completed' || response.job.status === 'error'
-    ));
-
-    setDownloadJobsBySubscriptionId((current) => {
-      const next = {...current};
-
-      for (const response of responses) {
-        next[response.job.subscriptionId] = response.job;
-      }
-
-      return next;
-    });
-
-    if (hasFinishedJob) {
-      const payload = await libraryGateway.getPluginTracking(plugin.id);
-
-      setSubscriptions(payload.subscriptions);
-      setShelves(payload.shelves);
-      if (responses.some((response) => response.job.status === 'completed')) {
-        await onCatalogRefresh();
-      }
-    }
-  }
-
   return {
     addSubscription,
     closeAddDialog,
@@ -281,26 +287,10 @@ export function useTrackingSubscriptionsViewModel({
 }
 
 async function loadVisibleDownloadJobs(subscriptions: TrackingSubscription[]) {
-  const jobSubscriptions = subscriptions.filter((subscription) => (
-    subscription.lastDownloadJobId && (
-      subscription.lastUpdateStatus === 'download-started' ||
-      subscription.lastUpdateStatus === 'error' ||
-      (!subscription.bookId && !subscription.enabled)
-    )
-  ));
+  const jobSubscriptions = selectVisibleJobSubscriptions(subscriptions);
   const responses = await Promise.all(jobSubscriptions.map((subscription) => (
     libraryGateway.getTrackingDownloadJob(subscription.pluginId, subscription.lastDownloadJobId)
   )));
 
   return Object.fromEntries(responses.map(({job}) => [job.subscriptionId, job]));
-}
-
-function upsertSubscription(subscriptions: TrackingSubscription[], subscription: TrackingSubscription) {
-  const existingIndex = subscriptions.findIndex((item) => item.id === subscription.id);
-
-  if (existingIndex === -1) {
-    return [subscription, ...subscriptions];
-  }
-
-  return subscriptions.map((item) => (item.id === subscription.id ? subscription : item));
 }

@@ -1,0 +1,223 @@
+import type {Express} from 'express';
+
+import {getCatalogBookById} from '../../books/catalogBookRepository.js';
+import {
+  getBookChapters,
+  getReaderBook,
+  getReaderBookChapters,
+  getReaderResource,
+  ReaderBookUnavailableError,
+  ReaderResourceUnavailableError,
+} from '../../epub/epubReaderService.js';
+import {getRequestLogger} from '../../logger.js';
+import {getMangaReaderBook, getMangaReaderPage} from '../../manga/mangaReaderService.js';
+import {getMangaBookVolumes} from '../../manga/mangaVolumeService.js';
+import {parseReaderChapterBatchInput} from '../bookRequestParsers.js';
+import {parseMangaPageIndex, parseMangaReaderOptions} from '../mangaReaderRequestParsers.js';
+import {respondToRouteError} from '../routeErrorResponse.js';
+
+const readerBookErrorMapping = [
+  {errorClass: ReaderBookUnavailableError, statusCode: 422},
+];
+const readerResourceErrorMapping = [
+  {errorClass: ReaderResourceUnavailableError, statusCode: 404},
+];
+
+export function registerBookReaderRoutes(app: Express) {
+  app.get('/api/books/:bookId/chapters', async (request, response) => {
+    const requestLogger = getRequestLogger(response).child({bookId: request.params.bookId});
+
+    try {
+      const book = getCatalogBookById(request.params.bookId);
+
+      if (!book) {
+        requestLogger.warn('Book chapters not found');
+        response.status(404).json({error: 'Book not found.'});
+        return;
+      }
+
+      const chapters = book.bookType === 'Manga'
+        ? await getMangaBookVolumes(book.id)
+        : await getBookChapters(book.id);
+      response.json(chapters);
+    } catch (error) {
+      respondToRouteError({
+        error,
+        expectedErrors: readerBookErrorMapping,
+        fallbackMessage: 'Failed to read book chapters.',
+        loggerMessage: 'Failed to read book chapters',
+        requestLogger,
+        response,
+      });
+    }
+  });
+
+  app.post('/api/books/:bookId/reader/chapters', async (request, response) => {
+    const requestLogger = getRequestLogger(response).child({bookId: request.params.bookId});
+    const parsedInput = parseReaderChapterBatchInput(request.body);
+
+    if (parsedInput.success === false) {
+      response.status(400).json({error: parsedInput.error});
+      return;
+    }
+
+    try {
+      const chapters = await getReaderBookChapters(request.params.bookId, parsedInput.data.chapterIds);
+
+      if (!chapters) {
+        requestLogger.warn('Reader book not found');
+        response.status(404).json({error: 'Book not found.'});
+        return;
+      }
+
+      response.json(chapters);
+    } catch (error) {
+      respondToRouteError({
+        error,
+        expectedErrors: readerBookErrorMapping,
+        fallbackMessage: 'Failed to read reader chapters.',
+        loggerMessage: 'Failed to read reader chapters',
+        requestLogger,
+        response,
+      });
+    }
+  });
+
+  app.get('/api/books/:bookId/reader', async (request, response) => {
+    const requestLogger = getRequestLogger(response).child({bookId: request.params.bookId});
+
+    try {
+      const chapterId = typeof request.query.chapter === 'string' ? request.query.chapter : undefined;
+      const readerBook = await getReaderBook(request.params.bookId, chapterId);
+
+      if (!readerBook) {
+        requestLogger.warn({chapterId}, 'Reader book not found');
+        response.status(404).json({error: 'Book not found.'});
+        return;
+      }
+
+      response.json(readerBook);
+    } catch (error) {
+      respondToRouteError({
+        error,
+        expectedErrors: readerBookErrorMapping,
+        fallbackMessage: 'Failed to read book.',
+        loggerMessage: 'Failed to read book',
+        requestLogger,
+        response,
+      });
+    }
+  });
+
+  registerMangaReaderRoutes(app);
+  registerReaderResourceRoutes(app);
+}
+
+function registerMangaReaderRoutes(app: Express) {
+  app.get('/api/books/:bookId/manga/reader', async (request, response) => {
+    const requestLogger = getRequestLogger(response).child({bookId: request.params.bookId});
+    const volumeId = typeof request.query.volume === 'string' ? request.query.volume : undefined;
+    const options = parseMangaReaderOptions(request.query);
+
+    if (options.success === false) {
+      response.status(400).json({error: options.error});
+      return;
+    }
+
+    try {
+      const readerBook = await getMangaReaderBook(
+        request.params.bookId,
+        volumeId,
+        options.data.pageLayout,
+        options.data.pageTurnDirection,
+        options.data.doublePageIncludesCover,
+      );
+
+      if (!readerBook) {
+        requestLogger.warn({volumeId}, 'Manga reader book not found');
+        response.status(404).json({error: 'Book not found.'});
+        return;
+      }
+
+      response.json(readerBook);
+    } catch (error) {
+      respondToRouteError({
+        error,
+        expectedErrors: readerBookErrorMapping,
+        fallbackMessage: 'Failed to read manga book.',
+        loggerMessage: 'Failed to read manga book',
+        requestLogger,
+        response,
+      });
+    }
+  });
+}
+
+function registerReaderResourceRoutes(app: Express) {
+  app.get('/api/books/:bookId/resource', async (request, response) => {
+    const requestLogger = getRequestLogger(response).child({bookId: request.params.bookId});
+    const resourcePath = typeof request.query.path === 'string' ? request.query.path : '';
+
+    if (!resourcePath) {
+      response.status(400).json({error: 'Book resource path is required.'});
+      return;
+    }
+
+    try {
+      const resource = await getReaderResource(request.params.bookId, resourcePath);
+      response.setHeader('Cache-Control', 'public, max-age=3600');
+      response.type(resource.contentType).send(resource.buffer);
+    } catch (error) {
+      respondToRouteError({
+        error,
+        expectedErrors: readerResourceErrorMapping,
+        fallbackMessage: 'Failed to load reader resource.',
+        loggerMessage: 'Failed to load reader resource',
+        requestLogger,
+        response,
+      });
+    }
+  });
+
+  app.get('/api/books/:bookId/manga/volumes/:volumeId/pages/:pageIndex.webp', async (request, response) => {
+    const requestLogger = getRequestLogger(response).child({
+      bookId: request.params.bookId,
+      pageIndex: request.params.pageIndex,
+      volumeId: request.params.volumeId,
+    });
+    const pageIndex = parseMangaPageIndex(request.params.pageIndex);
+    const options = parseMangaReaderOptions(request.query);
+
+    if (pageIndex === null) {
+      response.status(400).json({error: 'Manga page index is invalid.'});
+      return;
+    }
+
+    if (options.success === false) {
+      response.status(400).json({error: options.error});
+      return;
+    }
+
+    try {
+      const page = await getMangaReaderPage(
+        request.params.bookId,
+        request.params.volumeId,
+        pageIndex,
+        options.data.pageLayout,
+        options.data.pageTurnDirection,
+        options.data.doublePageIncludesCover,
+      );
+      response.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      response.type(page.contentType).send(page.buffer);
+    } catch (error) {
+      respondToRouteError({
+        error,
+        expectedErrors: readerResourceErrorMapping,
+        fallbackMessage: 'Failed to load manga page.',
+        loggerMessage: 'Failed to load manga page',
+        requestLogger,
+        response,
+      });
+    }
+  });
+}

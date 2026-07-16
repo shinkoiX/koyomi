@@ -1,16 +1,37 @@
+import {useEffect} from 'react';
 import {useLocation, useNavigate} from 'react-router-dom';
 
+import {markHomeUsable} from '@/app/performance/appPerformance';
 import {appRoutes} from '@/app/router/paths';
 import {ErrorPanel, LoadingPanel} from '@/app/router/RoutePanels';
 import {navigateToBook, navigateWithBackTarget, type BookRouteState} from '@/app/router/routeNavigation';
 import type {RefreshableRouteProps} from '@/app/router/routeTypes';
+import {isHomeRouteReadyForPostLoadWork} from '@/app/router/homeRoutePrefetchPolicy';
 import {useHomeCatalogRouteData} from '@/app/router/useCatalogRouteData';
+import {usePostHomeRoutePrefetch} from '@/app/router/usePostHomeRoutePrefetch';
 import {HomeView} from '@/features/library/pages/HomeView';
 
 export function HomeRoute({refreshVersion}: RefreshableRouteProps) {
   const location = useLocation();
   const navigate = useNavigate();
   const homeData = useHomeCatalogRouteData(refreshVersion);
+  const isHomeReady = isHomeRouteReadyForPostLoadWork({
+    hasData: homeData.data !== null,
+    hasError: homeData.error !== null,
+    isLoading: homeData.isLoading,
+    loadedRefreshVersion: homeData.loadedRefreshVersion,
+    refreshVersion,
+  });
+
+  usePostHomeRoutePrefetch(
+    isHomeReady,
+    homeData.loadedRefreshVersion,
+  );
+  useEffect(() => {
+    if (isHomeReady) {
+      markHomeUsable();
+    }
+  }, [isHomeReady]);
 
   if (homeData.error && !homeData.data) {
     return <ErrorPanel message={homeData.error} onRetry={() => void homeData.retry()} />;
