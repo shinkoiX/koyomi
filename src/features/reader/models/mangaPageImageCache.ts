@@ -234,6 +234,14 @@ export function sumMangaPageImageCacheBytes(cache: Map<string, MangaPageImageCac
   return totalBytes;
 }
 
+export function releaseMangaReaderPageImageEntry(entry: MangaPageImageCacheEntry) {
+  entry.abortController?.abort();
+
+  if (entry.objectUrl) {
+    URL.revokeObjectURL(entry.objectUrl);
+  }
+}
+
 export function toMangaPageImageCacheBudgetBytes(limitInMegabytes: number) {
   if (limitInMegabytes === -1) {
     return null;

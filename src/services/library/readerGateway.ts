@@ -15,10 +15,15 @@ export interface ReaderGateway {
     doublePageIncludesCover?: boolean;
     pageLayout?: MangaReaderResolvedPageLayout;
     pageTurnDirection?: MangaReaderPageTurnDirection;
+    signal?: AbortSignal;
     volumeId?: string;
   }): Promise<MangaReaderPayload>;
-  getReaderBook(bookId: string, options?: {chapterId?: string}): Promise<ReaderBookPayload>;
-  getReaderBookChapters(bookId: string, input: {chapterIds: string[]}): Promise<ReaderBookChaptersPayload>;
+  getReaderBook(bookId: string, options?: {chapterId?: string; signal?: AbortSignal}): Promise<ReaderBookPayload>;
+  getReaderBookChapters(
+    bookId: string,
+    input: {chapterIds: string[]},
+    options?: {signal?: AbortSignal},
+  ): Promise<ReaderBookChaptersPayload>;
   getReadingProgress(bookId: string): Promise<ReadingProgress | null>;
   updateReadingProgress(bookId: string, input: UpdateReadingProgressRequest): Promise<ReadingProgress>;
 }
@@ -45,7 +50,9 @@ export const readerGateway: ReaderGateway = {
 
     const query = searchParams.size > 0 ? `?${searchParams.toString()}` : '';
 
-    return apiRequest<MangaReaderPayload>(`/api/books/${bookId}/manga/reader${query}`);
+    return apiRequest<MangaReaderPayload>(`/api/books/${bookId}/manga/reader${query}`, {
+      signal: options?.signal,
+    });
   },
 
   async getReaderBook(bookId, options) {
@@ -57,15 +64,19 @@ export const readerGateway: ReaderGateway = {
 
     const query = searchParams.size > 0 ? `?${searchParams.toString()}` : '';
 
-    return toAuthenticatedReaderBookPayload(await apiRequest<ReaderBookPayload>(`/api/books/${bookId}/reader${query}`));
+    return toAuthenticatedReaderBookPayload(await apiRequest<ReaderBookPayload>(
+      `/api/books/${bookId}/reader${query}`,
+      {signal: options?.signal},
+    ));
   },
 
-  async getReaderBookChapters(bookId, input) {
+  async getReaderBookChapters(bookId, input, options) {
     return toAuthenticatedReaderBookChaptersPayload(await apiRequest<ReaderBookChaptersPayload>(
       `/api/books/${bookId}/reader/chapters`,
       {
         body: JSON.stringify(input),
         method: 'POST',
+        signal: options?.signal,
       },
     ));
   },

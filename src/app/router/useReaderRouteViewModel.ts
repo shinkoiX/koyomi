@@ -3,6 +3,17 @@ import {useCallback, useEffect, useRef, useState, type UIEvent} from 'react';
 import type {NavigateFunction} from 'react-router-dom';
 
 import {appRoutes} from '@/app/router/paths';
+import {
+  formatReaderAppearanceScopeResetConfirmation,
+  restoreAppearanceProgressAfterLayout,
+  shouldRestoreReaderPositionAfterAppearanceChange,
+  type PendingAppearanceRestoreProgress,
+} from '@/app/router/readerAppearanceRestore';
+import {
+  getReaderNavigationOffset,
+  scrollReaderToEndAfterImagesSettle,
+  scrollToReaderFragment,
+} from '@/app/router/readerRouteNavigation';
 import type {BookRouteState} from '@/app/router/routeNavigation';
 import type {LibraryBook} from '@/features/library/models/types';
 import type {
@@ -11,8 +22,6 @@ import type {
 } from '@/features/reader/config/appearanceSettings';
 import {
   useReaderAppearanceSettings,
-  type ReaderAppearanceScopeResetItem,
-  type ReaderAppearanceScopeResetSummary,
 } from '@/features/reader/hooks/useReaderAppearanceSettings';
 import type {ReaderAppearanceScope} from '@/features/reader/models/readerAppearanceSettings';
 import {useReadingProgress} from '@/features/reader/hooks/useReadingProgress';
@@ -20,19 +29,14 @@ import {useReaderViewModel} from '@/features/reader/hooks/useReaderViewModel';
 import {
   captureReaderProgress,
   readerVerticalPageTurnMode,
-  restoreReaderProgress,
   type ReaderProgressMode,
 } from '@/features/reader/models/readingProgress';
 import {readerPageTurnMode} from '@/features/reader/models/readerPageTurn';
 import {
   getReaderScrollAxis,
-  getReaderScrollOffset,
   isHorizontalPageTurnReader,
   isVerticalPageTurnReader,
-  scrollReaderToEnd,
-  scrollReaderToOffset,
   scrollReaderToStart,
-  type ReaderScrollAxis,
 } from '@/features/reader/models/readerScrollAxis';
 import {hasActiveReaderTextSelection} from '@/features/reader/models/textSelection';
 import {messages} from '@/i18n';
@@ -43,13 +47,6 @@ type PendingReaderScrollTarget =
   | {type: 'top'};
 
 type PendingReaderPagePosition = 'first' | 'last' | 'keep';
-
-interface PendingAppearanceRestoreProgress {
-  chapterId: string;
-  chapterProgress: number;
-  paragraphIndex: number;
-  paragraphOffsetPx: number;
-}
 
 interface ReaderRouteViewModelInput {
   backTo: string;
@@ -439,262 +436,4 @@ export function useReaderRouteViewModel({
       paragraphOffsetPx: 0,
     });
   }
-}
-
-function formatReaderAppearanceScopeResetConfirmation(summary: ReaderAppearanceScopeResetSummary) {
-  const targetScopeLabel = getReaderAppearanceScopeLabel(summary.targetScope);
-
-  return [
-    messages.reader.scopeChangeConfirmTitle(targetScopeLabel),
-    messages.reader.scopeChangeConfirmIntro(targetScopeLabel),
-    '',
-    ...summary.items.map(formatReaderAppearanceScopeResetItem),
-    '',
-    messages.reader.scopeChangeConfirmAction(targetScopeLabel),
-  ].join('\n');
-}
-
-function formatReaderAppearanceScopeResetItem(item: ReaderAppearanceScopeResetItem) {
-  const settingLabels = item.settingKeys.length > 0
-    ? item.settingKeys.map(getReaderAppearanceSettingLabel).join(', ')
-    : messages.reader.scopeChangeNoDifferentSettings;
-
-  return `${getReaderAppearanceResetScopeLabel(item.scope)}: ${settingLabels}`;
-}
-
-function getReaderAppearanceScopeLabel(scope: ReaderAppearanceScope) {
-  if (scope === 'global') {
-    return messages.reader.scopeGlobal;
-  }
-
-  if (scope === 'shelf') {
-    return messages.reader.scopeCurrentShelf;
-  }
-
-  return messages.reader.scopeThisBook;
-}
-
-function getReaderAppearanceResetScopeLabel(scope: ReaderAppearanceScopeResetItem['scope']) {
-  return scope === 'shelf'
-    ? messages.reader.scopeCurrentShelf
-    : messages.reader.scopeThisBook;
-}
-
-function getReaderAppearanceSettingLabel(key: ReaderAppearanceSettingKey) {
-  return messages.reader.appearanceSettingLabels[key];
-}
-
-function shouldRestoreReaderPositionAfterAppearanceChange(
-  currentSettings: ReaderAppearanceSettings,
-  nextSettings: ReaderAppearanceSettings,
-) {
-  const currentMarginLayoutValues = getReaderMarginLayoutValues(currentSettings);
-  const nextMarginLayoutValues = getReaderMarginLayoutValues(nextSettings);
-
-  return currentSettings.readingDirection !== nextSettings.readingDirection ||
-    currentSettings.readingMode !== nextSettings.readingMode ||
-    currentSettings.fontFamily !== nextSettings.fontFamily ||
-    currentSettings.fontSize !== nextSettings.fontSize ||
-    currentSettings.letterSpacing !== nextSettings.letterSpacing ||
-    currentSettings.lineHeight !== nextSettings.lineHeight ||
-    currentSettings.paragraphSpacing !== nextSettings.paragraphSpacing ||
-    JSON.stringify(currentMarginLayoutValues) !== JSON.stringify(nextMarginLayoutValues);
-}
-
-function getReaderMarginLayoutValues(settings: ReaderAppearanceSettings) {
-  return {
-    horizontalPageTurnMargins: {
-      bottom: settings.horizontalPageTurnMargins.bottom,
-      left: settings.horizontalPageTurnMargins.left,
-      right: settings.horizontalPageTurnMargins.right,
-      top: settings.horizontalPageTurnMargins.top,
-    },
-    horizontalScrollMargins: {
-      left: settings.horizontalScrollMargins.left,
-      right: settings.horizontalScrollMargins.right,
-    },
-    verticalPageTurnMargins: {
-      bottom: settings.verticalPageTurnMargins.bottom,
-      left: settings.verticalPageTurnMargins.left,
-      right: settings.verticalPageTurnMargins.right,
-      top: settings.verticalPageTurnMargins.top,
-    },
-    verticalScrollMargins: {
-      bottom: settings.verticalScrollMargins.bottom,
-      top: settings.verticalScrollMargins.top,
-    },
-  };
-}
-
-function restoreAppearanceProgressAfterLayout(
-  readerElement: HTMLDivElement,
-  progress: PendingAppearanceRestoreProgress,
-  progressMode: ReaderProgressMode,
-  onComplete: () => void,
-) {
-  let isCancelled = false;
-
-  const restore = () => {
-    if (isCancelled) {
-      return;
-    }
-
-    restoreReaderProgress(
-      readerElement,
-      {
-        chapterProgress: progress.chapterProgress,
-        paragraphIndex: progress.paragraphIndex,
-        paragraphOffsetPx: progress.paragraphOffsetPx,
-      },
-      progressMode,
-    );
-    onComplete();
-  };
-
-  let timeoutId: number | null = null;
-  const frameId = window.requestAnimationFrame(() => {
-    timeoutId = window.setTimeout(restore, 50);
-  });
-
-  return () => {
-    isCancelled = true;
-    window.cancelAnimationFrame(frameId);
-
-    if (timeoutId !== null) {
-      window.clearTimeout(timeoutId);
-    }
-  };
-}
-
-function scrollToReaderFragment(
-  readerElement: HTMLDivElement,
-  fragmentId: string,
-  progressMode: ReaderProgressMode,
-) {
-  if (progressMode === readerPageTurnMode) {
-    readerElement.dataset.readerHorizontalTargetFragment = fragmentId;
-    readerElement.dispatchEvent(new CustomEvent('reader-horizontal-page-fragment'));
-    return;
-  }
-
-  if (progressMode === readerVerticalPageTurnMode) {
-    readerElement.dataset.readerVerticalTargetFragment = fragmentId;
-    readerElement.dispatchEvent(new CustomEvent('reader-vertical-page-fragment'));
-    return;
-  }
-
-  const targetElement = readerElement.querySelector<HTMLElement>(
-    `#${escapeCssIdentifier(fragmentId)}`,
-  );
-
-  if (!targetElement) {
-    return;
-  }
-
-  const readerRect = readerElement.getBoundingClientRect();
-  const targetRect = targetElement.getBoundingClientRect();
-
-  if (progressMode === 'horizontal') {
-    scrollReaderToOffset(
-      readerElement,
-      progressMode,
-      getReaderScrollOffset(readerElement, progressMode) + (readerRect.right - targetRect.right) - 24,
-      'smooth',
-    );
-    return;
-  }
-
-  const nextTop = readerElement.scrollTop + (targetRect.top - readerRect.top) - 24;
-
-  readerElement.scrollTo({
-    top: Math.max(nextTop, 0),
-    behavior: 'smooth',
-  });
-}
-
-function getReaderNavigationOffset(readerElement: HTMLDivElement, progressMode: ReaderProgressMode) {
-  if (progressMode === readerPageTurnMode) {
-    return Number(readerElement.dataset.readerHorizontalPageIndex ?? 0);
-  }
-
-  if (progressMode === readerVerticalPageTurnMode) {
-    return Number(readerElement.dataset.readerVerticalPageIndex ?? 0);
-  }
-
-  return getReaderScrollOffset(readerElement, progressMode);
-}
-
-function scrollReaderToEndAfterImagesSettle(
-  readerElement: HTMLDivElement,
-  scrollAxis: ReaderScrollAxis,
-  onComplete: () => void,
-) {
-  let isCancelled = false;
-  let animationFrameId: number | null = null;
-  let lastScrollHeight = -1;
-  let stableFrameCount = 0;
-  const requiredStableFrameCount = 3;
-
-  const scrollToEnd = () => scrollReaderToEnd(readerElement, scrollAxis);
-
-  const getImages = () => Array.from(readerElement.querySelectorAll('img')) as HTMLImageElement[];
-
-  const hasIncompleteImages = () => getImages().some((imageElement) => !imageElement.complete);
-
-  const complete = () => {
-    if (isCancelled) {
-      return;
-    }
-
-    isCancelled = true;
-    scrollToEnd();
-    onComplete();
-  };
-
-  const scheduleNextFrame = () => {
-    animationFrameId = requestAnimationFrame(checkSettled);
-  };
-
-  const checkSettled = () => {
-    if (isCancelled) {
-      return;
-    }
-
-    scrollToEnd();
-
-    const currentScrollHeight = scrollAxis === 'horizontal' ? readerElement.scrollWidth : readerElement.scrollHeight;
-
-    if (currentScrollHeight === lastScrollHeight && !hasIncompleteImages()) {
-      stableFrameCount += 1;
-    } else {
-      stableFrameCount = 0;
-      lastScrollHeight = currentScrollHeight;
-    }
-
-    if (stableFrameCount >= requiredStableFrameCount) {
-      complete();
-      return;
-    }
-
-    scheduleNextFrame();
-  };
-
-  scheduleNextFrame();
-
-  const fallbackTimeoutId = window.setTimeout(() => {
-    complete();
-  }, 1500);
-
-  return () => {
-    isCancelled = true;
-    window.clearTimeout(fallbackTimeoutId);
-
-    if (animationFrameId !== null) {
-      cancelAnimationFrame(animationFrameId);
-    }
-  };
-}
-
-function escapeCssIdentifier(value: string) {
-  return value.replace(/[^a-zA-Z0-9_-]/g, (character) => `\\${character}`);
 }
