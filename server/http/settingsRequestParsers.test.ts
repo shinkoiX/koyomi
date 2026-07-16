@@ -3,8 +3,79 @@ import test from 'node:test';
 
 import {
   parseMangaReaderAppearanceSettingsInput,
+  parsePluginSettingsInput,
+  parseReaderAppearanceSettingsInput,
   parseReaderCacheSettingsInput,
+  parseReaderSelectionMenuSettingsInput,
 } from './settingsRequestParsers.js';
+
+test('parses reader appearance settings input across every margin group', () => {
+  const pageTurnMargins = {
+    bottom: 4,
+    horizontalLocked: true,
+    left: 1.5,
+    right: 1.5,
+    top: 4,
+    verticalLocked: true,
+  };
+
+  assert.equal(parseReaderAppearanceSettingsInput({
+    backgroundColor: 'warm',
+    contentWidth: 42,
+    doubleClickFullscreenMode: true,
+    fontFamily: 'serif',
+    fontSize: 18,
+    horizontalPageTurnMargins: pageTurnMargins,
+    horizontalScrollMargins: {left: 1.5, locked: true, right: 1.5},
+    letterSpacing: 0,
+    lineHeight: 1.75,
+    paragraphSpacing: 2,
+    readingDirection: 'horizontal',
+    readingMode: 'scroll',
+    textColor: 'primary',
+    verticalPageTurnMargins: pageTurnMargins,
+    verticalScrollMargins: {bottom: 4, locked: true, top: 4},
+  }).success, true);
+  assert.equal(parseReaderAppearanceSettingsInput({
+    backgroundColor: 'warm',
+    contentWidth: 20,
+  }).success, false);
+});
+
+test('validates reader menu and plugin settings request boundaries', () => {
+  assert.deepEqual(parseReaderSelectionMenuSettingsInput({
+    actions: [
+      {enabled: true, id: 'copy'},
+      {enabled: false, id: 'translate'},
+    ],
+    chatGptPrompt: 'Explain this text.',
+  }), {
+    success: true,
+    data: {
+      actions: [
+        {enabled: true, id: 'copy'},
+        {enabled: false, id: 'translate'},
+      ],
+      chatGptPrompt: 'Explain this text.',
+    },
+  });
+  assert.equal(parseReaderSelectionMenuSettingsInput({
+    actions: [{enabled: false, id: 'copy'}],
+    chatGptPrompt: '',
+  }).success, false);
+  assert.equal(parseReaderSelectionMenuSettingsInput({
+    actions: [
+      {enabled: true, id: 'copy'},
+      {enabled: true, id: 'copy'},
+    ],
+    chatGptPrompt: '',
+  }).success, false);
+  assert.deepEqual(parsePluginSettingsInput({enabledPluginIds: ['local-epub']}), {
+    success: true,
+    data: {enabledPluginIds: ['local-epub']},
+  });
+  assert.equal(parsePluginSettingsInput({enabledPluginIds: ['local-epub', 2]}).success, false);
+});
 
 test('parses manga reader appearance settings input', () => {
   assert.deepEqual(parseMangaReaderAppearanceSettingsInput({
