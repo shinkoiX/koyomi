@@ -376,6 +376,7 @@ function MangaReaderPageSurface({
             className="block h-auto w-full object-contain"
             decoding="async"
             draggable={false}
+            fetchPriority={isWarmSurface ? 'low' : 'high'}
             loading="eager"
             onLoad={isWarmSurface ? undefined : () => onPageImageLoad(page.index)}
             src={imageLoadState.objectUrl}

@@ -18,15 +18,20 @@
     "preview": "vite preview",
     "clean": "rm -rf dist",
     "auth:hash-password": "tsx server/auth/hashAuthPasswordCli.ts",
+    "bench:reader": "node --expose-gc --import tsx server/benchmarks/readerBaseline.ts",
     "test": "npm run test:server && npm run test:client",
     "test:client": "node --import tsx --test \"src/**/*.test.ts\"",
+    "test:performance": "npm run test:performance:cache && npm run test:performance:browser",
+    "test:performance:browser": "npm run build:client && node --import tsx server/benchmarks/clientBrowserPerformance.ts",
+    "test:performance:cache": "node --import tsx --test src/services/library/routeDataCache.performance.test.ts src/features/reader/models/readerPaginationScheduler.test.ts",
     "test:server": "node --import tsx --test --test-concurrency=1 \"server/**/*.test.ts\"",
     "typecheck": "npm run typecheck:client && npm run typecheck:server",
     "typecheck:client": "tsc --noEmit -p tsconfig.json",
     "typecheck:server": "tsc --noEmit -p tsconfig.server.json",
     "lint": "npm run design:check && npm run lint:eslint && npm run typecheck",
     "lint:eslint": "eslint . --max-warnings=27",
-    "check": "npm run lint && npm test && npm run build"
+    "check": "npm run lint && npm test && npm run build",
+    "verify": "npm run check"
   },
   "dependencies": {
     "better-sqlite3": "^12.9.0",

@@ -1,10 +1,10 @@
 import {useMemo, useState} from 'react';
 
 import {BookOpen} from 'lucide-react';
-import {motion} from 'motion/react';
 
 import {createCoverSlideshowPlaybackSeed} from '@/components/shared/CoverSlideshow';
 import {EmptyActionCard} from '@/components/shared/EmptyActionCard';
+import {CatalogGridItem} from '@/features/library/components/CatalogGridItem';
 import {LibraryBookCard} from '@/features/library/components/LibraryBookCard';
 import {ShelfCollectionCard} from '@/features/library/components/ShelfCollectionCard';
 import {useIncrementalVisibleItems} from '@/features/library/hooks/useIncrementalVisibleItems';
@@ -26,6 +26,8 @@ interface LibraryViewProps {
   onOpenCreateShelf: () => void;
   onOpenBook: (bookId: string) => void;
   onOpenCollection: (shelfId: string, collectionId: string) => void;
+  onPrefetchBook: (bookId: string) => void;
+  onPrefetchCollection: (shelfId: string, collectionId: string) => void;
 }
 
 export function LibraryView({
@@ -38,6 +40,8 @@ export function LibraryView({
   onOpenBook,
   onOpenCollection,
   onOpenCreateShelf,
+  onPrefetchBook,
+  onPrefetchCollection,
 }: LibraryViewProps) {
   const hasContent = collections.length > 0 || books.length > 0;
   const [slideshowPlaybackSeed] = useState(createCoverSlideshowPlaybackSeed);
@@ -66,16 +70,11 @@ export function LibraryView({
     onLoadMore,
     resetKey: gridResetKey,
     serverHasMore,
+    stateKey: 'library',
   });
 
   return (
-    <motion.div
-      animate={{opacity: 1, y: 0}}
-      className="space-y-8"
-      exit={{opacity: 0, y: -12}}
-      initial={{opacity: 0, y: 12}}
-      transition={{duration: 0.3, ease: 'easeOut'}}
-    >
+    <div className="space-y-8">
       <div className="space-y-2">
         <h1 className="text-3xl font-bold tracking-tight text-fg-primary">{messages.header.nav.library}</h1>
       </div>
@@ -84,17 +83,15 @@ export function LibraryView({
         <>
           <div className="grid grid-cols-2 gap-[var(--koyomi-spacing-catalog-grid)] md:grid-cols-3 lg:grid-cols-5">
             {visibleItems.map((item, index) => (
-              <motion.div
-                key={item.id}
-                animate={{opacity: 1, y: 0}}
-                initial={{opacity: 0, y: 10}}
-                transition={{duration: 0.25, delay: index * 0.03}}
-              >
+              <CatalogGridItem key={item.id} index={index}>
                 {item.type === 'collection' ? (
                   <ShelfCollectionCard
                     collection={item.collection}
                     index={index}
                     onOpenCollection={() => onOpenCollection(item.collection.shelfId, item.collection.id)}
+                    onPrefetchCollection={() => (
+                      onPrefetchCollection(item.collection.shelfId, item.collection.id)
+                    )}
                     shelfId={item.collection.shelfId}
                     slideshowPlaybackSeed={slideshowPlaybackSeed}
                   />
@@ -104,9 +101,10 @@ export function LibraryView({
                     book={item.book}
                     index={index}
                     onOpenBook={(nextBook) => onOpenBook(nextBook.id)}
+                    onPrefetchBook={(nextBook) => onPrefetchBook(nextBook.id)}
                   />
                 )}
-              </motion.div>
+              </CatalogGridItem>
             ))}
           </div>
           {hasMore ? <div ref={sentinelRef} aria-hidden="true" className="h-1" /> : null}
@@ -119,6 +117,6 @@ export function LibraryView({
           title={messages.library.emptyTitle}
         />
       )}
-    </motion.div>
+    </div>
   );
 }

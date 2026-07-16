@@ -52,12 +52,14 @@ export function usePostHomeRoutePrefetch(
     });
     const handleActivity = () => scheduler.notifyActivity();
     const handleVisibilityChange = () => scheduler.notifyVisibilityChange();
+    const [primaryTask, ...deferredTasks] = createCatalogRoutePrefetchTasks();
+    performanceSpan = startPostHomePrefetchPerformance();
+    void primaryTask?.run().catch(() => undefined);
     let secondFrameId: number | null = null;
     const firstFrameId = window.requestAnimationFrame(() => {
       secondFrameId = window.requestAnimationFrame(() => {
         scheduler.notifyActivity();
-        performanceSpan = startPostHomePrefetchPerformance();
-        scheduler.start(createCatalogRoutePrefetchTasks());
+        scheduler.start(deferredTasks);
       });
     });
 

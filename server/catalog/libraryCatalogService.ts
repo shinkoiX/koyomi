@@ -1,6 +1,6 @@
 import {listCatalogBooks, listRecentCatalogBooks} from '../books/catalogBookRepository.js';
 import {listFavoriteBooksByShelfId} from '../library/favoriteBookRepository.js';
-import {listRecentReadingProgress} from '../library/readingProgressRepository.js';
+import {listCurrentReadingProgress} from '../library/readingProgressQueryService.js';
 import {listShelves} from '../library/shelfRepository.js';
 import type {
   CatalogLibraryBookRecord,
@@ -60,7 +60,7 @@ export function getLibraryCatalog(): LibraryCatalogPayload {
   const shelfStandaloneBooksByShelfId = Object.fromEntries(
     shelves.map((shelf) => [shelf.id, []]),
   ) as LibraryCatalogPayload['shelfStandaloneBooksByShelfId'];
-  const recentProgress = listRecentReadingProgress(20);
+  const recentProgress = listCurrentReadingProgress(20);
   const progressByBookId = new Map(recentProgress.map((progress) => [progress.bookId, progress]));
   const favoriteBooksByShelfId = listFavoriteBooksByShelfId();
 

@@ -3,6 +3,10 @@ import {useCallback, useEffect, useRef, useState} from 'react';
 import type {ReaderBookPayload, ReaderCacheSettings} from '@/features/library/models/types';
 import {readerCacheSettingsDefaults} from '@/features/reader/config/cacheSettings';
 import {
+  createAbortableReaderRequestCache,
+  isReaderRequestAbortError,
+} from '@/features/reader/models/abortableReaderRequestCache';
+import {
   createCachedChapterEntry,
   getChapterEntry,
   preloadChapterTextCache,
@@ -47,16 +51,14 @@ export function useReaderViewModel({bookId, enabled, initialChapterId}: UseReade
   const [readerError, setReaderError] = useState<string | null>(null);
   const [retryKey, setRetryKey] = useState(0);
   const chapterCacheRef = useRef(new Map<string, CachedChapterEntry>());
-  const inflightBatchChapterIdsRef = useRef(new Set<string>());
-  const inflightChapterRequestsRef = useRef(new Map<string, Promise<CachedChapterEntry>>());
+  const chapterRequestsRef = useRef(createAbortableReaderRequestCache<CachedChapterEntry>());
   const preloadGenerationRef = useRef(0);
   const warmedImagesRef = useRef(new Map<string, WarmedChapterEntry>());
 
   useEffect(() => {
     preloadGenerationRef.current += 1;
     chapterCacheRef.current.clear();
-    inflightBatchChapterIdsRef.current.clear();
-    inflightChapterRequestsRef.current.clear();
+    chapterRequestsRef.current.abortAll();
     releaseAllWarmedImages(warmedImagesRef.current);
     warmedImagesRef.current.clear();
     setActiveChapterId(initialChapterId ?? null);
@@ -114,7 +116,10 @@ export function useReaderViewModel({bookId, enabled, initialChapterId}: UseReade
 
     async function loadActiveChapter() {
       const requestedChapterId = activeChapterId ?? undefined;
+      const requestKey = requestedChapterId ?? '__default__';
       const cachedEntry = requestedChapterId ? chapterCacheRef.current.get(requestedChapterId) ?? null : null;
+
+      chapterRequestsRef.current.abortExcept(new Set([requestKey]));
 
       if (cachedEntry) {
         setReaderData(cachedEntry.payload);
@@ -127,7 +132,7 @@ export function useReaderViewModel({bookId, enabled, initialChapterId}: UseReade
       setReaderError(null);
 
       try {
-        const nextEntry = await getChapterEntry(bookId, requestedChapterId, inflightChapterRequestsRef.current);
+        const nextEntry = await getChapterEntry(bookId, requestedChapterId, chapterRequestsRef.current);
 
         if (isCancelled) {
           return;
@@ -141,7 +146,7 @@ export function useReaderViewModel({bookId, enabled, initialChapterId}: UseReade
           setActiveChapterId(nextEntry.chapterId);
         }
       } catch (loadError) {
-        if (isCancelled) {
+        if (isCancelled || isReaderRequestAbortError(loadError)) {
           return;
         }
 
@@ -194,6 +199,8 @@ export function useReaderViewModel({bookId, enabled, initialChapterId}: UseReade
     });
 
     const generation = ++preloadGenerationRef.current;
+    const inflightBatchChapterIds = new Set<string>();
+    const preloadAbortController = new AbortController();
     const textPreloadIndexes = buildPreloadIndexSequence(
       readerData.chapters.length,
       currentChapterIndex,
@@ -214,12 +221,13 @@ export function useReaderViewModel({bookId, enabled, initialChapterId}: UseReade
       currentChapterId: readerData.selectedChapterId,
       currentChapterIndex,
       generation,
-      inflightBatchChapterIds: inflightBatchChapterIdsRef.current,
+      inflightBatchChapterIds,
       maxTextBytes: toBudgetBytes(readerCacheSettings.textCacheLimitMb),
       onCacheChange: () => setChapterCacheVersion((current) => current + 1),
       orderedIndexes: textPreloadIndexes,
       retainedAheadCount: readerCacheSettings.preloadAheadChapterCount,
       retainedBehindCount: readerCacheSettings.preloadBehindChapterCount,
+      signal: preloadAbortController.signal,
       staleGenerationRef: preloadGenerationRef,
     }).then(() => {
       if (preloadGenerationRef.current !== generation) {
@@ -237,9 +245,14 @@ export function useReaderViewModel({bookId, enabled, initialChapterId}: UseReade
         orderedIndexes: imagePreloadIndexes,
         retainedAheadCount: readerCacheSettings.imageWarmAheadChapterCount,
         retainedBehindCount: readerCacheSettings.imageKeepBehindChapterCount,
+        signal: preloadAbortController.signal,
         staleGenerationRef: preloadGenerationRef,
       });
     }).catch(() => undefined);
+
+    return () => {
+      preloadAbortController.abort();
+    };
   }, [bookId, enabled, isReaderCacheSettingsReady, readerCacheSettings, readerData]);
 
   useEffect(() => () => {
@@ -247,8 +260,7 @@ export function useReaderViewModel({bookId, enabled, initialChapterId}: UseReade
     releaseAllWarmedImages(warmedImagesRef.current);
     warmedImagesRef.current.clear();
     chapterCacheRef.current.clear();
-    inflightBatchChapterIdsRef.current.clear();
-    inflightChapterRequestsRef.current.clear();
+    chapterRequestsRef.current.abortAll();
   }, []);
 
   const goToChapter = useCallback((chapterId: string) => {
@@ -262,6 +274,7 @@ export function useReaderViewModel({bookId, enabled, initialChapterId}: UseReade
 
   function retryReader() {
     preloadGenerationRef.current += 1;
+    chapterRequestsRef.current.abortAll();
 
     if (readerData) {
       chapterCacheRef.current.delete(readerData.selectedChapterId);

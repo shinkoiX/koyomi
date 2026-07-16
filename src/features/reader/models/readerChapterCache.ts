@@ -6,7 +6,10 @@ import {
   buildRetainedIndexSet,
   sortIndexesForEviction,
 } from '@/features/reader/models/preloadScheduler';
+import {loadTextReaderRoutePayload} from '@/features/reader/models/readerRoutePayloadCache';
 import {libraryGateway} from '@/services/library/libraryGateway';
+
+import type {AbortableReaderRequestCache} from './abortableReaderRequestCache';
 
 const readerTextPreloadBatchLimit = 50;
 
@@ -31,9 +34,11 @@ export async function preloadChapterTextCache(input: {
   orderedIndexes: number[];
   retainedAheadCount: number;
   retainedBehindCount: number;
+  signal: AbortSignal;
   staleGenerationRef: MutableRefObject<number>;
 }) {
   while (
+    !input.signal.aborted &&
     input.staleGenerationRef.current === input.generation &&
     !isBudgetReached(sumChapterCacheBytes(input.cache), input.maxTextBytes)
   ) {
@@ -53,9 +58,13 @@ export async function preloadChapterTextCache(input: {
     }
 
     try {
-      const batchPayload = await libraryGateway.getReaderBookChapters(input.bookId, {chapterIds});
+      const batchPayload = await libraryGateway.getReaderBookChapters(
+        input.bookId,
+        {chapterIds},
+        {signal: input.signal},
+      );
 
-      if (input.staleGenerationRef.current !== input.generation) {
+      if (input.signal.aborted || input.staleGenerationRef.current !== input.generation) {
         return;
       }
 
@@ -141,23 +150,18 @@ export function trimChapterCache(input: {
 export async function getChapterEntry(
   bookId: string,
   chapterId: string | undefined,
-  inflightRequests: Map<string, Promise<CachedChapterEntry>>,
+  requests: AbortableReaderRequestCache<CachedChapterEntry>,
 ) {
   const requestKey = chapterId ?? '__default__';
-  const inflightRequest = inflightRequests.get(requestKey);
 
-  if (inflightRequest !== undefined) {
-    return inflightRequest;
-  }
-
-  const request = libraryGateway.getReaderBook(bookId, {chapterId})
-    .then((readerBook) => createCachedChapterEntry(readerBook))
-    .finally(() => {
-      inflightRequests.delete(requestKey);
-    });
-
-  inflightRequests.set(requestKey, request);
-  return request;
+  return requests.getOrCreate(requestKey, (signal) => (
+    loadTextReaderRoutePayload(
+      bookId,
+      chapterId ?? null,
+      () => libraryGateway.getReaderBook(bookId, {chapterId, signal}),
+    )
+      .then((readerBook) => createCachedChapterEntry(readerBook))
+  ));
 }
 
 export function createCachedChapterEntry(readerBook: ReaderBookPayload): CachedChapterEntry {

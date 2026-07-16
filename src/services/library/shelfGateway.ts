@@ -16,8 +16,6 @@ import {
   type UploadShelfFileOptions,
 } from '@/services/library/shelfFileUploadGateway';
 
-import type {LibraryCollectionCache} from './libraryCollectionCache';
-
 type ApiRequester = typeof apiRequest;
 
 export interface ShelfGateway {
@@ -35,7 +33,6 @@ export interface ShelfGateway {
 }
 
 export function createShelfGateway(
-  collectionCache: LibraryCollectionCache,
   request: ApiRequester = apiRequest,
 ): ShelfGateway {
   return {
@@ -57,7 +54,6 @@ export function createShelfGateway(
     },
     async deleteShelf(shelfId) {
       await request(`/api/shelves/${encodeURIComponent(shelfId)}`, {method: 'DELETE'});
-      collectionCache.clearShelf(shelfId);
     },
     async previewShelfUploads(shelfId, items) {
       return request<UploadPreviewPayload>(
@@ -74,7 +70,6 @@ export function createShelfGateway(
         `/api/shelves/${encodeURIComponent(shelfId)}/scan${query}`,
         {method: 'POST'},
       );
-      collectionCache.clearShelf(shelfId);
       return result;
     },
     async updateShelf(shelfId, input) {
@@ -82,12 +77,10 @@ export function createShelfGateway(
         body: JSON.stringify(input),
         method: 'PUT',
       });
-      collectionCache.clearShelf(shelfId);
       return mapShelfDto(shelf);
     },
     async uploadShelfFile(shelfId, file, options) {
       const uploadedFile = await uploadShelfFileRequest(shelfId, file, options);
-      collectionCache.clearShelf(shelfId);
       return uploadedFile;
     },
   };

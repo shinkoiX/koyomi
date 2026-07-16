@@ -6,7 +6,7 @@ import {
 } from '@/app/router/catalogRouteCacheInvalidation';
 import {toAuthenticatedEventSourceUrl} from '@/features/auth/models/authSession';
 import {createCatalogRefreshBatch} from '@/features/library/models/catalogRefreshBatch';
-import {libraryGateway} from '@/services/library/libraryGateway';
+import {clearReaderRoutePayloadCache} from '@/features/reader/models/readerRoutePayloadCache';
 import {clearRouteDataCache} from '@/services/library/routeDataCache';
 
 export function useCatalogRefresh() {
@@ -15,14 +15,19 @@ export function useCatalogRefresh() {
     setRefreshVersion((current) => current + 1);
   }, []);
 
-  const refreshCatalogData = useCallback(() => {
+  const refreshCatalogData = useCallback((
+    options: {contentChanged?: boolean} = {},
+  ) => {
     clearRouteDataCache();
-    libraryGateway.invalidateAllShelfCollectionDetails();
+    if (options.contentChanged) {
+      clearReaderRoutePayloadCache();
+    }
     notifyCatalogDataChanged();
   }, [notifyCatalogDataChanged]);
 
   const invalidateShelfCatalogData = useCallback((
     shelfIds: string | readonly string[],
+    options: {contentChanged?: boolean} = {},
   ) => {
     const uniqueShelfIds = new Set(
       typeof shelfIds === 'string' ? [shelfIds] : shelfIds,
@@ -30,7 +35,9 @@ export function useCatalogRefresh() {
 
     for (const shelfId of uniqueShelfIds) {
       invalidateShelfCatalogRouteData(shelfId);
-      libraryGateway.invalidateShelfCollectionDetails(shelfId);
+    }
+    if (options.contentChanged) {
+      clearReaderRoutePayloadCache();
     }
     notifyCatalogDataChanged();
   }, [notifyCatalogDataChanged]);
@@ -52,16 +59,16 @@ export function useCatalogRefresh() {
         const result = refreshBatch.flush();
 
         if (result.requiresFullRefresh) {
-          refreshCatalogData();
+          refreshCatalogData({contentChanged: true});
           return;
         }
 
         for (const shelfId of result.shelfIds) {
           invalidateShelfCatalogRouteData(shelfId);
-          libraryGateway.invalidateShelfCollectionDetails(shelfId);
         }
 
         if (result.shelfIds.length > 0) {
+          clearReaderRoutePayloadCache();
           notifyCatalogDataChanged();
         }
       }, 150);

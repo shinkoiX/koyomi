@@ -1,5 +1,5 @@
 import {listCatalogBooks} from '../books/catalogBookRepository.js';
-import {listRecentReadingProgress} from '../library/readingProgressRepository.js';
+import {listCurrentReadingProgress} from '../library/readingProgressQueryService.js';
 import {getShelfById, listShelves} from '../library/shelfRepository.js';
 import type {ShelfCardRecord, ShelfCatalogPayload, ShelfCollectionDetailRecord} from '../types.js';
 import {paginateCatalogItems} from './catalogPagination.js';
@@ -137,7 +137,7 @@ function getFullShelfCollectionDetail(
 }
 
 function getRecentProgressByBookId() {
-  const recentProgress = listRecentReadingProgress(20);
+  const recentProgress = listCurrentReadingProgress(20);
 
   return new Map(recentProgress.map((progress) => [progress.bookId, progress]));
 }

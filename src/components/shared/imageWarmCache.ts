@@ -1,78 +1,72 @@
-const maxConcurrentWarmImages = 3;
-const queuedImageLimit = 48;
-const warmedImageLimit = 160;
-const warmedImageUrls: string[] = [];
-const warmedImageUrlSet = new Set<string>();
-const warmingImageUrlSet = new Set<string>();
-const queuedImageUrls: string[] = [];
-const queuedImageUrlSet = new Set<string>();
+import {
+  createImageWarmScheduler,
+  type ImageWarmPriority,
+} from './imageWarmScheduler';
 
-export function warmImageUrls(urls: string[]) {
+const warmedImageLimit = 160;
+const warmedImages: Array<{image: HTMLImageElement; url: string}> = [];
+const warmedImageUrlSet = new Set<string>();
+const imageWarmScheduler = createImageWarmScheduler(loadAndDecodeImage);
+
+export function warmImageUrls(
+  urls: string[],
+  priority: ImageWarmPriority = 'background',
+) {
   for (const url of urls) {
-    warmImageUrl(url);
+    warmImageUrl(url, priority);
   }
 }
 
-export function warmImageUrl(url: string) {
+export function warmImageUrl(
+  url: string,
+  priority: ImageWarmPriority = 'background',
+) {
   const normalizedUrl = url.trim();
 
-  if (
-    !normalizedUrl
-    || warmedImageUrlSet.has(normalizedUrl)
-    || warmingImageUrlSet.has(normalizedUrl)
-    || queuedImageUrlSet.has(normalizedUrl)
-    || queuedImageUrls.length >= queuedImageLimit
-  ) {
+  if (!normalizedUrl || warmedImageUrlSet.has(normalizedUrl)) {
     return;
   }
 
-  queuedImageUrls.push(normalizedUrl);
-  queuedImageUrlSet.add(normalizedUrl);
-  startQueuedImageWarmups();
+  imageWarmScheduler.schedule(normalizedUrl, priority);
 }
 
-function startQueuedImageWarmups() {
-  while (
-    warmingImageUrlSet.size < maxConcurrentWarmImages
-    && queuedImageUrls.length > 0
-  ) {
-    const url = queuedImageUrls.shift();
+function loadAndDecodeImage(url: string) {
+  return new Promise<void>((resolve) => {
+    const image = new Image();
 
-    if (!url) {
-      return;
-    }
-
-    queuedImageUrlSet.delete(url);
-    startImageWarmup(url);
-  }
+    image.decoding = 'async';
+    image.onload = () => {
+      void image.decode()
+        .then(() => rememberWarmedImage(url, image))
+        .catch(() => releaseImage(image))
+        .finally(() => {
+          resolve();
+        });
+    };
+    image.onerror = () => {
+      releaseImage(image);
+      resolve();
+    };
+    image.src = url;
+  });
 }
 
-function startImageWarmup(normalizedUrl: string) {
-  warmingImageUrlSet.add(normalizedUrl);
-  const image = new Image();
-
-  image.decoding = 'async';
-  image.onload = () => {
-    warmingImageUrlSet.delete(normalizedUrl);
-    rememberWarmedImageUrl(normalizedUrl);
-    startQueuedImageWarmups();
-  };
-  image.onerror = () => {
-    warmingImageUrlSet.delete(normalizedUrl);
-    startQueuedImageWarmups();
-  };
-  image.src = normalizedUrl;
-}
-
-function rememberWarmedImageUrl(url: string) {
+function rememberWarmedImage(url: string, image: HTMLImageElement) {
   warmedImageUrlSet.add(url);
-  warmedImageUrls.push(url);
+  warmedImages.push({image, url});
 
-  while (warmedImageUrls.length > warmedImageLimit) {
-    const expiredUrl = warmedImageUrls.shift();
+  while (warmedImages.length > warmedImageLimit) {
+    const expiredImage = warmedImages.shift();
 
-    if (expiredUrl) {
-      warmedImageUrlSet.delete(expiredUrl);
+    if (expiredImage) {
+      warmedImageUrlSet.delete(expiredImage.url);
+      releaseImage(expiredImage.image);
     }
   }
+}
+
+function releaseImage(image: HTMLImageElement) {
+  image.onload = null;
+  image.onerror = null;
+  image.src = '';
 }

@@ -10,6 +10,11 @@ import type {
   UpdateTranslationSettingsRequest,
 } from '@/features/library/models/types';
 import {apiRequest} from '@/services/http/apiClient';
+import {
+  invalidateRouteDataCache,
+  loadStaleWhileRevalidateRouteData,
+  writeRouteDataCache,
+} from '@/services/library/routeDataCache';
 
 export interface SettingsGateway {
   getPluginConfig(pluginId: string): Promise<PluginConfigStatus>;
@@ -50,27 +55,42 @@ export const settingsGateway: SettingsGateway = {
   },
 
   async getMangaReaderAppearanceSettings() {
-    return apiRequest<MangaReaderAppearanceSettings>('/api/settings/manga-reader-appearance');
+    return loadStaleWhileRevalidateRouteData(
+      mangaReaderAppearanceSettingsCacheKey,
+      () => apiRequest<MangaReaderAppearanceSettings>('/api/settings/manga-reader-appearance'),
+    );
   },
 
   async getShelfMangaReaderAppearanceSettings(shelfId) {
-    return apiRequest<MangaReaderAppearanceSettings | null>(
-      `/api/settings/manga-reader-appearance/shelves/${encodeURIComponent(shelfId)}`,
+    return loadStaleWhileRevalidateRouteData(
+      getShelfMangaReaderAppearanceSettingsCacheKey(shelfId),
+      () => apiRequest<MangaReaderAppearanceSettings | null>(
+        `/api/settings/manga-reader-appearance/shelves/${encodeURIComponent(shelfId)}`,
+      ),
     );
   },
 
   async getReaderAppearanceSettings() {
-    return apiRequest<ReaderAppearanceSettings>('/api/settings/reader-appearance');
+    return loadStaleWhileRevalidateRouteData(
+      readerAppearanceSettingsCacheKey,
+      () => apiRequest<ReaderAppearanceSettings>('/api/settings/reader-appearance'),
+    );
   },
 
   async getShelfReaderAppearanceSettings(shelfId) {
-    return apiRequest<ReaderAppearanceSettings | null>(
-      `/api/settings/reader-appearance/shelves/${encodeURIComponent(shelfId)}`,
+    return loadStaleWhileRevalidateRouteData(
+      getShelfReaderAppearanceSettingsCacheKey(shelfId),
+      () => apiRequest<ReaderAppearanceSettings | null>(
+        `/api/settings/reader-appearance/shelves/${encodeURIComponent(shelfId)}`,
+      ),
     );
   },
 
   async getReaderCacheSettings() {
-    return apiRequest<ReaderCacheSettings>('/api/settings/reader-cache');
+    return loadStaleWhileRevalidateRouteData(
+      readerCacheSettingsCacheKey,
+      () => apiRequest<ReaderCacheSettings>('/api/settings/reader-cache'),
+    );
   },
 
   async getReaderSelectionMenuSettings() {
@@ -85,12 +105,14 @@ export const settingsGateway: SettingsGateway = {
     await apiRequest(`/api/settings/manga-reader-appearance/shelves/${encodeURIComponent(shelfId)}`, {
       method: 'DELETE',
     });
+    invalidateRouteDataCache(getShelfMangaReaderAppearanceSettingsCacheKey(shelfId));
   },
 
   async deleteShelfReaderAppearanceSettings(shelfId) {
     await apiRequest(`/api/settings/reader-appearance/shelves/${encodeURIComponent(shelfId)}`, {
       method: 'DELETE',
     });
+    invalidateRouteDataCache(getShelfReaderAppearanceSettingsCacheKey(shelfId));
   },
 
   async updatePluginConfig(pluginId, input) {
@@ -108,44 +130,59 @@ export const settingsGateway: SettingsGateway = {
   },
 
   async updateMangaReaderAppearanceSettings(input) {
-    return apiRequest<MangaReaderAppearanceSettings>('/api/settings/manga-reader-appearance', {
+    const settings = await apiRequest<MangaReaderAppearanceSettings>('/api/settings/manga-reader-appearance', {
       body: JSON.stringify(input),
       method: 'PUT',
     });
+
+    writeRouteDataCache(mangaReaderAppearanceSettingsCacheKey, settings);
+    return settings;
   },
 
   async updateShelfMangaReaderAppearanceSettings(shelfId, input) {
-    return apiRequest<MangaReaderAppearanceSettings>(
+    const settings = await apiRequest<MangaReaderAppearanceSettings>(
       `/api/settings/manga-reader-appearance/shelves/${encodeURIComponent(shelfId)}`,
       {
         body: JSON.stringify(input),
         method: 'PUT',
       },
     );
+
+    writeRouteDataCache(getShelfMangaReaderAppearanceSettingsCacheKey(shelfId), settings);
+    return settings;
   },
 
   async updateReaderAppearanceSettings(input) {
-    return apiRequest<ReaderAppearanceSettings>('/api/settings/reader-appearance', {
+    const settings = await apiRequest<ReaderAppearanceSettings>('/api/settings/reader-appearance', {
       body: JSON.stringify(input),
       method: 'PUT',
     });
+
+    writeRouteDataCache(readerAppearanceSettingsCacheKey, settings);
+    return settings;
   },
 
   async updateShelfReaderAppearanceSettings(shelfId, input) {
-    return apiRequest<ReaderAppearanceSettings>(
+    const settings = await apiRequest<ReaderAppearanceSettings>(
       `/api/settings/reader-appearance/shelves/${encodeURIComponent(shelfId)}`,
       {
         body: JSON.stringify(input),
         method: 'PUT',
       },
     );
+
+    writeRouteDataCache(getShelfReaderAppearanceSettingsCacheKey(shelfId), settings);
+    return settings;
   },
 
   async updateReaderCacheSettings(input) {
-    return apiRequest<ReaderCacheSettings>('/api/settings/reader-cache', {
+    const settings = await apiRequest<ReaderCacheSettings>('/api/settings/reader-cache', {
       body: JSON.stringify(input),
       method: 'PUT',
     });
+
+    writeRouteDataCache(readerCacheSettingsCacheKey, settings);
+    return settings;
   },
 
   async updateReaderSelectionMenuSettings(input) {
@@ -162,3 +199,15 @@ export const settingsGateway: SettingsGateway = {
     });
   },
 };
+
+const mangaReaderAppearanceSettingsCacheKey = 'settings:manga-reader-appearance';
+const readerAppearanceSettingsCacheKey = 'settings:reader-appearance';
+const readerCacheSettingsCacheKey = 'settings:reader-cache';
+
+function getShelfMangaReaderAppearanceSettingsCacheKey(shelfId: string) {
+  return `settings:shelf:${shelfId}:manga-reader-appearance`;
+}
+
+function getShelfReaderAppearanceSettingsCacheKey(shelfId: string) {
+  return `settings:shelf:${shelfId}:reader-appearance`;
+}

@@ -2,6 +2,7 @@ import type {PaginatedCatalogPayload} from '@/features/library/models/types';
 import {loadRouteData} from '@/services/library/routeDataCache';
 
 export const initialCatalogPageLimit = 30;
+export const nextCatalogPageLimit = 60;
 
 export const catalogRouteCacheKeys = {
   favorite: 'favorites',
@@ -10,9 +11,26 @@ export const catalogRouteCacheKeys = {
   settingsShelves: 'settings:shelves',
 } as const;
 
+export const homeCatalogRouteCacheKey = catalogRouteCacheKeys.home;
+export const libraryCatalogRouteCacheKey = catalogRouteCacheKeys.library;
+export const favoriteCatalogRouteCacheKey = catalogRouteCacheKeys.favorite;
+export const settingsShelvesRouteCacheKey = catalogRouteCacheKeys.settingsShelves;
+
 export interface PaginatedRouteCache<T> {
   items: T[];
   page: PaginatedCatalogPayload<T>;
+}
+
+export function getShelfCatalogRouteCacheKey(shelfId: string) {
+  return `shelf:${shelfId}:catalog`;
+}
+
+export function getBookDetailRouteCacheKey(bookId: string) {
+  return `book:${bookId}`;
+}
+
+export function getBookChaptersRouteCacheKey(bookId: string) {
+  return `book:${bookId}:chapters`;
 }
 
 export function loadPaginatedRouteCache<T>(

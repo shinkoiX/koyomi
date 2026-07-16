@@ -7,18 +7,23 @@ import {markBookCompleted} from './completedBookRepository.js';
 import {upsertReadingProgress} from './readingProgressRepository.js';
 
 const saveReadingProgressTransaction = database.transaction((input: UpdateReadingProgressInput) => {
+  const currentContentRevision = getBookContentRevision(input.bookId);
+
+  if (input.contentRevision !== currentContentRevision) {
+    throw new ReadingProgressRevisionConflictError();
+  }
+
   const progress = upsertReadingProgress(input);
   const book = getCatalogBookById(input.bookId);
-  const isCurrentRevision = input.contentRevision === getBookContentRevision(input.bookId);
   let completionChanged = false;
   let volumeCompletionChanged = false;
 
-  if (book?.bookType === 'Manga' && progress.chapterProgress === 1 && isCurrentRevision) {
+  if (book?.bookType === 'Manga' && progress.chapterProgress === 1) {
     const change = markMangaVolumeCompletedFromProgress(input.bookId, progress.chapterId);
 
     completionChanged = change?.bookCompletionChanged ?? false;
     volumeCompletionChanged = change?.volumeCompletionChanged ?? false;
-  } else if (book?.bookType !== 'Manga' && progress.bookProgress === 1 && isCurrentRevision) {
+  } else if (book?.bookType !== 'Manga' && progress.bookProgress === 1) {
     completionChanged = markBookCompleted(input.bookId);
   }
 
@@ -27,4 +32,11 @@ const saveReadingProgressTransaction = database.transaction((input: UpdateReadin
 
 export function saveReadingProgress(input: UpdateReadingProgressInput) {
   return saveReadingProgressTransaction(input);
+}
+
+export class ReadingProgressRevisionConflictError extends Error {
+  constructor() {
+    super('The book content changed before this reading position was saved.');
+    this.name = 'ReadingProgressRevisionConflictError';
+  }
 }

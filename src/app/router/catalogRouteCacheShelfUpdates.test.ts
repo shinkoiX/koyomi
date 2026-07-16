@@ -13,12 +13,14 @@ import {
   writeRouteDataCache,
 } from '@/services/library/routeDataCache';
 
-import {catalogRouteCacheKeys} from './catalogRouteCache';
+import {
+  catalogRouteCacheKeys,
+  getShelfCatalogRouteCacheKey,
+} from './catalogRouteCache';
 import {
   deleteCachedShelf,
   updateCachedShelf,
 } from './catalogRouteCacheShelfUpdates';
-import {toShelfCatalogCacheKey} from './catalogRouteCacheInvalidation';
 
 test.afterEach(() => {
   clearRouteDataCache();
@@ -52,7 +54,7 @@ test('deletes only the selected shelf caches and restores them on rollback', () 
 
   assert.deepEqual(readHome().shelves.map((shelf) => shelf.id), ['shelf-b']);
   assert.deepEqual(readSettings().map((shelf) => shelf.id), ['shelf-b']);
-  assert.equal(readRouteDataCache(toShelfCatalogCacheKey('shelf-a')), null);
+  assert.equal(readRouteDataCache(getShelfCatalogRouteCacheKey('shelf-a')), null);
   assert.equal(readRouteDataCache('book:book-a'), null);
   assert.equal(readShelf('shelf-b').shelf.id, 'shelf-b');
   assert.equal(
@@ -86,8 +88,8 @@ function seedShelfCaches() {
   );
   writeRouteDataCache(catalogRouteCacheKeys.library, {items: ['library']});
   writeRouteDataCache(catalogRouteCacheKeys.favorite, {items: ['favorite']});
-  writeRouteDataCache(toShelfCatalogCacheKey('shelf-a'), shelfA);
-  writeRouteDataCache(toShelfCatalogCacheKey('shelf-b'), shelfB);
+  writeRouteDataCache(getShelfCatalogRouteCacheKey('shelf-a'), shelfA);
+  writeRouteDataCache(getShelfCatalogRouteCacheKey('shelf-b'), shelfB);
   writeRouteDataCache<BookDetailPayload>('book:book-a', {
     book: shelfA.books.items[0],
   });
@@ -163,6 +165,6 @@ function readSettings() {
 
 function readShelf(shelfId: string) {
   return readRouteDataCache<ShelfCatalogPayload>(
-    toShelfCatalogCacheKey(shelfId),
+    getShelfCatalogRouteCacheKey(shelfId),
   )!;
 }

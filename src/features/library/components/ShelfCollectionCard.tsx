@@ -12,6 +12,7 @@ interface ShelfCollectionCardProps {
   collection: ShelfCollectionSummary;
   index?: number;
   onOpenCollection: (collection: ShelfCollectionSummary) => void;
+  onPrefetchCollection?: (collection: ShelfCollectionSummary) => void;
   shelfId: string;
   slideshowPlaybackSeed?: number;
 }
@@ -20,6 +21,7 @@ export function ShelfCollectionCard({
   collection,
   index = 0,
   onOpenCollection,
+  onPrefetchCollection,
   shelfId,
   slideshowPlaybackSeed,
 }: ShelfCollectionCardProps) {
@@ -32,7 +34,10 @@ export function ShelfCollectionCard({
     <div className="group flex flex-col gap-3" data-index={index}>
       <button
         className={`relative aspect-[2/3] cursor-pointer overflow-hidden rounded-lg ${themeClasses.panel}`}
+        onFocus={() => onPrefetchCollection?.(collection)}
         onClick={() => onOpenCollection(collection)}
+        onPointerEnter={() => onPrefetchCollection?.(collection)}
+        onTouchStart={() => onPrefetchCollection?.(collection)}
         title={collection.name}
         type="button"
       >

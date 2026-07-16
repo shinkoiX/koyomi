@@ -14,9 +14,9 @@ import {
 
 import {
   catalogRouteCacheKeys,
+  getShelfCatalogRouteCacheKey,
   type PaginatedRouteCache,
 } from './catalogRouteCache';
-import {toShelfCatalogCacheKey} from './catalogRouteCacheInvalidation';
 
 export interface BookCacheUpdate {
   book: LibraryBook | null;
@@ -142,7 +142,7 @@ function patchCachedBook(
 
   if (shelfId) {
     updateRouteDataCache<ShelfCatalogPayload>(
-      toShelfCatalogCacheKey(shelfId),
+      getShelfCatalogRouteCacheKey(shelfId),
       (current) => ({
         ...current,
         books: {
@@ -219,6 +219,6 @@ function isBookMutationCacheKey(
     || key === catalogRouteCacheKeys.library
     || key === catalogRouteCacheKeys.favorite
     || key === `book:${bookId}`
-    || (shelfId !== null && key === toShelfCatalogCacheKey(shelfId))
+    || (shelfId !== null && key === getShelfCatalogRouteCacheKey(shelfId))
   );
 }

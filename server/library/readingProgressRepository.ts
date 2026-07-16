@@ -5,6 +5,7 @@ interface ReadingProgressRow {
   book_id: string;
   chapter_id: string;
   chapter_title: string;
+  content_revision: string;
   paragraph_index: number;
   paragraph_offset_px: number;
   chapter_progress: number;
@@ -15,6 +16,7 @@ interface ReadingProgressRow {
 const selectReadingProgressByBookIdStatement = database.prepare(`
   SELECT
     book_id,
+    content_revision,
     chapter_id,
     chapter_title,
     paragraph_index,
@@ -29,6 +31,7 @@ const selectReadingProgressByBookIdStatement = database.prepare(`
 const selectRecentReadingProgressStatement = database.prepare(`
   SELECT
     rp.book_id,
+    rp.content_revision,
     rp.chapter_id,
     rp.chapter_title,
     rp.paragraph_index,
@@ -51,6 +54,7 @@ const selectRecentReadingProgressStatement = database.prepare(`
 const upsertReadingProgressStatement = database.prepare(`
   INSERT INTO reading_progress (
     book_id,
+    content_revision,
     chapter_id,
     chapter_title,
     paragraph_index,
@@ -61,6 +65,7 @@ const upsertReadingProgressStatement = database.prepare(`
   )
   VALUES (
     @book_id,
+    @content_revision,
     @chapter_id,
     @chapter_title,
     @paragraph_index,
@@ -72,6 +77,7 @@ const upsertReadingProgressStatement = database.prepare(`
   ON CONFLICT(book_id) DO UPDATE SET
     chapter_id = excluded.chapter_id,
     chapter_title = excluded.chapter_title,
+    content_revision = excluded.content_revision,
     paragraph_index = excluded.paragraph_index,
     paragraph_offset_px = excluded.paragraph_offset_px,
     chapter_progress = excluded.chapter_progress,
@@ -92,12 +98,13 @@ export function listRecentReadingProgress(limit: number) {
   return rows.map(mapReadingProgressRow);
 }
 
-export function upsertReadingProgress(input: Omit<UpdateReadingProgressInput, 'contentRevision'>) {
+export function upsertReadingProgress(input: UpdateReadingProgressInput) {
   const progress: ReadingProgressRecord = {
     bookId: input.bookId,
     bookProgress: clampProgress(input.bookProgress),
     chapterId: input.chapterId,
     chapterTitle: input.chapterTitle,
+    contentRevision: input.contentRevision,
     chapterProgress: clampProgress(input.chapterProgress),
     paragraphIndex: Math.max(0, Math.trunc(input.paragraphIndex)),
     paragraphOffsetPx: Number.isFinite(input.paragraphOffsetPx) ? input.paragraphOffsetPx : 0,
@@ -109,6 +116,7 @@ export function upsertReadingProgress(input: Omit<UpdateReadingProgressInput, 'c
     book_progress: progress.bookProgress,
     chapter_id: progress.chapterId,
     chapter_title: progress.chapterTitle,
+    content_revision: progress.contentRevision,
     chapter_progress: progress.chapterProgress,
     paragraph_index: progress.paragraphIndex,
     paragraph_offset_px: progress.paragraphOffsetPx,
@@ -124,6 +132,7 @@ function mapReadingProgressRow(row: ReadingProgressRow): ReadingProgressRecord {
     bookProgress: row.book_progress,
     chapterId: row.chapter_id,
     chapterTitle: row.chapter_title,
+    contentRevision: row.content_revision,
     chapterProgress: row.chapter_progress,
     paragraphIndex: row.paragraph_index,
     paragraphOffsetPx: row.paragraph_offset_px,

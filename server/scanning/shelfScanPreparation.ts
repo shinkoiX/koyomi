@@ -54,6 +54,7 @@ export type PreparedFileScanResult =
       fileName: string;
       fileSize: number;
       metadata: ScannedBookMetadata;
+      pageCount: number;
       scannedAt: string;
       shouldUpdateBookMetadata: boolean;
       sourceType: BookFileSourceType;
@@ -186,6 +187,7 @@ async function prepareFileScan(
       fileName,
       fileSize,
       metadata: metadataResult.metadata,
+      pageCount: metadataResult.pageCount,
       scannedAt,
       shouldUpdateBookMetadata: candidate.shouldUpdateBookMetadata,
       sourceType: candidate.sourceType,
@@ -214,14 +216,16 @@ async function scanBookMetadata(input: {
 }) {
   try {
     if (input.bookType === 'Manga') {
+      const scanResult = await scanMangaArchiveMetadata({
+        bookTitle: input.fallbackMetadata.title,
+        fileFingerprint: input.fileFingerprint,
+        filePath: input.absolutePath,
+        shouldExtractCover: input.shouldExtractMangaCover,
+      });
+
       return {
         errorMessages: [],
-        metadata: await scanMangaArchiveMetadata({
-          bookTitle: input.fallbackMetadata.title,
-          fileFingerprint: input.fileFingerprint,
-          filePath: input.absolutePath,
-          shouldExtractCover: input.shouldExtractMangaCover,
-        }),
+        ...scanResult,
       };
     }
 
@@ -237,6 +241,7 @@ async function scanBookMetadata(input: {
           storedPath: input.storedPath,
         }),
       }),
+      pageCount: 0,
     };
   } catch (error) {
     input.logger.warn(
@@ -252,6 +257,7 @@ async function scanBookMetadata(input: {
     return {
       errorMessages: [`Failed to read metadata for ${input.storedPath}: ${getErrorMessage(error)}`],
       metadata: input.fallbackMetadata,
+      pageCount: 0,
     };
   }
 }

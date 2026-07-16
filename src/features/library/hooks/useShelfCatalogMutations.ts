@@ -10,6 +10,7 @@ import type {
   ScanShelfResult,
   UpdateShelfRequest,
 } from '@/features/library/models/types';
+import {clearReaderRoutePayloadCache} from '@/features/reader/models/readerRoutePayloadCache';
 import {messages} from '@/i18n';
 import {libraryGateway} from '@/services/library/libraryGateway';
 
@@ -18,7 +19,10 @@ export function useShelfCatalogMutations({
   notifyCatalogDataChanged,
   setError,
 }: {
-  invalidateShelfCatalogData: (shelfIds: string | readonly string[]) => void;
+  invalidateShelfCatalogData: (
+    shelfIds: string | readonly string[],
+    options?: {contentChanged?: boolean},
+  ) => void;
   notifyCatalogDataChanged: () => void;
   setError: Dispatch<SetStateAction<string | null>>;
 }) {
@@ -33,7 +37,8 @@ export function useShelfCatalogMutations({
     try {
       await libraryGateway.createShelf(input);
       invalidateCatalogAggregateRouteData();
-      completeMutation();
+      notifyCatalogDataChanged();
+      setError(null);
     } catch (error) {
       failMutation(error);
       throw error;
@@ -49,7 +54,7 @@ export function useShelfCatalogMutations({
 
     try {
       await libraryGateway.updateShelf(shelfId, input);
-      completeMutation();
+      setError(null);
     } catch (error) {
       rollbackShelfMutation(rollback, shelfId);
       failMutation(error);
@@ -66,7 +71,8 @@ export function useShelfCatalogMutations({
 
     try {
       await libraryGateway.deleteShelf(shelfId);
-      completeMutation();
+      clearReaderRoutePayloadCache();
+      setError(null);
     } catch (error) {
       rollbackShelfMutation(rollback, shelfId);
       failMutation(error);
@@ -93,7 +99,7 @@ export function useShelfCatalogMutations({
       if (shelfIds.length > 1) {
         void createShelfScanSummaryNotification(shelfIds.length, results, 0);
       }
-      invalidateShelfCatalogData(shelfIds);
+      invalidateShelfCatalogData(shelfIds, {contentChanged: true});
       setError(null);
       return results;
     } catch (error) {
@@ -104,18 +110,13 @@ export function useShelfCatalogMutations({
           shelfIds.length - results.length,
         );
       }
-      invalidateShelfCatalogData(shelfIds);
+      invalidateShelfCatalogData(shelfIds, {contentChanged: true});
       failMutation(error);
       throw error;
     } finally {
       setActiveScanShelfId(null);
       setIsScanningShelves(false);
     }
-  }
-
-  function completeMutation() {
-    notifyCatalogDataChanged();
-    setError(null);
   }
 
   function failMutation(error: unknown) {

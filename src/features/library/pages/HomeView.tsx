@@ -1,10 +1,12 @@
-import {motion} from 'motion/react';
-
 import {HomeReadingSection} from '@/features/library/components/HomeReadingSection';
 import {HomeRecentlyAddedSection} from '@/features/library/components/HomeRecentlyAddedSection';
 import {HomeShelfSection} from '@/features/library/components/HomeShelfSection';
 import {useHomeImageWarmup} from '@/features/library/hooks/useHomeImageWarmup';
-import type {ReadingBook, RecentBook, ShelfCard} from '@/features/library/models/types';
+import type {
+  ReadingBook,
+  RecentBook,
+  ShelfCard,
+} from '@/features/library/models/types';
 
 interface HomeViewProps {
   currentlyReading: ReadingBook | null;
@@ -12,6 +14,8 @@ interface HomeViewProps {
   onOpenBook: (book: RecentBook | ReadingBook) => void;
   onOpenCreateShelf: () => void;
   onOpenShelf: (shelfId: string) => void;
+  onPrefetchBook: (book: RecentBook | ReadingBook) => void;
+  onPrefetchShelf: (shelfId: string) => void;
   onViewAllShelves: () => void;
   recentlyAdded: RecentBook[];
   recentlyReading: ReadingBook[];
@@ -27,16 +31,11 @@ export function HomeView(props: HomeViewProps) {
   });
 
   return (
-    <motion.div
-      animate={{opacity: 1, y: 0}}
-      className="space-y-20"
-      exit={{opacity: 0, y: -15}}
-      initial={{opacity: 0, y: 15}}
-      transition={{duration: 0.3, ease: 'easeOut'}}
-    >
+    <div className="space-y-20">
       <HomeShelfSection
         onOpenCreateShelf={props.onOpenCreateShelf}
         onOpenShelf={props.onOpenShelf}
+        onPrefetchShelf={props.onPrefetchShelf}
         onViewAllShelves={props.onViewAllShelves}
         shelves={props.shelves}
       />
@@ -44,9 +43,14 @@ export function HomeView(props: HomeViewProps) {
         currentlyReading={props.currentlyReading}
         onContinueReading={props.onContinueReading}
         onOpenBook={props.onOpenBook}
+        onPrefetchBook={props.onPrefetchBook}
         recentlyReading={props.recentlyReading}
       />
-      <HomeRecentlyAddedSection books={props.recentlyAdded} onOpenBook={props.onOpenBook} />
-    </motion.div>
+      <HomeRecentlyAddedSection
+        books={props.recentlyAdded}
+        onOpenBook={props.onOpenBook}
+        onPrefetchBook={props.onPrefetchBook}
+      />
+    </div>
   );
 }

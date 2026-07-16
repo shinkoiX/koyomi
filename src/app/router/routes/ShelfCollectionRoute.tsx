@@ -1,6 +1,7 @@
 import {useLocation, useNavigate, useParams} from 'react-router-dom';
 
 import {appRoutes} from '@/app/router/paths';
+import {warmBookRouteData} from '@/app/router/catalogRoutePreload';
 import {ErrorPanel, LoadingPanel, NotFoundRoute} from '@/app/router/RoutePanels';
 import {getBackTarget, navigateToBook} from '@/app/router/routeNavigation';
 import type {BookCardRouteProps} from '@/app/router/routeTypes';
@@ -62,6 +63,7 @@ export default function ShelfCollectionRoute({bookActions, refreshVersion}: Book
       collection={collectionViewModel.collection}
       onBack={() => navigate(getBackTarget(location.state, appRoutes.shelf(shelfData.data.shelf.id)))}
       onOpenBook={(book) => navigateToBook(navigate, book.id, location)}
+      onPrefetchBook={(book) => warmBookRouteData(book.id)}
       shelf={shelfData.data.shelf}
     />
   );

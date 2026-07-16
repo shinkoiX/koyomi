@@ -1,9 +1,11 @@
 import type Database from 'better-sqlite3';
 
+import {backfillReadingProgressContentRevisions} from '../library/readingProgressMigration.js';
 import {runInDatabaseTransaction} from './transaction.js';
 
 export interface DatabaseMigrationReport {
   addedColumns: string[];
+  backfilledReadingProgressCount: number;
   migratedCompletedMangaVolumes: number;
   migratedNotificationTypes: boolean;
   migratedShelfBookTypes: number;
@@ -13,6 +15,7 @@ export function runDatabaseMigrations(database: Database.Database): DatabaseMigr
   return runInDatabaseTransaction(database, () => {
     const addedColumns = [
       ...ensureBooksTableColumns(database).map((column) => `books.${column}`),
+      ...ensureBookFilesTableColumns(database).map((column) => `book_files.${column}`),
       ...ensureReadingProgressTableColumns(database).map((column) => `reading_progress.${column}`),
       ...ensureTrackingUpdateCheckColumns(database).map((column) => `tracking_update_checks.${column}`),
       ...ensureTrackingDownloadJobColumns(database).map((column) => `tracking_download_jobs.${column}`),
@@ -20,9 +23,11 @@ export function runDatabaseMigrations(database: Database.Database): DatabaseMigr
     const migratedNotificationTypes = migrateNotificationTypes(database);
     const migratedShelfBookTypes = migrateShelfBookTypes(database);
     const migratedCompletedMangaVolumes = migrateCompletedMangaVolumes(database);
+    const backfilledReadingProgressCount = backfillReadingProgressContentRevisions(database);
 
     return {
       addedColumns,
+      backfilledReadingProgressCount,
       migratedCompletedMangaVolumes,
       migratedNotificationTypes,
       migratedShelfBookTypes,
@@ -30,9 +35,16 @@ export function runDatabaseMigrations(database: Database.Database): DatabaseMigr
   });
 }
 
+function ensureBookFilesTableColumns(database: Database.Database) {
+  return ensureTableColumns(database, 'book_files', [
+    {name: 'page_count', definition: 'INTEGER NOT NULL DEFAULT 0'},
+  ]);
+}
+
 function ensureReadingProgressTableColumns(database: Database.Database) {
   return ensureTableColumns(database, 'reading_progress', [
     {name: 'chapter_title', definition: "TEXT NOT NULL DEFAULT ''"},
+    {name: 'content_revision', definition: "TEXT NOT NULL DEFAULT ''"},
   ]);
 }
 

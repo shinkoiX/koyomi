@@ -9,18 +9,29 @@ import type {
   SettingsShelfCard,
   ShelfCatalogPayload,
 } from '@/features/library/models/types';
+import {useCachedRouteData} from '@/hooks/useCachedRouteData';
 import {messages} from '@/i18n';
 import {libraryGateway} from '@/services/library/libraryGateway';
-import {loadRouteData, readRouteDataCache, writeRouteDataCache} from '@/services/library/routeDataCache';
+import {
+  loadRouteData,
+  readRouteDataCacheEntry,
+  revalidateRouteData,
+  writeRouteDataCache,
+} from '@/services/library/routeDataCache';
 
 import {
-  catalogRouteCacheKeys,
+  favoriteCatalogRouteCacheKey,
+  getBookDetailRouteCacheKey,
+  getShelfCatalogRouteCacheKey,
+  homeCatalogRouteCacheKey,
   initialCatalogPageLimit,
-  loadPaginatedRouteCache,
+  libraryCatalogRouteCacheKey,
+  nextCatalogPageLimit,
+  settingsShelvesRouteCacheKey,
   type PaginatedRouteCache,
 } from './catalogRouteCache';
 
-const nextPageLimit = 60;
+export {homeCatalogRouteCacheKey};
 
 export function useHomeCatalogRouteData(refreshVersion: number) {
   const loadHomeCatalog = useCallback(async () => {
@@ -33,20 +44,33 @@ export function useHomeCatalogRouteData(refreshVersion: number) {
     }
   }, []);
 
-  return useRouteData(loadHomeCatalog, catalogRouteCacheKeys.home, refreshVersion);
+  return useCachedRouteData<HomeCatalogPayload>({
+    cacheKey: homeCatalogRouteCacheKey,
+    getErrorMessage,
+    load: loadHomeCatalog,
+    refreshVersion,
+  });
 }
 
 export function useSettingsShelvesRouteData(refreshVersion: number) {
-  const loadSettingsShelves = useCallback(() => libraryGateway.getSettingsShelfCards(), []);
-
-  return useRouteData<SettingsShelfCard[]>(
-    loadSettingsShelves,
-    catalogRouteCacheKeys.settingsShelves,
-    refreshVersion,
+  const loadSettingsShelves = useCallback(
+    () => libraryGateway.getSettingsShelfCards(),
+    [],
   );
+
+  return useCachedRouteData<SettingsShelfCard[]>({
+    cacheKey: settingsShelvesRouteCacheKey,
+    getErrorMessage,
+    load: loadSettingsShelves,
+    refreshVersion,
+  });
 }
 
-export function useShelfCatalogRouteData(shelfId: string, refreshVersion: number) {
+export function useShelfCatalogRouteData(
+  shelfId: string,
+  refreshVersion: number,
+) {
+  const cacheKey = getShelfCatalogRouteCacheKey(shelfId);
   const loadShelfCatalog = useCallback(
     () => libraryGateway.getShelfCatalogPage(
       shelfId,
@@ -54,13 +78,15 @@ export function useShelfCatalogRouteData(shelfId: string, refreshVersion: number
     ),
     [shelfId],
   );
-  const routeData = useRouteData(
-    loadShelfCatalog,
-    `shelf:${shelfId}:catalog`,
+  const routeData = useCachedRouteData<ShelfCatalogPayload>({
+    cacheKey,
+    getErrorMessage,
+    load: loadShelfCatalog,
     refreshVersion,
-  );
+  });
   const [books, setBooks] = useState<LibraryBook[]>([]);
-  const [page, setPage] = useState<PaginatedCatalogPayload<LibraryBook> | null>(null);
+  const [page, setPage] =
+    useState<PaginatedCatalogPayload<LibraryBook> | null>(null);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
 
   useEffect(() => {
@@ -77,15 +103,27 @@ export function useShelfCatalogRouteData(shelfId: string, refreshVersion: number
 
     try {
       const nextPage = await libraryGateway.getShelfCatalogPage(shelfId, {
-        limit: nextPageLimit,
+        limit: nextCatalogPageLimit,
         offset: page.offset + page.items.length,
       });
-      setBooks((current) => [...current, ...nextPage.books.items]);
+      const nextBooks = [...books, ...nextPage.books.items];
+
+      setBooks(nextBooks);
       setPage(nextPage.books);
+
+      if (routeData.data) {
+        writeRouteDataCache(cacheKey, {
+          ...routeData.data,
+          books: {
+            ...nextPage.books,
+            items: nextBooks,
+          },
+        });
+      }
     } finally {
       setIsLoadingMore(false);
     }
-  }, [isLoadingMore, page, shelfId]);
+  }, [books, cacheKey, isLoadingMore, page, routeData.data, shelfId]);
 
   return {
     ...routeData,
@@ -105,7 +143,7 @@ export function useLibraryCatalogRouteData(refreshVersion: number) {
   return usePaginatedRouteData(
     loadLibraryPage,
     refreshVersion,
-    catalogRouteCacheKeys.library,
+    libraryCatalogRouteCacheKey,
   );
 }
 
@@ -118,101 +156,80 @@ export function useFavoriteCatalogRouteData(refreshVersion: number) {
   return usePaginatedRouteData(
     loadFavoritePage,
     refreshVersion,
-    catalogRouteCacheKeys.favorite,
+    favoriteCatalogRouteCacheKey,
   );
 }
 
-export function useBookDetailRouteData(bookId: string, refreshVersion: number) {
-  const loadBookDetail = useCallback(() => libraryGateway.getBookDetail(bookId), [bookId]);
-
-  return useRouteData(loadBookDetail, `book:${bookId}`, refreshVersion);
-}
-
-function useRouteData<T>(load: () => Promise<T>, cacheKey: string, refreshVersion: number) {
-  const cachedData = readRouteDataCache<T>(cacheKey);
-  const [data, setData] = useState<T | null>(cachedData);
-  const [dataKey, setDataKey] = useState(cachedData ? cacheKey : '');
-  const [error, setError] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(cachedData === null);
-  const [loadedRefreshVersion, setLoadedRefreshVersion] = useState(
-    cachedData === null ? -1 : refreshVersion,
+export function useBookDetailRouteData(
+  bookId: string,
+  refreshVersion: number,
+) {
+  const loadBookDetail = useCallback(
+    () => libraryGateway.getBookDetail(bookId),
+    [bookId],
   );
-  const requestIdRef = useRef(0);
 
-  const loadData = useCallback(async (
-    force: boolean,
-    targetRefreshVersion: number,
-  ) => {
-    const requestId = requestIdRef.current + 1;
-    requestIdRef.current = requestId;
-    const cachedValue = force ? null : readRouteDataCache<T>(cacheKey);
-
-    if (cachedValue !== null) {
-      setData(cachedValue);
-      setDataKey(cacheKey);
-      setIsLoading(false);
-      setLoadedRefreshVersion(targetRefreshVersion);
-      setError(null);
-      return;
-    }
-
-    setError(null);
-
-    try {
-      const nextData = await loadRouteData(cacheKey, load, {force});
-
-      if (requestIdRef.current === requestId) {
-        setData(nextData);
-        setDataKey(cacheKey);
-        setLoadedRefreshVersion(targetRefreshVersion);
-      }
-    } catch (loadError) {
-      if (requestIdRef.current === requestId) {
-        setError(getErrorMessage(loadError));
-      }
-    } finally {
-      if (requestIdRef.current === requestId) {
-        setIsLoading(false);
-      }
-    }
-  }, [cacheKey, load]);
-
-  useEffect(() => {
-    void loadData(false, refreshVersion);
-  }, [loadData, refreshVersion]);
-
-  const currentData = dataKey === cacheKey ? data : cachedData;
-
-  return {
-    data: currentData,
-    error,
-    isLoading: currentData === null ? true : isLoading,
-    loadedRefreshVersion,
-    retry: () => loadData(true, refreshVersion),
-  };
+  return useCachedRouteData({
+    cacheKey: getBookDetailRouteCacheKey(bookId),
+    getErrorMessage,
+    load: loadBookDetail,
+    refreshVersion,
+  });
 }
 
 function usePaginatedRouteData<T>(
-  loadPage: (offset: number, limit: number) => Promise<PaginatedCatalogPayload<T>>,
+  loadPage: (
+    offset: number,
+    limit: number,
+  ) => Promise<PaginatedCatalogPayload<T>>,
   refreshVersion: number,
   cacheKey: string,
 ) {
-  const cachedPage = readRouteDataCache<PaginatedRouteCache<T>>(cacheKey);
-  const [items, setItems] = useState<T[]>(cachedPage?.items ?? []);
-  const [page, setPage] = useState<PaginatedCatalogPayload<T> | null>(cachedPage?.page ?? null);
-  const [pageKey, setPageKey] = useState(cachedPage ? cacheKey : '');
+  const cachedEntry =
+    readRouteDataCacheEntry<PaginatedRouteCache<T>>(cacheKey);
+  const [items, setItems] = useState<T[]>(cachedEntry?.data.items ?? []);
+  const [page, setPage] =
+    useState<PaginatedCatalogPayload<T> | null>(cachedEntry?.data.page ?? null);
+  const [pageKey, setPageKey] = useState(cachedEntry ? cacheKey : '');
   const [error, setError] = useState<string | null>(null);
-  const [isInitialLoading, setIsInitialLoading] = useState(cachedPage === null);
+  const [isInitialLoading, setIsInitialLoading] =
+    useState(cachedEntry === null);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const requestIdRef = useRef(0);
 
   const loadInitialPage = useCallback(async (force = false) => {
     const requestId = requestIdRef.current + 1;
     requestIdRef.current = requestId;
+    const entry = force
+      ? null
+      : readRouteDataCacheEntry<PaginatedRouteCache<T>>(cacheKey);
+
+    if (entry) {
+      setItems(entry.data.items);
+      setPage(entry.data.page);
+      setPageKey(cacheKey);
+      setIsInitialLoading(false);
+      setError(null);
+
+      if (entry.status === 'fresh') {
+        return;
+      }
+    }
+
     setError(null);
 
     try {
-      const nextCache = await loadPaginatedRouteCache(cacheKey, loadPage, {force});
+      const loadFirstPage = async () => {
+        const nextPage = await loadPage(0, initialCatalogPageLimit);
+
+        return {
+          items: nextPage.items,
+          page: nextPage,
+        } satisfies PaginatedRouteCache<T>;
+      };
+      const nextCache = force || entry?.status === 'stale'
+        ? await revalidateRouteData(cacheKey, loadFirstPage)
+        : await loadRouteData(cacheKey, loadFirstPage);
 
       if (requestIdRef.current === requestId) {
         setItems(nextCache.items);
@@ -242,8 +259,12 @@ function usePaginatedRouteData<T>(
     setIsLoadingMore(true);
 
     try {
-      const nextPage = await loadPage(page.offset + page.items.length, nextPageLimit);
+      const nextPage = await loadPage(
+        page.offset + page.items.length,
+        nextCatalogPageLimit,
+      );
       const nextItems = [...items, ...nextPage.items];
+
       setItems(nextItems);
       setPage(nextPage);
       setPageKey(cacheKey);
@@ -259,8 +280,12 @@ function usePaginatedRouteData<T>(
     }
   }, [cacheKey, isLoadingMore, items, loadPage, page]);
 
-  const currentItems = pageKey === cacheKey ? items : cachedPage?.items ?? [];
-  const currentPage = pageKey === cacheKey ? page : cachedPage?.page ?? null;
+  const currentItems = pageKey === cacheKey
+    ? items
+    : cachedEntry?.data.items ?? [];
+  const currentPage = pageKey === cacheKey
+    ? page
+    : cachedEntry?.data.page ?? null;
 
   return {
     error,
@@ -269,7 +294,7 @@ function usePaginatedRouteData<T>(
     isLoadingMore,
     items: currentItems,
     loadMore,
-    retry: () => loadInitialPage(true),
+    retry: () => void loadInitialPage(true),
   };
 }
 

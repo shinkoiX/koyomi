@@ -11,11 +11,13 @@ import {themeClasses} from '@/theme/tokens';
 export function HomeShelfSection({
   onOpenCreateShelf,
   onOpenShelf,
+  onPrefetchShelf,
   onViewAllShelves,
   shelves,
 }: {
   onOpenCreateShelf: () => void;
   onOpenShelf: (shelfId: string) => void;
+  onPrefetchShelf: (shelfId: string) => void;
   onViewAllShelves: () => void;
   shelves: ShelfCard[];
 }) {
@@ -55,7 +57,10 @@ export function HomeShelfSection({
                 data-shelf-card="true"
                 key={shelf.id}
                 className="group flex w-32 shrink-0 snap-start flex-col gap-3 text-left md:w-40 lg:w-48"
+                onFocus={() => onPrefetchShelf(shelf.id)}
                 onClick={() => onOpenShelf(shelf.id)}
+                onPointerEnter={() => onPrefetchShelf(shelf.id)}
+                onTouchStart={() => onPrefetchShelf(shelf.id)}
                 title={shelf.name}
                 transition={{duration: 0.2}}
                 type="button"

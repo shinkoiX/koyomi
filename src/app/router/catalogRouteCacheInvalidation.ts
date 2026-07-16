@@ -5,7 +5,10 @@ import {
   deleteRouteDataCacheWhere,
 } from '@/services/library/routeDataCache';
 
-import {catalogRouteCacheKeys} from './catalogRouteCache';
+import {
+  catalogRouteCacheKeys,
+  getShelfCatalogRouteCacheKey,
+} from './catalogRouteCache';
 
 export interface CatalogChangeEvent {
   shelfId: string;
@@ -40,7 +43,8 @@ export function invalidateCatalogAggregateRouteData() {
 
 export function invalidateShelfCatalogRouteData(shelfId: string) {
   invalidateCatalogAggregateRouteData();
-  deleteRouteDataCache(toShelfCatalogCacheKey(shelfId));
+  deleteRouteDataCache(getShelfCatalogRouteCacheKey(shelfId));
+  invalidateShelfCollectionRouteData(shelfId);
   deleteRouteDataCacheByPrefix(`covers:shelf:${shelfId}:`);
   deleteRouteDataCacheByPrefix(`covers:collection:${shelfId}:`);
   deleteRouteDataCacheWhere((key, data) => (
@@ -49,8 +53,8 @@ export function invalidateShelfCatalogRouteData(shelfId: string) {
   ));
 }
 
-export function toShelfCatalogCacheKey(shelfId: string) {
-  return `shelf:${shelfId}:catalog`;
+export function invalidateShelfCollectionRouteData(shelfId: string) {
+  deleteRouteDataCacheByPrefix(`collection:${shelfId}:`);
 }
 
 function isBookDetailForShelf(data: unknown | null, shelfId: string) {
