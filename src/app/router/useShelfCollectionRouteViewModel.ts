@@ -40,7 +40,7 @@ export function useShelfCollectionRouteViewModel({
       return;
     }
 
-    const cachedCollection = retryKey === 0 && refreshVersion === 0
+    const cachedCollection = retryKey === 0
       ? libraryGateway.peekShelfCollectionDetail(shelfId, collectionId)
       : null;
 
@@ -68,7 +68,7 @@ export function useShelfCollectionRouteViewModel({
 
       try {
         const detail = await libraryGateway.getShelfCollectionDetail(shelfId, collectionId, {
-          force: retryKey > 0 || refreshVersion > 0,
+          force: retryKey > 0,
         });
 
         if (!isCancelled) {

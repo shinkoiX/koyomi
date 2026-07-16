@@ -125,9 +125,15 @@ function useRouteData<T>(load: () => Promise<T>, cacheKey: string, refreshVersio
   const [dataKey, setDataKey] = useState(cachedData ? cacheKey : '');
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(cachedData === null);
+  const [loadedRefreshVersion, setLoadedRefreshVersion] = useState(
+    cachedData === null ? -1 : refreshVersion,
+  );
   const requestIdRef = useRef(0);
 
-  const loadData = useCallback(async (force = false) => {
+  const loadData = useCallback(async (
+    force: boolean,
+    targetRefreshVersion: number,
+  ) => {
     const requestId = requestIdRef.current + 1;
     requestIdRef.current = requestId;
     const cachedValue = force ? null : readRouteDataCache<T>(cacheKey);
@@ -136,6 +142,7 @@ function useRouteData<T>(load: () => Promise<T>, cacheKey: string, refreshVersio
       setData(cachedValue);
       setDataKey(cacheKey);
       setIsLoading(false);
+      setLoadedRefreshVersion(targetRefreshVersion);
       setError(null);
       return;
     }
@@ -148,6 +155,7 @@ function useRouteData<T>(load: () => Promise<T>, cacheKey: string, refreshVersio
       if (requestIdRef.current === requestId) {
         setData(nextData);
         setDataKey(cacheKey);
+        setLoadedRefreshVersion(targetRefreshVersion);
       }
     } catch (loadError) {
       if (requestIdRef.current === requestId) {
@@ -161,7 +169,7 @@ function useRouteData<T>(load: () => Promise<T>, cacheKey: string, refreshVersio
   }, [cacheKey, load]);
 
   useEffect(() => {
-    void loadData();
+    void loadData(false, refreshVersion);
   }, [loadData, refreshVersion]);
 
   const currentData = dataKey === cacheKey ? data : cachedData;
@@ -170,7 +178,8 @@ function useRouteData<T>(load: () => Promise<T>, cacheKey: string, refreshVersio
     data: currentData,
     error,
     isLoading: currentData === null ? true : isLoading,
-    retry: () => loadData(true),
+    loadedRefreshVersion,
+    retry: () => loadData(true, refreshVersion),
   };
 }
 

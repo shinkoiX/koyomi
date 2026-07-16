@@ -14,7 +14,11 @@ export function HomeRoute({refreshVersion}: RefreshableRouteProps) {
   const homeData = useHomeCatalogRouteData(refreshVersion);
 
   usePostHomeRoutePrefetch(
-    homeData.data !== null && !homeData.isLoading && homeData.error === null,
+    homeData.data !== null
+      && homeData.loadedRefreshVersion === refreshVersion
+      && !homeData.isLoading
+      && homeData.error === null,
+    homeData.loadedRefreshVersion,
   );
 
   if (homeData.error && !homeData.data) {

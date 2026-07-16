@@ -1,17 +1,25 @@
 import {useState, type Dispatch, type SetStateAction} from 'react';
 
+import {
+  deleteCachedShelf,
+  updateCachedShelf,
+} from '@/app/router/catalogRouteCacheShelfUpdates';
+import {invalidateCatalogAggregateRouteData} from '@/app/router/catalogRouteCacheInvalidation';
 import type {
   CreateShelfRequest,
   ScanShelfResult,
   UpdateShelfRequest,
 } from '@/features/library/models/types';
+import {messages} from '@/i18n';
 import {libraryGateway} from '@/services/library/libraryGateway';
 
 export function useShelfCatalogMutations({
-  refreshCatalogData,
+  invalidateShelfCatalogData,
+  notifyCatalogDataChanged,
   setError,
 }: {
-  refreshCatalogData: () => void;
+  invalidateShelfCatalogData: (shelfIds: string | readonly string[]) => void;
+  notifyCatalogDataChanged: () => void;
   setError: Dispatch<SetStateAction<string | null>>;
 }) {
   const [activeScanShelfId, setActiveScanShelfId] = useState<string | null>(null);
@@ -24,7 +32,11 @@ export function useShelfCatalogMutations({
     setIsCreatingShelf(true);
     try {
       await libraryGateway.createShelf(input);
+      invalidateCatalogAggregateRouteData();
       completeMutation();
+    } catch (error) {
+      failMutation(error);
+      throw error;
     } finally {
       setIsCreatingShelf(false);
     }
@@ -32,9 +44,17 @@ export function useShelfCatalogMutations({
 
   async function updateShelf(shelfId: string, input: UpdateShelfRequest) {
     setIsUpdatingShelf(true);
+    const rollback = updateCachedShelf(shelfId, input);
+    notifyCatalogDataChanged();
+
     try {
       await libraryGateway.updateShelf(shelfId, input);
       completeMutation();
+    } catch (error) {
+      rollback();
+      notifyCatalogDataChanged();
+      failMutation(error);
+      throw error;
     } finally {
       setIsUpdatingShelf(false);
     }
@@ -42,9 +62,17 @@ export function useShelfCatalogMutations({
 
   async function deleteShelf(shelfId: string) {
     setIsDeletingShelf(true);
+    const rollback = deleteCachedShelf(shelfId);
+    notifyCatalogDataChanged();
+
     try {
       await libraryGateway.deleteShelf(shelfId);
       completeMutation();
+    } catch (error) {
+      rollback();
+      notifyCatalogDataChanged();
+      failMutation(error);
+      throw error;
     } finally {
       setIsDeletingShelf(false);
     }
@@ -67,7 +95,8 @@ export function useShelfCatalogMutations({
       if (shelfIds.length > 1) {
         void createShelfScanSummaryNotification(shelfIds.length, results, 0);
       }
-      completeMutation();
+      invalidateShelfCatalogData(shelfIds);
+      setError(null);
       return results;
     } catch (error) {
       if (shelfIds.length > 1) {
@@ -77,7 +106,8 @@ export function useShelfCatalogMutations({
           shelfIds.length - results.length,
         );
       }
-      completeMutation();
+      invalidateShelfCatalogData(shelfIds);
+      failMutation(error);
       throw error;
     } finally {
       setActiveScanShelfId(null);
@@ -86,8 +116,12 @@ export function useShelfCatalogMutations({
   }
 
   function completeMutation() {
-    refreshCatalogData();
+    notifyCatalogDataChanged();
     setError(null);
+  }
+
+  function failMutation(error: unknown) {
+    setError(getErrorMessage(error));
   }
 
   return {
@@ -102,6 +136,12 @@ export function useShelfCatalogMutations({
     scanShelves,
     updateShelf,
   };
+}
+
+function getErrorMessage(error: unknown) {
+  return error instanceof Error && error.message
+    ? error.message
+    : messages.common.requestFailed;
 }
 
 async function createShelfScanSummaryNotification(

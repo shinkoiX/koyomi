@@ -53,12 +53,11 @@ export function createShelfGateway(
         body: JSON.stringify(input),
         method: 'POST',
       });
-      collectionCache.clear();
       return mapShelfDto(shelf);
     },
     async deleteShelf(shelfId) {
       await request(`/api/shelves/${encodeURIComponent(shelfId)}`, {method: 'DELETE'});
-      collectionCache.clear();
+      collectionCache.clearShelf(shelfId);
     },
     async previewShelfUploads(shelfId, items) {
       return request<UploadPreviewPayload>(
@@ -75,7 +74,7 @@ export function createShelfGateway(
         `/api/shelves/${encodeURIComponent(shelfId)}/scan${query}`,
         {method: 'POST'},
       );
-      collectionCache.clear();
+      collectionCache.clearShelf(shelfId);
       return result;
     },
     async updateShelf(shelfId, input) {
@@ -83,12 +82,12 @@ export function createShelfGateway(
         body: JSON.stringify(input),
         method: 'PUT',
       });
-      collectionCache.clear();
+      collectionCache.clearShelf(shelfId);
       return mapShelfDto(shelf);
     },
     async uploadShelfFile(shelfId, file, options) {
       const uploadedFile = await uploadShelfFileRequest(shelfId, file, options);
-      collectionCache.clear();
+      collectionCache.clearShelf(shelfId);
       return uploadedFile;
     },
   };

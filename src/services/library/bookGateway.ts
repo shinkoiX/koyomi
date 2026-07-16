@@ -6,8 +6,6 @@ import type {
 } from '@/features/library/models/types';
 import {apiRequest} from '@/services/http/apiClient';
 
-import type {LibraryCollectionCache} from './libraryCollectionCache';
-
 type ApiRequester = typeof apiRequest;
 
 export interface BookGateway {
@@ -32,7 +30,6 @@ export interface BookGateway {
 }
 
 export function createBookGateway(
-  collectionCache: LibraryCollectionCache,
   request: ApiRequester = apiRequest,
 ): BookGateway {
   return {
@@ -50,7 +47,6 @@ export function createBookGateway(
         body: JSON.stringify(options),
         method: 'DELETE',
       });
-      collectionCache.clear();
     },
     async getBookChapters(bookId) {
       return request<BookChaptersPayload>(`/api/books/${encodeURIComponent(bookId)}/chapters`);

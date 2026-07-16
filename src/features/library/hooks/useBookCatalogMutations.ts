@@ -1,13 +1,22 @@
 import {useState, type Dispatch, type SetStateAction} from 'react';
 
+import {
+  findCachedBook,
+  updateCachedBookCompletion,
+  updateCachedBookFavorite,
+} from '@/app/router/catalogRouteCacheBookUpdates';
 import type {MangaVolumeCompletionScope} from '@/features/library/models/types';
 import {messages} from '@/i18n';
 import {libraryGateway} from '@/services/library/libraryGateway';
 
 export function useBookCatalogMutations({
+  invalidateShelfCatalogData,
+  notifyCatalogDataChanged,
   refreshCatalogData,
   setError,
 }: {
+  invalidateShelfCatalogData: (shelfIds: string | readonly string[]) => void;
+  notifyCatalogDataChanged: () => void;
   refreshCatalogData: () => void;
   setError: Dispatch<SetStateAction<string | null>>;
 }) {
@@ -21,14 +30,18 @@ export function useBookCatalogMutations({
 
   async function updateFavorite(bookId: string, favorite: boolean) {
     updatePendingSet(setPendingFavoriteBookIds, bookId, true);
+    const cacheUpdate = updateCachedBookFavorite(bookId, favorite);
+    notifyCatalogDataChanged();
 
     try {
       await (favorite
         ? libraryGateway.addFavoriteBook(bookId)
         : libraryGateway.removeFavoriteBook(bookId));
-      refreshCatalogData();
+      completeOptimisticBookUpdate(cacheUpdate.book !== null, cacheUpdate.shelfId);
       setError(null);
     } catch (error) {
+      cacheUpdate.rollback();
+      notifyCatalogDataChanged();
       setError(getErrorMessage(error, messages.library.favoriteUpdateFailed));
       throw error;
     } finally {
@@ -38,14 +51,18 @@ export function useBookCatalogMutations({
 
   async function updateBookCompletion(bookId: string, completed: boolean) {
     updatePendingSet(setPendingCompletedBookIds, bookId, true);
+    const cacheUpdate = updateCachedBookCompletion(bookId, completed);
+    notifyCatalogDataChanged();
 
     try {
       await (completed
         ? libraryGateway.markBookCompleted(bookId)
         : libraryGateway.clearBookCompleted(bookId));
-      refreshCatalogData();
+      completeOptimisticBookUpdate(cacheUpdate.book !== null, cacheUpdate.shelfId);
       setError(null);
     } catch (error) {
+      cacheUpdate.rollback();
+      notifyCatalogDataChanged();
       setError(getErrorMessage(error, messages.library.completionUpdateFailed));
       throw error;
     } finally {
@@ -60,12 +77,13 @@ export function useBookCatalogMutations({
     completed: boolean,
   ) {
     updatePendingSet(setPendingMangaVolumeBookIds, bookId, true);
+    const shelfId = findCachedBook(bookId)?.shelfId ?? null;
 
     try {
       await (completed
         ? libraryGateway.markMangaVolumesCompleted(bookId, volumeId, scope)
         : libraryGateway.clearMangaVolumesCompleted(bookId, volumeId, scope));
-      refreshCatalogData();
+      refreshBookShelf(shelfId);
       setError(null);
     } catch (error) {
       setError(getErrorMessage(error, messages.library.completionUpdateFailed));
@@ -77,14 +95,48 @@ export function useBookCatalogMutations({
 
   async function deleteBook(bookId: string, options: {deleteSourceFiles: boolean}) {
     setDeletingBookId(bookId);
+    const shelfId = findCachedBook(bookId)?.shelfId ?? null;
 
     try {
       await libraryGateway.deleteBook(bookId, options);
-      refreshCatalogData();
+      refreshBookShelf(shelfId);
       setError(null);
+    } catch (error) {
+      setError(getErrorMessage(error, messages.common.requestFailed));
+      throw error;
     } finally {
       setDeletingBookId(null);
     }
+  }
+
+  function refreshBookShelf(shelfId: string | null) {
+    if (shelfId) {
+      invalidateShelfCatalogData(shelfId);
+      return;
+    }
+
+    refreshCatalogData();
+  }
+
+  function refreshShelfCollectionDetails(shelfId: string | null) {
+    if (!shelfId) {
+      return;
+    }
+
+    libraryGateway.invalidateShelfCollectionDetails(shelfId);
+    notifyCatalogDataChanged();
+  }
+
+  function completeOptimisticBookUpdate(
+    hasCachedBook: boolean,
+    shelfId: string | null,
+  ) {
+    if (!hasCachedBook) {
+      refreshCatalogData();
+      return;
+    }
+
+    refreshShelfCollectionDetails(shelfId);
   }
 
   return {
