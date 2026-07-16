@@ -10,12 +10,18 @@ test('streams reader selection translations and caches results through the share
   await withTempDirectory(async (tempDirectoryPath) => {
     const originalCwd = process.cwd();
     const originalFetch = globalThis.fetch;
+    const originalLogFile = process.env.LOG_FILE;
+    const originalLogPretty = process.env.LOG_PRETTY;
+    const originalLogStdout = process.env.LOG_STDOUT;
     const originalSecretKey = process.env.KOYOMI_SECRET_KEY;
     let closeDatabase: (() => void) | null = null;
 
     try {
       process.chdir(tempDirectoryPath);
       process.env.KOYOMI_SECRET_KEY = 'translation-service-test-secret';
+      process.env.LOG_FILE = os.devNull;
+      process.env.LOG_PRETTY = 'false';
+      process.env.LOG_STDOUT = 'false';
 
       const {database} = await import('../database.js');
       const {updateReaderSelectionMenuSettings} = await import('../settings/readerSelectionMenuSettingsRepository.js');
@@ -124,15 +130,22 @@ test('streams reader selection translations and caches results through the share
       closeDatabase?.();
       process.chdir(originalCwd);
       globalThis.fetch = originalFetch;
-
-      if (originalSecretKey === undefined) {
-        delete process.env.KOYOMI_SECRET_KEY;
-      } else {
-        process.env.KOYOMI_SECRET_KEY = originalSecretKey;
-      }
+      restoreEnvironmentVariable('KOYOMI_SECRET_KEY', originalSecretKey);
+      restoreEnvironmentVariable('LOG_FILE', originalLogFile);
+      restoreEnvironmentVariable('LOG_PRETTY', originalLogPretty);
+      restoreEnvironmentVariable('LOG_STDOUT', originalLogStdout);
     }
   });
 });
+
+function restoreEnvironmentVariable(name: string, value: string | undefined) {
+  if (value === undefined) {
+    delete process.env[name];
+    return;
+  }
+
+  process.env[name] = value;
+}
 
 function createFakeResponse() {
   const chunks: string[] = [];
