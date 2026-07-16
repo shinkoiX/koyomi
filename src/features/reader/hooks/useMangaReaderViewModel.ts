@@ -7,6 +7,11 @@ import type {
   ReaderCacheSettings,
 } from '@/features/library/models/types';
 import {readerCacheSettingsDefaults} from '@/features/reader/config/cacheSettings';
+import {
+  createAbortableReaderRequestCache,
+  isReaderRequestAbortError,
+} from '@/features/reader/models/abortableReaderRequestCache';
+import {createMangaReaderPayloadCache} from '@/features/reader/models/mangaReaderPayloadCache';
 import {messages} from '@/i18n';
 import {libraryGateway} from '@/services/library/libraryGateway';
 
@@ -74,8 +79,8 @@ export function useMangaReaderViewModel({
   const [readerError, setReaderError] = useState<string | null>(null);
   const [preloadedVolumePayloads, setPreloadedVolumePayloads] = useState<Record<string, MangaReaderPayload>>({});
   const payloadCacheGenerationRef = useRef(0);
-  const payloadCacheRef = useRef(new Map<string, MangaReaderPayload>());
-  const inflightPayloadRequestsRef = useRef(new Map<string, Promise<MangaReaderPayload>>());
+  const payloadCacheRef = useRef(createMangaReaderPayloadCache());
+  const payloadRequestsRef = useRef(createAbortableReaderRequestCache<MangaReaderPayload>());
   const isReaderDataCurrent = isCurrentMangaReaderData({
     bookId,
     initialVolumeId: requestedInitialVolumeId,
@@ -89,8 +94,8 @@ export function useMangaReaderViewModel({
 
   useEffect(() => {
     payloadCacheGenerationRef.current += 1;
+    payloadRequestsRef.current.abortAll();
     payloadCacheRef.current.clear();
-    inflightPayloadRequestsRef.current.clear();
     setPreloadedVolumePayloads({});
     setReaderRequest((current) => {
       const nextRequest = createNextMangaReaderRequest(
@@ -165,6 +170,9 @@ export function useMangaReaderViewModel({
       setIsReaderLoading(true);
       setReaderError(null);
       const generation = payloadCacheGenerationRef.current;
+      const requestKey = getMangaReaderRequestKey(readerRequest.volumeId);
+
+      payloadRequestsRef.current.abortExcept(new Set([requestKey]));
 
       try {
         const payload = await getMangaReaderPayload(readerRequest.volumeId, generation);
@@ -183,7 +191,7 @@ export function useMangaReaderViewModel({
           selectedVolumeId: payload.selectedVolumeId,
         });
       } catch (loadError) {
-        if (!isCancelled) {
+        if (!isCancelled && !isReaderRequestAbortError(loadError)) {
           setReaderError(getErrorMessage(loadError));
         }
       } finally {
@@ -216,6 +224,14 @@ export function useMangaReaderViewModel({
       readerData.volumes[currentVolumeIndex + 1]?.id,
       readerData.volumes[currentVolumeIndex - 1]?.id,
     ].filter((volumeId): volumeId is string => Boolean(volumeId));
+    const retainedVolumeIds = new Set([
+      readerData.selectedVolumeId,
+      ...adjacentVolumeIds,
+    ]);
+
+    payloadCacheRef.current.retain(retainedVolumeIds);
+    setPreloadedVolumePayloads(payloadCacheRef.current.toRecord());
+    payloadRequestsRef.current.abortExcept(retainedVolumeIds);
 
     for (const volumeId of adjacentVolumeIds) {
       void getMangaReaderPayload(volumeId, generation).catch(() => undefined);
@@ -239,62 +255,39 @@ export function useMangaReaderViewModel({
       }
     }
 
-    const requestKey = volumeId ?? '__default__';
-    const inflightRequest = inflightPayloadRequestsRef.current.get(requestKey);
+    const requestKey = getMangaReaderRequestKey(volumeId);
 
-    if (inflightRequest) {
-      return inflightRequest;
-    }
-
-    const request = libraryGateway.getMangaReaderBook(bookId, {
-      pageLayout,
-      pageTurnDirection,
-      doublePageIncludesCover,
-      volumeId: volumeId ?? undefined,
-    })
-      .then((payload) => {
+    return payloadRequestsRef.current.getOrCreate(requestKey, (signal) => (
+      libraryGateway.getMangaReaderBook(bookId, {
+        pageLayout,
+        pageTurnDirection,
+        doublePageIncludesCover,
+        signal,
+        volumeId: volumeId ?? undefined,
+      }).then((payload) => {
         if (payloadCacheGenerationRef.current === generation) {
           cacheMangaReaderPayload(payload);
         }
 
         return payload;
       })
-      .finally(() => {
-        if (inflightPayloadRequestsRef.current.get(requestKey) === request) {
-          inflightPayloadRequestsRef.current.delete(requestKey);
-        }
-      });
-
-    inflightPayloadRequestsRef.current.set(requestKey, request);
-    return request;
+    ));
   }
 
   function cacheMangaReaderPayload(payload: MangaReaderPayload) {
-    payloadCacheRef.current.set(payload.selectedVolumeId, payload);
-    setPreloadedVolumePayloads((current) => (
-      current[payload.selectedVolumeId] === payload
-        ? current
-        : {
-          ...current,
-          [payload.selectedVolumeId]: payload,
-        }
-    ));
+    payloadCacheRef.current.set(payload);
+    setPreloadedVolumePayloads(payloadCacheRef.current.toRecord());
   }
 
   function retryReader() {
     payloadCacheGenerationRef.current += 1;
-    inflightPayloadRequestsRef.current.clear();
 
     const currentVolumeId = readerData?.selectedVolumeId ?? readerRequest.volumeId;
+    payloadRequestsRef.current.abort(getMangaReaderRequestKey(currentVolumeId));
 
     if (currentVolumeId) {
       payloadCacheRef.current.delete(currentVolumeId);
-      setPreloadedVolumePayloads((current) => {
-        const nextPayloads = {...current};
-
-        delete nextPayloads[currentVolumeId];
-        return nextPayloads;
-      });
+      setPreloadedVolumePayloads(payloadCacheRef.current.toRecord());
     }
 
     setReaderRequest((current) => ({
@@ -302,6 +295,10 @@ export function useMangaReaderViewModel({
       retryKey: current.retryKey + 1,
     }));
   }
+
+  useEffect(() => () => {
+    payloadRequestsRef.current.abortAll();
+  }, []);
 
   return {
     goToVolume,
@@ -314,6 +311,10 @@ export function useMangaReaderViewModel({
     readerError,
     retryReader,
   };
+}
+
+function getMangaReaderRequestKey(volumeId: string | null) {
+  return volumeId ?? '__default__';
 }
 
 function isCurrentMangaReaderData(input: {
