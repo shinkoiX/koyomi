@@ -2,20 +2,39 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import type {
+  HomeCatalogPayload,
   LibraryBook,
   LibraryCatalogItem,
+  ShelfCatalogPayload,
 } from '@/features/library/models/types';
-import {clearRouteDataCache} from '@/services/library/routeDataCache';
+import {
+  clearRouteDataCache,
+  readRouteDataCache,
+  writeRouteDataCache,
+} from '@/services/library/routeDataCache';
 
-import {createCatalogRoutePrefetchTasks} from './catalogRoutePrefetch';
+import {catalogRouteCacheKeys} from './catalogRouteCache';
+import {
+  createCatalogRoutePrefetchTasks,
+} from './catalogRoutePrefetch';
+import {toShelfCatalogCacheKey} from './catalogRouteCacheInvalidation';
 
 test.afterEach(() => {
   clearRouteDataCache();
 });
 
-test('prefetches route data before warming a bounded cover set', async () => {
+test('prefetches high-priority routes, covers, and shelf first pages in order', async () => {
   const calls: string[] = [];
   const warmedUrls: string[][] = [];
+  writeRouteDataCache<HomeCatalogPayload>(catalogRouteCacheKeys.home, {
+    currentlyReading: null,
+    recentlyAdded: [],
+    recentlyReading: [],
+    shelves: [
+      createShelfCard('shelf-b'),
+      createShelfCard('shelf-a'),
+    ],
+  });
   const libraryItems: LibraryCatalogItem[] = [
     {
       collection: {
@@ -45,6 +64,10 @@ test('prefetches route data before warming a bounded cover set', async () => {
         calls.push('settings');
         return [];
       },
+      getShelfCatalogPage: async (shelfId, options) => {
+        calls.push(`shelf:${shelfId}:${options.offset}:${options.limit}`);
+        return createShelfCatalog(shelfId);
+      },
     },
     warmImages: (urls) => warmedUrls.push(urls),
   });
@@ -54,6 +77,8 @@ test('prefetches route data before warming a bounded cover set', async () => {
     'favorites',
     'settings:shelves',
     'catalog-covers',
+    'shelf:shelf-b:catalog',
+    'shelf:shelf-a:catalog',
   ]);
 
   for (const task of tasks) {
@@ -64,6 +89,8 @@ test('prefetches route data before warming a bounded cover set', async () => {
     'library:0:30',
     'favorite:0:30',
     'settings',
+    'shelf:shelf-b:0:30',
+    'shelf:shelf-a:0:30',
   ]);
   assert.deepEqual(warmedUrls, [[
     '/collection-1',
@@ -71,6 +98,29 @@ test('prefetches route data before warming a bounded cover set', async () => {
     '/library-thumbnail',
     '/favorite-thumbnail',
   ]]);
+  assert.equal(
+    readRouteDataCache<ShelfCatalogPayload>(
+      toShelfCatalogCacheKey('shelf-b'),
+    )?.shelf.id,
+    'shelf-b',
+  );
+
+  for (const task of createCatalogRoutePrefetchTasks({
+    gateway: {
+      getFavoriteCatalogPage: async () => createPage([]),
+      getLibraryCatalogPage: async () => createPage([]),
+      getSettingsShelfCards: async () => [],
+      getShelfCatalogPage: async (shelfId) => {
+        calls.push(`reloaded:${shelfId}`);
+        return createShelfCatalog(shelfId);
+      },
+    },
+    warmImages: () => undefined,
+  }).filter((task) => task.id.startsWith('shelf:'))) {
+    await task.run();
+  }
+
+  assert.equal(calls.some((call) => call.startsWith('reloaded:')), false);
 });
 
 function createBook(id: string): LibraryBook {
@@ -94,5 +144,33 @@ function createPage<T>(items: T[]) {
     limit: 30,
     offset: 0,
     totalCount: items.length,
+  };
+}
+
+function createShelfCard(id: string) {
+  return {
+    bookType: 'NovelPublished' as const,
+    count: 1,
+    cover: '',
+    covers: [],
+    id,
+    name: id,
+  };
+}
+
+function createShelfCatalog(shelfId: string): ShelfCatalogPayload {
+  return {
+    books: createPage([createBook(`${shelfId}-book`)]),
+    collections: [],
+    shelf: {
+      bookType: 'NovelPublished',
+      createdAt: '',
+      id: shelfId,
+      name: shelfId,
+      updatedAt: '',
+      uploadsPath: '',
+      watchedPath: '',
+    },
+    totalBookCount: 1,
   };
 }
