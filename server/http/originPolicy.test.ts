@@ -46,8 +46,8 @@ test('allows unsafe requests from configured host', () => {
 
 test('allows unsafe requests from same origin', () => {
   const request = createRequest('POST', {
-    host: 'localhost:3000',
-    origin: 'http://localhost:3000',
+    host: 'localhost:11114',
+    origin: 'http://localhost:11114',
   });
   const response = createResponse();
   let nextCalled = false;

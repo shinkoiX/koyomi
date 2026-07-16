@@ -21,7 +21,7 @@ All implementation work should optimize for maintainability, clear ownership, an
 ## Commands
 
 - `npm run dev`: run the Vite client and Express server together.
-- `npm run dev:client`: run only the Vite client on port 3000.
+- `npm run dev:client`: run only the Vite client on port 11114.
 - `npm run dev:server`: run only the Express server through `tsx watch`.
 - `npm run build`: build the client and server.
 - `npm test`: run all client and server tests.
