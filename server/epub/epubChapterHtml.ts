@@ -1,7 +1,7 @@
 import {XMLParser} from 'fast-xml-parser';
 
 import {
-  findTagChildren,
+  findTagNode,
   getOrderedNodeChildren,
   getOrderedNodeTagName,
 } from './epubHtmlNodeUtils.js';
@@ -82,12 +82,24 @@ export function extractParagraphsFromMarkup(
   bookId: string,
   documentPath: string,
   markup: string,
-  chapterIdByPath: Map<string, string>,
+  chapterIdByTarget: Map<string, string>,
   resourceVersion: string,
 ) {
   const document = preserveOrderXmlParser.parse(markup) as OrderedXmlNode[];
-  const bodyNodes = findTagChildren(document, 'body', ignoredTags) ?? document;
-  return collectParagraphHtml(bookId, documentPath, bodyNodes, chapterIdByPath, resourceVersion);
+  const bodyNode = findTagNode(document, 'body', ignoredTags);
+  const bodyNodes = bodyNode ? getOrderedNodeChildren(bodyNode, 'body') : document;
+  const paragraphs = collectParagraphHtml(bookId, documentPath, bodyNodes, chapterIdByTarget, resourceVersion);
+  const bodyAnchorTargets = bodyNode ? renderNodeAnchorTargets(bodyNode) : '';
+
+  if (bodyAnchorTargets) {
+    if (paragraphs.length > 0) {
+      paragraphs[0] = `${bodyAnchorTargets}${paragraphs[0]}`;
+    } else {
+      paragraphs.push(bodyAnchorTargets);
+    }
+  }
+
+  return paragraphs;
 }
 
 export function markLeadingChapterTitleParagraph(paragraphs: string[], chapterTitle: string) {
@@ -108,7 +120,7 @@ function collectParagraphHtml(
   bookId: string,
   documentPath: string,
   nodes: OrderedXmlNode[],
-  chapterIdByPath: Map<string, string>,
+  chapterIdByTarget: Map<string, string>,
   resourceVersion: string,
 ) {
   const paragraphs: string[] = [];
@@ -153,7 +165,7 @@ function collectParagraphHtml(
         bookId,
         documentPath,
         getOrderedNodeChildren(node, tagName),
-        chapterIdByPath,
+        chapterIdByTarget,
         resourceVersion,
       )}`;
 
@@ -172,7 +184,7 @@ function collectParagraphHtml(
         bookId,
         documentPath,
         getOrderedNodeChildren(node, tagName),
-        chapterIdByPath,
+        chapterIdByTarget,
         resourceVersion,
       );
 
@@ -188,7 +200,7 @@ function collectParagraphHtml(
       continue;
     }
 
-    inlineBuffer += renderInlineNode(bookId, documentPath, node, chapterIdByPath, resourceVersion);
+    inlineBuffer += renderInlineNode(bookId, documentPath, node, chapterIdByTarget, resourceVersion);
   }
 
   flushInlineBuffer();
@@ -236,11 +248,11 @@ function renderInlineNodes(
   bookId: string,
   documentPath: string,
   nodes: OrderedXmlNode[],
-  chapterIdByPath: Map<string, string>,
+  chapterIdByTarget: Map<string, string>,
   resourceVersion: string,
 ) {
   return nodes
-    .map((node) => renderInlineNode(bookId, documentPath, node, chapterIdByPath, resourceVersion))
+    .map((node) => renderInlineNode(bookId, documentPath, node, chapterIdByTarget, resourceVersion))
     .join('');
 }
 
@@ -248,7 +260,7 @@ function renderInlineNode(
   bookId: string,
   documentPath: string,
   node: OrderedXmlNode,
-  chapterIdByPath: Map<string, string>,
+  chapterIdByTarget: Map<string, string>,
   resourceVersion: string,
 ): string {
   const tagName = getOrderedNodeTagName(node);
@@ -270,14 +282,14 @@ function renderInlineNode(
   }
 
   const children = getOrderedNodeChildren(node, tagName);
-  const renderedChildren = renderInlineNodes(bookId, documentPath, children, chapterIdByPath, resourceVersion);
+  const renderedChildren = renderInlineNodes(bookId, documentPath, children, chapterIdByTarget, resourceVersion);
 
   if (tagName === 'img' || tagName === 'image') {
     return renderImageNode(bookId, documentPath, node, resourceVersion);
   }
 
   if (tagName === 'a') {
-    return renderAnchorNode(documentPath, node, renderedChildren, chapterIdByPath);
+    return renderAnchorNode(documentPath, node, renderedChildren, chapterIdByTarget);
   }
 
   if (inlineTags.has(tagName)) {

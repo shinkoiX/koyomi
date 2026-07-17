@@ -19,11 +19,11 @@ export function getOrderedNodeAttributes(node: OrderedXmlNode) {
   return {};
 }
 
-export function findTagChildren(
+export function findTagNode(
   nodes: OrderedXmlNode[],
   tagName: string,
   ignoredTags: Set<string>,
-): OrderedXmlNode[] | null {
+): OrderedXmlNode | null {
   for (const node of nodes) {
     const nodeTagName = getOrderedNodeTagName(node);
 
@@ -32,7 +32,7 @@ export function findTagChildren(
     }
 
     if (nodeTagName === tagName) {
-      return getOrderedNodeChildren(node, nodeTagName);
+      return node;
     }
 
     if (nodeTagName === '#text' || ignoredTags.has(nodeTagName)) {
@@ -45,10 +45,10 @@ export function findTagChildren(
       continue;
     }
 
-    const nestedChildren = findTagChildren(children, tagName, ignoredTags);
+    const nestedNode = findTagNode(children, tagName, ignoredTags);
 
-    if (nestedChildren) {
-      return nestedChildren;
+    if (nestedNode) {
+      return nestedNode;
     }
   }
 
