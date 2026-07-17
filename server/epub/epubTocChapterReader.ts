@@ -1,0 +1,239 @@
+import {
+  extractParagraphsFromMarkup,
+  markLeadingChapterTitleParagraph,
+} from './epubChapterHtml.js';
+import type {ParsedChapter, ReadableSpineDocument, TocEntry} from './epubReaderTypes.js';
+import {buildReaderTargetKey} from './readerHtmlLinks.js';
+
+interface PlannedChapterStart {
+  entry: TocEntry;
+  id: string;
+  paragraphIndex: number;
+}
+
+interface PlannedSpineDocument {
+  document: ReadableSpineDocument;
+  previewParagraphs: string[];
+  skip: boolean;
+  starts: PlannedChapterStart[];
+}
+
+export async function readTocGroupedChapters(input: {
+  bookId: string;
+  documents: ReadableSpineDocument[];
+  fallbackTitle: string;
+  resourceVersion: string;
+  tocEntries: TocEntry[];
+}) {
+  const plans = buildDocumentPlans(input);
+  const chapterIdByTarget = buildChapterIdByTarget(plans);
+  const chapters: ParsedChapter[] = [];
+  let currentChapter: ParsedChapter | null = null;
+  let frontMatterParagraphs: string[] = [];
+
+  for (const plan of plans) {
+    if (plan.skip) {
+      continue;
+    }
+
+    const paragraphs = extractParagraphsFromMarkup(
+      input.bookId,
+      plan.document.path,
+      plan.document.markup,
+      chapterIdByTarget,
+      input.resourceVersion,
+    );
+
+    if (paragraphs.length === 0) {
+      continue;
+    }
+
+    let paragraphIndex = 0;
+
+    for (const start of plan.starts) {
+      appendParagraphs(paragraphs.slice(paragraphIndex, start.paragraphIndex));
+      beginChapter(start);
+      paragraphIndex = start.paragraphIndex;
+    }
+
+    appendParagraphs(paragraphs.slice(paragraphIndex));
+  }
+
+  pushFrontMatter();
+  pushCurrentChapter();
+
+  return chapters.length > 0 ? chapters : [buildEmptyFallbackChapter(input.fallbackTitle)];
+
+  function appendParagraphs(paragraphs: string[]) {
+    if (currentChapter) {
+      currentChapter.paragraphs.push(...paragraphs);
+    } else {
+      frontMatterParagraphs.push(...paragraphs);
+    }
+  }
+
+  function beginChapter(start: PlannedChapterStart) {
+    pushFrontMatter();
+    pushCurrentChapter();
+    currentChapter = {
+      id: start.id,
+      majorTitle: start.entry.majorTitle,
+      order: 0,
+      paragraphs: [],
+      title: start.entry.title,
+    };
+  }
+
+  function pushFrontMatter() {
+    if (frontMatterParagraphs.length === 0) {
+      return;
+    }
+
+    chapters.push({
+      id: 'front-matter',
+      order: chapters.length + 1,
+      paragraphs: frontMatterParagraphs,
+      title: input.fallbackTitle,
+    });
+    frontMatterParagraphs = [];
+  }
+
+  function pushCurrentChapter() {
+    if (!currentChapter) {
+      return;
+    }
+
+    currentChapter.order = chapters.length + 1;
+    currentChapter.paragraphs = markLeadingChapterTitleParagraph(
+      currentChapter.paragraphs,
+      currentChapter.title,
+    );
+    chapters.push(currentChapter);
+    currentChapter = null;
+  }
+}
+
+function buildDocumentPlans(input: {
+  bookId: string;
+  documents: ReadableSpineDocument[];
+  resourceVersion: string;
+  tocEntries: TocEntry[];
+}) {
+  const tocEntriesByPath = new Map<string, TocEntry[]>();
+
+  for (const entry of input.tocEntries) {
+    const entries = tocEntriesByPath.get(entry.path) ?? [];
+    entries.push(entry);
+    tocEntriesByPath.set(entry.path, entries);
+  }
+
+  return input.documents.map((document) => {
+    const previewParagraphs = extractParagraphsFromMarkup(
+      input.bookId,
+      document.path,
+      document.markup,
+      new Map(),
+      input.resourceVersion,
+    );
+    const entries = tocEntriesByPath.get(document.path) ?? [];
+    const skip = entries.length > 0 && entries.every((entry) => entry.isMajorTitle);
+    const starts = entries
+      .flatMap((entry, entryIndex) => {
+        if (entry.isMajorTitle) {
+          return [];
+        }
+
+        const paragraphIndex = findChapterStartParagraph(previewParagraphs, entry.fragment);
+        return paragraphIndex === null
+          ? []
+          : [{
+            entry,
+            entryIndex,
+            id: buildChapterId(document, entry),
+            paragraphIndex,
+          }];
+      })
+      .sort((left, right) => left.paragraphIndex - right.paragraphIndex || left.entryIndex - right.entryIndex)
+      .map(({entryIndex: _entryIndex, ...start}) => start);
+
+    return {document, previewParagraphs, skip, starts};
+  });
+}
+
+function buildChapterIdByTarget(plans: PlannedSpineDocument[]) {
+  const chapterIdByTarget = new Map<string, string>();
+  let currentChapterId = 'front-matter';
+
+  for (const plan of plans) {
+    if (plan.skip || plan.previewParagraphs.length === 0) {
+      continue;
+    }
+
+    const startsByParagraph = new Map<number, PlannedChapterStart[]>();
+
+    for (const start of plan.starts) {
+      const starts = startsByParagraph.get(start.paragraphIndex) ?? [];
+      starts.push(start);
+      startsByParagraph.set(start.paragraphIndex, starts);
+    }
+
+    for (const [paragraphIndex, paragraph] of plan.previewParagraphs.entries()) {
+      for (const start of startsByParagraph.get(paragraphIndex) ?? []) {
+        currentChapterId = start.id;
+      }
+
+      if (paragraphIndex === 0) {
+        chapterIdByTarget.set(buildReaderTargetKey(plan.document.path), currentChapterId);
+      }
+
+      for (const anchor of readParagraphAnchorTargets(paragraph)) {
+        chapterIdByTarget.set(buildReaderTargetKey(plan.document.path, anchor), currentChapterId);
+      }
+    }
+  }
+
+  return chapterIdByTarget;
+}
+
+function findChapterStartParagraph(paragraphs: string[], fragment?: string) {
+  if (!fragment) {
+    return 0;
+  }
+
+  for (const [paragraphIndex, paragraph] of paragraphs.entries()) {
+    if (readParagraphAnchorTargets(paragraph).includes(fragment)) {
+      return paragraphIndex;
+    }
+  }
+
+  return null;
+}
+
+function readParagraphAnchorTargets(paragraph: string) {
+  return Array.from(
+    paragraph.matchAll(/<span id="([^"]+)" class="reader-anchor-target"><\/span>/g),
+    (match) => decodeRenderedAttribute(match[1] ?? ''),
+  );
+}
+
+function decodeRenderedAttribute(value: string) {
+  return value
+    .replace(/&quot;/g, '"')
+    .replace(/&gt;/g, '>')
+    .replace(/&lt;/g, '<')
+    .replace(/&amp;/g, '&');
+}
+
+function buildChapterId(document: ReadableSpineDocument, entry: TocEntry) {
+  const documentId = document.manifestItem.id || `chapter-${document.index + 1}`;
+  return entry.fragment ? `${documentId}#${entry.fragment}` : documentId;
+}
+
+function buildEmptyFallbackChapter(fallbackTitle: string): ParsedChapter {
+  return {
+    id: 'chapter-1',
+    order: 1,
+    paragraphs: [`${fallbackTitle} does not include readable paragraph content yet.`],
+    title: fallbackTitle,
+  };
+}

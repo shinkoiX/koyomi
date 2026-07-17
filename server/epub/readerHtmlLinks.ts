@@ -38,7 +38,7 @@ export function renderAnchorNode(
   documentPath: string,
   node: OrderedXmlNode,
   renderedChildren: string,
-  chapterIdByPath: Map<string, string>,
+  chapterIdByTarget: Map<string, string>,
 ) {
   const attributes = getOrderedNodeAttributes(node);
   const rawHref = firstString(attributes['@_href'], attributes['@_xlink:href']);
@@ -48,7 +48,7 @@ export function renderAnchorNode(
     return `${anchorTargets}${renderedChildren}`;
   }
 
-  const linkAttributes = buildReaderLinkAttributes(documentPath, rawHref, chapterIdByPath);
+  const linkAttributes = buildReaderLinkAttributes(documentPath, rawHref, chapterIdByTarget);
 
   if (!linkAttributes) {
     return `${anchorTargets}${renderedChildren}`;
@@ -64,13 +64,13 @@ export function renderNodeAnchorTargets(node: OrderedXmlNode) {
 function buildReaderLinkAttributes(
   documentPath: string,
   rawHref: string,
-  chapterIdByPath: Map<string, string>,
+  chapterIdByTarget: Map<string, string>,
 ) {
   if (isExternalHref(rawHref)) {
     return ` href="${escapeHtmlAttribute(rawHref)}" target="_blank" rel="noreferrer noopener"`;
   }
 
-  const target = resolveReaderHrefTarget(documentPath, rawHref, chapterIdByPath);
+  const target = resolveReaderHrefTarget(documentPath, rawHref, chapterIdByTarget);
 
   if (!target) {
     return null;
@@ -87,19 +87,20 @@ function buildReaderLinkAttributes(
 function resolveReaderHrefTarget(
   documentPath: string,
   rawHref: string,
-  chapterIdByPath: Map<string, string>,
+  chapterIdByTarget: Map<string, string>,
 ) {
   const [hrefPath, hrefFragment] = splitHrefFragment(rawHref);
+  const documentTargetPath = stripFragment(documentPath);
 
   if (!hrefPath) {
     return {
-      chapterId: chapterIdByPath.get(stripFragment(documentPath)) ?? '',
+      chapterId: findTargetChapterId(chapterIdByTarget, documentTargetPath, hrefFragment),
       fragment: hrefFragment,
     };
   }
 
   const targetPath = stripFragment(resolveZipHref(path.posix.dirname(documentPath), hrefPath));
-  const targetChapterId = chapterIdByPath.get(targetPath);
+  const targetChapterId = findTargetChapterId(chapterIdByTarget, targetPath, hrefFragment);
 
   if (!targetChapterId) {
     return null;
@@ -109,6 +110,17 @@ function resolveReaderHrefTarget(
     chapterId: targetChapterId,
     fragment: hrefFragment,
   };
+}
+
+export function buildReaderTargetKey(documentPath: string, fragment?: string) {
+  const normalizedPath = stripFragment(documentPath);
+  return fragment ? `${normalizedPath}#${fragment}` : normalizedPath;
+}
+
+function findTargetChapterId(chapterIdByTarget: Map<string, string>, targetPath: string, fragment: string) {
+  return chapterIdByTarget.get(buildReaderTargetKey(targetPath, fragment))
+    ?? chapterIdByTarget.get(buildReaderTargetKey(targetPath))
+    ?? '';
 }
 
 function splitHrefFragment(rawHref: string): [string, string] {

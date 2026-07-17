@@ -10,8 +10,9 @@ import {
   readElementText,
   readZipText,
   resolveZipHref,
-  stripFragment,
   stripMarkupToText,
+  safeDecodeUri,
+  safeDecodeUriComponent,
 } from './epubXmlUtils.js';
 
 export async function buildTocEntries(
@@ -78,7 +79,7 @@ function parseNavEntries(markup: string, navPath: string) {
   const navSections = collectTocNavSections(document);
 
   for (const section of navSections) {
-    collectNavListEntries(asArray(section.ol), path.posix.dirname(navPath), null, entries);
+    collectNavListEntries(asArray(section.ol), navPath, null, entries);
   }
 
   return dedupeTocEntries(entries);
@@ -113,7 +114,7 @@ function collectTocNavSections(value: unknown): XmlRecord[] {
 
 function collectNavListEntries(
   lists: unknown[],
-  basePath: string,
+  navigationPath: string,
   majorTitle: string | null,
   entries: TocEntry[],
 ) {
@@ -125,14 +126,14 @@ function collectNavListEntries(
     }
 
     for (const listItem of asArray(listRecord.li)) {
-      collectNavListItemEntries(listItem, basePath, majorTitle, entries);
+      collectNavListItemEntries(listItem, navigationPath, majorTitle, entries);
     }
   }
 }
 
 function collectNavListItemEntries(
   value: unknown,
-  basePath: string,
+  navigationPath: string,
   majorTitle: string | null,
   entries: TocEntry[],
 ) {
@@ -150,15 +151,18 @@ function collectNavListItemEntries(
   const childMajorTitle = childLists.length > 0 && title ? title : majorTitle;
 
   if (href && title) {
+    const target = resolveTocTarget(navigationPath, href);
+
     entries.push({
+      fragment: target.fragment,
       isMajorTitle: isMajorTitle || undefined,
       majorTitle: majorTitle ?? undefined,
-      path: stripFragment(resolveZipHref(basePath, href)),
+      path: target.path,
       title,
     });
   }
 
-  collectNavListEntries(childLists, basePath, childMajorTitle, entries);
+  collectNavListEntries(childLists, navigationPath, childMajorTitle, entries);
 }
 
 function parseNcxEntries(markup: string, ncxPath: string) {
@@ -167,17 +171,17 @@ function parseNcxEntries(markup: string, ncxPath: string) {
   const entries: TocEntry[] = [];
   const navMap = getRecord(ncx?.navMap);
 
-  collectNcxEntries(asArray(navMap?.navPoint), path.posix.dirname(ncxPath), entries);
+  collectNcxEntries(asArray(navMap?.navPoint), ncxPath, entries);
   return dedupeTocEntries(entries);
 }
 
-function collectNcxEntries(points: unknown[], basePath: string, entries: TocEntry[]) {
+function collectNcxEntries(points: unknown[], navigationPath: string, entries: TocEntry[]) {
   for (const point of points) {
-    collectNcxEntry(point, basePath, null, entries);
+    collectNcxEntry(point, navigationPath, null, entries);
   }
 }
 
-function collectNcxEntry(point: unknown, basePath: string, majorTitle: string | null, entries: TocEntry[]) {
+function collectNcxEntry(point: unknown, navigationPath: string, majorTitle: string | null, entries: TocEntry[]) {
   const navPoint = getRecord(point);
 
   if (!navPoint) {
@@ -191,16 +195,19 @@ function collectNcxEntry(point: unknown, basePath: string, majorTitle: string | 
   const childMajorTitle = childPoints.length > 0 && title ? title : majorTitle;
 
   if (typeof content?.src === 'string' && title) {
+    const target = resolveTocTarget(navigationPath, content.src);
+
     entries.push({
+      fragment: target.fragment,
       isMajorTitle: isMajorTitle || undefined,
       majorTitle: majorTitle ?? undefined,
-      path: stripFragment(resolveZipHref(basePath, content.src)),
+      path: target.path,
       title,
     });
   }
 
   for (const childPoint of childPoints) {
-    collectNcxEntry(childPoint, basePath, childMajorTitle, entries);
+    collectNcxEntry(childPoint, navigationPath, childMajorTitle, entries);
   }
 }
 
@@ -235,17 +242,30 @@ function readHtmlNodeText(value: unknown): string {
 }
 
 function dedupeTocEntries(entries: TocEntry[]) {
-  const entryByPath = new Map<string, TocEntry>();
+  const entryByTarget = new Map<string, TocEntry>();
 
   for (const entry of entries) {
-    const existingEntry = entryByPath.get(entry.path);
+    const targetKey = `${entry.path}#${entry.fragment ?? ''}`;
+    const existingEntry = entryByTarget.get(targetKey);
 
     if (!existingEntry || existingEntry.isMajorTitle && !entry.isMajorTitle) {
-      entryByPath.set(entry.path, entry);
+      entryByTarget.set(targetKey, entry);
     }
   }
 
-  return Array.from(entryByPath.values());
+  return Array.from(entryByTarget.values());
+}
+
+function resolveTocTarget(navigationPath: string, href: string) {
+  const [hrefPath = '', ...fragmentParts] = safeDecodeUri(href).split('#');
+  const fragment = safeDecodeUriComponent(fragmentParts.join('#'));
+
+  return {
+    fragment: fragment || undefined,
+    path: hrefPath
+      ? resolveZipHref(path.posix.dirname(navigationPath), hrefPath)
+      : navigationPath,
+  };
 }
 
 function readNavLabelText(value: unknown): string {

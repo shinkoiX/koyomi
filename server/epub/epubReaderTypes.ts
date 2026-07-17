@@ -22,7 +22,15 @@ export interface SpineItemRef {
   itemIdRef: string;
 }
 
+export interface ReadableSpineDocument {
+  index: number;
+  manifestItem: ManifestItem;
+  markup: string;
+  path: string;
+}
+
 export interface TocEntry {
+  fragment?: string;
   isMajorTitle?: boolean;
   majorTitle?: string;
   path: string;

@@ -7,7 +7,14 @@ import {
   extractParagraphsFromMarkup,
   markLeadingChapterTitleParagraph,
 } from './epubChapterHtml.js';
-import type {ManifestItem, ParsedChapter, SpineItemRef, TocEntry, XmlRecord} from './epubReaderTypes.js';
+import {readTocGroupedChapters} from './epubTocChapterReader.js';
+import type {
+  ManifestItem,
+  ParsedChapter,
+  ReadableSpineDocument,
+  SpineItemRef,
+  XmlRecord,
+} from './epubReaderTypes.js';
 import {buildTocEntries, isReadableDocument, mapManifestItem} from './epubTocParser.js';
 import {
   asArray,
@@ -50,29 +57,24 @@ export async function readEpubChapters(
     .filter((item): item is SpineItemRef => item.itemIdRef.length > 0);
   const opfDirectoryPath = path.posix.dirname(opfPath);
   const tocEntries = await buildTocEntries(zip, opfDirectoryPath, manifestItems, spine);
+  const documents = await readSpineDocuments(zip, opfDirectoryPath, manifestById, spineItems);
 
   if (tocEntries.length === 0) {
     return readSpineAsStandaloneChapters(
       bookId,
-      zip,
-      opfDirectoryPath,
-      manifestById,
-      spineItems,
+      documents,
       fallbackTitle,
-      buildStandaloneChapterIdByPath(opfDirectoryPath, manifestById, spineItems),
+      buildStandaloneChapterIdByPath(documents),
       resourceVersion,
     );
   }
 
   return readTocGroupedChapters({
     bookId,
+    documents,
     fallbackTitle,
-    manifestById,
-    opfDirectoryPath,
-    spineItems,
     tocEntries,
     resourceVersion,
-    zip,
   });
 }
 
@@ -88,146 +90,31 @@ export function selectChapter(chapters: ParsedChapter[], chapterId?: string) {
   return chapters[0];
 }
 
-async function readTocGroupedChapters(input: {
-  bookId: string;
-  fallbackTitle: string;
-  manifestById: Map<string, ManifestItem>;
-  opfDirectoryPath: string;
-  spineItems: SpineItemRef[];
-  tocEntries: TocEntry[];
-  resourceVersion: string;
-  zip: JSZip;
-}) {
-  const tocEntryByPath = new Map<string, TocEntry>();
-
-  for (const tocEntry of input.tocEntries) {
-    if (!tocEntryByPath.has(tocEntry.path)) {
-      tocEntryByPath.set(tocEntry.path, tocEntry);
-    }
-  }
-
-  const chapterIdByPath = buildTocChapterIdByPath(
-    input.opfDirectoryPath,
-    input.manifestById,
-    input.spineItems,
-    tocEntryByPath,
-  );
-  const chapters: ParsedChapter[] = [];
-  let currentChapter: ParsedChapter | null = null;
-  let frontMatterParagraphs: string[] = [];
-
-  for (const [index, spineItem] of input.spineItems.entries()) {
-    const manifestItem = input.manifestById.get(spineItem.itemIdRef);
-
-    if (!canReadManifestItem(manifestItem)) {
-      continue;
-    }
-
-    const chapterZipPath = resolveZipHref(input.opfDirectoryPath, manifestItem.href);
-    const chapterMarkup = await readZipText(input.zip, chapterZipPath);
-    const paragraphs = extractParagraphsFromMarkup(
-      input.bookId,
-      chapterZipPath,
-      chapterMarkup,
-      chapterIdByPath,
-      input.resourceVersion,
-    );
-    const chapterPath = stripFragment(chapterZipPath);
-    const tocEntry = tocEntryByPath.get(chapterPath) ?? null;
-
-    if (paragraphs.length === 0) {
-      continue;
-    }
-
-    if (tocEntry?.isMajorTitle) {
-      continue;
-    }
-
-    if (tocEntry) {
-      if (frontMatterParagraphs.length > 0) {
-        chapters.push({
-          id: 'front-matter',
-          order: chapters.length + 1,
-          paragraphs: frontMatterParagraphs,
-          title: input.fallbackTitle,
-        });
-        frontMatterParagraphs = [];
-      }
-
-      if (currentChapter) {
-        chapters.push(currentChapter);
-      }
-
-      currentChapter = {
-        id: manifestItem.id || `chapter-${index + 1}`,
-        majorTitle: tocEntry.majorTitle,
-        order: chapters.length + 1,
-        paragraphs: markLeadingChapterTitleParagraph(paragraphs, tocEntry.title),
-        title: tocEntry.title,
-      };
-      continue;
-    }
-
-    if (!currentChapter) {
-      frontMatterParagraphs = frontMatterParagraphs.concat(paragraphs);
-      continue;
-    }
-
-    currentChapter.paragraphs.push(...paragraphs);
-  }
-
-  if (frontMatterParagraphs.length > 0) {
-    chapters.push({
-      id: 'front-matter',
-      order: chapters.length + 1,
-      paragraphs: frontMatterParagraphs,
-      title: input.fallbackTitle,
-    });
-  }
-
-  if (currentChapter) {
-    chapters.push(currentChapter);
-  }
-
-  return chapters.length > 0 ? chapters : [buildEmptyFallbackChapter(input.fallbackTitle)];
-}
-
 async function readSpineAsStandaloneChapters(
   bookId: string,
-  zip: JSZip,
-  opfDirectoryPath: string,
-  manifestById: Map<string, ManifestItem>,
-  spineItems: SpineItemRef[],
+  documents: ReadableSpineDocument[],
   fallbackTitle: string,
   chapterIdByPath: Map<string, string>,
   resourceVersion: string,
 ) {
   const chapters: ParsedChapter[] = [];
 
-  for (const [index, spineItem] of spineItems.entries()) {
-    const manifestItem = manifestById.get(spineItem.itemIdRef);
-
-    if (!canReadManifestItem(manifestItem)) {
-      continue;
-    }
-
-    const chapterZipPath = resolveZipHref(opfDirectoryPath, manifestItem.href);
-    const chapterMarkup = await readZipText(zip, chapterZipPath);
+  for (const document of documents) {
     const paragraphs = extractParagraphsFromMarkup(
       bookId,
-      chapterZipPath,
-      chapterMarkup,
+      document.path,
+      document.markup,
       chapterIdByPath,
       resourceVersion,
     );
-    const title = extractDocumentTitle(chapterMarkup) || `Chapter ${chapters.length + 1}`;
+    const title = extractDocumentTitle(document.markup) || `Chapter ${chapters.length + 1}`;
 
     if (paragraphs.length === 0) {
       continue;
     }
 
     chapters.push({
-      id: manifestItem.id || `chapter-${index + 1}`,
+      id: document.manifestItem.id || `chapter-${document.index + 1}`,
       order: chapters.length + 1,
       paragraphs: markLeadingChapterTitleParagraph(paragraphs, title),
       title,
@@ -237,14 +124,13 @@ async function readSpineAsStandaloneChapters(
   return chapters.length > 0 ? chapters : [buildEmptyFallbackChapter(fallbackTitle)];
 }
 
-function buildTocChapterIdByPath(
+async function readSpineDocuments(
+  zip: JSZip,
   opfDirectoryPath: string,
   manifestById: Map<string, ManifestItem>,
   spineItems: SpineItemRef[],
-  tocEntryByPath: Map<string, TocEntry>,
 ) {
-  const chapterIdByPath = new Map<string, string>();
-  let currentChapterId: string | null = null;
+  const documents: ReadableSpineDocument[] = [];
 
   for (const [index, spineItem] of spineItems.entries()) {
     const manifestItem = manifestById.get(spineItem.itemIdRef);
@@ -253,47 +139,25 @@ function buildTocChapterIdByPath(
       continue;
     }
 
-    const chapterPath = stripFragment(resolveZipHref(opfDirectoryPath, manifestItem.href));
-    const tocEntry = tocEntryByPath.get(chapterPath);
-
-    if (tocEntry) {
-      if (tocEntry.isMajorTitle) {
-        continue;
-      }
-
-      currentChapterId = manifestItem.id || `chapter-${index + 1}`;
-      chapterIdByPath.set(chapterPath, currentChapterId);
-      continue;
-    }
-
-    if (!currentChapterId) {
-      chapterIdByPath.set(chapterPath, 'front-matter');
-      continue;
-    }
-
-    chapterIdByPath.set(chapterPath, currentChapterId);
+    const documentPath = stripFragment(resolveZipHref(opfDirectoryPath, manifestItem.href));
+    documents.push({
+      index,
+      manifestItem,
+      markup: await readZipText(zip, documentPath),
+      path: documentPath,
+    });
   }
 
-  return chapterIdByPath;
+  return documents;
 }
 
-function buildStandaloneChapterIdByPath(
-  opfDirectoryPath: string,
-  manifestById: Map<string, ManifestItem>,
-  spineItems: SpineItemRef[],
-) {
+function buildStandaloneChapterIdByPath(documents: ReadableSpineDocument[]) {
   const chapterIdByPath = new Map<string, string>();
 
-  for (const [index, spineItem] of spineItems.entries()) {
-    const manifestItem = manifestById.get(spineItem.itemIdRef);
-
-    if (!canReadManifestItem(manifestItem)) {
-      continue;
-    }
-
+  for (const document of documents) {
     chapterIdByPath.set(
-      stripFragment(resolveZipHref(opfDirectoryPath, manifestItem.href)),
-      manifestItem.id || `chapter-${index + 1}`,
+      document.path,
+      document.manifestItem.id || `chapter-${document.index + 1}`,
     );
   }
 
