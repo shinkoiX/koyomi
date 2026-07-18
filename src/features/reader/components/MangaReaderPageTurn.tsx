@@ -110,7 +110,7 @@ export function MangaReaderPageTurn({
     ].join(':'),
   });
   useMangaReaderNativeZoomBlocker(frameElement);
-  const {getPageImageLoadState} = useMangaReaderPageImageLoader({
+  const {getPageImageLoadState, retryPageImage} = useMangaReaderPageImageLoader({
     activePageIndexes: slideState ? [activePage, slideState.targetPage] : [activePage],
     currentPageIndex: currentPage,
     nextVolumePages,
@@ -259,6 +259,7 @@ export function MangaReaderPageTurn({
           <Fragment key={activePage}>
             <MangaReaderPageSurface
               imageLoadState={getPageImageLoadState(pages[activePage])}
+              onRetryPageImage={retryPageImage}
               onZoomSurfaceElement={pageZoom.setZoomSurfaceElement}
               onZoomTargetElement={pageZoom.setZoomTargetElement}
               page={pages[activePage]}
@@ -273,6 +274,7 @@ export function MangaReaderPageTurn({
             <Fragment key={slideState.targetPage}>
               <MangaReaderPageSurface
                 imageLoadState={getPageImageLoadState(pages[slideState.targetPage])}
+                onRetryPageImage={retryPageImage}
                 offset={getReaderPageSurfaceOffset(turnFlow, slideState.direction)}
                 page={pages[slideState.targetPage]}
                 pageIndex={slideState.targetPage}
@@ -285,6 +287,7 @@ export function MangaReaderPageTurn({
             <Fragment key={pageIndex}>
               <MangaReaderPageSurface
                 imageLoadState={getPageImageLoadState(pages[pageIndex])}
+                onRetryPageImage={retryPageImage}
                 isWarmSurface
                 offset={getReaderPageSurfaceOffset(turnFlow, pageIndex > currentPage ? 1 : -1)}
                 page={pages[pageIndex]}
@@ -330,6 +333,7 @@ function MangaReaderPageSurface({
   isWarmSurface = false,
   offset,
   onPageImageLoad,
+  onRetryPageImage,
   onZoomSurfaceElement,
   onZoomTargetElement,
   page,
@@ -342,6 +346,7 @@ function MangaReaderPageSurface({
   isWarmSurface?: boolean;
   offset?: string;
   onPageImageLoad: (pageIndex: number) => void;
+  onRetryPageImage: (page: MangaReaderPage) => void;
   onZoomSurfaceElement?: (element: HTMLDivElement | null) => void;
   onZoomTargetElement?: (element: HTMLImageElement | null) => void;
   page: MangaReaderPage | undefined;
@@ -388,6 +393,7 @@ function MangaReaderPageSurface({
         ) : (
           <MangaReaderPageLoadingState
             loadState={imageLoadState}
+            onRetry={() => onRetryPageImage(page)}
             pageIndex={pageIndex}
           />
         )}

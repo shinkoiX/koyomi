@@ -13,6 +13,7 @@ import SettingsRoute from '@/app/router/routes/SettingsRoute';
 import ShelfCollectionRoute from '@/app/router/routes/ShelfCollectionRoute';
 import ShelfRoute from '@/app/router/routes/ShelfRoute';
 import type {LibraryBook} from '@/features/library/models/types';
+import {libraryGateway} from '@/services/library/libraryGateway';
 
 export function AppRoutes({
   activeScanShelfId,
@@ -44,6 +45,7 @@ export function AppRoutes({
   const bookActions = {
     deletingBookId,
     onDeleteBook,
+    onDownloadBook: libraryGateway.downloadBook,
     onToggleCompleted: (book: LibraryBook) =>
       book.bookType === 'Manga'
         ? book.isCompleted ? Promise.resolve() : onMarkBookCompleted(book.id)
@@ -55,6 +57,7 @@ export function AppRoutes({
   };
   const mangaVolumeActions = {
     onClearCompleted: onClearMangaVolumesCompleted,
+    onDownload: libraryGateway.downloadMangaVolume,
     onMarkCompleted: onMarkMangaVolumesCompleted,
     pendingBookIds: pendingMangaVolumeBookIds,
   };

@@ -94,6 +94,11 @@ export function LibraryBookCard({
     setIsDeleteDialogOpen(true);
   }
 
+  function handleDownloadBook() {
+    actionMenu.closeMenu();
+    actions.onDownloadBook(book.id);
+  }
+
   async function handleDeleteBook(options: {deleteSourceFiles: boolean}) {
     try {
       setDeleteError(null);
@@ -175,6 +180,7 @@ export function LibraryBookCard({
         menuRef={actionMenu.menuRef}
         onClose={actionMenu.closeMenu}
         onDelete={handleOpenDeleteDialog}
+        onDownload={handleDownloadBook}
         onOpenBook={handleOpenBook}
         onToggleCompleted={handleToggleCompleted}
         onToggleFavorite={handleToggleFavorite}

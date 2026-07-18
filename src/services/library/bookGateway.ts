@@ -17,6 +17,8 @@ export interface BookGateway {
     scope: MangaVolumeCompletionScope,
   ): Promise<void>;
   deleteBook(bookId: string, options: {deleteSourceFiles: boolean}): Promise<void>;
+  downloadBook(bookId: string): void;
+  downloadMangaVolume(bookId: string, volumeId: string): void;
   getBookChapters(bookId: string): Promise<BookChaptersPayload>;
   getBookDetail(bookId: string): Promise<BookDetailPayload>;
   markBookCompleted(bookId: string): Promise<void>;
@@ -48,6 +50,14 @@ export function createBookGateway(
         method: 'DELETE',
       });
     },
+    downloadBook(bookId) {
+      startBrowserDownload(`/api/books/${encodeURIComponent(bookId)}/download`);
+    },
+    downloadMangaVolume(bookId, volumeId) {
+      startBrowserDownload(
+        `/api/books/${encodeURIComponent(bookId)}/manga/volumes/${encodeURIComponent(volumeId)}/download`,
+      );
+    },
     async getBookChapters(bookId) {
       return request<BookChaptersPayload>(`/api/books/${encodeURIComponent(bookId)}/chapters`);
     },
@@ -73,6 +83,12 @@ export function createBookGateway(
       return request<BookSearchResult[]>(`/api/books/search?${searchParams.toString()}`);
     },
   };
+}
+
+function startBrowserDownload(downloadUrl: string) {
+  const downloadLink = document.createElement('a');
+  downloadLink.href = downloadUrl;
+  downloadLink.click();
 }
 
 async function updateMangaVolumeCompletion(

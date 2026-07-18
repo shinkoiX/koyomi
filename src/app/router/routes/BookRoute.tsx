@@ -240,6 +240,7 @@ export default function BookRoute({
       mangaVolumeActions={{
         isPending: mangaVolumeActions.pendingBookIds.has(book.id),
         onClearThrough: (volumeId) => void handleClearMangaVolumesThrough(volumeId),
+        onDownload: (volumeId) => mangaVolumeActions.onDownload(book.id, volumeId),
         onMarkThrough: (volumeId) => void handleMarkMangaVolumesThrough(volumeId),
         onToggle: (volumeId) => void handleToggleMangaVolume(volumeId),
       }}

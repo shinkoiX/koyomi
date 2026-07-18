@@ -8,6 +8,7 @@ import {
   buildMangaPageImageLoadIndexes,
   idleMangaReaderPageImageLoadState,
   loadMangaReaderPageImage,
+  releaseFailedMangaReaderPageImages,
   releaseMangaReaderPageImageEntry,
   toMangaPageImageCacheBudgetBytes,
   trimMangaPageImageCache,
@@ -54,6 +55,7 @@ export function useMangaReaderPageImageLoader({
   const [loadStates, setLoadStates] = useState<Record<string, MangaReaderPageImageLoadState>>({});
   const entriesRef = useRef<Map<string, MangaPageImageCacheEntry>>(new Map());
   const generationRef = useRef(0);
+  const retryRecoveryImageUrlsRef = useRef<Set<string>>(new Set());
   const suppressedImageUrlsRef = useRef<Set<string>>(new Set());
   const pageImageUrlKey = useMemo(() => pages.map((page) => page.imageUrl).join('\n'), [pages]);
   const nextVolumePageImageUrlKey = useMemo(
@@ -268,6 +270,18 @@ export function useMangaReaderPageImageLoader({
 
         entriesRef.current.set(request.imageUrl, toLoadedEntry(request, loadedImage));
 
+        const shouldRecoverFailedPages = retryRecoveryImageUrlsRef.current.delete(request.imageUrl);
+        const recoveredImageUrls = shouldRecoverFailedPages
+          ? releaseFailedMangaReaderPageImages(
+            entriesRef.current,
+            releaseMangaReaderPageImageEntry,
+          )
+          : [];
+
+        for (const recoveredImageUrl of recoveredImageUrls) {
+          suppressedImageUrlsRef.current.delete(recoveredImageUrl);
+        }
+
         const removedImageUrls = trimCurrentCache();
 
         setLoadStates((current) => {
@@ -282,7 +296,7 @@ export function useMangaReaderPageImageLoader({
             },
           };
 
-          for (const removedImageUrl of removedImageUrls) {
+          for (const removedImageUrl of [...recoveredImageUrls, ...removedImageUrls]) {
             delete nextLoadStates[removedImageUrl];
           }
 
@@ -376,8 +390,24 @@ export function useMangaReaderPageImageLoader({
     return loadStates[page.imageUrl] ?? idleMangaReaderPageImageLoadState;
   }
 
+  function retryPageImage(page: MangaReaderPage) {
+    const entry = entriesRef.current.get(page.imageUrl);
+
+    if (entry?.status !== 'error') {
+      return;
+    }
+
+    releaseMangaReaderPageImageEntry(entry);
+    entriesRef.current.delete(page.imageUrl);
+    suppressedImageUrlsRef.current.delete(page.imageUrl);
+    retryRecoveryImageUrlsRef.current.add(page.imageUrl);
+    removeLoadStates([page.imageUrl]);
+    startImageLoad({imageUrl: page.imageUrl, pageIndex: page.index});
+  }
+
   return {
     getPageImageLoadState,
+    retryPageImage,
   };
 }
 

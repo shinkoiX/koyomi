@@ -6,6 +6,7 @@ import {
   buildMangaAdjacentPageImageLoadIndexes,
   buildMangaPageImageLoadIndexes,
   buildMangaPageImageRetainedIndexSet,
+  releaseFailedMangaReaderPageImages,
   releaseMangaReaderPageImageEntry,
   sumMangaPageImageCacheBytes,
   trimMangaPageImageCache,
@@ -200,6 +201,23 @@ test('aborts pending image work and revokes the object url when releasing an ent
 
   assert.equal(abortController.signal.aborted, true);
   assert.deepEqual(revokedObjectUrls, ['blob:page-1']);
+});
+
+test('releases every failed manga page while preserving loaded and loading entries', () => {
+  const cache = createCache(3, 10);
+  const releasedImageUrls: string[] = [];
+
+  cache.set('page-0', {...cache.get('page-0')!, objectUrl: null, status: 'error'});
+  cache.set('page-1', {...cache.get('page-1')!, objectUrl: null, status: 'loading'});
+  cache.set('page-2', {...cache.get('page-2')!, objectUrl: null, status: 'error'});
+
+  const removedImageUrls = releaseFailedMangaReaderPageImages(cache, (entry) => {
+    releasedImageUrls.push(entry.imageUrl);
+  });
+
+  assert.deepEqual(removedImageUrls, ['page-0', 'page-2']);
+  assert.deepEqual(releasedImageUrls, removedImageUrls);
+  assert.deepEqual([...cache.keys()], ['page-1']);
 });
 
 function createPages(pageCount: number): MangaReaderPage[] {

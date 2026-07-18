@@ -45,7 +45,7 @@ test('preserves book catalog, state, progress, and reader route contracts', asyn
         title: 'Route Contract Book',
       });
 
-      createBookFile({
+      const bookFile = createBookFile({
         bookId: book.id,
         contentFingerprint: 'route-contract-fingerprint',
         fileMtime: 1,
@@ -78,6 +78,33 @@ test('preserves book catalog, state, progress, and reader route contracts', asyn
           {id: detailPayload.book.id, title: detailPayload.book.title},
           {id: book.id, title: 'Route Contract Book'},
         );
+
+        const downloadResponse = await fetch(`${baseUrl}/api/books/${book.id}/download`);
+        assert.equal(downloadResponse.status, 200);
+        assert.match(downloadResponse.headers.get('content-disposition') ?? '', /route-contract\.epub/);
+        assert.deepEqual(
+          Buffer.from(await downloadResponse.arrayBuffer()),
+          await fs.promises.readFile(epubPath),
+        );
+
+        const missingDownloadResponse = await fetch(`${baseUrl}/api/books/missing-book/download`);
+        assert.equal(missingDownloadResponse.status, 404);
+        assert.deepEqual(await missingDownloadResponse.json(), {error: 'Book download is unavailable.'});
+
+        const volumeDownloadResponse = await fetch(
+          `${baseUrl}/api/books/${book.id}/manga/volumes/${bookFile.id}/download`,
+        );
+        assert.equal(volumeDownloadResponse.status, 200);
+        assert.match(volumeDownloadResponse.headers.get('content-disposition') ?? '', /route-contract\.epub/);
+        assert.deepEqual(
+          Buffer.from(await volumeDownloadResponse.arrayBuffer()),
+          await fs.promises.readFile(epubPath),
+        );
+
+        const missingVolumeDownloadResponse = await fetch(
+          `${baseUrl}/api/books/${book.id}/manga/volumes/missing-volume/download`,
+        );
+        assert.equal(missingVolumeDownloadResponse.status, 404);
 
         const favoriteResponse = await fetch(`${baseUrl}/api/books/${book.id}/favorite`, {method: 'PUT'});
         assert.equal(favoriteResponse.status, 204);

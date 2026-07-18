@@ -1,6 +1,12 @@
 import type {Express} from 'express';
 
 import {deleteLibraryBook} from '../../books/bookDeletionService.js';
+import {
+  BookDownloadNotFoundError,
+  createBookDownloadArchive,
+  getBookDownload,
+  getMangaVolumeDownload,
+} from '../../books/bookDownloadService.js';
 import {BookNotFoundError} from '../../books/bookRepository.js';
 import {searchCatalogBooks} from '../../books/catalogBookRepository.js';
 import {getBookDetail} from '../../catalogService.js';
@@ -14,6 +20,80 @@ export function registerBookCatalogRoutes(app: Express) {
     const limit = Number.isFinite(requestedLimit) ? requestedLimit : 8;
 
     response.json(searchCatalogBooks(query, limit));
+  });
+
+  app.get('/api/books/:bookId/download', (request, response) => {
+    const requestLogger = getRequestLogger(response).child({bookId: request.params.bookId});
+
+    try {
+      const download = getBookDownload(request.params.bookId);
+
+      if (download.files.length === 1) {
+        const [file] = download.files;
+        response.download(file.absolutePath, file.fileName, (error) => {
+          if (!error) {
+            return;
+          }
+
+          requestLogger.error({err: error}, 'Failed to download book');
+
+          if (response.headersSent) {
+            response.destroy(error);
+          } else {
+            response.status(500).json({error: 'Failed to download book.'});
+          }
+        });
+        return;
+      }
+
+      const archiveStream = createBookDownloadArchive(download);
+      response.attachment(download.archiveFileName);
+      archiveStream.on('error', (error) => {
+        requestLogger.error({err: error}, 'Failed to archive book download');
+        response.destroy(error);
+      });
+      archiveStream.pipe(response);
+    } catch (error) {
+      if (error instanceof BookDownloadNotFoundError) {
+        response.status(404).json({error: error.message});
+        return;
+      }
+
+      requestLogger.error({err: error}, 'Failed to prepare book download');
+      response.status(500).json({error: 'Failed to download book.'});
+    }
+  });
+
+  app.get('/api/books/:bookId/manga/volumes/:volumeId/download', (request, response) => {
+    const requestLogger = getRequestLogger(response).child({
+      bookId: request.params.bookId,
+      volumeId: request.params.volumeId,
+    });
+
+    try {
+      const download = getMangaVolumeDownload(request.params.bookId, request.params.volumeId);
+      response.download(download.absolutePath, download.fileName, (error) => {
+        if (!error) {
+          return;
+        }
+
+        requestLogger.error({err: error}, 'Failed to download manga volume');
+
+        if (response.headersSent) {
+          response.destroy(error);
+        } else {
+          response.status(500).json({error: 'Failed to download manga volume.'});
+        }
+      });
+    } catch (error) {
+      if (error instanceof BookDownloadNotFoundError) {
+        response.status(404).json({error: error.message});
+        return;
+      }
+
+      requestLogger.error({err: error}, 'Failed to prepare manga volume download');
+      response.status(500).json({error: 'Failed to download manga volume.'});
+    }
   });
 
   app.get('/api/books/:bookId', (request, response) => {

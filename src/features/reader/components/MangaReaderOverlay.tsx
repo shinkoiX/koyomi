@@ -392,7 +392,7 @@ function MangaReaderScrollPages({
   readerCacheSettings: ReaderCacheSettings;
   selectedVolumeTitle: string;
 }) {
-  const {getPageImageLoadState} = useMangaReaderPageImageLoader({
+  const {getPageImageLoadState, retryPageImage} = useMangaReaderPageImageLoader({
     activePageIndexes: [currentPageIndex],
     currentPageIndex,
     nextVolumePages,
@@ -428,6 +428,7 @@ function MangaReaderScrollPages({
             ) : (
               <MangaReaderPageLoadingState
                 loadState={imageLoadState}
+                onRetry={() => retryPageImage(page)}
                 pageIndex={index}
               />
             )}

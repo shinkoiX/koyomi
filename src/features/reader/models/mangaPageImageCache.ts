@@ -242,6 +242,25 @@ export function releaseMangaReaderPageImageEntry(entry: MangaPageImageCacheEntry
   }
 }
 
+export function releaseFailedMangaReaderPageImages(
+  cache: Map<string, MangaPageImageCacheEntry>,
+  releaseEntry: (entry: MangaPageImageCacheEntry) => void,
+) {
+  const releasedImageUrls: string[] = [];
+
+  for (const [imageUrl, entry] of cache) {
+    if (entry.status !== 'error') {
+      continue;
+    }
+
+    releaseEntry(entry);
+    cache.delete(imageUrl);
+    releasedImageUrls.push(imageUrl);
+  }
+
+  return releasedImageUrls;
+}
+
 export function toMangaPageImageCacheBudgetBytes(limitInMegabytes: number) {
   if (limitInMegabytes === -1) {
     return null;
