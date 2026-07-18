@@ -70,6 +70,8 @@ export const bookMessages = {
   volumeActionsFor: (title: string) => `Volume actions for ${title}`,
   actionsFor: (title: string) => `Book actions for ${title}`,
   viewDetails: 'View Details',
+  downloadAction: 'Download Book',
+  downloadVolumeAction: 'Download This Volume',
   deleteAction: 'Delete Book',
   deleteConfirmAction: 'Delete',
   deletingAction: 'Deleting...',

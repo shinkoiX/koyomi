@@ -3,9 +3,11 @@ import {messages} from '@/i18n';
 
 export function MangaReaderPageLoadingState({
   loadState,
+  onRetry,
   pageIndex,
 }: {
   loadState: MangaReaderPageImageLoadState;
+  onRetry: () => void;
   pageIndex: number;
 }) {
   const loadedSizeLabel = loadState.loadedBytes > 0 ? formatMangaReaderPageBytes(loadState.loadedBytes) : null;
@@ -44,6 +46,20 @@ export function MangaReaderPageLoadingState({
           <div className="mt-3 text-xs font-medium text-fg-secondary">
             {transferLabel}
           </div>
+        ) : null}
+
+        {isError ? (
+          <button
+            className="mt-4 rounded-full bg-fg-primary px-5 py-2 text-sm font-semibold text-surface transition-colors hover:bg-accent"
+            onClick={(event) => {
+              event.stopPropagation();
+              onRetry();
+            }}
+            onPointerDown={(event) => event.stopPropagation()}
+            type="button"
+          >
+            {messages.common.retry}
+          </button>
         ) : null}
       </div>
     </div>

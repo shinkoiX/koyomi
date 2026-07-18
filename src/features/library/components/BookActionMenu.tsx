@@ -1,7 +1,7 @@
 import {type KeyboardEvent, type RefObject} from 'react';
 import {createPortal} from 'react-dom';
 
-import {BookOpen, Circle, CircleCheck, Heart, HeartOff, Trash2} from 'lucide-react';
+import {BookOpen, Circle, CircleCheck, Download, Heart, HeartOff, Trash2} from 'lucide-react';
 import {AnimatePresence, motion} from 'motion/react';
 
 import {messages} from '@/i18n';
@@ -18,6 +18,7 @@ interface BookActionMenuProps {
   menuRef: RefObject<HTMLDivElement | null>;
   onClose: (restoreFocus?: boolean) => void;
   onDelete: () => void;
+  onDownload: () => void;
   onOpenBook: () => void;
   onToggleCompleted: () => void;
   onToggleFavorite: () => void;
@@ -33,6 +34,7 @@ export function BookActionMenu({
   menuRef,
   onClose,
   onDelete,
+  onDownload,
   onOpenBook,
   onToggleCompleted,
   onToggleFavorite,
@@ -90,6 +92,11 @@ export function BookActionMenu({
             icon={BookOpen}
             label={messages.book.viewDetails}
             onClick={onOpenBook}
+          />
+          <BookActionMenuItem
+            icon={Download}
+            label={messages.book.downloadAction}
+            onClick={onDownload}
           />
           {book.bookType !== 'Manga' || !book.isCompleted ? (
             <BookActionMenuItem

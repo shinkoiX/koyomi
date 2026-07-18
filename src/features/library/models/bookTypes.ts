@@ -37,6 +37,7 @@ export interface LibraryBook extends BookBase {
 
 export interface BookCardActions {
   deletingBookId: string | null;
+  onDownloadBook: (bookId: string) => void;
   onDeleteBook: (bookId: string, options: {deleteSourceFiles: boolean}) => Promise<void>;
   onToggleCompleted: (book: LibraryBook) => Promise<void>;
   onToggleFavorite: (book: LibraryBook) => Promise<void>;
@@ -55,12 +56,14 @@ export interface MangaVolumeMutationActions {
     volumeId: string,
     scope: MangaVolumeCompletionScope,
   ) => Promise<void>;
+  onDownload: (bookId: string, volumeId: string) => void;
   pendingBookIds: ReadonlySet<string>;
 }
 
 export interface MangaVolumeItemActions {
   isPending: boolean;
   onClearThrough: (volumeId: string) => void;
+  onDownload: (volumeId: string) => void;
   onMarkThrough: (volumeId: string) => void;
   onToggle: (volumeId: string) => void;
 }

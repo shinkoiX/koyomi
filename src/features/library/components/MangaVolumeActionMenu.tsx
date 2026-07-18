@@ -1,7 +1,7 @@
 import {type KeyboardEvent, type RefObject} from 'react';
 import {createPortal} from 'react-dom';
 
-import {Check, CheckCheck, Circle, CircleOff} from 'lucide-react';
+import {Check, CheckCheck, Circle, CircleOff, Download} from 'lucide-react';
 import {AnimatePresence, motion} from 'motion/react';
 
 import type {MangaVolumeItemActions} from '@/features/library/models/types';
@@ -77,6 +77,16 @@ export function MangaVolumeActionMenu({
           style={position}
           transition={{duration: 0.12, ease: 'easeOut'}}
         >
+          <VolumeMenuItem
+            busy={false}
+            disabled={false}
+            icon={Download}
+            label={messages.book.downloadVolumeAction}
+            onClick={() => {
+              onClose();
+              actions.onDownload(volume.id);
+            }}
+          />
           <VolumeMenuItem
             busy={actions.isPending}
             disabled={actions.isPending}
