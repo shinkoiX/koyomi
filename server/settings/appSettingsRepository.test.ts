@@ -91,7 +91,7 @@ test('reads default app settings and persists updates in the database', async ()
         },
         letterSpacing: 0,
         lineHeight: 1.75,
-        paragraphSpacing: 2,
+        paragraphSpacing: 0,
         readingDirection: 'horizontal',
         readingMode: 'scroll',
         textColor: 'primary',

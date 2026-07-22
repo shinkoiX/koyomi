@@ -17,7 +17,7 @@ export function parseReaderAppearanceSettingsInput(body: unknown):
 
   const fontSize = parseNumberSettingValue(body.fontSize, 12, 28);
   const lineHeight = parseNumberSettingValue(body.lineHeight, 1.3, 2.2);
-  const paragraphSpacing = parseNumberSettingValue(body.paragraphSpacing, 0.75, 4);
+  const paragraphSpacing = parseNumberSettingValue(body.paragraphSpacing, 0, 4);
   const letterSpacing = parseNumberSettingValue(body.letterSpacing, 0, 0.12);
   const contentWidth = parseNumberSettingValue(body.contentWidth, 30, 56);
   const horizontalPageTurnMargins = parseReaderPageTurnMargins(body.horizontalPageTurnMargins);
