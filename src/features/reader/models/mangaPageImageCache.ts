@@ -323,7 +323,9 @@ export async function loadMangaReaderPageImage(
       break;
     }
 
-    chunks.push(value.buffer.slice(value.byteOffset, value.byteOffset + value.byteLength));
+    const chunk = new Uint8Array(value.byteLength);
+    chunk.set(value);
+    chunks.push(chunk.buffer);
     loadedBytes += value.byteLength;
 
     const now = performance.now();

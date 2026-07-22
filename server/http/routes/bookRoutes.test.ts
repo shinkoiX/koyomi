@@ -21,6 +21,11 @@ test('preserves book catalog, state, progress, and reader route contracts', asyn
       const {requestLoggingMiddleware} = await import('../../logger.js');
       const {registerBookRoutes} = await import('./bookRoutes.js');
       const app = express();
+      const epubPath = path.join(tempDirectoryPath, 'library/uploads/route-contract.epub');
+
+      await fs.promises.mkdir(path.dirname(epubPath), {recursive: true});
+      await fs.promises.writeFile(epubPath, 'EPUB');
+
       const shelf = createShelf({
         bookType: 'NovelPublished',
         name: 'Route Contract Shelf',

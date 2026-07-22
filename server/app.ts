@@ -5,6 +5,10 @@ import path from 'node:path';
 import {coverAssetsDirectoryPath, coverAssetsPublicPath} from './dataPaths.js';
 import {requireCsrfToken} from './http/csrfMiddleware.js';
 import {requireAuthSession} from './http/authMiddleware.js';
+import {
+  getClientAssetCacheControl,
+  revalidatedClientAssetCacheControl,
+} from './http/clientAssetCachePolicy.js';
 import {applyAllowedOriginHeaders, requireAllowedOriginForUnsafeMethods} from './http/originPolicy.js';
 import {registerAuthRoutes} from './http/routes/authRoutes.js';
 import {registerBookRoutes} from './http/routes/bookRoutes.js';
@@ -55,9 +59,16 @@ export function createKoyomiApp() {
   registerPluginRoutes(app);
 
   if (fs.existsSync(clientIndexPath)) {
-    app.use(express.static(clientDistPath, {index: false}));
+    app.use(express.static(clientDistPath, {
+      cacheControl: false,
+      index: false,
+      setHeaders(response, filePath) {
+        response.setHeader('Cache-Control', getClientAssetCacheControl(filePath));
+      },
+    }));
 
     app.get(/^(?!\/api\/).*/, (_request, response) => {
+      response.setHeader('Cache-Control', revalidatedClientAssetCacheControl);
       response.sendFile('index.html', {root: clientDistPath});
     });
   }

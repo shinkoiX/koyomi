@@ -34,12 +34,14 @@ export function TextReadingSettingsSection({
         <SectionLabel>{messages.settings.readingForm.textReader}</SectionLabel>
       </div>
 
-      <SwitchSetting
-        disabled={isLoading}
-        enabled={settings.doubleClickFullscreenMode}
-        label={messages.settings.readingForm.doubleClickFullscreenMode}
-        onToggle={(enabled) => viewModel.updateSetting('doubleClickFullscreenMode', enabled)}
-      />
+      {viewModel.showDoubleClickFullscreenSetting ? (
+        <SwitchSetting
+          disabled={isLoading}
+          enabled={settings.doubleClickFullscreenMode}
+          label={messages.settings.readingForm.doubleClickFullscreenMode}
+          onToggle={(enabled) => viewModel.updateSetting('doubleClickFullscreenMode', enabled)}
+        />
+      ) : null}
 
       <div className="space-y-6">
         <SectionLabel>{messages.reader.typographyAndColors}</SectionLabel>

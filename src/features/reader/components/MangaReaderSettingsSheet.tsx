@@ -28,6 +28,7 @@ interface MangaReaderSettingsSheetProps {
   resolvedPageLayout: MangaReaderResolvedPageLayout;
   scope: ReaderAppearanceScope;
   settings: MangaReaderAppearanceSettings;
+  showDoubleClickFullscreenSetting: boolean;
 }
 
 export function MangaReaderSettingsSheet({
@@ -39,6 +40,7 @@ export function MangaReaderSettingsSheet({
   resolvedPageLayout,
   scope,
   settings,
+  showDoubleClickFullscreenSetting,
 }: MangaReaderSettingsSheetProps) {
   return (
     <AnimatePresence>
@@ -96,11 +98,13 @@ export function MangaReaderSettingsSheet({
                 />
               </div>
 
-              <ReaderSwitchSetting
-                enabled={settings.doubleClickFullscreenMode}
-                label={messages.reader.doubleClickFullscreenMode}
-                onChange={(enabled) => onUpdateSetting('doubleClickFullscreenMode', enabled)}
-              />
+              {showDoubleClickFullscreenSetting ? (
+                <ReaderSwitchSetting
+                  enabled={settings.doubleClickFullscreenMode}
+                  label={messages.reader.doubleClickFullscreenMode}
+                  onChange={(enabled) => onUpdateSetting('doubleClickFullscreenMode', enabled)}
+                />
+              ) : null}
 
               <SheetSegmentedSetting
                 label={messages.reader.pageLayoutMode}
