@@ -4,6 +4,7 @@ import {
   readerIllustrationBlockClassName,
   readerMeasurableIllustrationClassName,
 } from '@/features/reader/models/readerPageHtml';
+import {splitReaderPageNode} from '@/features/reader/models/readerPageTextSplitter';
 
 export interface ReaderPaginatorStyle {
   fontFamily: string;
@@ -78,12 +79,10 @@ export function createReaderPaginator(
       }
 
       if (currentNodes.length > 0) {
-        const {pageNodes, restNodes} = splitNodeForPage(
+        const {pageNodes, restNodes} = splitReaderPageNode(
           nextNode,
-          measureElement,
-          pageWidth,
-          pageHeight,
           currentNodes,
+          {flow, measureElement, pageHeight, pageWidth},
         );
 
         if (pageNodes.length > 0) {
@@ -99,7 +98,11 @@ export function createReaderPaginator(
         return pageHtml;
       }
 
-      const {pageNodes, restNodes} = splitNodeForPage(nextNode, measureElement, pageWidth, pageHeight);
+      const {pageNodes, restNodes} = splitReaderPageNode(
+        nextNode,
+        [],
+        {flow, measureElement, pageHeight, pageWidth},
+      );
       queue.unshift(...restNodes);
       return nodesToHtml(pageNodes);
     }
@@ -171,104 +174,6 @@ function replaceMeasureChildren(measureElement: HTMLElement, ...nodeGroups: Node
   measureElement.replaceChildren(
     ...nodeGroups.flatMap((nodes) => nodes.map((node) => node.cloneNode(true))),
   );
-}
-
-function splitNodeForPage(
-  node: Node,
-  measureElement: HTMLElement,
-  pageWidth: number,
-  pageHeight: number,
-  leadingNodes: Node[] = [],
-) {
-  const textLength = getTextLength(node);
-
-  if (textLength === 0) {
-    const pageNodes = [node.cloneNode(true)];
-    replaceMeasureChildren(measureElement, leadingNodes, pageNodes);
-
-    if (leadingNodes.length === 0 || measureFits(measureElement, pageWidth, pageHeight)) {
-      return {pageNodes, restNodes: []};
-    }
-
-    return {pageNodes: [], restNodes: [node.cloneNode(true)]};
-  }
-
-  let low = 1;
-  let high = textLength;
-  let best = 0;
-
-  while (low <= high) {
-    const middle = Math.floor((low + high) / 2);
-    const pageNodes = cloneTextRange(node, 0, middle);
-    replaceMeasureChildren(measureElement, leadingNodes, pageNodes);
-
-    if (measureFits(measureElement, pageWidth, pageHeight)) {
-      best = middle;
-      low = middle + 1;
-    } else {
-      high = middle - 1;
-    }
-  }
-
-  if (best === 0 && leadingNodes.length === 0) {
-    best = 1;
-  }
-
-  if (best === 0) {
-    return {pageNodes: [], restNodes: [node.cloneNode(true)]};
-  }
-
-  return {
-    pageNodes: cloneTextRange(node, 0, best),
-    restNodes: cloneTextRange(node, best, textLength),
-  };
-}
-
-function getTextLength(node: Node) {
-  const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
-  let length = 0;
-  let current = walker.nextNode();
-
-  while (current) {
-    length += current.textContent?.length ?? 0;
-    current = walker.nextNode();
-  }
-
-  return length;
-}
-
-function getTextPoint(root: Node, offset: number) {
-  if (offset <= 0) {
-    return {node: root, offset: 0};
-  }
-
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-  let consumed = 0;
-  let current = walker.nextNode();
-
-  while (current) {
-    const textLength = current.textContent?.length ?? 0;
-
-    if (consumed + textLength >= offset) {
-      return {node: current, offset: offset - consumed};
-    }
-
-    consumed += textLength;
-    current = walker.nextNode();
-  }
-
-  return {node: root, offset: root.childNodes.length};
-}
-
-function cloneTextRange(node: Node, start: number, end: number) {
-  const wrapper = document.createElement('div');
-  wrapper.appendChild(node.cloneNode(true));
-  const range = document.createRange();
-  const startPoint = getTextPoint(wrapper, start);
-  const endPoint = getTextPoint(wrapper, end);
-  range.setStart(startPoint.node, startPoint.offset);
-  range.setEnd(endPoint.node, endPoint.offset);
-  return [...range.cloneContents().childNodes].map((child) => child.cloneNode(true));
 }
 
 function nodesToHtml(nodes: Node[]) {
