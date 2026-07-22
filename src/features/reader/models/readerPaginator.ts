@@ -4,6 +4,7 @@ import {
   readerIllustrationBlockClassName,
   readerMeasurableIllustrationClassName,
 } from '@/features/reader/models/readerPageHtml';
+import {addReaderKinsokuLineBreakHints} from '@/features/reader/models/readerKinsokuLineBreaks';
 import {splitReaderPageNode} from '@/features/reader/models/readerPageTextSplitter';
 
 export interface ReaderPaginatorStyle {
@@ -33,6 +34,7 @@ export function createReaderPaginator(
   document.body.appendChild(measureElement);
 
   const queue = createReaderPaginationNodes(source, pageWidth, pageHeight);
+  queue.forEach(addReaderKinsokuLineBreakHints);
   let currentNodes: Node[] = [];
   let done = false;
   let emittedFallbackPage = false;
