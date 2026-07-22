@@ -1,0 +1,27 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+import {extractParagraphsFromMarkup} from './epubChapterHtml.js';
+
+test('preserves sanitized direct typography on inline and paragraph content', () => {
+  const paragraphs = extractParagraphsFromMarkup(
+    'book-1',
+    'text/chapter.xhtml',
+    `
+      <html xmlns="http://www.w3.org/1999/xhtml">
+        <body>
+          <p style="font-size: 1.2em; transform: rotate(1turn)">
+            <span style="font-style: italic; color: red">Styled text</span>
+          </p>
+        </body>
+      </html>
+    `,
+    new Map(),
+    'revision-1',
+  );
+
+  assert.equal(paragraphs.length, 1);
+  assert.match(paragraphs[0] ?? '', /<span style="font-size: 1\.2em">/);
+  assert.match(paragraphs[0] ?? '', /<span style="font-style: italic">Styled text<\/span>/);
+  assert.doesNotMatch(paragraphs[0] ?? '', /transform:|color:/);
+});

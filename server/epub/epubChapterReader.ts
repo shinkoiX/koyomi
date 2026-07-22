@@ -7,6 +7,7 @@ import {
   extractParagraphsFromMarkup,
   markLeadingChapterTitleParagraph,
 } from './epubChapterHtml.js';
+import {createStructuredEpubStyleResolver} from './epubStructuredDocumentStyles.js';
 import {readTocGroupedChapters} from './epubTocChapterReader.js';
 import type {
   ManifestItem,
@@ -131,6 +132,7 @@ async function readSpineDocuments(
   spineItems: SpineItemRef[],
 ) {
   const documents: ReadableSpineDocument[] = [];
+  const resolveDocumentStyles = createStructuredEpubStyleResolver(zip);
 
   for (const [index, spineItem] of spineItems.entries()) {
     const manifestItem = manifestById.get(spineItem.itemIdRef);
@@ -140,10 +142,11 @@ async function readSpineDocuments(
     }
 
     const documentPath = stripFragment(resolveZipHref(opfDirectoryPath, manifestItem.href));
+    const markup = await readZipText(zip, documentPath);
     documents.push({
       index,
       manifestItem,
-      markup: await readZipText(zip, documentPath),
+      markup: await resolveDocumentStyles(documentPath, markup),
       path: documentPath,
     });
   }
