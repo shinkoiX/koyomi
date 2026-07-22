@@ -44,3 +44,27 @@ test('preserves stable image dimensions for client pagination', () => {
     /<img src="[^"]+" alt="" width="320" height="180" class="reader-image-block" \/>/,
   );
 });
+
+test('preserves br-only paragraphs and consecutive inline line breaks', () => {
+  const paragraphs = extractParagraphsFromMarkup(
+    'book-1',
+    'text/chapter.xhtml',
+    `
+      <html xmlns="http://www.w3.org/1999/xhtml">
+        <body>
+          <p><br /></p>
+          <p><br /><br /></p>
+          <p>Before<br /><br />After</p>
+        </body>
+      </html>
+    `,
+    new Map(),
+    'revision-1',
+  );
+
+  assert.deepEqual(paragraphs, [
+    '<br />',
+    '<br /><br />',
+    'Before<br /><br />After',
+  ]);
+});

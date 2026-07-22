@@ -76,7 +76,7 @@ export const readerAppearanceSettingsDefaults: ReaderAppearanceSettings = {
   },
   letterSpacing: 0,
   lineHeight: 1.75,
-  paragraphSpacing: 2,
+  paragraphSpacing: 0,
   readingDirection: 'horizontal',
   readingMode: 'scroll',
   textColor: 'primary',
@@ -101,7 +101,7 @@ export const readerAppearanceRanges = {
   horizontalMargin: {min: 0, max: 8, step: 0.25},
   letterSpacing: {min: 0, max: 0.12, step: 0.01},
   lineHeight: {min: 1.3, max: 2.2, step: 0.05},
-  paragraphSpacing: {min: 0.75, max: 4, step: 0.25},
+  paragraphSpacing: {min: 0, max: 4, step: 0.25},
   verticalMargin: {min: 0, max: 10, step: 0.25},
 } as const;
 

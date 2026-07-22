@@ -130,7 +130,7 @@ function collectParagraphHtml(
   let inlineBuffer = '';
 
   const flushInlineBuffer = () => {
-    if (!hasReadableHtml(inlineBuffer)) {
+    if (!hasRenderableHtml(inlineBuffer)) {
       inlineBuffer = '';
       return;
     }
@@ -173,7 +173,7 @@ function collectParagraphHtml(
       )}`;
       const styledHtml = wrapStructuredEpubStyle(node, html, inheritedStyle);
 
-      if (hasReadableHtml(styledHtml)) {
+      if (hasRenderableHtml(styledHtml)) {
         paragraphs.push(
           paragraphHeadingTags.has(tagName)
             ? renderReaderHeadingBlock(tagName, styledHtml)
@@ -361,8 +361,8 @@ function renderTextNode(value: string) {
   return escapeHtml(normalizedValue);
 }
 
-function hasReadableHtml(value: string) {
-  return stripMarkupToText(value).length > 0 || /<img\b/i.test(value);
+function hasRenderableHtml(value: string) {
+  return stripMarkupToText(value).length > 0 || /<(?:br|img)\b/i.test(value);
 }
 
 function isAnchorOnlyHtml(value: string) {
