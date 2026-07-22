@@ -23,11 +23,21 @@ test('retries transient upstream responses and stops after success', async () =>
 test('aborts upstream requests after the configured timeout', async () => {
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (_input, init) => await new Promise<Response>((_resolve, reject) => {
-    init?.signal?.addEventListener('abort', () => reject(init.signal?.reason), {once: true});
+    const guardTimeout = setTimeout(() => {
+      reject(new Error('Expected the upstream request to be aborted.'));
+    }, 1_000);
+
+    init?.signal?.addEventListener('abort', () => {
+      clearTimeout(guardTimeout);
+      reject(init.signal?.reason);
+    }, {once: true});
   });
 
   try {
-    await assert.rejects(() => fetchWithTimeout('https://example.test', {}, 5));
+    await assert.rejects(
+      () => fetchWithTimeout('https://example.test', {}, 5),
+      (error: unknown) => error instanceof DOMException && error.name === 'TimeoutError',
+    );
   } finally {
     globalThis.fetch = originalFetch;
   }
