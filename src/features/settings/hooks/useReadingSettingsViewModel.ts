@@ -1,5 +1,6 @@
 import {useEffect, useRef, useState} from 'react';
 
+import {useStandaloneDisplayMode} from '@/app/pwa/useStandaloneDisplayMode';
 import {
   normalizeReaderAppearanceSettings,
   readerAppearanceSettingsDefaults,
@@ -25,6 +26,7 @@ import {
 import {messages} from '@/i18n';
 
 export function useReadingSettingsViewModel() {
+  const isStandaloneDisplayMode = useStandaloneDisplayMode();
   const [settings, setSettings] = useState<ReaderAppearanceSettings>(readerAppearanceSettingsDefaults);
   const [mangaSettings, setMangaSettings] = useState<MangaReaderAppearanceSettings>(
     mangaReaderAppearanceSettingsDefaults,
@@ -248,6 +250,7 @@ export function useReadingSettingsViewModel() {
     errorMessage,
     isLoading,
     isSaving: isReaderSaving || isMangaSaving,
+    showDoubleClickFullscreenSetting: !isStandaloneDisplayMode,
     mangaSettings,
     resetMangaToDefault,
     resetReaderToDefault,

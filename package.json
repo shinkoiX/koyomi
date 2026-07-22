@@ -6,6 +6,8 @@
   "scripts": {
     "design:generate": "tsx scripts/generateDesignTokens.ts",
     "design:check": "tsx scripts/generateDesignTokens.ts --check",
+    "pwa:icons": "tsx scripts/generatePwaIcons.ts",
+    "pwa:icons:check": "tsx scripts/generatePwaIcons.ts --check",
     "dev": "concurrently -k -n client,server \"npm run dev:client\" \"npm run dev:server\"",
     "dev:client": "vite --port=11114 --host=0.0.0.0",
     "dev:server": "tsx watch server/index.ts",
@@ -28,7 +30,7 @@
     "typecheck": "npm run typecheck:client && npm run typecheck:server",
     "typecheck:client": "tsc --noEmit -p tsconfig.json",
     "typecheck:server": "tsc --noEmit -p tsconfig.server.json",
-    "lint": "npm run design:check && npm run lint:eslint && npm run typecheck",
+    "lint": "npm run design:check && npm run pwa:icons:check && npm run lint:eslint && npm run typecheck",
     "lint:eslint": "eslint . --max-warnings=27",
     "check": "npm run lint && npm test && npm run build",
     "verify": "npm run check"
@@ -69,6 +71,7 @@
     "tailwindcss": "^4.1.14",
     "typescript": "~5.8.2",
     "typescript-eslint": "^8.64.0",
-    "vite": "^8.0.8"
+    "vite": "^8.0.8",
+    "vite-plugin-pwa": "^1.3.0"
   }
 }

@@ -3,6 +3,7 @@ import {useEffect, useRef, type MouseEvent, type WheelEvent} from 'react';
 import {ArrowLeft, ChevronLeft, ChevronRight, ChevronUp, List, Settings} from 'lucide-react';
 import {AnimatePresence, motion} from 'motion/react';
 
+import {useStandaloneDisplayMode} from '@/app/pwa/useStandaloneDisplayMode';
 import {messages} from '@/i18n';
 import {
   getReaderContentContainerStyle,
@@ -69,6 +70,7 @@ export function ReaderOverlay({
   onUpdateReaderAppearanceSetting,
   verticalPagePosition,
 }: ReaderOverlayProps) {
+  const isStandaloneDisplayMode = useStandaloneDisplayMode();
   const readerTitle = activeBook?.title ?? messages.header.brand;
   const isVerticalScroll = isVerticalScrollReader(readerAppearanceSettings);
   const hasPageTurnMode = isPageTurnMode || isVerticalPageTurnMode;
@@ -441,6 +443,7 @@ export function ReaderOverlay({
               onUpdateSetting={onUpdateReaderAppearanceSetting}
               scope={readerAppearanceScope}
               settings={readerAppearanceEditorSettings}
+              showDoubleClickFullscreenSetting={!isStandaloneDisplayMode}
             />
         </motion.div>
       )}

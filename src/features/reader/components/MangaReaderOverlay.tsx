@@ -3,6 +3,7 @@ import {useEffect, type RefObject, type UIEvent} from 'react';
 import {ArrowLeft, ChevronDown, ChevronUp, List, Settings} from 'lucide-react';
 import {AnimatePresence, motion} from 'motion/react';
 
+import {useStandaloneDisplayMode} from '@/app/pwa/useStandaloneDisplayMode';
 import type {
   MangaReaderPage,
   MangaReaderPayload,
@@ -113,6 +114,7 @@ export function MangaReaderOverlay({
   showReaderUI,
   volumes,
 }: MangaReaderOverlayProps) {
+  const isStandaloneDisplayMode = useStandaloneDisplayMode();
   const readerTitle = activeBook?.title ?? messages.header.brand;
   const pageCount = readerData?.pages.length ?? 0;
   const isPageTurnMode = readerAppearanceSettings.readingMode === 'pageTurn';
@@ -267,6 +269,7 @@ export function MangaReaderOverlay({
             resolvedPageLayout={resolvedPageLayout}
             scope={readerAppearanceScope}
             settings={readerAppearanceEditorSettings}
+            showDoubleClickFullscreenSetting={!isStandaloneDisplayMode}
           />
         </motion.div>
       )}

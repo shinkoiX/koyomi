@@ -26,6 +26,7 @@ interface ReaderSettingsSheetProps {
   onUpdateSetting: <K extends ReaderAppearanceSettingKey>(key: K, value: ReaderAppearanceSettings[K]) => void;
   scope: ReaderAppearanceScope;
   settings: ReaderAppearanceSettings;
+  showDoubleClickFullscreenSetting: boolean;
 }
 
 export function ReaderSettingsSheet({
@@ -36,6 +37,7 @@ export function ReaderSettingsSheet({
   onUpdateSetting,
   scope,
   settings,
+  showDoubleClickFullscreenSetting,
 }: ReaderSettingsSheetProps) {
   return (
     <AnimatePresence>
@@ -93,11 +95,13 @@ export function ReaderSettingsSheet({
                 />
               </div>
 
-              <ReaderSwitchSetting
-                enabled={settings.doubleClickFullscreenMode}
-                label={messages.reader.doubleClickFullscreenMode}
-                onChange={(enabled) => onUpdateSetting('doubleClickFullscreenMode', enabled)}
-              />
+              {showDoubleClickFullscreenSetting ? (
+                <ReaderSwitchSetting
+                  enabled={settings.doubleClickFullscreenMode}
+                  label={messages.reader.doubleClickFullscreenMode}
+                  onChange={(enabled) => onUpdateSetting('doubleClickFullscreenMode', enabled)}
+                />
+              ) : null}
 
               <div className="space-y-4">
                 <h4 className="text-sm font-semibold uppercase tracking-wider text-fg-secondary">

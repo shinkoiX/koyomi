@@ -27,12 +27,14 @@ export function MangaReadingSettingsSection({
     <div className="space-y-6 border-t border-border-subtle pt-8">
       <SectionLabel>{messages.settings.readingForm.mangaReader}</SectionLabel>
 
-      <SwitchSetting
-        disabled={isLoading}
-        enabled={mangaSettings.doubleClickFullscreenMode}
-        label={messages.settings.readingForm.doubleClickFullscreenMode}
-        onToggle={(enabled) => viewModel.updateMangaSetting('doubleClickFullscreenMode', enabled)}
-      />
+      {viewModel.showDoubleClickFullscreenSetting ? (
+        <SwitchSetting
+          disabled={isLoading}
+          enabled={mangaSettings.doubleClickFullscreenMode}
+          label={messages.settings.readingForm.doubleClickFullscreenMode}
+          onToggle={(enabled) => viewModel.updateMangaSetting('doubleClickFullscreenMode', enabled)}
+        />
+      ) : null}
 
       <div>
         <SectionLabel>{messages.reader.background}</SectionLabel>

@@ -1,5 +1,6 @@
 import type {MouseEvent} from 'react';
 
+import {isRunningInStandaloneDisplayMode} from '@/app/pwa/standaloneDisplayMode';
 import {
   getReaderPageTurnPointerZone,
   isReaderPageTurnControlTarget,
@@ -10,7 +11,7 @@ export function handleReaderCenterDoubleClick(
   enabled: boolean,
   fullscreenTarget: HTMLElement | null,
 ) {
-  if (!enabled || !isReaderCenterDoubleClickTarget(event)) {
+  if (!enabled || isRunningInStandaloneDisplayMode() || !isReaderCenterDoubleClickTarget(event)) {
     return;
   }
 
