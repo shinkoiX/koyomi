@@ -2,6 +2,7 @@ import {XMLParser} from 'fast-xml-parser';
 
 import {
   findTagNode,
+  getOrderedNodeAttributes,
   getOrderedNodeChildren,
   getOrderedNodeTagName,
 } from './epubHtmlNodeUtils.js';
@@ -11,6 +12,7 @@ import {
   renderNodeAnchorTargets,
 } from './readerHtmlLinks.js';
 import type {OrderedXmlNode} from './epubReaderTypes.js';
+import {sanitizeStructuredEpubInlineStyle} from './epubStructuredStylePolicy.js';
 import {
   escapeHtml,
   escapeHtmlAttribute,
@@ -122,6 +124,7 @@ function collectParagraphHtml(
   nodes: OrderedXmlNode[],
   chapterIdByTarget: Map<string, string>,
   resourceVersion: string,
+  inheritedStyle = '',
 ) {
   const paragraphs: string[] = [];
   let inlineBuffer = '';
@@ -132,7 +135,7 @@ function collectParagraphHtml(
       return;
     }
 
-    paragraphs.push(inlineBuffer.trim());
+    paragraphs.push(wrapStructuredEpubStyleSource(inheritedStyle, inlineBuffer.trim()));
     inlineBuffer = '';
   };
 
@@ -168,9 +171,14 @@ function collectParagraphHtml(
         chapterIdByTarget,
         resourceVersion,
       )}`;
+      const styledHtml = wrapStructuredEpubStyle(node, html, inheritedStyle);
 
-      if (hasReadableHtml(html)) {
-        paragraphs.push(paragraphHeadingTags.has(tagName) ? renderReaderHeadingBlock(tagName, html) : html.trim());
+      if (hasReadableHtml(styledHtml)) {
+        paragraphs.push(
+          paragraphHeadingTags.has(tagName)
+            ? renderReaderHeadingBlock(tagName, styledHtml)
+            : styledHtml.trim(),
+        );
       }
 
       continue;
@@ -186,6 +194,7 @@ function collectParagraphHtml(
         getOrderedNodeChildren(node, tagName),
         chapterIdByTarget,
         resourceVersion,
+        mergeStructuredEpubStyles(inheritedStyle, getStructuredEpubStyle(node)),
       );
 
       if (inlinePrefix) {
@@ -289,7 +298,12 @@ function renderInlineNode(
   }
 
   if (tagName === 'a') {
-    return renderAnchorNode(documentPath, node, renderedChildren, chapterIdByTarget);
+    return renderAnchorNode(
+      documentPath,
+      node,
+      wrapStructuredEpubStyle(node, renderedChildren),
+      chapterIdByTarget,
+    );
   }
 
   if (inlineTags.has(tagName)) {
@@ -297,14 +311,45 @@ function renderInlineNode(
       return '<wbr />';
     }
 
-    return `${renderNodeAnchorTargets(node)}<${tagName}>${renderedChildren}</${tagName}>`;
+    return `${renderNodeAnchorTargets(node)}<${tagName}${renderStructuredEpubStyleAttribute(node)}>${renderedChildren}</${tagName}>`;
   }
 
   if (paragraphTags.has(tagName) || paragraphHeadingTags.has(tagName) || containerTags.has(tagName)) {
-    return `${renderNodeAnchorTargets(node)}${renderedChildren}`;
+    return `${renderNodeAnchorTargets(node)}${wrapStructuredEpubStyle(node, renderedChildren)}`;
   }
 
-  return renderedChildren;
+  return wrapStructuredEpubStyle(node, renderedChildren);
+}
+
+function wrapStructuredEpubStyle(
+  node: OrderedXmlNode,
+  html: string,
+  inheritedStyle = '',
+) {
+  return wrapStructuredEpubStyleSource(
+    mergeStructuredEpubStyles(inheritedStyle, getStructuredEpubStyle(node)),
+    html,
+  );
+}
+
+function renderStructuredEpubStyleAttribute(node: OrderedXmlNode) {
+  const style = getStructuredEpubStyle(node);
+  return style ? ` style="${escapeHtmlAttribute(style)}"` : '';
+}
+
+function getStructuredEpubStyle(node: OrderedXmlNode) {
+  const attributes = getOrderedNodeAttributes(node);
+  return sanitizeStructuredEpubInlineStyle(attributes['@_style']);
+}
+
+function mergeStructuredEpubStyles(...styles: string[]) {
+  return styles.filter(Boolean).join('; ');
+}
+
+function wrapStructuredEpubStyleSource(style: string, html: string) {
+  return style
+    ? `<span style="${escapeHtmlAttribute(style)}">${html}</span>`
+    : html;
 }
 
 function renderTextNode(value: string) {
