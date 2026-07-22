@@ -700,7 +700,7 @@ test('preserves ruby markup in reader paragraphs', async () => {
       assert.equal(svgWrappedImageReaderBook.chapterParagraphs.length, 1);
       assert.match(
         svgWrappedImageReaderBook.chapterParagraphs[0],
-        /<img src="\/api\/books\/.+\/resource\?path=images%2Ffront\.jpg&amp;v=[^"]+" alt="" class="reader-image-block" \/>/,
+        /<img src="\/api\/books\/.+\/resource\?path=images%2Ffront\.jpg&amp;v=[^"]+" alt="" width="1200" height="1800" class="reader-image-block" \/>/,
       );
     } finally {
       process.chdir(originalCwd);

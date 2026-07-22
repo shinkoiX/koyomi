@@ -30,8 +30,16 @@ export function renderImageNode(
   const alt = escapeHtml(firstString(attributes['@_alt'], attributes['@_title']) ?? '');
   const originalClassName = firstString(attributes['@_class']) ?? '';
   const imageClassName = getReaderImageClassName(originalClassName);
+  const imageDimensions = readImageDimensions(attributes);
 
-  return `<img src="${escapeHtml(source)}" alt="${alt}"${imageClassName ? ` class="${imageClassName}"` : ''} />`;
+  return [
+    `<img src="${escapeHtml(source)}" alt="${alt}"`,
+    imageDimensions
+      ? ` width="${imageDimensions.width}" height="${imageDimensions.height}"`
+      : '',
+    imageClassName ? ` class="${imageClassName}"` : '',
+    ' />',
+  ].join('');
 }
 
 export function renderAnchorNode(
@@ -157,6 +165,22 @@ function getReaderImageClassName(originalClassName: string) {
   }
 
   return 'reader-image-block';
+}
+
+function readImageDimensions(attributes: Record<string, unknown>) {
+  const width = readPositiveInteger(attributes['@_width']);
+  const height = readPositiveInteger(attributes['@_height']);
+  return width !== null && height !== null ? {height, width} : null;
+}
+
+function readPositiveInteger(value: unknown) {
+  const normalizedValue = typeof value === 'number' ? String(value) : value;
+
+  if (typeof normalizedValue !== 'string' || !/^[1-9]\d*$/.test(normalizedValue)) {
+    return null;
+  }
+
+  return Number(normalizedValue);
 }
 
 function isExternalHref(value: string) {
