@@ -25,3 +25,22 @@ test('preserves sanitized direct typography on inline and paragraph content', ()
   assert.match(paragraphs[0] ?? '', /<span style="font-style: italic">Styled text<\/span>/);
   assert.doesNotMatch(paragraphs[0] ?? '', /transform:|color:/);
 });
+
+test('preserves stable image dimensions for client pagination', () => {
+  const paragraphs = extractParagraphsFromMarkup(
+    'book-1',
+    'text/chapter.xhtml',
+    `
+      <html xmlns="http://www.w3.org/1999/xhtml">
+        <body><p><img src="../images/scene.jpeg" width="320" height="180" class="fit"/></p></body>
+      </html>
+    `,
+    new Map(),
+    'revision-1',
+  );
+
+  assert.match(
+    paragraphs[0] ?? '',
+    /<img src="[^"]+" alt="" width="320" height="180" class="reader-image-block" \/>/,
+  );
+});

@@ -10,6 +10,9 @@ import {
 import type {ReaderPageFlow} from '@/features/reader/models/readerPageFlow';
 import {messages} from '@/i18n';
 
+export const readerIllustrationBlockClassName = 'reader-illustration-block';
+export const readerMeasurableIllustrationClassName = 'reader-illustration-measurable';
+
 export function buildReaderPageChapterHtml(
   flow: ReaderPageFlow,
   chapterTitle: string,
@@ -118,12 +121,52 @@ function renderReaderParagraph({
     ].join('');
   }
 
+  const isIllustrationBlock = isStandaloneBlockImageParagraph(paragraph);
+  const isMeasurableIllustration = isIllustrationBlock
+    && hasStableBlockImageDimensions(paragraph);
+  const renderedParagraphStyle = isIllustrationBlock
+    ? {
+        ...paragraphStyle,
+        marginBottom: 0,
+        marginLeft: 0,
+        marginRight: 0,
+        marginTop: 0,
+      }
+    : paragraphStyle;
+
   return [
-    `<p data-reader-paragraph-index="${index}" class="reader-paragraph"`,
-    ` style="${styleToAttribute(paragraphStyle)}">`,
+    `<p data-reader-paragraph-index="${index}"`,
+    ` class="reader-paragraph${isIllustrationBlock ? ` ${readerIllustrationBlockClassName}` : ''}${isMeasurableIllustration ? ` ${readerMeasurableIllustrationClassName}` : ''}"`,
+    ` style="${styleToAttribute(renderedParagraphStyle)}">`,
     paragraph,
     '</p>',
   ].join('');
+}
+
+export function isStandaloneBlockImageParagraph(paragraph: string) {
+  if (readBlockImageTags(paragraph).length === 0) {
+    return false;
+  }
+
+  return paragraph
+    .replace(/<[^>]+>/g, '')
+    .replace(/&(?:nbsp|#0*160|#x0*a0);/gi, ' ')
+    .trim().length === 0;
+}
+
+export function hasStableBlockImageDimensions(paragraph: string) {
+  const imageTags = readBlockImageTags(paragraph);
+  return imageTags.length > 0 && imageTags.every((imageTag) => (
+    /\bwidth="[1-9]\d*"/i.test(imageTag)
+    && /\bheight="[1-9]\d*"/i.test(imageTag)
+  ));
+}
+
+function readBlockImageTags(paragraph: string) {
+  return Array.from(
+    paragraph.matchAll(/<img\b[^>]*\bclass="[^"]*\breader-image-block\b[^"]*"[^>]*>/gi),
+    (match) => match[0],
+  );
 }
 
 function parseReaderHeadingParagraph(paragraph: string) {

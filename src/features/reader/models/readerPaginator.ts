@@ -1,4 +1,9 @@
 import type {ReaderPageFlow} from '@/features/reader/models/readerPageFlow';
+import {createReaderPaginationNodes} from '@/features/reader/models/readerIllustrationLayout';
+import {
+  readerIllustrationBlockClassName,
+  readerMeasurableIllustrationClassName,
+} from '@/features/reader/models/readerPageHtml';
 
 export interface ReaderPaginatorStyle {
   fontFamily: string;
@@ -26,7 +31,7 @@ export function createReaderPaginator(
   applyMeasureStyle(flow, measureElement, contentStyle, pageWidth, pageHeight);
   document.body.appendChild(measureElement);
 
-  const queue = [...source.childNodes].map((node) => node.cloneNode(true));
+  const queue = createReaderPaginationNodes(source, pageWidth, pageHeight);
   let currentNodes: Node[] = [];
   let done = false;
   let emittedFallbackPage = false;
@@ -38,6 +43,33 @@ export function createReaderPaginator(
 
     while (queue.length > 0) {
       const nextNode = queue.shift() as Node;
+
+      if (isIllustrationNode(nextNode)) {
+        if (isMeasurableIllustrationNode(nextNode)) {
+          replaceMeasureChildren(measureElement, currentNodes, [nextNode]);
+
+          if (measureFits(measureElement, pageWidth, pageHeight)) {
+            currentNodes.push(nextNode);
+            continue;
+          }
+        }
+
+        // Unsized illustrations cannot be measured before loading. Each image
+        // stays on its own fallback page instead of sharing a zero-height page.
+        if (currentNodes.length > 0) {
+          const pageHtml = nodesToHtml(currentNodes);
+          currentNodes = [];
+          queue.unshift(nextNode);
+          return pageHtml;
+        }
+
+        if (queue.length === 0) {
+          done = true;
+        }
+
+        return nodesToHtml([nextNode]);
+      }
+
       replaceMeasureChildren(measureElement, currentNodes, [nextNode]);
 
       if (measureFits(measureElement, pageWidth, pageHeight)) {
@@ -95,6 +127,16 @@ export function createReaderPaginator(
     isDone: () => done,
     nextPage,
   };
+}
+
+function isIllustrationNode(node: Node) {
+  return node.nodeType === Node.ELEMENT_NODE
+    && (node as Element).classList.contains(readerIllustrationBlockClassName);
+}
+
+function isMeasurableIllustrationNode(node: Node) {
+  return node.nodeType === Node.ELEMENT_NODE
+    && (node as Element).classList.contains(readerMeasurableIllustrationClassName);
 }
 
 function applyMeasureStyle(

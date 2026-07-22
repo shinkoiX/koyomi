@@ -308,6 +308,14 @@ body {
   object-fit: contain;
 }
 
+.reader-content.reader-page-content .reader-illustration-block {
+  align-items: center;
+  box-sizing: border-box;
+  display: flex;
+  inline-size: 100%;
+  justify-content: center;
+}
+
 .reader-content .reader-paragraph .reader-link {
   color: var(--color-accent-strong);
   text-decoration: underline;
