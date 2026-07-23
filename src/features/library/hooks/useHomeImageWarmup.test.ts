@@ -60,6 +60,7 @@ function createReadingBook(id: string) {
     cover: `/${id}`,
     id,
     isCompleted: false,
+    isFavorite: false,
     lastRead: 'Today',
     lastReadChapterId: 'chapter',
     lastReadParagraphIndex: 0,

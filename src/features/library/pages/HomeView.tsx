@@ -3,12 +3,14 @@ import {HomeRecentlyAddedSection} from '@/features/library/components/HomeRecent
 import {HomeShelfSection} from '@/features/library/components/HomeShelfSection';
 import {useHomeImageWarmup} from '@/features/library/hooks/useHomeImageWarmup';
 import type {
+  BookCardActions,
   ReadingBook,
   RecentBook,
   ShelfCard,
 } from '@/features/library/models/types';
 
 interface HomeViewProps {
+  bookActions: BookCardActions;
   currentlyReading: ReadingBook | null;
   onContinueReading: (book: ReadingBook) => void;
   onOpenBook: (book: RecentBook | ReadingBook) => void;
@@ -40,6 +42,7 @@ export function HomeView(props: HomeViewProps) {
         shelves={props.shelves}
       />
       <HomeReadingSection
+        bookActions={props.bookActions}
         currentlyReading={props.currentlyReading}
         onContinueReading={props.onContinueReading}
         onOpenBook={props.onOpenBook}

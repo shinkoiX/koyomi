@@ -1,4 +1,4 @@
-import {useEffect, useRef, useState} from 'react';
+import {useEffect, useRef, useState, type ReactNode} from 'react';
 
 import {Ellipsis} from 'lucide-react';
 
@@ -15,18 +15,26 @@ import {useBookActionMenu} from './useBookActionMenu';
 
 interface LibraryBookCardProps {
   actions: BookCardActions;
+  allowHorizontalTouchScroll?: boolean;
   book: LibraryBook;
+  coverOverlay?: ReactNode;
   index?: number;
+  onOpenCover?: (book: LibraryBook) => void;
   onOpenBook: (book: LibraryBook) => void;
   onPrefetchBook?: (book: LibraryBook) => void;
+  showTitle?: boolean;
 }
 
 export function LibraryBookCard({
   actions,
+  allowHorizontalTouchScroll = false,
   book,
+  coverOverlay,
   index = 0,
+  onOpenCover,
   onOpenBook,
   onPrefetchBook,
+  showTitle = true,
 }: LibraryBookCardProps) {
   const cardRef = useRef<HTMLDivElement | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
@@ -64,6 +72,11 @@ export function LibraryBookCard({
   function handleOpenBook() {
     actionMenu.closeMenu();
     onOpenBook(displayBook);
+  }
+
+  function handleOpenCover() {
+    actionMenu.closeMenu();
+    (onOpenCover ?? onOpenBook)(displayBook);
   }
 
   async function handleToggleFavorite() {
@@ -113,7 +126,9 @@ export function LibraryBookCard({
     <div
       {...actionMenu.cardInteractionProps}
       ref={cardRef}
-      className="book-card group flex touch-pan-y select-none flex-col gap-[var(--koyomi-spacing-card-content-gap)]"
+      className={`book-card group flex select-none flex-col gap-[var(--koyomi-spacing-card-content-gap)] ${
+        allowHorizontalTouchScroll ? '[touch-action:pan-x_pan-y]' : 'touch-pan-y'
+      }`}
       data-index={index}
       data-menu-open={actionMenu.isOpen}
       onDragStart={(event) => event.preventDefault()}
@@ -126,7 +141,7 @@ export function LibraryBookCard({
       >
         <button
           className="absolute inset-0 cursor-pointer"
-          onClick={handleOpenBook}
+          onClick={handleOpenCover}
           type="button"
         >
           <div className="cover-hover-content relative h-full w-full">
@@ -144,6 +159,7 @@ export function LibraryBookCard({
         </button>
 
         <div className="book-card-hover-overlay pointer-events-none absolute inset-0 bg-gradient-to-t from-black/55 via-black/0 to-transparent" />
+        {coverOverlay}
 
         <button
           ref={triggerRef}
@@ -160,16 +176,18 @@ export function LibraryBookCard({
         </button>
       </div>
 
-      <div className="px-1">
-        <button
-          className="book-card-title line-clamp-1 cursor-pointer text-left text-sm font-semibold leading-snug text-fg-primary transition-colors"
-          onClick={handleOpenBook}
-          title={book.title}
-          type="button"
-        >
-          {book.title}
-        </button>
-      </div>
+      {showTitle ? (
+        <div className="px-1">
+          <button
+            className="book-card-title line-clamp-1 cursor-pointer text-left text-sm font-semibold leading-snug text-fg-primary transition-colors"
+            onClick={handleOpenBook}
+            title={book.title}
+            type="button"
+          >
+            {book.title}
+          </button>
+        </div>
+      ) : null}
 
       <BookActionMenu
         book={displayBook}
