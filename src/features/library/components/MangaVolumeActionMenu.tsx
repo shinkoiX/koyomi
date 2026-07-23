@@ -6,6 +6,7 @@ import {AnimatePresence, motion} from 'motion/react';
 
 import type {MangaVolumeItemActions} from '@/features/library/models/types';
 import {messages} from '@/i18n';
+import {themeClasses} from '@/theme/tokens';
 
 import type {BookActionMenuPosition} from './useBookActionMenu';
 
@@ -68,7 +69,7 @@ export function MangaVolumeActionMenu({
           ref={menuRef}
           animate={{opacity: 1, scale: 1, y: 0}}
           aria-label={messages.book.volumeActionsFor(volume.title)}
-          className="fixed z-[100] w-56 overflow-hidden rounded-xl border border-border-subtle bg-surface p-1.5 text-sm shadow-2xl shadow-fg-primary/10"
+          className={`fixed z-[100] w-56 overflow-hidden rounded-xl p-1.5 text-sm ${themeClasses.floatingPanel}`}
           exit={{opacity: 0, scale: 0.98, y: -4}}
           id={id}
           initial={{opacity: 0, scale: 0.98, y: -4}}
@@ -144,7 +145,7 @@ function VolumeMenuItem({
   return (
     <button
       aria-busy={busy}
-      className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left font-medium text-fg-secondary transition-colors hover:bg-surface-muted hover:text-fg-primary disabled:cursor-not-allowed disabled:opacity-50"
+      className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left font-medium text-fg-secondary transition-colors hover:bg-surface hover:text-fg-primary disabled:cursor-not-allowed disabled:opacity-50"
       disabled={disabled}
       onClick={onClick}
       role="menuitem"

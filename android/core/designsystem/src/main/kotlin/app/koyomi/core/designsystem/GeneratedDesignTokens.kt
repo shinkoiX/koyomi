@@ -18,6 +18,7 @@ object KoyomiColors {
   val FgSecondary = Color(0xFF6B7280)
   val FgTertiary = Color(0xFF9CA3AF)
   val BorderSubtle = Color(0xFFF1F5F9)
+  val BorderStrong = Color(0xFFCBD5E1)
   val Accent = Color(0xFFEC4899)
   val AccentSoft = Color(0xFFFCE7F3)
   val AccentStrong = Color(0xFF9D174D)

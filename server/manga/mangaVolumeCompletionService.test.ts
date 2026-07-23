@@ -13,6 +13,7 @@ test('persists manga volume completion and derives whole-book completion', async
     const {createShelf} = await import('../library/shelfRepository.js');
     const {listCompletedMangaVolumeIds} = await import('./mangaVolumeCompletionRepository.js');
     const {
+      clearAllMangaVolumesCompleted,
       clearMangaVolumesCompleted,
       markAllMangaVolumesCompleted,
       markMangaVolumesCompleted,
@@ -58,6 +59,11 @@ test('persists manga volume completion and derives whole-book completion', async
 
     assert.equal(markAllMangaVolumesCompleted(book.id)?.bookCompletionChanged, true);
     assert.equal(isBookCompleted(book.id), true);
+    assert.equal(clearAllMangaVolumesCompleted(book.id)?.bookCompletionChanged, true);
+    assert.deepEqual(listCompletedMangaVolumeIds(book.id), []);
+    assert.equal(isBookCompleted(book.id), false);
+
+    assert.equal(markAllMangaVolumesCompleted(book.id)?.bookCompletionChanged, true);
     assert.equal(clearMangaVolumesCompleted(book.id, volume2.id, 'through')?.bookCompletionChanged, true);
     assert.deepEqual(listCompletedMangaVolumeIds(book.id), []);
     assert.equal(isBookCompleted(book.id), false);

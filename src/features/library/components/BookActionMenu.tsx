@@ -1,10 +1,20 @@
 import {type KeyboardEvent, type RefObject} from 'react';
 import {createPortal} from 'react-dom';
 
-import {BookOpen, Circle, CircleCheck, Download, Heart, HeartOff, Trash2} from 'lucide-react';
+import {
+  BookOpen,
+  CheckSquare2,
+  Circle,
+  CircleCheck,
+  Download,
+  Heart,
+  HeartOff,
+  Trash2,
+} from 'lucide-react';
 import {AnimatePresence, motion} from 'motion/react';
 
 import {messages} from '@/i18n';
+import {themeClasses} from '@/theme/tokens';
 
 import type {LibraryBook} from '../models/types';
 import type {BookActionMenuPosition} from './useBookActionMenu';
@@ -20,6 +30,7 @@ interface BookActionMenuProps {
   onDelete: () => void;
   onDownload: () => void;
   onOpenBook: () => void;
+  onSelect: () => void;
   onToggleCompleted: () => void;
   onToggleFavorite: () => void;
   position: BookActionMenuPosition;
@@ -36,6 +47,7 @@ export function BookActionMenu({
   onDelete,
   onDownload,
   onOpenBook,
+  onSelect,
   onToggleCompleted,
   onToggleFavorite,
   position,
@@ -79,7 +91,7 @@ export function BookActionMenu({
           ref={menuRef}
           animate={{opacity: 1, scale: 1, y: 0}}
           aria-label={messages.book.actionsFor(book.title)}
-          className="fixed z-[100] w-52 overflow-hidden rounded-xl border border-border-subtle bg-surface p-1.5 text-sm shadow-2xl shadow-fg-primary/10"
+          className={`fixed z-[100] w-52 overflow-hidden rounded-xl p-1.5 text-sm ${themeClasses.floatingPanel}`}
           exit={{opacity: 0, scale: 0.98, y: -4}}
           id={id}
           initial={{opacity: 0, scale: 0.98, y: -4}}
@@ -88,6 +100,11 @@ export function BookActionMenu({
           style={position}
           transition={{duration: 0.12, ease: 'easeOut'}}
         >
+          <BookActionMenuItem
+            icon={CheckSquare2}
+            label={messages.book.selectAction}
+            onClick={onSelect}
+          />
           <BookActionMenuItem
             icon={BookOpen}
             label={messages.book.viewDetails}
@@ -148,7 +165,7 @@ function BookActionMenuItem({
       className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
         danger
           ? 'text-danger hover:bg-danger-soft'
-          : 'text-fg-secondary hover:bg-surface-muted hover:text-fg-primary'
+          : 'text-fg-secondary hover:bg-surface hover:text-fg-primary'
       }`}
       disabled={disabled}
       onClick={onClick}

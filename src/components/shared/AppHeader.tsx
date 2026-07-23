@@ -11,6 +11,7 @@ import {messages} from '@/i18n';
 import {themeClasses} from '@/theme/tokens';
 
 interface AppHeaderProps {
+  hideMobileNavigation?: boolean;
   onHomeClick: () => void;
   onOpenBook?: (bookId: string) => void;
   onPrefetchBook?: (bookId: string) => void;
@@ -20,6 +21,7 @@ interface AppHeaderProps {
 }
 
 export function AppHeader({
+  hideMobileNavigation = false,
   onHomeClick,
   onOpenBook,
   onPrefetchBook,
@@ -112,6 +114,7 @@ export function AppHeader({
       </div>
 
       <MobileFloatingNav
+        isHidden={hideMobileNavigation}
         onPrefetchFavorite={onPrefetchFavorite}
         onPrefetchLibrary={onPrefetchLibrary}
       />

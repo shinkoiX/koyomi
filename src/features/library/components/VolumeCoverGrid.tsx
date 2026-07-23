@@ -60,7 +60,7 @@ function MangaVolumeCoverCard({
       data-menu-open={actionMenu.isOpen}
       onDragStart={(event) => event.preventDefault()}
     >
-      <div className={`relative aspect-[2/3] overflow-hidden rounded-lg ${themeClasses.panel}`}>
+      <div className={`long-press-selection-surface relative aspect-[2/3] overflow-hidden rounded-lg ${themeClasses.panel}`}>
         <button
           className="absolute inset-0 w-full text-left"
           onClick={() => onSelectVolume(volume.id)}

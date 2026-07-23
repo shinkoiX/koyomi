@@ -234,7 +234,7 @@ function MangaVolumeListButton({
       data-menu-open={actionMenu.isOpen}
     >
       <button
-        className="flex w-full items-center gap-2 rounded-lg py-1.5 pl-4 pr-14 text-left transition-colors hover:bg-surface-muted"
+        className="long-press-selection-surface flex w-full items-center gap-2 rounded-lg py-1.5 pl-4 pr-14 text-left hover:bg-surface-muted"
         onClick={() => onSelectChapter(chapter.id)}
         type="button"
       >

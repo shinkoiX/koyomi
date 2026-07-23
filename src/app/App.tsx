@@ -19,6 +19,10 @@ import {useAuthViewModel} from '@/features/auth/hooks/useAuthViewModel';
 import type {AuthSession} from '@/features/auth/models/authSession';
 import {AuthView} from '@/features/auth/pages/AuthView';
 import {useLibraryCatalogViewModel} from '@/features/library/hooks/useLibraryCatalogViewModel';
+import {
+  BookSelectionProvider,
+  useBookSelection,
+} from '@/features/library/selection/BookSelectionContext';
 import {messages} from '@/i18n';
 import {libraryGateway} from '@/services/library/libraryGateway';
 import {themeClasses} from '@/theme/tokens';
@@ -73,19 +77,19 @@ function AuthenticatedApp({
     writeStartupRouteState(location);
   }, [location, shouldResumeReaderFromHome]);
 
-  if (shouldResumeReaderFromHome) {
-    return (
-      <StartupReaderRouteResolver
-        onComplete={completeStartupRoute}
-      />
-    );
-  }
-
   return (
-    <CatalogAppShell
-      authSession={authSession}
-      onSignOut={onSignOut}
-    />
+    <BookSelectionProvider scopeKey={`${location.pathname}${location.search}`}>
+      {shouldResumeReaderFromHome ? (
+        <StartupReaderRouteResolver
+          onComplete={completeStartupRoute}
+        />
+      ) : (
+        <CatalogAppShell
+          authSession={authSession}
+          onSignOut={onSignOut}
+        />
+      )}
+    </BookSelectionProvider>
   );
 }
 
@@ -144,6 +148,7 @@ function CatalogAppShell({
 }) {
   const location = useLocation();
   const navigate = useNavigate();
+  const bookSelection = useBookSelection();
   const routeScrollKey = `${location.pathname}${location.search}`;
   const {
     activeScanShelfId,
@@ -179,7 +184,10 @@ function CatalogAppShell({
   if (error) {
     return (
       <div className={themeClasses.appShell}>
-        <AppHeader onHomeClick={() => navigate(appRoutes.home)} />
+        <AppHeader
+          hideMobileNavigation={bookSelection.isActive}
+          onHomeClick={() => navigate(appRoutes.home)}
+        />
         <main className={themeClasses.pageContainer}>
           <div className="space-y-4 rounded-2xl border border-border-subtle bg-surface p-10 text-center text-fg-secondary shadow-sm">
             <p>{error}</p>
@@ -199,7 +207,10 @@ function CatalogAppShell({
   if (isLoading) {
     return (
       <div className={themeClasses.appShell}>
-        <AppHeader onHomeClick={() => navigate(appRoutes.home)} />
+        <AppHeader
+          hideMobileNavigation={bookSelection.isActive}
+          onHomeClick={() => navigate(appRoutes.home)}
+        />
         <main className={themeClasses.pageContainer}>
           <div className="rounded-2xl border border-border-subtle bg-surface p-10 text-center text-fg-secondary shadow-sm">
             {messages.common.loading}
@@ -212,6 +223,7 @@ function CatalogAppShell({
   return (
     <div className={themeClasses.appShell}>
       <AppHeader
+        hideMobileNavigation={bookSelection.isActive}
         onHomeClick={() => navigate(appRoutes.home)}
         onOpenBook={(bookId) => navigateWithBackTarget(navigate, appRoutes.book(bookId), `${location.pathname}${location.search}`)}
         onPrefetchBook={warmBookRouteData}

@@ -29,7 +29,7 @@ const longPressMovementThreshold = 10;
 const menuGap = 8;
 const viewportMargin = 12;
 const defaultMenuWidth = 208;
-const defaultMenuHeight = 180;
+const defaultMenuHeight = 224;
 const actionMenuOpenedEventName = 'koyomi:action-menu-opened';
 
 export function useBookActionMenu({cardRef, triggerRef}: UseBookActionMenuInput) {

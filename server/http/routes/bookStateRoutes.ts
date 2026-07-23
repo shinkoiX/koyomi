@@ -5,6 +5,7 @@ import {broadcastCatalogChanged} from '../../catalog/catalogEvents.js';
 import {clearBookCompleted, markBookCompleted} from '../../library/completedBookRepository.js';
 import {addFavoriteBook, removeFavoriteBook} from '../../library/favoriteBookRepository.js';
 import {
+  clearAllMangaVolumesCompleted,
   clearMangaVolumesCompleted,
   markAllMangaVolumesCompleted,
   markMangaVolumesCompleted,
@@ -68,7 +69,15 @@ export function registerBookStateRoutes(app: Express) {
     }
 
     if (book.bookType === 'Manga') {
-      response.status(409).json({error: 'Manga completion is managed through volume completion.'});
+      const change = clearAllMangaVolumesCompleted(book.id);
+
+      if (!change) {
+        response.status(422).json({error: 'This manga does not contain readable volumes.'});
+        return;
+      }
+
+      broadcastCompletionChange(change, book.shelfId);
+      response.status(204).end();
       return;
     }
 
