@@ -1,43 +1,38 @@
 import {useCallback} from 'react';
 
-import {
-  CoverCollage,
-  type CoverCollageFrame,
-} from '@/components/shared/CoverCollage';
+import {CoverCollage} from '@/components/shared/CoverCollage';
 import {libraryGateway} from '@/services/library/libraryGateway';
-import type {ShelfCoverCollageVariant} from '@/features/library/models/types';
 
 interface ShelfCoverCollageProps {
   className: string;
   cover?: string;
   covers?: string[];
-  hasRotation?: boolean;
   shelfId: string;
   title: string;
-  variant?: ShelfCoverCollageVariant;
+  variant?: 'portrait' | 'landscape';
 }
 
 export function ShelfCoverCollage({
   className,
   cover,
   covers,
-  hasRotation,
   shelfId,
   title,
-  variant = 'portrait',
+  variant,
 }: ShelfCoverCollageProps) {
-  const loadNextCover = useCallback(async (excludedCovers: string[]): Promise<CoverCollageFrame> =>
-    libraryGateway.getShelfCoverCollage(shelfId, {excludedCovers, variant}),
-  [shelfId, variant]);
+  const loadNextCovers = useCallback(async (count: number, excludedCovers: string[]) => {
+    const batch = await libraryGateway.getShelfCoverPreviewBatch(shelfId, {count, excludedCovers});
+    return batch.covers;
+  }, [shelfId]);
 
   return (
     <CoverCollage
       className={className}
-      cover={cover ?? ''}
-      covers={covers ?? []}
-      hasRotation={hasRotation}
-      loadNextCover={loadNextCover}
+      cover={cover}
+      covers={covers}
+      loadNextCovers={loadNextCovers}
       title={title}
+      variant={variant}
     />
   );
 }

@@ -193,23 +193,23 @@ test('prefix invalidation suppresses matching pending writes', async () => {
   const staleRequest = createDeferred<string>();
   const retainedRequest = createDeferred<string>();
   const stale = loadRouteData(
-    'collage:shelf:a:0',
+    'covers:shelf:a:0',
     () => staleRequest.promise,
   );
   const retained = loadRouteData(
-    'collage:shelf:b:0',
+    'covers:shelf:b:0',
     () => retainedRequest.promise,
   );
 
   await Promise.resolve();
-  deleteRouteDataCacheByPrefix('collage:shelf:a:');
+  deleteRouteDataCacheByPrefix('covers:shelf:a:');
   staleRequest.resolve('stale');
   retainedRequest.resolve('retained');
 
   assert.equal(await stale, 'stale');
   assert.equal(await retained, 'retained');
-  assert.equal(readRouteDataCache('collage:shelf:a:0'), null);
-  assert.equal(readRouteDataCache('collage:shelf:b:0'), 'retained');
+  assert.equal(readRouteDataCache('covers:shelf:a:0'), null);
+  assert.equal(readRouteDataCache('covers:shelf:b:0'), 'retained');
 });
 
 test('does not restore a rollback after newer cache invalidation', () => {

@@ -45,7 +45,7 @@ export function invalidateShelfCatalogRouteData(shelfId: string) {
   invalidateCatalogAggregateRouteData();
   deleteRouteDataCache(getShelfCatalogRouteCacheKey(shelfId));
   invalidateShelfCollectionRouteData(shelfId);
-  deleteRouteDataCacheByPrefix(`collage:shelf:${shelfId}:`);
+  deleteRouteDataCacheByPrefix(`covers:shelf:${shelfId}:`);
   deleteRouteDataCacheByPrefix(`covers:collection:${shelfId}:`);
   deleteRouteDataCacheWhere((key, data) => (
     key.startsWith('book:')

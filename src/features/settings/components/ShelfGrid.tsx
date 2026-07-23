@@ -22,7 +22,6 @@ export function ShelfGrid({shelves, onOpenSettings, onOpenUpload}: ShelfGridProp
             <ShelfCoverCollage
               cover={shelf.cover}
               covers={shelf.covers}
-              hasRotation={shelf.hasCoverRotation}
               className="h-full w-full"
               shelfId={shelf.id}
               title={shelf.name}

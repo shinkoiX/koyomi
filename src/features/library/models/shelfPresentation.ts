@@ -8,6 +8,5 @@ export function toShelfCard(shelf: Shelf, count: number, covers: string[] = []):
     cover: covers[0] ?? '',
     covers,
     count,
-    hasCoverRotation: covers.length > 4,
   };
 }
