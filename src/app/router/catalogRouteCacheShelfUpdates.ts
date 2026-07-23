@@ -91,7 +91,7 @@ export function deleteCachedShelf(shelfId: string) {
   deleteRouteDataCache(catalogRouteCacheKeys.favorite);
   deleteRouteDataCacheWhere((key, data) => (
     key === getShelfCatalogRouteCacheKey(shelfId)
-    || key.startsWith(`covers:shelf:${shelfId}:`)
+    || key.startsWith(`collage:shelf:${shelfId}:`)
     || key.startsWith(`covers:collection:${shelfId}:`)
     || (key.startsWith('book:') && isBookDetailForShelf(data, shelfId))
   ));
@@ -119,7 +119,7 @@ function isShelfDeleteCacheEntry(
     || key === catalogRouteCacheKeys.favorite
     || key === catalogRouteCacheKeys.settingsShelves
     || key === getShelfCatalogRouteCacheKey(shelfId)
-    || key.startsWith(`covers:shelf:${shelfId}:`)
+    || key.startsWith(`collage:shelf:${shelfId}:`)
     || key.startsWith(`covers:collection:${shelfId}:`)
     || (key.startsWith('book:') && (data === null || isBookDetailForShelf(data, shelfId)))
   );

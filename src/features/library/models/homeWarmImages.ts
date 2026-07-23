@@ -20,7 +20,7 @@ export function selectHomeWarmImageUrls({
     ...(currentlyReading ? [selectBookListCover(currentlyReading)] : []),
     ...recentlyReading.slice(0, 6).map(selectBookListCover),
     ...recentlyAdded.slice(0, 8).map(selectBookListCover),
-    ...shelves.slice(0, 10).flatMap((shelf) => shelf.covers),
+    ...shelves.slice(0, 10).map((shelf) => shelf.cover),
   ];
 
   return urls.filter(Boolean);

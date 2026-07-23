@@ -67,6 +67,11 @@ export interface CoverPreviewBatchPayload {
   covers: string[];
 }
 
+export interface ShelfCoverCollagePayload {
+  cover: string;
+  covers: string[];
+}
+
 export interface RecentCatalogBookRecord extends CatalogBookRecord {
   added: string;
 }
@@ -116,6 +121,7 @@ export interface ShelfCardRecord {
   cover: string;
   covers: string[];
   count: number;
+  hasCoverRotation: boolean;
 }
 
 export interface HomeCatalogPayload {

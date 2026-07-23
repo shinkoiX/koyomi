@@ -5,7 +5,11 @@ export interface PaginationOptions {
 
 export interface CoverBatchOptions {
   count?: number;
+}
+
+export interface ShelfCoverCollageOptions {
   excludedCovers?: string[];
+  variant: 'portrait' | 'landscape';
 }
 
 export function toPaginationQuery(options: PaginationOptions | undefined) {
@@ -27,7 +31,7 @@ export function toPaginationQuery(options: PaginationOptions | undefined) {
 }
 
 export function toCoverBatchQuery(options: CoverBatchOptions | undefined) {
-  if (options?.count === undefined && !options?.excludedCovers?.length) {
+  if (options?.count === undefined) {
     return '';
   }
 
@@ -36,6 +40,12 @@ export function toCoverBatchQuery(options: CoverBatchOptions | undefined) {
   if (options.count !== undefined) {
     searchParams.set('count', String(options.count));
   }
+
+  return `?${searchParams.toString()}`;
+}
+
+export function toShelfCoverCollageQuery(options: ShelfCoverCollageOptions) {
+  const searchParams = new URLSearchParams({variant: options.variant});
 
   for (const cover of options.excludedCovers ?? []) {
     searchParams.append('excludeCover', cover);

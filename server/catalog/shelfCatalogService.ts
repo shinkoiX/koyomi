@@ -3,12 +3,17 @@ import {listCurrentReadingProgress} from '../library/readingProgressQueryService
 import {getShelfById, listShelves} from '../library/shelfRepository.js';
 import type {ShelfCardRecord, ShelfCatalogPayload, ShelfCollectionDetailRecord} from '../types.js';
 import {paginateCatalogItems} from './catalogPagination.js';
+import {
+  createShelfCoverCollageAsset,
+  shelfCoverCollageSourceCount,
+  type ShelfCoverCollageVariant,
+} from './shelfCoverCollageAssets.js';
 import {selectBalancedShelfCovers} from './shelfCoverSelection.js';
 import {buildShelfCollectionView, selectRandomCovers, stripCollectionBooks} from './shelfCollections.js';
 
-const shelfCoverBatchMaxCount = 24;
 const collectionCoverBatchMaxCount = 6;
 const collectionDetailCoverPreviewCount = 2;
+const initialShelfCoverSelectionCount = 8;
 
 export function getShelfCatalogPage(
   shelfId: string,
@@ -33,7 +38,7 @@ export function getShelfCatalogPage(
 }
 
 export function getSettingsShelfCards() {
-  return listShelfCards().map((card) => {
+  return listShelfCards('landscape').map((card) => {
     const shelf = getShelfById(card.id);
 
     if (!shelf) {
@@ -44,7 +49,9 @@ export function getSettingsShelfCards() {
   });
 }
 
-export function listShelfCards(): ShelfCardRecord[] {
+export function listShelfCards(
+  variant: ShelfCoverCollageVariant,
+): ShelfCardRecord[] {
   const shelves = listShelves();
   const books = listCatalogBooks();
 
@@ -54,18 +61,23 @@ export function listShelfCards(): ShelfCardRecord[] {
     const covers = selectBalancedShelfCovers({
       books: shelfBooks,
       collections: collectionView.collections,
-      count: 8,
+      count: initialShelfCoverSelectionCount,
       excludedCovers: [],
       standaloneBooks: collectionView.standaloneBooks,
     });
+    const collage = createShelfCoverCollageAsset(
+      covers.slice(0, shelfCoverCollageSourceCount),
+      variant,
+    );
 
     return {
       id: shelf.id,
       name: shelf.name,
       bookType: shelf.bookType,
-      cover: covers[0] ?? '',
-      covers,
+      cover: collage.cover,
+      covers: collage.covers,
       count: shelfBooks.length,
+      hasCoverRotation: covers.length > shelfCoverCollageSourceCount,
     };
   });
 }
@@ -81,9 +93,9 @@ export function getShelfCollectionDetail(
     : null;
 }
 
-export function getShelfCoverPreviewBatch(
+export function getShelfCoverCollage(
   shelfId: string,
-  count: number,
+  variant: ShelfCoverCollageVariant,
   excludedCovers: string[] = [],
 ) {
   const shelf = getShelfById(shelfId);
@@ -97,12 +109,12 @@ export function getShelfCoverPreviewBatch(
   const covers = selectBalancedShelfCovers({
     books: shelfBooks,
     collections: collectionView.collections,
-    count: Math.min(count, shelfCoverBatchMaxCount),
+    count: shelfCoverCollageSourceCount,
     excludedCovers,
     standaloneBooks: collectionView.standaloneBooks,
   });
 
-  return {covers};
+  return createShelfCoverCollageAsset(covers, variant);
 }
 
 export function getShelfCollectionCoverPreviewBatch(
