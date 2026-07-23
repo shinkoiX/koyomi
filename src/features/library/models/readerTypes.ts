@@ -183,6 +183,14 @@ export interface UpdateTranslationSettingsRequest {
 
 export interface ReaderSelectionTranslationRequest {
   bookId?: string;
+  mangaImage?: {
+    doublePageIncludesCover: boolean;
+    pageIndex: number;
+    pageLayout: MangaReaderResolvedPageLayout;
+    pageTurnDirection: MangaReaderPageTurnDirection;
+    volumeId: string;
+  };
+  prompt?: string;
   selectedText: string;
 }
 

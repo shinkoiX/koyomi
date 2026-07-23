@@ -44,6 +44,7 @@ import {useReaderToast} from './useReaderToast';
 interface MangaReaderPageTurnProps {
   currentPageIndex: number;
   isNextVolumeAvailable: boolean;
+  isPointerInteractionBlocked: (pointerId: number) => boolean;
   isPreviousVolumeAvailable: boolean;
   nextVolumePages: MangaReaderPage[];
   onNextVolume: () => void;
@@ -64,6 +65,7 @@ interface MangaReaderPageTurnProps {
 export function MangaReaderPageTurn({
   currentPageIndex,
   isNextVolumeAvailable,
+  isPointerInteractionBlocked,
   isPreviousVolumeAvailable,
   nextVolumePages,
   onNextVolume,
@@ -134,6 +136,7 @@ export function MangaReaderPageTurn({
     goToPreviousPage,
     isChapterTurnActive,
     isPagePending,
+    isPointerInteractionBlocked,
     onReaderActivity,
     onShowReaderUI,
     pageCount: pages.length,
@@ -378,7 +381,10 @@ function MangaReaderPageSurface({
           <img
             ref={onZoomTargetElement}
             alt={isWarmSurface ? '' : `${selectedVolumeTitle} ${messages.reader.pageLabel} ${pageIndex + 1}`}
-            className="block h-auto w-full object-contain"
+            className="manga-reader-image block h-auto w-full select-none object-contain"
+            data-manga-image-url={page.imageUrl}
+            data-manga-page-index={page.index}
+            data-manga-reader-image="true"
             decoding="async"
             draggable={false}
             fetchPriority={isWarmSurface ? 'low' : 'high'}

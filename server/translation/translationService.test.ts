@@ -126,6 +126,23 @@ test('streams reader selection translations and caches results through the share
         {event: 'delta', data: {text: 'こんにちは'}},
         {event: 'done', data: {cacheHit: true}},
       ]);
+
+      const deepLxImageResponse = createFakeResponse();
+      await streamReaderSelectionTranslation({
+        bookId: 'book-1',
+        mangaImage: {
+          doublePageIncludesCover: false,
+          pageIndex: 0,
+          pageLayout: 'single',
+          pageTurnDirection: 'rightToLeft',
+          volumeId: 'volume-1',
+        },
+        selectedText: '',
+      }, deepLxImageResponse.response);
+      assert.equal(upstreamRequestCount, 1);
+      assert.deepEqual(parseSseEvents(deepLxImageResponse.output), [
+        {event: 'error', data: {message: 'DeepLX does not accept images.'}},
+      ]);
     } finally {
       closeDatabase?.();
       process.chdir(originalCwd);

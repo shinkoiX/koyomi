@@ -121,4 +121,14 @@ export const readerMessages = {
   mangaPageLayoutModeOptions: ['Adaptive', 'Original', 'Single', 'Double'],
   fontOptions: ['Serif', 'Sans-serif', 'Monospace'],
   mangaBackgroundOptions: ['White', 'Gray', 'Black'],
+  mangaImageMenu: {
+    actions: 'Image actions',
+    chatgptFailed: 'Could not share the image with ChatGPT',
+    chatgptUnavailable: 'Image sharing is not available in this browser',
+    copyFailed: 'Could not copy the image',
+    copyUnavailable: 'Image copying is not available in this browser',
+    openInNewTab: 'Open in new tab',
+    providerDoesNotAcceptImages: (provider: string) => `${provider} does not accept images.`,
+    translationNotConfigured: 'Translation is not configured.',
+  },
 } as const;
