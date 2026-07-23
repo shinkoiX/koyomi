@@ -25,6 +25,21 @@ body {
   contain-intrinsic-size: auto 70vh;
 }
 
+.manga-reader-image {
+  -webkit-touch-callout: none;
+  -webkit-user-drag: none;
+}
+
+@media (min-width: 48rem) {
+  .manga-image-menu-sheet {
+    width: min(
+      calc(100vw - 2rem),
+      calc(var(--manga-image-action-count) * 11rem + 2rem)
+    );
+    margin-inline: auto;
+  }
+}
+
 .book-card-action-trigger,
 .book-card-hover-overlay,
 .manga-volume-action-trigger {

@@ -19,6 +19,10 @@ import {messages} from '@/i18n';
 import {libraryGateway} from '@/services/library/libraryGateway';
 
 import {useReaderToast} from './useReaderToast';
+import {
+  closedReaderTranslationDialogState,
+  type ReaderTranslationDialogState,
+} from './ReaderTranslationDialog';
 import type {ReaderTouchSelectionController} from './useReaderTouchSelection';
 
 interface UseReaderSelectionContextMenuInput {
@@ -34,14 +38,6 @@ interface ContextMenuState {
   source: ReaderSelectionSource;
   text: string;
   top: number;
-}
-
-interface TranslationDialogState {
-  cacheHit: boolean;
-  errorMessage: string | null;
-  isOpen: boolean;
-  isStreaming: boolean;
-  text: string;
 }
 
 const contextMenuHeight = 48;
@@ -63,13 +59,9 @@ export function useReaderSelectionContextMenu({
   const [menuActions, setMenuActions] = useState(readerSelectionMenuSettingsDefaults.actions);
   const [chatGptPrompt, setChatGptPrompt] = useState(readerSelectionMenuSettingsDefaults.chatGptPrompt);
   const [isTranslationConfigured, setIsTranslationConfigured] = useState(false);
-  const [translationDialog, setTranslationDialog] = useState<TranslationDialogState>({
-    cacheHit: false,
-    errorMessage: null,
-    isOpen: false,
-    isStreaming: false,
-    text: '',
-  });
+  const [translationDialog, setTranslationDialog] = useState<ReaderTranslationDialogState>(
+    closedReaderTranslationDialogState,
+  );
   const {clearToast, showToast, toast} = useReaderToast();
   const menuElementRef = useRef<HTMLDivElement | null>(null);
   const selectionPaintFrameRef = useRef<number | null>(null);

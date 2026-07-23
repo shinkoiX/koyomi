@@ -25,11 +25,13 @@ import {messages} from '@/i18n';
 
 import {MangaReaderPageTurn} from './MangaReaderPageTurn';
 import {MangaReaderPageLoadingState} from './MangaReaderPageLoadingState';
+import {MangaImageContextMenu} from './MangaImageContextMenu';
 import {MangaReaderSettingsSheet} from './MangaReaderSettingsSheet';
 import {ReaderPageProgress} from './ReaderPageProgress';
 import {ReaderTocDrawer} from './ReaderTocDrawer';
 import {exitReaderFullscreen, handleReaderCenterDoubleClick} from './readerFullscreen';
 import {useMangaReaderPageImageLoader} from './useMangaReaderPageImageLoader';
+import {useMangaImageContextMenu} from './useMangaImageContextMenu';
 import {useReaderDesktopSidebar} from './useReaderDesktopSidebar';
 
 interface MangaReaderOverlayProps {
@@ -123,6 +125,16 @@ export function MangaReaderOverlay({
     handleReaderMouseLeave,
     handleReaderMouseMove,
   } = useReaderDesktopSidebar(showReaderUI, onReaderActivity);
+  const mangaImageContextMenu = useMangaImageContextMenu({
+    bookId: readerData?.bookId,
+    doublePageIncludesCover: readerAppearanceSettings.doublePageIncludesCover,
+    isEnabled: isOpen && readerData !== null,
+    onReaderActivity,
+    pageLayout: resolvedPageLayout,
+    pageTurnDirection: readerAppearanceSettings.pageTurnDirection,
+    readerRef,
+    volumeId: readerData?.selectedVolumeId,
+  });
 
   useEffect(() => {
     if (!isOpen) {
@@ -237,6 +249,7 @@ export function MangaReaderOverlay({
           </motion.div>
 
           {renderReaderContent()}
+          <MangaImageContextMenu viewModel={mangaImageContextMenu} />
 
           <ReaderTocDrawer
             chapters={volumes}
@@ -317,6 +330,7 @@ export function MangaReaderOverlay({
           <MangaReaderPageTurn
             currentPageIndex={currentPageIndex}
             isNextVolumeAvailable={isNextVolumeAvailable}
+            isPointerInteractionBlocked={mangaImageContextMenu.isPointerInteractionBlocked}
             isPreviousVolumeAvailable={isPreviousVolumeAvailable}
             onNextVolume={onNextVolume}
             onPageImageLoad={onPageImageLoad}
@@ -421,8 +435,12 @@ function MangaReaderScrollPages({
             {imageLoadState.status === 'loaded' ? (
               <img
                 alt={`${selectedVolumeTitle} ${messages.reader.pageLabel} ${index + 1}`}
-                className="block h-auto w-full"
+                className="manga-reader-image block h-auto w-full select-none"
+                data-manga-image-url={page.imageUrl}
+                data-manga-page-index={page.index}
+                data-manga-reader-image="true"
                 decoding="async"
+                draggable={false}
                 fetchPriority={index === currentPageIndex ? 'high' : 'auto'}
                 loading={index === currentPageIndex ? 'eager' : 'lazy'}
                 onLoad={() => onPageImageLoad(page.index)}

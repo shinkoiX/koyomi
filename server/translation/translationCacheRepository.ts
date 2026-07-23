@@ -116,3 +116,7 @@ export function createTranslationCacheKey(input: {
 export function hashText(text: string) {
   return crypto.createHash('sha256').update(text).digest('hex');
 }
+
+export function hashBuffer(buffer: Uint8Array) {
+  return crypto.createHash('sha256').update(buffer).digest('hex');
+}

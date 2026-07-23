@@ -52,6 +52,7 @@ interface UseMangaReaderPageTurnInteractionInput {
   goToPreviousPage: () => void;
   isChapterTurnActive: () => boolean;
   isPagePending: boolean;
+  isPointerInteractionBlocked: (pointerId: number) => boolean;
   onReaderActivity: () => void;
   onShowReaderUI: () => void;
   pageCount: number;
@@ -86,6 +87,7 @@ export function useMangaReaderPageTurnInteraction({
   goToPreviousPage,
   isChapterTurnActive,
   isPagePending,
+  isPointerInteractionBlocked,
   onReaderActivity,
   onShowReaderUI,
   pageCount,
@@ -159,6 +161,15 @@ export function useMangaReaderPageTurnInteraction({
   };
 
   const handlePointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    if (isPointerInteractionBlocked(event.pointerId)) {
+      if (event.cancelable) {
+        event.preventDefault();
+      }
+
+      event.stopPropagation();
+      return;
+    }
+
     if (event.pointerType === 'touch') {
       trackTouchPointer(event);
 
@@ -222,6 +233,26 @@ export function useMangaReaderPageTurnInteraction({
   };
 
   const handlePointerUp = (event: PointerEvent<HTMLDivElement>) => {
+    if (isPointerInteractionBlocked(event.pointerId)) {
+      touchPointersRef.current.delete(event.pointerId);
+      pointerRef.current = null;
+      pinchRef.current = getReaderPinchState(touchPointersRef.current);
+      ignorePointerClick(event.clientX, event.clientY);
+      ignoreTouchClick(event);
+      releasePointer(event);
+
+      if (slideStateRef.current) {
+        settleSlide(slideStateRef.current, false);
+      }
+
+      if (event.cancelable) {
+        event.preventDefault();
+      }
+
+      event.stopPropagation();
+      return;
+    }
+
     if (event.pointerType === 'touch') {
       touchPointersRef.current.delete(event.pointerId);
     }

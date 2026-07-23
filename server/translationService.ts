@@ -1,23 +1,21 @@
 import type {Response} from 'express';
 
-import {getReaderSelectionMenuSettings} from './settings/readerSelectionMenuSettingsRepository.js';
 import {createLogger, getRequestId} from './logger.js';
+import {getMangaReaderPage} from './manga/mangaReaderService.js';
+import {getReaderSelectionMenuSettings} from './settings/readerSelectionMenuSettingsRepository.js';
+import {getTranslationRuntimeSettings} from './settings/translationSettingsRepository.js';
+import type {ReaderTranslationInput} from './translationRequest.js';
 import {writeSseEvent} from './translation/sseEvents.js';
 import {
   createTranslationCacheKey,
   deleteExpiredTranslationCacheEntries,
   getCachedTranslation,
+  hashBuffer,
   hashText,
   markTranslationCacheHit,
   upsertTranslationCache,
 } from './translation/translationCacheRepository.js';
 import {streamOpenAiTranslation, translateWithDeepLx} from './translation/translationProviders.js';
-import {getTranslationRuntimeSettings} from './settings/translationSettingsRepository.js';
-
-interface TranslateReaderSelectionInput {
-  bookId?: string;
-  selectedText: string;
-}
 
 const translationLogger = createLogger({component: 'translationService'});
 
@@ -26,7 +24,7 @@ export function isReaderTranslationConfigured() {
 }
 
 export async function streamReaderSelectionTranslation(
-  input: TranslateReaderSelectionInput,
+  input: ReaderTranslationInput,
   response: Response,
   signal?: AbortSignal,
 ) {
@@ -48,57 +46,82 @@ export async function streamReaderSelectionTranslation(
     return;
   }
 
-  if (!selectedText) {
+  if (!selectedText && !input.mangaImage) {
     writeSseEvent(response, 'error', {message: 'Selected text is required.'});
     response.end();
     return;
   }
 
-  const prompt = runtimeSettings.provider === 'openai'
-    ? getReaderSelectionMenuSettings().chatGptPrompt
-    : '';
-  const selectedTextHash = hashText(selectedText);
-  const cacheKey = createTranslationCacheKey({
-    baseUrl: runtimeSettings.baseUrl,
-    model: runtimeSettings.provider === 'openai' ? runtimeSettings.model : '',
-    prompt,
-    provider: runtimeSettings.provider,
-    selectedText,
-    targetLang: runtimeSettings.targetLang,
-  });
-  const now = new Date();
-
-  const deletedExpiredCacheEntryCount = deleteExpiredTranslationCacheEntries(now);
-
-  if (deletedExpiredCacheEntryCount > 0) {
-    translationLogger.info(
-      {deletedCount: deletedExpiredCacheEntryCount},
-      'Deleted expired translation cache entries',
-    );
-  }
-
-  const cachedTranslation = getCachedTranslation(cacheKey, now);
-
-  if (cachedTranslation) {
-    markTranslationCacheHit(cacheKey, now);
-    writeSseEvent(response, 'delta', {text: cachedTranslation});
-    writeSseEvent(response, 'done', {cacheHit: true});
-    response.end();
-    logTranslationMetadata({
-      bookId: input.bookId,
-      cacheHit: true,
-      durationMs: performance.now() - startedAt,
-      model: runtimeSettings.model,
-      provider: runtimeSettings.provider,
-      requestId,
-      selectedTextLength: selectedText.length,
-      selectedTextHash,
-      status: 'completed',
+  if (input.mangaImage && runtimeSettings.provider !== 'openai') {
+    writeSseEvent(response, 'error', {
+      message: `${getTranslationProviderName(runtimeSettings.provider)} does not accept images.`,
     });
+    response.end();
     return;
   }
 
+  const prompt = runtimeSettings.provider === 'openai'
+    ? input.prompt === undefined
+      ? getReaderSelectionMenuSettings().chatGptPrompt
+      : input.prompt.trim()
+    : '';
+  let selectedTextHash = hashText(selectedText);
+
   try {
+    const mangaPage = input.mangaImage
+      ? await getMangaReaderPage(
+        input.bookId!,
+        input.mangaImage.volumeId,
+        input.mangaImage.pageIndex,
+        input.mangaImage.pageLayout,
+        input.mangaImage.pageTurnDirection,
+        input.mangaImage.doublePageIncludesCover,
+      )
+      : null;
+    const imageHash = mangaPage ? hashBuffer(mangaPage.buffer) : '';
+    const cacheSource = imageHash
+      ? `${selectedText}\n\n[image:${imageHash}]`
+      : selectedText;
+    selectedTextHash = hashText(cacheSource);
+    const cacheKey = createTranslationCacheKey({
+      baseUrl: runtimeSettings.baseUrl,
+      model: runtimeSettings.provider === 'openai' ? runtimeSettings.model : '',
+      prompt,
+      provider: runtimeSettings.provider,
+      selectedText: cacheSource,
+      targetLang: runtimeSettings.targetLang,
+    });
+    const now = new Date();
+    const deletedExpiredCacheEntryCount = deleteExpiredTranslationCacheEntries(now);
+
+    if (deletedExpiredCacheEntryCount > 0) {
+      translationLogger.info(
+        {deletedCount: deletedExpiredCacheEntryCount},
+        'Deleted expired translation cache entries',
+      );
+    }
+
+    const cachedTranslation = getCachedTranslation(cacheKey, now);
+
+    if (cachedTranslation) {
+      markTranslationCacheHit(cacheKey, now);
+      writeSseEvent(response, 'delta', {text: cachedTranslation});
+      writeSseEvent(response, 'done', {cacheHit: true});
+      response.end();
+      logTranslationMetadata({
+        bookId: input.bookId,
+        cacheHit: true,
+        durationMs: performance.now() - startedAt,
+        model: runtimeSettings.model,
+        provider: runtimeSettings.provider,
+        requestId,
+        selectedTextLength: selectedText.length,
+        selectedTextHash,
+        status: 'completed',
+      });
+      return;
+    }
+
     const translatedText = runtimeSettings.provider === 'deeplx'
       ? await translateWithDeepLx({
         apiKey: runtimeSettings.apiKey,
@@ -111,6 +134,9 @@ export async function streamReaderSelectionTranslation(
       : await streamOpenAiTranslation({
         apiKey: runtimeSettings.apiKey,
         baseUrl: runtimeSettings.baseUrl,
+        imageDataUrl: mangaPage
+          ? `data:${mangaPage.contentType};base64,${mangaPage.buffer.toString('base64')}`
+          : undefined,
         model: runtimeSettings.model,
         onDelta: (text) => writeSseEvent(response, 'delta', {text}),
         prompt,
@@ -124,7 +150,7 @@ export async function streamReaderSelectionTranslation(
       model: runtimeSettings.model,
       prompt,
       provider: runtimeSettings.provider,
-      selectedText,
+      selectedText: cacheSource,
       selectedTextHash,
       translatedText,
     });
@@ -158,6 +184,10 @@ export async function streamReaderSelectionTranslation(
     writeSseEvent(response, 'error', {message: getErrorMessage(error)});
     response.end();
   }
+}
+
+function getTranslationProviderName(provider: 'openai' | 'deeplx') {
+  return provider === 'deeplx' ? 'DeepLX' : 'OpenAI';
 }
 
 function logTranslationMetadata(input: {

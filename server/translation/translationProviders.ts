@@ -6,6 +6,7 @@ const defaultTranslationTimeoutMs = 120_000;
 export async function streamOpenAiTranslation({
   apiKey,
   baseUrl,
+  imageDataUrl,
   model,
   onDelta,
   prompt,
@@ -14,6 +15,7 @@ export async function streamOpenAiTranslation({
 }: {
   apiKey: string;
   baseUrl: string;
+  imageDataUrl?: string;
   model: string;
   onDelta: (text: string) => void;
   prompt: string;
@@ -22,7 +24,7 @@ export async function streamOpenAiTranslation({
 }) {
   const upstreamResponse = await fetchWithTimeout(`${baseUrl}/responses`, {
     body: JSON.stringify({
-      input: buildTranslationPrompt(prompt, selectedText),
+      input: buildOpenAiTranslationInput(prompt, selectedText, imageDataUrl),
       model,
       stream: true,
     }),
@@ -135,7 +137,37 @@ function extractOpenAiTextDelta(data: string) {
 
 function buildTranslationPrompt(prompt: string, selectedText: string) {
   const trimmedPrompt = prompt.trim();
-  return trimmedPrompt ? `${trimmedPrompt}\n\n${selectedText}` : selectedText;
+  const trimmedSelectedText = selectedText.trim();
+
+  if (trimmedPrompt && trimmedSelectedText) {
+    return `${trimmedPrompt}\n\n${trimmedSelectedText}`;
+  }
+
+  return trimmedPrompt || trimmedSelectedText;
+}
+
+function buildOpenAiTranslationInput(
+  prompt: string,
+  selectedText: string,
+  imageDataUrl?: string,
+) {
+  const text = buildTranslationPrompt(prompt, selectedText);
+
+  if (!imageDataUrl) {
+    return text;
+  }
+
+  return [{
+    content: [
+      ...(text ? [{text, type: 'input_text'}] : []),
+      {
+        detail: 'high',
+        image_url: imageDataUrl,
+        type: 'input_image',
+      },
+    ],
+    role: 'user',
+  }];
 }
 
 function getDeepLxTranslateUrl(baseUrl: string) {
