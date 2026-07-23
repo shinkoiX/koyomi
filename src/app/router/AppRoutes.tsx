@@ -64,7 +64,7 @@ export function AppRoutes({
 
   return (
     <Routes>
-      <Route element={<HomeRoute refreshVersion={refreshVersion} />} path={appRoutes.home} />
+      <Route element={<HomeRoute bookActions={bookActions} refreshVersion={refreshVersion} />} path={appRoutes.home} />
       <Route element={<FavoriteRoute bookActions={bookActions} refreshVersion={refreshVersion} />} path={appRoutes.favorite} />
       <Route element={<BookshelfCollectionsRoute refreshVersion={refreshVersion} />} path={appRoutes.bookshelfCollections} />
       <Route element={<LibraryRoute bookActions={bookActions} refreshVersion={refreshVersion} />} path={appRoutes.library} />

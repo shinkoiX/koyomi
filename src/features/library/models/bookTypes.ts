@@ -70,8 +70,7 @@ export interface MangaVolumeItemActions {
 
 export type ShelfBooksByShelfId = Record<string, LibraryBook[]>;
 
-export interface ReadingBook extends BookBase {
-  isCompleted: boolean;
+export interface ReadingBook extends LibraryBook {
   progress: number;
   chapter: string;
   lastRead: string;

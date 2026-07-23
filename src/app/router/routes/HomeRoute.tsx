@@ -9,13 +9,13 @@ import {
 } from '@/app/router/catalogRoutePreload';
 import {ErrorPanel, LoadingPanel} from '@/app/router/RoutePanels';
 import {navigateToBook, navigateWithBackTarget, type BookRouteState} from '@/app/router/routeNavigation';
-import type {RefreshableRouteProps} from '@/app/router/routeTypes';
+import type {BookCardRouteProps} from '@/app/router/routeTypes';
 import {isHomeRouteReadyForPostLoadWork} from '@/app/router/homeRoutePrefetchPolicy';
 import {useHomeCatalogRouteData} from '@/app/router/useCatalogRouteData';
 import {usePostHomeRoutePrefetch} from '@/app/router/usePostHomeRoutePrefetch';
 import {HomeView} from '@/features/library/pages/HomeView';
 
-export function HomeRoute({refreshVersion}: RefreshableRouteProps) {
+export function HomeRoute({bookActions, refreshVersion}: BookCardRouteProps) {
   const location = useLocation();
   const navigate = useNavigate();
   const homeData = useHomeCatalogRouteData(refreshVersion);
@@ -46,6 +46,7 @@ export function HomeRoute({refreshVersion}: RefreshableRouteProps) {
 
   return (
     <HomeView
+      bookActions={bookActions}
       currentlyReading={homeData.data.currentlyReading}
       onContinueReading={(book) => navigate(appRoutes.reader(book.id), {
         state: {
