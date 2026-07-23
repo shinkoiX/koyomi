@@ -12,6 +12,7 @@ import ReaderRoute from '@/app/router/routes/ReaderRoute';
 import SettingsRoute from '@/app/router/routes/SettingsRoute';
 import ShelfCollectionRoute from '@/app/router/routes/ShelfCollectionRoute';
 import ShelfRoute from '@/app/router/routes/ShelfRoute';
+import {BookSelectionBar} from '@/features/library/components/BookSelectionBar';
 import type {LibraryBook} from '@/features/library/models/types';
 import {libraryGateway} from '@/services/library/libraryGateway';
 
@@ -47,9 +48,7 @@ export function AppRoutes({
     onDeleteBook,
     onDownloadBook: libraryGateway.downloadBook,
     onToggleCompleted: (book: LibraryBook) =>
-      book.bookType === 'Manga'
-        ? book.isCompleted ? Promise.resolve() : onMarkBookCompleted(book.id)
-        : book.isCompleted ? onClearBookCompleted(book.id) : onMarkBookCompleted(book.id),
+      book.isCompleted ? onClearBookCompleted(book.id) : onMarkBookCompleted(book.id),
     onToggleFavorite: (book: LibraryBook) =>
       book.isFavorite ? onRemoveFavoriteBook(book.id) : onAddFavoriteBook(book.id),
     pendingCompletedBookIds,
@@ -63,46 +62,49 @@ export function AppRoutes({
   };
 
   return (
-    <Routes>
-      <Route element={<HomeRoute bookActions={bookActions} refreshVersion={refreshVersion} />} path={appRoutes.home} />
-      <Route element={<FavoriteRoute bookActions={bookActions} refreshVersion={refreshVersion} />} path={appRoutes.favorite} />
-      <Route element={<BookshelfCollectionsRoute refreshVersion={refreshVersion} />} path={appRoutes.bookshelfCollections} />
-      <Route element={<LibraryRoute bookActions={bookActions} refreshVersion={refreshVersion} />} path={appRoutes.library} />
-      <Route
-        element={
-          <SettingsRoute
-            activeScanShelfId={activeScanShelfId}
-            authSession={authSession}
-            isCreatingShelf={isCreatingShelf}
-            isDeletingShelf={isDeletingShelf}
-            isScanningShelves={isScanningShelves}
-            isUpdatingShelf={isUpdatingShelf}
-            onCreateShelf={onCreateShelf}
-            onDeleteShelf={onDeleteShelf}
-            onCatalogRefresh={onCatalogRefresh}
-            onScanShelf={onScanShelf}
-            onScanShelves={onScanShelves}
-            onSignOut={onSignOut}
-            onUpdateShelf={onUpdateShelf}
-            refreshVersion={refreshVersion}
-          />
-        }
-        path={appRoutes.settings}
-      />
-      <Route element={<ShelfRoute bookActions={bookActions} refreshVersion={refreshVersion} />} path="/shelf/:shelfId" />
-      <Route element={<ShelfCollectionRoute bookActions={bookActions} refreshVersion={refreshVersion} />} path="/shelf/:shelfId/collection/:collectionId" />
-      <Route
-        element={(
-          <BookRoute
-            bookActions={bookActions}
-            mangaVolumeActions={mangaVolumeActions}
-            refreshVersion={refreshVersion}
-          />
-        )}
-        path="/book/:bookId"
-      />
-      <Route element={<ReaderRoute refreshVersion={refreshVersion} />} path="/read/:bookId" />
-      <Route element={<NotFoundRoute />} path="*" />
-    </Routes>
+    <>
+      <Routes>
+        <Route element={<HomeRoute bookActions={bookActions} refreshVersion={refreshVersion} />} path={appRoutes.home} />
+        <Route element={<FavoriteRoute bookActions={bookActions} refreshVersion={refreshVersion} />} path={appRoutes.favorite} />
+        <Route element={<BookshelfCollectionsRoute refreshVersion={refreshVersion} />} path={appRoutes.bookshelfCollections} />
+        <Route element={<LibraryRoute bookActions={bookActions} refreshVersion={refreshVersion} />} path={appRoutes.library} />
+        <Route
+          element={
+            <SettingsRoute
+              activeScanShelfId={activeScanShelfId}
+              authSession={authSession}
+              isCreatingShelf={isCreatingShelf}
+              isDeletingShelf={isDeletingShelf}
+              isScanningShelves={isScanningShelves}
+              isUpdatingShelf={isUpdatingShelf}
+              onCreateShelf={onCreateShelf}
+              onDeleteShelf={onDeleteShelf}
+              onCatalogRefresh={onCatalogRefresh}
+              onScanShelf={onScanShelf}
+              onScanShelves={onScanShelves}
+              onSignOut={onSignOut}
+              onUpdateShelf={onUpdateShelf}
+              refreshVersion={refreshVersion}
+            />
+          }
+          path={appRoutes.settings}
+        />
+        <Route element={<ShelfRoute bookActions={bookActions} refreshVersion={refreshVersion} />} path="/shelf/:shelfId" />
+        <Route element={<ShelfCollectionRoute bookActions={bookActions} refreshVersion={refreshVersion} />} path="/shelf/:shelfId/collection/:collectionId" />
+        <Route
+          element={(
+            <BookRoute
+              bookActions={bookActions}
+              mangaVolumeActions={mangaVolumeActions}
+              refreshVersion={refreshVersion}
+            />
+          )}
+          path="/book/:bookId"
+        />
+        <Route element={<ReaderRoute refreshVersion={refreshVersion} />} path="/read/:bookId" />
+        <Route element={<NotFoundRoute />} path="*" />
+      </Routes>
+      <BookSelectionBar actions={bookActions} />
+    </>
   );
 }

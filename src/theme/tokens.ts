@@ -28,6 +28,8 @@ export const themeClasses = {
     'inline-flex items-center gap-2 rounded-xl bg-fg-primary px-4 py-2 text-sm font-medium text-surface transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50',
   floatingMenuTrigger:
     'bg-surface/70 text-fg-primary backdrop-blur-sm transition-colors hover:bg-surface/90 hover:text-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent',
+  floatingPanel:
+    'border border-border-strong bg-surface-muted shadow-2xl shadow-fg-primary/10',
   dialogActionPrimary:
     'rounded-full bg-fg-primary px-6 py-2.5 text-sm font-medium text-surface shadow-md transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-60',
   dialogActionSecondary:

@@ -8,19 +8,23 @@ import {messages} from '@/i18n';
 import {themeClasses} from '@/theme/tokens';
 
 interface BookDeleteDialogProps {
+  description?: string;
   error: string | null;
   isDeleting: boolean;
   isOpen: boolean;
   onClose: () => void;
   onDelete: (options: {deleteSourceFiles: boolean}) => Promise<void>;
+  title?: string;
 }
 
 export function BookDeleteDialog({
+  description = messages.book.deleteDialogDescription,
   error,
   isDeleting,
   isOpen,
   onClose,
   onDelete,
+  title = messages.book.deleteDialogTitle,
 }: BookDeleteDialogProps) {
   const titleId = useId();
   const [deleteSourceFiles, setDeleteSourceFiles] = useState(false);
@@ -80,10 +84,10 @@ export function BookDeleteDialog({
               </span>
               <div className="min-w-0">
                 <h2 id={titleId} className="text-lg font-semibold text-fg-primary">
-                  {messages.book.deleteDialogTitle}
+                  {title}
                 </h2>
                 <p className={`mt-2 text-sm leading-6 ${themeClasses.textSecondary}`}>
-                  {messages.book.deleteDialogDescription}
+                  {description}
                 </p>
               </div>
             </div>

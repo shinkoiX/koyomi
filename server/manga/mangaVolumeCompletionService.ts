@@ -61,6 +61,24 @@ const markAllMangaVolumesCompletedTransaction = database.transaction((bookId: st
   return createCompletionChange(bookId, bookCompletionChanged, volumeCompletionChanged);
 });
 
+const clearAllMangaVolumesCompletedTransaction = database.transaction((bookId: string) => {
+  const volumes = getMangaBookVolumeFileRecords(bookId);
+
+  if (volumes.length === 0) {
+    return null;
+  }
+
+  let volumeCompletionChanged = false;
+
+  for (const volume of volumes) {
+    volumeCompletionChanged = clearMangaVolumeCompleted(volume.id) || volumeCompletionChanged;
+  }
+
+  const bookCompletionChanged = synchronizeMangaBookCompletion(bookId);
+
+  return createCompletionChange(bookId, bookCompletionChanged, volumeCompletionChanged);
+});
+
 export function markMangaVolumesCompleted(
   bookId: string,
   volumeId: string,
@@ -79,6 +97,10 @@ export function clearMangaVolumesCompleted(
 
 export function markAllMangaVolumesCompleted(bookId: string) {
   return markAllMangaVolumesCompletedTransaction(bookId);
+}
+
+export function clearAllMangaVolumesCompleted(bookId: string) {
+  return clearAllMangaVolumesCompletedTransaction(bookId);
 }
 
 export function markMangaVolumeCompletedFromProgress(bookId: string, volumeId: string) {

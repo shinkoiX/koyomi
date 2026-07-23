@@ -15,6 +15,11 @@ body {
   contain-intrinsic-size: auto 24rem;
 }
 
+.catalog-grid-item:has([data-menu-open="true"]),
+.catalog-grid-item:has([data-book-selected="true"]) {
+  content-visibility: visible;
+}
+
 .manga-scroll-page {
   content-visibility: auto;
   contain-intrinsic-size: auto 70vh;
@@ -47,7 +52,28 @@ body {
 
 .cover-hover-content {
   transition-duration: var(--koyomi-duration-cover);
-  transition-property: transform;
+  transition-property: opacity, transform;
+}
+
+.long-press-selection-surface {
+  overflow: hidden;
+  transition-duration: var(--koyomi-duration-fast);
+  transition-property: background-color, box-shadow, transform;
+}
+
+@media (hover: none) and (pointer: coarse) {
+  [data-menu-open="true"] > .long-press-selection-surface,
+  [data-book-selected="true"] > .long-press-selection-surface {
+    background-color: var(--color-surface-muted);
+    box-shadow:
+      3px 3px 2px color-mix(in srgb, var(--color-overlay) 15%, transparent),
+      4px 4px 8px color-mix(in srgb, var(--color-overlay) 9%, transparent);
+    transform: translate(-1px, -1px) scale(0.99);
+  }
+
+  [data-selection-mode="true"][data-book-selected="false"] .cover-hover-content {
+    opacity: 0.82;
+  }
 }
 
 @media (hover: hover) and (pointer: fine) {

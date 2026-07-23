@@ -7,11 +7,13 @@ import {appRoutes} from '@/app/router/paths';
 import {messages} from '@/i18n';
 
 interface MobileFloatingNavProps {
+  isHidden?: boolean;
   onPrefetchFavorite?: () => void;
   onPrefetchLibrary?: () => void;
 }
 
 export function MobileFloatingNav({
+  isHidden = false,
   onPrefetchFavorite,
   onPrefetchLibrary,
 }: MobileFloatingNavProps) {
@@ -52,7 +54,7 @@ export function MobileFloatingNav({
     <nav
       aria-label={messages.header.mobileNavigation}
       className={`fixed bottom-[calc(env(safe-area-inset-bottom)+var(--koyomi-spacing-mobile-navigation-bottom))] left-1/2 z-40 flex -translate-x-1/2 items-center gap-[var(--koyomi-spacing-mobile-navigation-gap)] rounded-full border border-border-subtle bg-surface/95 p-[var(--koyomi-spacing-mobile-navigation-padding)] shadow-lg shadow-fg-primary/10 backdrop-blur transition-all duration-[var(--koyomi-duration-page)] lg:hidden ${
-        isVisible
+        isVisible && !isHidden
           ? 'pointer-events-auto translate-y-0 opacity-100'
           : 'pointer-events-none translate-y-6 opacity-0'
       }`}

@@ -14,6 +14,7 @@ export const designTokens = {
     "fgSecondary": "#6b7280",
     "fgTertiary": "#9ca3af",
     "borderSubtle": "#f1f5f9",
+    "borderStrong": "#cbd5e1",
     "accent": "#ec4899",
     "accentSoft": "#fce7f3",
     "accentStrong": "#9d174d",

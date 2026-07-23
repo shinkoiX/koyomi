@@ -1,12 +1,13 @@
 import {useEffect, useRef, useState, type ReactNode} from 'react';
 
-import {Ellipsis} from 'lucide-react';
+import {Check, Ellipsis} from 'lucide-react';
 
 import {CoverImage} from '@/components/shared/CoverImage';
 import {BookActionMenu} from '@/features/library/components/BookActionMenu';
 import {BookCompletionBadge} from '@/features/library/components/BookCompletionBadge';
 import {BookDeleteDialog} from '@/features/library/components/BookDeleteDialog';
 import {selectBookListCover} from '@/features/library/models/coverPresentation';
+import {useBookSelection} from '@/features/library/selection/BookSelectionContext';
 import {messages} from '@/i18n';
 import {themeClasses} from '@/theme/tokens';
 
@@ -43,6 +44,9 @@ export function LibraryBookCard({
   const [favoriteOverride, setFavoriteOverride] = useState<OptimisticBookState | null>(null);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const actionMenu = useBookActionMenu({cardRef, triggerRef});
+  const closeActionMenu = actionMenu.closeMenu;
+  const bookSelection = useBookSelection();
+  const registerSelectionBook = bookSelection.registerBook;
   const displayBook = {
     ...book,
     isCompleted:
@@ -50,6 +54,7 @@ export function LibraryBookCard({
     isFavorite:
       favoriteOverride?.bookId === book.id ? favoriteOverride.value : book.isFavorite,
   };
+  const isSelected = bookSelection.isBookSelected(book.id);
 
   useEffect(() => {
     if (
@@ -69,14 +74,44 @@ export function LibraryBookCard({
     }
   }, [book.id, book.isFavorite, favoriteOverride]);
 
+  useEffect(() => {
+    if (bookSelection.isActive) {
+      closeActionMenu();
+    }
+  }, [bookSelection.isActive, closeActionMenu]);
+
+  useEffect(
+    () => registerSelectionBook(book),
+    [book, registerSelectionBook],
+  );
+
   function handleOpenBook() {
     actionMenu.closeMenu();
     onOpenBook(displayBook);
   }
 
   function handleOpenCover() {
+    if (bookSelection.isActive) {
+      bookSelection.toggleBook(displayBook);
+      return;
+    }
+
     actionMenu.closeMenu();
     (onOpenCover ?? onOpenBook)(displayBook);
+  }
+
+  function handleOpenTitle() {
+    if (bookSelection.isActive) {
+      bookSelection.toggleBook(displayBook);
+      return;
+    }
+
+    handleOpenBook();
+  }
+
+  function handleSelectBook() {
+    actionMenu.closeMenu();
+    bookSelection.selectBook(displayBook);
   }
 
   async function handleToggleFavorite() {
@@ -124,22 +159,25 @@ export function LibraryBookCard({
 
   return (
     <div
-      {...actionMenu.cardInteractionProps}
+      {...(bookSelection.isActive ? {} : actionMenu.cardInteractionProps)}
       ref={cardRef}
       className={`book-card group flex select-none flex-col gap-[var(--koyomi-spacing-card-content-gap)] ${
         allowHorizontalTouchScroll ? '[touch-action:pan-x_pan-y]' : 'touch-pan-y'
       }`}
+      data-book-selected={isSelected}
       data-index={index}
       data-menu-open={actionMenu.isOpen}
+      data-selection-mode={bookSelection.isActive}
       onDragStart={(event) => event.preventDefault()}
       onFocusCapture={() => onPrefetchBook?.(displayBook)}
       onPointerEnter={() => onPrefetchBook?.(displayBook)}
       onTouchStart={() => onPrefetchBook?.(displayBook)}
     >
       <div
-        className={`relative aspect-[var(--koyomi-ratio-book-cover)] overflow-hidden rounded-[var(--koyomi-radius-cover)] ${themeClasses.panel}`}
+        className={`long-press-selection-surface relative aspect-[var(--koyomi-ratio-book-cover)] overflow-hidden rounded-[var(--koyomi-radius-cover)] ${themeClasses.panel}`}
       >
         <button
+          aria-pressed={bookSelection.isActive ? isSelected : undefined}
           className="absolute inset-0 cursor-pointer"
           onClick={handleOpenCover}
           type="button"
@@ -161,26 +199,39 @@ export function LibraryBookCard({
         <div className="book-card-hover-overlay pointer-events-none absolute inset-0 bg-gradient-to-t from-black/55 via-black/0 to-transparent" />
         {coverOverlay}
 
-        <button
-          ref={triggerRef}
-          aria-controls={actionMenu.menuId}
-          aria-expanded={actionMenu.isOpen}
-          aria-haspopup="menu"
-          aria-label={messages.book.actionsFor(book.title)}
-          className={`book-card-action-trigger absolute bottom-3 right-3 flex h-[var(--koyomi-size-book-action)] w-[var(--koyomi-size-book-action)] items-center justify-center rounded-full shadow-lg ${themeClasses.floatingMenuTrigger}`}
-          onClick={actionMenu.handleTriggerClick}
-          onPointerDown={(event) => event.stopPropagation()}
-          type="button"
-        >
-          <Ellipsis className="h-[var(--koyomi-size-icon-small)] w-[var(--koyomi-size-icon-small)]" />
-        </button>
+        {bookSelection.isActive ? (
+          <span
+            aria-hidden="true"
+            className={`pointer-events-none absolute right-3 top-3 z-20 flex h-7 w-7 items-center justify-center rounded-full border shadow-sm backdrop-blur-sm ${
+              isSelected
+                ? 'border-fg-primary bg-fg-primary text-surface'
+                : 'border-border-subtle bg-surface/80 text-transparent'
+            }`}
+          >
+            <Check className="h-4 w-4" strokeWidth={3} />
+          </span>
+        ) : (
+          <button
+            ref={triggerRef}
+            aria-controls={actionMenu.menuId}
+            aria-expanded={actionMenu.isOpen}
+            aria-haspopup="menu"
+            aria-label={messages.book.actionsFor(book.title)}
+            className={`book-card-action-trigger absolute bottom-3 right-3 flex h-[var(--koyomi-size-book-action)] w-[var(--koyomi-size-book-action)] items-center justify-center rounded-full shadow-lg ${themeClasses.floatingMenuTrigger}`}
+            onClick={actionMenu.handleTriggerClick}
+            onPointerDown={(event) => event.stopPropagation()}
+            type="button"
+          >
+            <Ellipsis className="h-[var(--koyomi-size-icon-small)] w-[var(--koyomi-size-icon-small)]" />
+          </button>
+        )}
       </div>
 
       {showTitle ? (
         <div className="px-1">
           <button
             className="book-card-title line-clamp-1 cursor-pointer text-left text-sm font-semibold leading-snug text-fg-primary transition-colors"
-            onClick={handleOpenBook}
+            onClick={handleOpenTitle}
             title={book.title}
             type="button"
           >
@@ -200,6 +251,7 @@ export function LibraryBookCard({
         onDelete={handleOpenDeleteDialog}
         onDownload={handleDownloadBook}
         onOpenBook={handleOpenBook}
+        onSelect={handleSelectBook}
         onToggleCompleted={handleToggleCompleted}
         onToggleFavorite={handleToggleFavorite}
         position={actionMenu.position}
