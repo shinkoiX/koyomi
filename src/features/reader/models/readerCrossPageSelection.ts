@@ -1,3 +1,7 @@
+import type {ReaderSelectionAdapter} from './readerSelectionTypes';
+import {compareReaderDomPoints} from './readerDomSelection';
+import type {ReaderPageFlow} from './readerPageFlow';
+
 export interface ReaderSelectionScrollIntent {
   direction: -1 | 0 | 1;
   intensity: number;
@@ -5,6 +9,13 @@ export interface ReaderSelectionScrollIntent {
 
 const selectionScrollZoneRatio = 0.32;
 const selectionCaretSearchDistancePx = 96;
+
+export function canCoordinateReaderCrossPageSelection(
+  flow: ReaderPageFlow,
+  isPageSliding: boolean,
+) {
+  return flow === 'horizontal' && !isPageSliding;
+}
 
 export function getReaderSelectionScrollIntent(
   frameRect: Pick<DOMRect, 'bottom' | 'height' | 'top'>,
@@ -32,15 +43,16 @@ export function getReaderSelectionScrollIntent(
 }
 
 export function isCurrentReaderPageLastCharacterSelected(
+  adapter: ReaderSelectionAdapter,
   frameElement: HTMLElement,
   pageIndex: number,
 ) {
-  const selection = document.getSelection();
+  const focusPoint = adapter.getFocusPoint();
   const pageElement = frameElement.querySelector<HTMLElement>(
     `[data-reader-page-index="${pageIndex}"]`,
   );
 
-  if (!selection || selection.rangeCount === 0 || selection.isCollapsed || !pageElement) {
+  if (!adapter.isActive() || !focusPoint || !pageElement) {
     return false;
   }
 
@@ -50,20 +62,20 @@ export function isCurrentReaderPageLastCharacterSelected(
     return false;
   }
 
-  const selectedRange = selection.getRangeAt(0);
-  const lastCharacterRange = document.createRange();
-  lastCharacterRange.setStart(lastCharacterPoint.node, lastCharacterPoint.offset);
-  lastCharacterRange.setEnd(lastCharacterPoint.node, lastCharacterPoint.offset + 1);
-
-  return selectedRange.intersectsNode(lastCharacterPoint.node)
-    && selectedRange.compareBoundaryPoints(Range.END_TO_END, lastCharacterRange) >= 0;
+  return compareReaderDomPoints(focusPoint, {
+    node: lastCharacterPoint.node,
+    offset: lastCharacterPoint.offset + 1,
+  }) >= 0;
 }
 
-export function getReaderSelectionFocusPage(frameElement: HTMLElement) {
-  const selection = document.getSelection();
-  const focusElement = selection?.focusNode?.nodeType === Node.ELEMENT_NODE
-    ? selection.focusNode as Element
-    : selection?.focusNode?.parentElement;
+export function getReaderSelectionFocusPage(
+  adapter: ReaderSelectionAdapter,
+  frameElement: HTMLElement,
+) {
+  const focusNode = adapter.getFocusPoint()?.node;
+  const focusElement = focusNode?.nodeType === Node.ELEMENT_NODE
+    ? focusNode as Element
+    : focusNode?.parentElement;
   const pageElement = focusElement?.closest<HTMLElement>('[data-reader-page-index]');
 
   if (!pageElement || !frameElement.contains(pageElement)) {
@@ -75,24 +87,23 @@ export function getReaderSelectionFocusPage(frameElement: HTMLElement) {
 }
 
 export function extendReaderSelectionAtPoint(
+  adapter: ReaderSelectionAdapter,
   frameElement: HTMLElement,
   x: number,
   y: number,
   direction: -1 | 1,
 ) {
-  const selection = document.getSelection();
-
-  if (!selection || selection.rangeCount === 0 || selection.isCollapsed) {
+  if (!adapter.isActive()) {
     return;
   }
 
-  const caretPoint = getReaderCaretPoint(frameElement, x, y, direction);
+  const selectionPoint = getReaderSelectionPoint(frameElement, x, y, direction);
 
-  if (!caretPoint) {
+  if (!selectionPoint) {
     return;
   }
 
-  selection.extend(caretPoint.node, caretPoint.offset);
+  adapter.extendFocusAtPoint(frameElement, selectionPoint.x, selectionPoint.y);
 }
 
 function getLastReaderTextCharacterPoint(pageElement: HTMLElement) {
@@ -119,44 +130,21 @@ function getLastReaderTextCharacterPoint(pageElement: HTMLElement) {
   return lastCharacterPoint;
 }
 
-function getReaderCaretPoint(
+function getReaderSelectionPoint(
   frameElement: HTMLElement,
   x: number,
   y: number,
   direction: -1 | 1,
 ) {
   for (let offset = 0; offset <= selectionCaretSearchDistancePx; offset += 8) {
-    const caretPoint = getCaretPoint(x, y - offset * direction);
-    const caretElement = caretPoint?.node.nodeType === Node.ELEMENT_NODE
-      ? caretPoint.node as Element
-      : caretPoint?.node.parentElement;
+    const candidateY = y - offset * direction;
+    const targetElement = document.elementFromPoint(x, candidateY);
+    const readerContentElement = targetElement?.closest('.reader-content');
 
-    if (caretPoint && caretElement?.closest('.reader-content') && frameElement.contains(caretElement)) {
-      return caretPoint;
+    if (readerContentElement && frameElement.contains(readerContentElement)) {
+      return {x, y: candidateY};
     }
   }
 
   return null;
-}
-
-function getCaretPoint(x: number, y: number) {
-  const caretPosition = document.caretPositionFromPoint?.(x, y);
-
-  if (caretPosition) {
-    return {
-      node: caretPosition.offsetNode,
-      offset: caretPosition.offset,
-    };
-  }
-
-  const caretRange = (document as Document & {
-    caretRangeFromPoint?: (clientX: number, clientY: number) => Range | null;
-  }).caretRangeFromPoint?.(x, y);
-
-  return caretRange
-    ? {
-      node: caretRange.startContainer,
-      offset: caretRange.startOffset,
-    }
-    : null;
 }

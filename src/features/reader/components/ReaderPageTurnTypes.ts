@@ -6,6 +6,7 @@ import type {
   ReaderPageFlow,
   ReaderPagePosition,
 } from '@/features/reader/models/readerPageFlow';
+import type {ReaderTouchSelectionController} from './useReaderTouchSelection';
 
 export interface ReaderPageTurnProps {
   bookId: string;
@@ -31,4 +32,5 @@ export interface ReaderPageTurnProps {
   readerAppearanceSettings: ReaderAppearanceSettings;
   readerRef: RefObject<HTMLDivElement | null>;
   showReaderUI: boolean;
+  touchSelection: ReaderTouchSelectionController;
 }

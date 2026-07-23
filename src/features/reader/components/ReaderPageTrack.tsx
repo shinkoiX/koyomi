@@ -4,7 +4,7 @@ import type {ReaderAppearanceSettings} from '@/features/reader/config/appearance
 import type {ReaderPageFlow} from '@/features/reader/models/readerPageFlow';
 
 import {ReaderPageSurface} from './ReaderPageSurface';
-import type {ReaderCrossPageSelectionView} from './useReaderDesktopCrossPageSelection';
+import type {ReaderCrossPageSelectionView} from './useReaderCrossPageSelection';
 import {
   getReaderPageSurfaceOffset,
   readerPageSlideDurationMs,

@@ -10,12 +10,13 @@ import {
   getReaderSurfaceClassName,
 } from '@/features/reader/models/readerAppearanceSettings';
 import {isVerticalScrollReader, shiftHorizontalReaderScroll} from '@/features/reader/models/readerScrollAxis';
-import {hasActiveReaderTextSelection} from '@/features/reader/models/textSelection';
+import {hasAnyActiveReaderTextSelection} from '@/features/reader/models/textSelection';
 
 import {ReaderHorizontalPageTurn} from './ReaderHorizontalPageTurn';
 import {ReaderParagraphs} from './ReaderParagraphs';
 import {ReaderNextPullIndicator, ReaderPreviousPullIndicator} from './ReaderPullIndicators';
 import {ReaderSelectionContextMenu} from './ReaderSelectionContextMenu';
+import {ReaderTouchSelectionOverlay} from './ReaderTouchSelectionOverlay';
 import {ReaderSettingsSheet} from './ReaderSettingsSheet';
 import {ReaderTocDrawer} from './ReaderTocDrawer';
 import {ReaderVerticalPageTurn} from './ReaderVerticalPageTurn';
@@ -23,6 +24,7 @@ import type {ReaderOverlayProps} from './ReaderOverlayTypes';
 import {exitReaderFullscreen, handleReaderCenterDoubleClick} from './readerFullscreen';
 import {useReaderPullNavigation} from './readerPullNavigation';
 import {useReaderDesktopSidebar} from './useReaderDesktopSidebar';
+import {useReaderTouchSelection} from './useReaderTouchSelection';
 
 export function ReaderOverlay({
   activeBook,
@@ -76,6 +78,13 @@ export function ReaderOverlay({
   const hasPageTurnMode = isPageTurnMode || isVerticalPageTurnMode;
   const readerPullAxis = isVerticalScroll ? 'horizontal' : 'vertical';
   const contentContainerRef = useRef<HTMLDivElement | null>(null);
+  const touchSelection = useReaderTouchSelection({
+    chapterId,
+    contentContainerRef,
+    isEnabled: isOpen && !isLoading && !error,
+    layoutKey: JSON.stringify(readerAppearanceSettings),
+    readerRef,
+  });
   const {
     desktopSidebarState,
     handleReaderMouseLeave,
@@ -270,6 +279,7 @@ export function ReaderOverlay({
               readerAppearanceSettings={readerAppearanceSettings}
               readerRef={readerRef}
               showReaderUI={showReaderUI}
+              touchSelection={touchSelection}
             />
           ) : isVerticalPageTurnMode && !isLoading && !error ? (
             <ReaderVerticalPageTurn
@@ -295,13 +305,14 @@ export function ReaderOverlay({
               readerAppearanceSettings={readerAppearanceSettings}
               readerRef={readerRef}
               showReaderUI={showReaderUI}
+              touchSelection={touchSelection}
             />
           ) : (
             <div
               ref={contentContainerRef}
               className="reader-content-container relative mx-auto min-h-[100dvh] cursor-pointer"
               onClick={(event) => {
-                if (hasActiveReaderTextSelection(event.currentTarget)) {
+                if (hasAnyActiveReaderTextSelection(event.currentTarget)) {
                   return;
                 }
 
@@ -426,7 +437,9 @@ export function ReaderOverlay({
             contentContainerRef={contentContainerRef}
             isEnabled={!isLoading && !error}
             readerRef={readerRef}
+            touchSelection={touchSelection}
           />
+          <ReaderTouchSelectionOverlay selection={touchSelection} />
 
           <ReaderTocDrawer
             chapters={chapters}

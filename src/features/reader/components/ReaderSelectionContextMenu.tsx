@@ -10,12 +10,14 @@ import {messages} from '@/i18n';
 import {ReaderSelectionMarkdown} from './ReaderSelectionMarkdown';
 import {ReaderToast} from './ReaderToast';
 import {useReaderSelectionContextMenu} from './useReaderSelectionContextMenu';
+import type {ReaderTouchSelectionController} from './useReaderTouchSelection';
 
 interface ReaderSelectionContextMenuProps {
   bookId?: string;
   contentContainerRef: RefObject<HTMLDivElement | null>;
   isEnabled: boolean;
   readerRef: RefObject<HTMLDivElement | null>;
+  touchSelection: ReaderTouchSelectionController;
 }
 
 export function ReaderSelectionContextMenu({
@@ -23,12 +25,14 @@ export function ReaderSelectionContextMenu({
   contentContainerRef,
   isEnabled,
   readerRef,
+  touchSelection,
 }: ReaderSelectionContextMenuProps) {
   const viewModel = useReaderSelectionContextMenu({
     bookId,
     contentContainerRef,
     isEnabled,
     readerRef,
+    touchSelection,
   });
   const auxiliaryContent = (
     <>
@@ -54,6 +58,8 @@ export function ReaderSelectionContextMenu({
             ref={viewModel.menuElementRef}
             animate={{opacity: 1}}
             className="fixed z-[200] flex items-center gap-1 overflow-hidden rounded-lg border border-border-subtle bg-surface px-1.5 py-1.5 text-sm font-semibold text-fg-primary shadow-lg"
+            data-reader-selection-menu="true"
+            data-reader-selection-ui="true"
             exit={{opacity: 0}}
             initial={{opacity: 0}}
             onClick={(event) => event.stopPropagation()}

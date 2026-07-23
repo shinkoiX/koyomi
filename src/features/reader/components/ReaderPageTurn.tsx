@@ -1,11 +1,14 @@
 import {
+  useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react';
 
 import {useReaderPagination} from '@/features/reader/hooks/useReaderPagination';
 import {useReaderPageSlide} from '@/features/reader/components/useReaderPageSlide';
+import {canCoordinateReaderCrossPageSelection} from '@/features/reader/models/readerCrossPageSelection';
 import {messages} from '@/i18n';
 import {
   resetReaderPageTurnHoverCursor,
@@ -20,7 +23,7 @@ import type {ReaderPageTurnProps} from './ReaderPageTurnTypes';
 import {getReaderPageContentStyle, getReaderPageMarginStyles} from './readerPageStyles';
 import {ReaderToast} from './ReaderToast';
 import {useReaderChapterTurn} from './useReaderChapterTurn';
-import {useReaderDesktopCrossPageSelection} from './useReaderDesktopCrossPageSelection';
+import {useReaderCrossPageSelection} from './useReaderCrossPageSelection';
 import {useReaderPageKeys} from './useReaderPageKeys';
 import {useReaderPageTurnInteraction} from './useReaderPageTurnInteraction';
 import {useReaderToast} from './useReaderToast';
@@ -54,6 +57,7 @@ export function ReaderPageTurn({
   readerAppearanceSettings,
   readerRef,
   showReaderUI,
+  touchSelection,
 }: ReaderPageTurnProps) {
   const [frameElement, setFrameElement] = useState<HTMLDivElement | null>(null);
   const [pageFrameElement, setPageFrameElement] = useState<HTMLDivElement | null>(null);
@@ -95,17 +99,25 @@ export function ReaderPageTurn({
     flow,
   });
   const {isChapterTurnActive, turnToAdjacentChapter} = useReaderChapterTurn(frameElement, flow);
-  const crossPageSelectionView = useReaderDesktopCrossPageSelection({
+  const crossPageSelectionView = useReaderCrossPageSelection({
     chapterId,
     commitPage,
     currentPage,
     ensurePages,
     frameElement,
-    isEnabled: flow === 'horizontal' && slideState === null,
+    isEnabled: canCoordinateReaderCrossPageSelection(flow, slideState !== null),
+    isPaginationComplete,
     pageCount: pages.length,
+    touchSelection,
   });
-  const contentStyle = getReaderPageContentStyle(readerAppearanceSettings);
-  const {pageFrameStyle, pageSurfaceStyle} = getReaderPageMarginStyles(readerAppearanceSettings, flow);
+  const contentStyle = useMemo(
+    () => getReaderPageContentStyle(readerAppearanceSettings),
+    [readerAppearanceSettings],
+  );
+  const {pageFrameStyle, pageSurfaceStyle} = useMemo(
+    () => getReaderPageMarginStyles(readerAppearanceSettings, flow),
+    [flow, readerAppearanceSettings],
+  );
   const activePage = slideState?.basePage ?? currentPage;
   const datasetKeys = getReaderPageDatasetKeys(flow);
   const isReaderPagePending = isPagePending || isRestoringProgress || restoreTarget !== null;
@@ -202,10 +214,10 @@ export function ReaderPageTurn({
     applyTargetFragment();
   }, [pages.length, isPaginationComplete]);
 
-  const setContentContainerElement = (node: HTMLDivElement | null) => {
+  const setContentContainerElement = useCallback((node: HTMLDivElement | null) => {
     contentContainerRef.current = node;
     setFrameElement(node);
-  };
+  }, [contentContainerRef]);
 
   const goToNextPage = () => {
     if (isPagePending || isChapterTurnActive()) {

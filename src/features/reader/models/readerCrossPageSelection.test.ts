@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import {getReaderSelectionScrollIntent} from './readerCrossPageSelection';
+import {
+  canCoordinateReaderCrossPageSelection,
+  getReaderSelectionScrollIntent,
+} from './readerCrossPageSelection';
 
 const frameRect = {
   bottom: 1100,
@@ -14,6 +17,12 @@ test('keeps selection stationary inside the center reading zone', () => {
     direction: 0,
     intensity: 0,
   });
+});
+
+test('coordinates cross-page selection only for stationary horizontal page turn', () => {
+  assert.equal(canCoordinateReaderCrossPageSelection('horizontal', false), true);
+  assert.equal(canCoordinateReaderCrossPageSelection('horizontal', true), false);
+  assert.equal(canCoordinateReaderCrossPageSelection('vertical', false), false);
 });
 
 test('scales selection auto-scroll intensity toward the frame edges', () => {
