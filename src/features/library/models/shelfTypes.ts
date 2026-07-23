@@ -21,7 +21,6 @@ export interface ShelfCard {
   cover: string;
   covers: string[];
   count: number;
-  hasCoverRotation: boolean;
 }
 
 export interface SettingsShelfCard extends ShelfCard {
@@ -113,13 +112,6 @@ export interface ShelfCollectionDetail extends ShelfCollectionSummary {
 export interface CoverPreviewBatch {
   covers: string[];
 }
-
-export interface ShelfCoverCollage {
-  cover: string;
-  covers: string[];
-}
-
-export type ShelfCoverCollageVariant = 'portrait' | 'landscape';
 
 export type ShelfCollectionsByShelfId = Record<string, ShelfCollectionSummary[]>;
 

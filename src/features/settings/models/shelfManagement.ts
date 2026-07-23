@@ -12,7 +12,6 @@ export interface ShelfListItem {
   cover: string;
   covers: string[];
   count: number;
-  hasCoverRotation: boolean;
 }
 
 export interface CreateShelfFormValues {

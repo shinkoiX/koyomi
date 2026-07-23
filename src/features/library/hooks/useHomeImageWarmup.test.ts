@@ -13,14 +13,14 @@ test('selects bounded and ordered home image warmup urls', () => {
       count: 2,
       cover: '/shelf-cover',
       covers: ['/shelf-1', '/shelf-2'],
-      hasCoverRotation: false,
       id: 'shelf',
       name: 'Shelf',
     }],
   });
 
   assert.deepEqual(urls, [
-    '/shelf-cover',
+    '/shelf-1',
+    '/shelf-2',
     '/current',
     '/reading',
     '/recent',
@@ -40,13 +40,12 @@ test('keeps home warmup bounded without dropping reading covers', () => {
         {length: 8},
         (_, coverIndex) => `/shelf-${shelfIndex}-${coverIndex}`,
       ),
-      hasCoverRotation: true,
       id: `shelf-${shelfIndex}`,
       name: `Shelf ${shelfIndex}`,
     })),
   });
 
-  assert.equal(urls.length, 19);
+  assert.equal(urls.length, 28);
   assert.ok(urls.includes('/current'));
   assert.ok(urls.includes('/reading-0'));
   assert.ok(urls.includes('/recent-0'));

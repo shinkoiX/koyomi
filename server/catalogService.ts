@@ -11,7 +11,7 @@ export {
 export {
   getSettingsShelfCards,
   getShelfCatalogPage,
-  getShelfCoverCollage,
   getShelfCollectionCoverPreviewBatch,
   getShelfCollectionDetail,
+  getShelfCoverPreviewBatch,
 } from './catalog/shelfCatalogService.js';

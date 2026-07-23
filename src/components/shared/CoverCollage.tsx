@@ -2,150 +2,112 @@ import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 
 import {CoverImage} from './CoverImage';
 
-const collageRotationIntervalMs = 12000;
+const gridCoverCount = 4;
+const initialCollageCoverCount = gridCoverCount * 2;
+const gridRotationIntervalMs = 12000;
 
-export interface CoverCollageFrame {
-  cover: string;
-  covers: string[];
-}
-
-interface CoverCollageProps extends CoverCollageFrame {
+interface CoverCollageProps {
   className: string;
-  hasRotation?: boolean;
-  loadNextCover?: (excludedCovers: string[]) => Promise<CoverCollageFrame>;
+  cover?: string;
+  covers?: string[];
+  loadNextCovers?: (count: number, excludedCovers: string[]) => Promise<string[]>;
   title: string;
+  variant?: 'portrait' | 'landscape';
 }
 
 export function CoverCollage({
   className,
-  cover,
-  covers,
-  hasRotation = false,
-  loadNextCover,
+  cover = '',
+  covers = [],
+  loadNextCovers,
   title,
 }: CoverCollageProps) {
-  const initialFrame = useMemo(
-    () => normalizeCollageFrame({cover, covers}),
-    [cover, covers],
-  );
-  const initialFrameKey = useMemo(
-    () => getCollageFrameKey(initialFrame),
-    [initialFrame],
-  );
-  const [rotation, setRotation] = useState(() => createCollageRotation(initialFrame));
-  const loadNextCoverRef = useRef(loadNextCover);
-  const loadingNextCoverRef = useRef(false);
-  const rotationGenerationRef = useRef(0);
+  const previewCovers = useMemo(() => normalizePreviewCovers(covers, cover), [cover, covers]);
+  const initialRounds = useMemo(() => toGridCoverRounds(previewCovers), [previewCovers]);
+  const initialRoundsKey = useMemo(() => initialRounds.map((round) => round.join('|')).join('::'), [initialRounds]);
+  const [rotation, setRotation] = useState(() => createGridRotationState(initialRounds));
+  const loadNextCoversRef = useRef(loadNextCovers);
   const rotationRef = useRef(rotation);
 
   useEffect(() => {
-    loadNextCoverRef.current = loadNextCover;
-  }, [loadNextCover]);
+    loadNextCoversRef.current = loadNextCovers;
+  }, [loadNextCovers]);
 
   useEffect(() => {
     rotationRef.current = rotation;
   }, [rotation]);
 
   useEffect(() => {
-    const nextRotation = createCollageRotation(initialFrame);
-    loadingNextCoverRef.current = false;
-    rotationGenerationRef.current += 1;
+    const nextRotation = createGridRotationState(initialRounds);
     rotationRef.current = nextRotation;
     setRotation(nextRotation);
-  }, [initialFrame, initialFrameKey]);
+  }, [initialRounds, initialRoundsKey]);
 
-  const requestNextCover = useCallback((excludedCovers: string[]) => {
-    const coverLoader = loadNextCoverRef.current;
+  const requestNextCovers = useCallback((excludedCovers: string[]) => {
+    const coverLoader = loadNextCoversRef.current;
 
-    if (!coverLoader || loadingNextCoverRef.current) {
+    if (!coverLoader) {
       return;
     }
 
-    const requestGeneration = rotationGenerationRef.current;
-    loadingNextCoverRef.current = true;
-    void coverLoader(excludedCovers)
-      .then((nextFrameValue) => {
-        if (rotationGenerationRef.current !== requestGeneration) {
-          return;
-        }
+    void coverLoader(gridCoverCount, excludedCovers)
+      .then((nextCovers) => {
+        const nextRound = toGridCoverRound(nextCovers);
 
-        const nextFrame = normalizeCollageFrame(nextFrameValue);
-
-        if (!nextFrame.cover) {
+        if (nextRound.length === 0) {
           return;
         }
 
         setRotation((currentRotation) => {
-          if (currentRotation.nextFrame.cover) {
-            return currentRotation;
-          }
-
-          const updatedRotation = {
-            ...currentRotation,
-            layerKeySeed: currentRotation.layerKeySeed + 1,
-            nextFrame,
-            nextLayerKey: `loaded-${currentRotation.layerKeySeed}`,
-          };
+          const updatedRotation = currentRotation.nextRound.length > 0
+            ? currentRotation
+            : {
+              ...currentRotation,
+              layerKeySeed: currentRotation.layerKeySeed + 1,
+              nextLayerKey: `loaded-${currentRotation.layerKeySeed}`,
+              nextRound,
+            };
           rotationRef.current = updatedRotation;
           return updatedRotation;
         });
       })
       .catch(() => {
-        if (rotationGenerationRef.current !== requestGeneration) {
-          return;
-        }
-
         setRotation((currentRotation) => {
-          if (currentRotation.nextFrame.cover) {
-            return currentRotation;
-          }
-
-          const updatedRotation = {
-            ...currentRotation,
-            layerKeySeed: currentRotation.layerKeySeed + 1,
-            nextFrame: selectReusableCollageFrame(currentRotation),
-            nextLayerKey: `reuse-${currentRotation.layerKeySeed}`,
-          };
+          const updatedRotation = currentRotation.nextRound.length > 0
+            ? currentRotation
+            : {
+              ...currentRotation,
+              layerKeySeed: currentRotation.layerKeySeed + 1,
+              nextLayerKey: `reuse-${currentRotation.layerKeySeed}`,
+              nextRound: selectReusableGridRound(currentRotation),
+            };
           rotationRef.current = updatedRotation;
           return updatedRotation;
         });
-      })
-      .finally(() => {
-        if (rotationGenerationRef.current === requestGeneration) {
-          loadingNextCoverRef.current = false;
-        }
       });
   }, []);
 
   useEffect(() => {
-    if (!hasRotation || !initialFrame.cover) {
+    if (initialRounds.length < 2) {
       return;
     }
 
-    requestNextCover(initialFrame.covers);
     const intervalId = window.setInterval(() => {
-      const currentRotation = rotationRef.current;
-
-      if (!currentRotation.nextFrame.cover) {
-        requestNextCover(getRecentCollageCovers(currentRotation));
-        return;
-      }
-
-      const nextRotation = rotateCollage(currentRotation);
+      const nextRotation = rotateGridCovers(rotationRef.current, loadNextCoversRef.current !== undefined);
       rotationRef.current = nextRotation;
       setRotation(nextRotation);
-      requestNextCover(getRecentCollageCovers(nextRotation));
-    }, collageRotationIntervalMs);
+      requestNextCovers(getRecentGridCovers(nextRotation));
+    }, gridRotationIntervalMs);
 
     return () => {
       window.clearInterval(intervalId);
     };
-  }, [hasRotation, initialFrame.cover, initialFrame.covers, requestNextCover]);
+  }, [initialRounds.length, requestNextCovers]);
 
-  if (initialFrame.covers.length < 2) {
+  if (previewCovers.length < 2) {
     return (
       <CoverImage
-        cover={initialFrame.cover}
+        cover={previewCovers[0] ?? ''}
         imageClassName={className}
         title={title}
       />
@@ -154,24 +116,24 @@ export function CoverCollage({
 
   return (
     <div className={`relative overflow-hidden bg-surface-muted ${className}`.trim()}>
-      {rotation.previousFrame.cover ? (
-        <CollageLayer
+      {rotation.previousRound.length > 0 ? (
+        <CoverGridPage
           key={rotation.previousLayerKey}
-          cover={rotation.previousFrame.cover}
+          covers={rotation.previousRound}
           isActive={false}
           title={title}
         />
       ) : null}
-      <CollageLayer
+      <CoverGridPage
         key={rotation.activeLayerKey}
-        cover={rotation.activeFrame.cover}
+        covers={rotation.activeRound}
         isActive
         title={title}
       />
-      {rotation.nextFrame.cover ? (
-        <CollageLayer
+      {rotation.nextRound.length > 0 ? (
+        <CoverGridPage
           key={rotation.nextLayerKey}
-          cover={rotation.nextFrame.cover}
+          covers={rotation.nextRound}
           isActive={false}
           title={title}
         />
@@ -181,101 +143,151 @@ export function CoverCollage({
   );
 }
 
-function CollageLayer({
-  cover,
+function CoverGridPage({
+  covers,
   isActive,
   title,
 }: {
-  cover: string;
+  covers: string[];
   isActive: boolean;
   key?: string;
   title: string;
 }) {
   return (
     <div
-      className={`absolute inset-0 transition-opacity duration-[1400ms] ease-out ${
+      className={`absolute inset-0 grid grid-cols-2 grid-rows-2 gap-0.5 p-0.5 transition-opacity duration-[1400ms] ease-out ${
         isActive ? 'opacity-100' : 'pointer-events-none opacity-0'
       }`}
     >
-      <CoverImage
-        cover={cover}
-        imageClassName="h-full w-full"
-        title={title}
-      />
+      {covers.map((cover, index) => (
+        <div
+          key={`${cover}-${index}`}
+          className="min-h-0 min-w-0 overflow-hidden rounded-[3px] bg-surface-muted shadow-sm"
+        >
+          <CoverImage
+            cover={cover}
+            imageClassName="h-full w-full brightness-110"
+            title={`${title} ${index + 1}`}
+          />
+        </div>
+      ))}
     </div>
   );
 }
 
-interface CollageRotation {
-  activeFrame: CoverCollageFrame;
-  activeLayerKey: string;
-  layerKeySeed: number;
-  nextFrame: CoverCollageFrame;
-  nextLayerKey: string;
-  previousFrame: CoverCollageFrame;
-  previousLayerKey: string;
+function normalizePreviewCovers(covers: string[], cover: string) {
+  const values = covers.length > 0 ? covers : [cover];
+  const previewCovers: string[] = [];
+
+  for (const value of values) {
+    const normalizedValue = value.trim();
+
+    if (normalizedValue && !previewCovers.includes(normalizedValue)) {
+      previewCovers.push(normalizedValue);
+    }
+
+    if (previewCovers.length === initialCollageCoverCount) {
+      break;
+    }
+  }
+
+  return previewCovers;
 }
 
-function createCollageRotation(initialFrame: CoverCollageFrame): CollageRotation {
+interface GridRotationState {
+  activeLayerKey: string;
+  activeRound: string[];
+  initialRounds: string[][];
+  layerKeySeed: number;
+  nextLayerKey: string;
+  nextInitialRoundIndex: number;
+  nextRound: string[];
+  previousLayerKey: string;
+  previousRound: string[];
+}
+
+function createGridRotationState(initialRounds: string[][]): GridRotationState {
   return {
-    activeFrame: initialFrame,
-    activeLayerKey: 'initial',
-    layerKeySeed: 1,
-    nextFrame: emptyCollageFrame,
-    nextLayerKey: '',
-    previousFrame: emptyCollageFrame,
+    activeLayerKey: 'initial-0',
+    activeRound: initialRounds[0] ?? [],
+    initialRounds,
+    layerKeySeed: initialRounds.length,
+    nextLayerKey: 'initial-1',
+    nextInitialRoundIndex: 2,
+    nextRound: initialRounds[1] ?? [],
     previousLayerKey: '',
+    previousRound: [],
   };
 }
 
-function rotateCollage(rotation: CollageRotation): CollageRotation {
+function rotateGridCovers(rotation: GridRotationState, shouldLoadNextRound: boolean): GridRotationState {
+  const nextRound = rotation.nextRound.length > 0
+    ? rotation.nextRound
+    : selectReusableGridRound(rotation);
+  const nextInitialRoundIndex = rotation.nextInitialRoundIndex + 1;
+
   return {
     ...rotation,
-    activeFrame: rotation.nextFrame,
-    activeLayerKey: rotation.nextLayerKey,
-    nextFrame: emptyCollageFrame,
-    nextLayerKey: '',
-    previousFrame: rotation.activeFrame,
+    activeLayerKey: rotation.nextLayerKey || `reuse-active-${rotation.layerKeySeed}`,
+    activeRound: nextRound,
+    layerKeySeed: shouldLoadNextRound ? rotation.layerKeySeed : rotation.layerKeySeed + 1,
+    nextLayerKey: shouldLoadNextRound ? '' : `cycle-${rotation.nextInitialRoundIndex}`,
+    nextInitialRoundIndex,
+    nextRound: shouldLoadNextRound ? [] : selectInitialGridRound(rotation.initialRounds, nextInitialRoundIndex),
     previousLayerKey: rotation.activeLayerKey,
+    previousRound: rotation.activeRound,
   };
 }
 
-function selectReusableCollageFrame(rotation: CollageRotation) {
-  return rotation.previousFrame.cover
-    ? rotation.previousFrame
-    : rotation.activeFrame;
+function toGridCoverRounds(covers: string[]) {
+  const rounds: string[][] = [];
+
+  for (let index = 0; index < covers.length; index += gridCoverCount) {
+    rounds.push(toGridCoverRound(covers.slice(index, index + gridCoverCount)));
+  }
+
+  return rounds;
 }
 
-function getRecentCollageCovers(rotation: CollageRotation) {
-  return dedupeCovers([
-    ...rotation.previousFrame.covers,
-    ...rotation.activeFrame.covers,
-  ]);
+function toGridCoverRound(covers: string[]) {
+  const normalizedCovers = normalizePreviewCovers(covers, '');
+
+  if (normalizedCovers.length === 0) {
+    return [];
+  }
+
+  return Array.from(
+    {length: gridCoverCount},
+    (_, index) => normalizedCovers[index % normalizedCovers.length],
+  );
 }
 
-function normalizeCollageFrame(frame: CoverCollageFrame): CoverCollageFrame {
-  return {
-    cover: frame.cover.trim(),
-    covers: dedupeCovers(frame.covers),
-  };
+function selectInitialGridRound(initialRounds: string[][], index: number) {
+  if (initialRounds.length === 0) {
+    return [];
+  }
+
+  return initialRounds[index % initialRounds.length];
 }
 
-function getCollageFrameKey(frame: CoverCollageFrame) {
-  return `${frame.cover}::${frame.covers.join('|')}`;
+function selectReusableGridRound(rotation: GridRotationState) {
+  return rotation.previousRound.length > 0
+    ? rotation.previousRound
+    : selectInitialGridRound(rotation.initialRounds, rotation.nextInitialRoundIndex);
+}
+
+function getRecentGridCovers(rotation: GridRotationState) {
+  return dedupeCovers([...rotation.previousRound, ...rotation.activeRound]);
 }
 
 function dedupeCovers(covers: string[]) {
   const uniqueCovers: string[] = [];
 
   for (const cover of covers) {
-    const normalizedCover = cover.trim();
-
-    if (normalizedCover && !uniqueCovers.includes(normalizedCover)) {
-      uniqueCovers.push(normalizedCover);
+    if (cover && !uniqueCovers.includes(cover)) {
+      uniqueCovers.push(cover);
     }
   }
 
   return uniqueCovers;
 }
-
-const emptyCollageFrame: CoverCollageFrame = {cover: '', covers: []};

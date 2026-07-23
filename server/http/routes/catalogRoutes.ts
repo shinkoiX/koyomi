@@ -9,18 +9,14 @@ import {
   getLibraryCatalogPage,
   getSettingsShelfCards,
   getShelfCatalogPage,
-  getShelfCoverCollage,
   getShelfCollectionCoverPreviewBatch,
   getShelfCollectionDetail,
+  getShelfCoverPreviewBatch,
 } from '../../catalogService.js';
 import {getRequestLogger} from '../../logger.js';
 import {getShelfById} from '../../library/shelfRepository.js';
 import {LibraryPathOutsideRootsError} from '../../library/libraryPathPolicy.js';
-import {
-  parseCoverBatchCount,
-  parseExcludedCoverQuery,
-  parseShelfCoverCollageVariant,
-} from '../catalogRequestParsers.js';
+import {parseCoverBatchCount, parseExcludedCoverQuery} from '../catalogRequestParsers.js';
 import {browseDirectories} from '../directoryBrowser.js';
 import {
   getPathQueryValue,
@@ -112,26 +108,26 @@ export function registerCatalogRoutes(app: Express) {
     response.json(shelfCatalog);
   });
 
-  app.get('/api/shelves/:shelfId/cover-collage', (request, response) => {
-    const parsedVariant = parseShelfCoverCollageVariant(request.query.variant);
+  app.get('/api/shelves/:shelfId/covers', (request, response) => {
+    const parsedCount = parseCoverBatchCount(request.query.count, {defaultCount: 4, maxCount: 24});
 
-    if (parsedVariant.success === false) {
-      response.status(400).json({error: parsedVariant.error});
+    if (parsedCount.success === false) {
+      response.status(400).json({error: parsedCount.error});
       return;
     }
 
-    const collage = getShelfCoverCollage(
+    const coverBatch = getShelfCoverPreviewBatch(
       request.params.shelfId,
-      parsedVariant.variant,
+      parsedCount.count,
       parseExcludedCoverQuery(request.query.excludeCover),
     );
 
-    if (!collage) {
+    if (!coverBatch) {
       response.status(404).json({error: 'Shelf not found.'});
       return;
     }
 
-    response.json(collage);
+    response.json(coverBatch);
   });
 
   app.get('/api/shelves/:shelfId/collections/:collectionId/covers', (request, response) => {

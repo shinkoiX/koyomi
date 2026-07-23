@@ -9,7 +9,6 @@ import type {
   ReadingBook,
   SettingsShelfCard,
   ShelfCatalogPayload,
-  ShelfCoverCollage,
   ShelfCollectionDetail,
 } from '@/features/library/models/types';
 import {mapLibraryCatalogPayload} from '@/features/library/models/catalogMapper';
@@ -19,16 +18,8 @@ import {
   readRouteDataCache,
 } from '@/services/library/routeDataCache';
 
-import type {
-  CoverBatchOptions,
-  PaginationOptions,
-  ShelfCoverCollageOptions,
-} from './gatewayQuery';
-import {
-  toCoverBatchQuery,
-  toPaginationQuery,
-  toShelfCoverCollageQuery,
-} from './gatewayQuery';
+import type {CoverBatchOptions, PaginationOptions} from './gatewayQuery';
+import {toCoverBatchQuery, toPaginationQuery} from './gatewayQuery';
 type ApiRequester = typeof apiRequest;
 
 export interface CatalogGateway {
@@ -49,10 +40,7 @@ export interface CatalogGateway {
     collectionId: string,
     options?: {force?: boolean},
   ): Promise<ShelfCollectionDetail>;
-  getShelfCoverCollage(
-    shelfId: string,
-    options: ShelfCoverCollageOptions,
-  ): Promise<ShelfCoverCollage>;
+  getShelfCoverPreviewBatch(shelfId: string, options?: CoverBatchOptions): Promise<CoverPreviewBatch>;
   peekShelfCollectionDetail(shelfId: string, collectionId: string): ShelfCollectionDetail | null;
 }
 
@@ -107,13 +95,13 @@ export function createCatalogGateway(
         {force: options?.force},
       );
     },
-    async getShelfCoverCollage(shelfId, options) {
-      const query = toShelfCoverCollageQuery(options);
-      const cacheKey = `collage:shelf:${shelfId}:${query}`;
+    async getShelfCoverPreviewBatch(shelfId, options) {
+      const query = toCoverBatchQuery(options);
+      const cacheKey = `covers:shelf:${shelfId}:${query}`;
       return loadRouteData(
         cacheKey,
-        () => request<ShelfCoverCollage>(
-          `/api/shelves/${encodeURIComponent(shelfId)}/cover-collage${query}`,
+        () => request<CoverPreviewBatch>(
+          `/api/shelves/${encodeURIComponent(shelfId)}/covers${query}`,
         ),
       );
     },

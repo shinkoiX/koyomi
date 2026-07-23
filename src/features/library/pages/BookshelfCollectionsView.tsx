@@ -74,7 +74,6 @@ export function BookshelfCollectionsView({
                     <ShelfCoverCollage
                       cover={shelf.cover}
                       covers={shelf.covers}
-                      hasRotation={shelf.hasCoverRotation}
                       className="h-full w-full transition-transform duration-500 group-hover:scale-105"
                       shelfId={shelf.id}
                       title={shelf.name}
