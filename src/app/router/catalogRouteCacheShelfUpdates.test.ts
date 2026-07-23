@@ -140,6 +140,7 @@ function toShelfCard(catalog: ShelfCatalogPayload) {
     count: catalog.totalBookCount,
     cover: '',
     covers: [],
+    hasCoverRotation: false,
     id: catalog.shelf.id,
     name: catalog.shelf.name,
   };

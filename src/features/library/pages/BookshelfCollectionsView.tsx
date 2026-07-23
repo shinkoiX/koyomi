@@ -70,10 +70,11 @@ export function BookshelfCollectionsView({
                   title={shelf.name}
                   type="button"
                 >
-                  <div className={`relative aspect-[2/3] overflow-hidden rounded-lg ${themeClasses.panel}`}>
+                  <div className={`relative aspect-[2/3] w-full overflow-hidden rounded-lg ${themeClasses.panel}`}>
                     <ShelfCoverCollage
                       cover={shelf.cover}
                       covers={shelf.covers}
+                      hasRotation={shelf.hasCoverRotation}
                       className="h-full w-full transition-transform duration-500 group-hover:scale-105"
                       shelfId={shelf.id}
                       title={shelf.name}

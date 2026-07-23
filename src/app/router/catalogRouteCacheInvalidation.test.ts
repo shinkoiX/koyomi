@@ -36,8 +36,8 @@ test('invalidates aggregates and the affected shelf while preserving unrelated d
   writeRouteDataCache(catalogRouteCacheKeys.settingsShelves, 'settings');
   writeRouteDataCache(getShelfCatalogRouteCacheKey('shelf-a'), 'shelf-a');
   writeRouteDataCache(getShelfCatalogRouteCacheKey('shelf-b'), 'shelf-b');
-  writeRouteDataCache('covers:shelf:shelf-a:0', ['a']);
-  writeRouteDataCache('covers:shelf:shelf-b:0', ['b']);
+  writeRouteDataCache('collage:shelf:shelf-a:0', ['a']);
+  writeRouteDataCache('collage:shelf:shelf-b:0', ['b']);
   writeRouteDataCache<BookDetailPayload>('book:book-a', {
     book: createBook('book-a', 'shelf-a'),
   });
@@ -52,13 +52,13 @@ test('invalidates aggregates and the affected shelf while preserving unrelated d
   assert.equal(readRouteDataCache(catalogRouteCacheKeys.favorite), null);
   assert.equal(readRouteDataCache(catalogRouteCacheKeys.settingsShelves), null);
   assert.equal(readRouteDataCache(getShelfCatalogRouteCacheKey('shelf-a')), null);
-  assert.equal(readRouteDataCache('covers:shelf:shelf-a:0'), null);
+  assert.equal(readRouteDataCache('collage:shelf:shelf-a:0'), null);
   assert.equal(readRouteDataCache('book:book-a'), null);
   assert.equal(
     readRouteDataCache(getShelfCatalogRouteCacheKey('shelf-b')),
     'shelf-b',
   );
-  assert.deepEqual(readRouteDataCache('covers:shelf:shelf-b:0'), ['b']);
+  assert.deepEqual(readRouteDataCache('collage:shelf:shelf-b:0'), ['b']);
   assert.equal(
     readRouteDataCache<BookDetailPayload>('book:book-b')?.book.id,
     'book-b',

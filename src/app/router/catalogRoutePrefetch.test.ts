@@ -185,6 +185,7 @@ function createShelfCard(id: string) {
     count: 1,
     cover: '',
     covers: [],
+    hasCoverRotation: false,
     id,
     name: id,
   };

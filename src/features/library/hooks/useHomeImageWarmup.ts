@@ -42,7 +42,7 @@ export function selectHomeWarmImageUrls({
 }) {
   const shelfUrls = shelves
     .slice(0, 6)
-    .flatMap((shelf) => shelf.covers.slice(0, 4));
+    .map((shelf) => shelf.cover);
   const urls = [
     ...shelfUrls.slice(0, 12),
     ...(currentlyReading ? [selectBookListCover(currentlyReading)] : []),

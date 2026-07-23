@@ -15,7 +15,7 @@ export function getHomeCatalog(): HomeCatalogPayload {
     currentlyReading: getCurrentlyReadingBook(recentProgress),
     recentlyReading: getRecentlyReadingBooks(recentProgress, 5),
     recentlyAdded: listRecentCatalogBooks(8),
-    shelves: listShelfCards(),
+    shelves: listShelfCards('portrait'),
   };
 }
 

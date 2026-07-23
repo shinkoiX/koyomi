@@ -19,6 +19,7 @@ import {registerNotificationRoutes} from './http/routes/notificationRoutes.js';
 import {registerPluginRoutes} from './http/routes/pluginRoutes.js';
 import {registerReaderRoutes} from './http/routes/readerRoutes.js';
 import {registerSettingsRoutes} from './http/routes/settingsRoutes.js';
+import {registerShelfCoverCollageRoutes} from './http/routes/shelfCoverCollageRoutes.js';
 import {startChunkedUploadCleanupScheduler} from './library/uploadChunkService.js';
 import {ensureAllowedLibraryRoots} from './library/libraryPathPolicy.js';
 import {logger, requestLoggingMiddleware} from './logger.js';
@@ -50,6 +51,7 @@ export function createKoyomiApp() {
       maxAge: '1y',
     }),
   );
+  registerShelfCoverCollageRoutes(app);
   registerLibraryRoutes(app);
   registerSettingsRoutes(app);
   registerReaderRoutes(app);
