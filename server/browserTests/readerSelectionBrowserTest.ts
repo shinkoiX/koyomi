@@ -17,9 +17,11 @@ import {
   dispatchMouse,
   dispatchTouch,
   evaluate,
+  navigate,
   wait,
   waitForExpression,
 } from './readerSelectionBrowserInput.js';
+import {runReaderVerticalSelectionBrowserScenario} from './readerVerticalSelectionBrowserScenario.js';
 
 const browserTestUsername = `reader-selection-${randomUUID()}`;
 const browserTestPassword = randomBytes(24).toString('base64url');
@@ -331,62 +333,11 @@ try {
     readingDirection: 'vertical',
     readingMode: 'pageTurn',
   });
-  await Promise.all([
-    chrome.client.send('Emulation.setDeviceMetricsOverride', {
-      deviceScaleFactor: 2,
-      height: 844,
-      mobile: true,
-      width: 390,
-    }, target.sessionId),
-    chrome.client.send('Emulation.setTouchEmulationEnabled', {
-      enabled: true,
-      maxTouchPoints: 1,
-    }, target.sessionId),
-  ]);
-  await navigate(
-    chrome.client,
-    target.sessionId,
-    `${baseUrl}/read/${encodeURIComponent(book.id)}`,
-  );
-  await waitForExpression(
-    chrome.client,
-    target.sessionId,
-    `document.querySelector('.reader-vertical-page-turn .reader-paragraph') !== null`,
-  );
-  const verticalPoint = await evaluate<{x: number; y: number}>(
-    chrome.client,
-    target.sessionId,
-    `(() => {
-      const paragraph = document.querySelector('.reader-vertical-page-turn .reader-paragraph');
-      const text = document.createTreeWalker(paragraph, NodeFilter.SHOW_TEXT).nextNode();
-      const range = document.createRange();
-      range.setStart(text, 0);
-      range.setEnd(text, 1);
-      const rect = range.getClientRects()[0];
-      return {x: rect.left + rect.width / 2, y: rect.top + rect.height / 2};
-    })()`,
-  );
-  await dispatchTouch(chrome.client, target.sessionId, 'touchStart', verticalPoint);
-  await wait(520);
-  await waitForExpression(
-    chrome.client,
-    target.sessionId,
-    `document.querySelector('.reader-touch-selection-highlight') !== null
-      && document.getSelection().isCollapsed`,
-  );
-  await dispatchTouch(chrome.client, target.sessionId, 'touchMove', {
-    x: verticalPoint.x,
-    y: 842,
+  const verticalResult = await runReaderVerticalSelectionBrowserScenario({
+    client: chrome.client,
+    readerUrl: `${baseUrl}/read/${encodeURIComponent(book.id)}`,
+    sessionId: target.sessionId,
   });
-  await wait(120);
-  const verticalSelectionStayedOnPage = await evaluate<boolean>(
-    chrome.client,
-    target.sessionId,
-    `document.querySelector('.reader-cross-page-selection-track') === null`,
-  );
-  await dispatchTouch(chrome.client, target.sessionId, 'touchEnd');
-
-  assert.equal(verticalSelectionStayedOnPage, true);
   process.stdout.write(`${JSON.stringify({
     browserTest: 'reader-selection',
     copiedTextLength: clearedResult.copiedText.length,
@@ -395,7 +346,10 @@ try {
     scrollTopAfterRelease: result.scrollTop,
     scrollTopAtRelease,
     scrollTopBeforeRelease,
-    verticalSelectionStayedOnPage,
+    verticalDesktopCrossPageSelection: verticalResult.desktopCrossPageSelection,
+    verticalDesktopScrollBeforeRelease: verticalResult.desktopScrollBeforeRelease,
+    verticalTouchCrossPageSelection: verticalResult.touchCrossPageSelection,
+    verticalTouchScrollBeforeRelease: verticalResult.touchScrollBeforeRelease,
   }, null, 2)}\n`);
 } finally {
   if (chrome) {
@@ -446,16 +400,6 @@ async function createBrowserTestTarget(
 
   assert.equal(cookieResult.success, true);
   return {sessionId, targetId};
-}
-
-async function navigate(
-  client: ChromeDevToolsClient,
-  sessionId: string,
-  url: string,
-) {
-  const loaded = client.once('Page.loadEventFired', sessionId);
-  await client.send('Page.navigate', {url}, sessionId);
-  await loaded;
 }
 
 async function createBrowserTestAuthCookie(baseUrl: string) {

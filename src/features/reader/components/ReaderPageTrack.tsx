@@ -1,9 +1,13 @@
-import type {CSSProperties} from 'react';
+import {useLayoutEffect, useRef, type CSSProperties} from 'react';
 
 import type {ReaderAppearanceSettings} from '@/features/reader/config/appearanceSettings';
 import type {ReaderPageFlow} from '@/features/reader/models/readerPageFlow';
 
 import {ReaderPageSurface} from './ReaderPageSurface';
+import {
+  resetReaderCrossPageTrackForwardOffset,
+  restoreReaderCrossPageTrackForwardOffset,
+} from './readerCrossPageTrack';
 import type {ReaderCrossPageSelectionView} from './useReaderCrossPageSelection';
 import {
   getReaderPageSurfaceOffset,
@@ -36,11 +40,33 @@ export function ReaderPageTrack({
   readerAppearanceSettings,
   slideState,
 }: ReaderPageTrackProps) {
+  const trackRef = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    const trackElement = trackRef.current;
+
+    if (!trackElement) {
+      return;
+    }
+
+    if (!crossPageSelectionView) {
+      resetReaderCrossPageTrackForwardOffset(trackElement);
+      return;
+    }
+
+    restoreReaderCrossPageTrackForwardOffset(flow, trackElement);
+  }, [crossPageSelectionView, flow]);
+
   return (
     <div
       className={`reader-page-track absolute inset-0 ${crossPageSelectionView
-        ? 'reader-cross-page-selection-track flex flex-col overflow-y-hidden overscroll-none'
+        ? `reader-cross-page-selection-track flex overscroll-none ${
+            flow === 'horizontal'
+              ? 'flex-col overflow-y-hidden'
+              : 'flex-row-reverse overflow-x-hidden'
+          }`
         : ''}`}
+      ref={trackRef}
       style={getPageTrackStyle(crossPageSelectionView, slideState)}
     >
       {getMountedPageIndexes(
@@ -92,10 +118,12 @@ function getMountedPageIndexes(
   slideState: ReaderPageSlideState | null,
 ) {
   if (crossPageSelectionView) {
-    return Array.from(
+    const pageIndexes = Array.from(
       {length: crossPageSelectionView.mountedThroughPage - crossPageSelectionView.originPage + 1},
       (_, index) => crossPageSelectionView.originPage + index,
     );
+
+    return pageIndexes;
   }
 
   return Array.from(new Set([

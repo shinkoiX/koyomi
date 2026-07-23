@@ -105,6 +105,7 @@ export function ReaderPageTurn({
     currentPage,
     ensurePages,
     frameElement,
+    flow,
     isEnabled: canCoordinateReaderCrossPageSelection(flow, slideState !== null),
     isPaginationComplete,
     pageCount: pages.length,

@@ -7,8 +7,14 @@ import {
   isCurrentReaderPageLastCharacterSelected,
 } from '@/features/reader/models/readerCrossPageSelection';
 import {getActiveReaderSelectionAdapter} from '@/features/reader/models/readerSelectionAdapters';
+import type {ReaderPageFlow} from '@/features/reader/models/readerPageFlow';
 import {getActiveReaderTextSelection} from '@/features/reader/models/textSelection';
 
+import {
+  getReaderCrossPageTrackMaximumOffset,
+  getReaderCrossPageTrackPageExtent,
+  setReaderCrossPageTrackForwardOffset,
+} from './readerCrossPageTrack';
 import type {ReaderTouchSelectionController} from './useReaderTouchSelection';
 
 export interface ReaderCrossPageSelectionView {
@@ -23,6 +29,7 @@ interface UseReaderCrossPageSelectionInput {
   currentPage: number;
   ensurePages: (minimumPageCount: number) => boolean;
   frameElement: HTMLDivElement | null;
+  flow: ReaderPageFlow;
   isEnabled: boolean;
   isPaginationComplete: boolean;
   pageCount: number;
@@ -45,6 +52,7 @@ export function useReaderCrossPageSelection({
   currentPage,
   ensurePages,
   frameElement,
+  flow,
   isEnabled,
   isPaginationComplete,
   pageCount,
@@ -92,6 +100,7 @@ export function useReaderCrossPageSelection({
     let autoScrollStartedAt: number | null = null;
     let lastSelectionExtendAt = 0;
     let settleFrame: number | null = null;
+    let trackForwardOffset = 0;
 
     const publishSelectionView = (nextView: ReaderCrossPageSelectionView | null) => {
       selectionViewRef.current = nextView;
@@ -128,7 +137,11 @@ export function useReaderCrossPageSelection({
     ) => {
       const progress = Math.min(Math.max((timestamp - startedAt) / selectionSettleDurationMs, 0), 1);
       const easedProgress = 1 - Math.pow(1 - progress, 3);
-      trackElement.scrollTop = startOffset + (targetOffset - startOffset) * easedProgress;
+      trackForwardOffset = setReaderCrossPageTrackForwardOffset(
+        flow,
+        trackElement,
+        startOffset + (targetOffset - startOffset) * easedProgress,
+      );
 
       if (progress >= 1) {
         finishSettle(targetPage);
@@ -167,8 +180,9 @@ export function useReaderCrossPageSelection({
           trackElement,
           targetPage,
           timestamp,
-          trackElement.scrollTop,
-          (targetPage - activeView.originPage) * trackElement.clientHeight,
+          trackForwardOffset,
+          (targetPage - activeView.originPage)
+            * getReaderCrossPageTrackPageExtent(flow, trackElement),
           timestamp,
         );
       });
@@ -230,7 +244,11 @@ export function useReaderCrossPageSelection({
         : Math.min((timestamp - autoScrollStartedAt) / 1000, 0.05);
       autoScrollStartedAt = timestamp;
       const frameRect = frameElement.getBoundingClientRect();
-      const scrollIntent = getReaderSelectionScrollIntent(frameRect, activePointer.y);
+      const scrollIntent = getReaderSelectionScrollIntent(
+        flow,
+        frameRect,
+        activePointer,
+      );
 
       if (scrollIntent.direction === 0) {
         autoScrollStartedAt = null;
@@ -238,11 +256,18 @@ export function useReaderCrossPageSelection({
       }
 
       const scrollSpeed = selectionAutoScrollMaximumPxPerSecond * scrollIntent.intensity;
-      const remainingScroll = trackElement.scrollHeight - trackElement.clientHeight - trackElement.scrollTop;
+      trackForwardOffset = setReaderCrossPageTrackForwardOffset(
+        flow,
+        trackElement,
+        trackForwardOffset,
+      );
+      const maximumOffset = getReaderCrossPageTrackMaximumOffset(flow, trackElement);
+      const pageExtent = getReaderCrossPageTrackPageExtent(flow, trackElement);
+      const remainingScroll = maximumOffset - trackForwardOffset;
 
       if (
         scrollIntent.direction === 1
-        && remainingScroll <= trackElement.clientHeight * selectionPagePreloadRatio
+        && remainingScroll <= pageExtent * selectionPagePreloadRatio
       ) {
         const didMountPage = mountNextSelectionPage(activeView);
 
@@ -256,14 +281,26 @@ export function useReaderCrossPageSelection({
         }
       }
 
-      trackElement.scrollTop += scrollIntent.direction * scrollSpeed * elapsedSeconds;
+      trackForwardOffset = setReaderCrossPageTrackForwardOffset(
+        flow,
+        trackElement,
+        trackForwardOffset + scrollIntent.direction * scrollSpeed * elapsedSeconds,
+      );
 
       if (timestamp - lastSelectionExtendAt >= 32) {
+        const selectionX = flow === 'vertical'
+          ? Math.min(Math.max(activePointer.x, frameRect.left + 4), frameRect.right - 4)
+          : activePointer.x;
+        const selectionY = flow === 'horizontal'
+          ? Math.min(Math.max(activePointer.y, frameRect.top + 4), frameRect.bottom - 4)
+          : activePointer.y;
+
         extendReaderSelectionAtPoint(
           selectionAdapter,
           frameElement,
-          activePointer.x,
-          Math.min(Math.max(activePointer.y, frameRect.top + 4), frameRect.bottom - 4),
+          flow,
+          selectionX,
+          selectionY,
           scrollIntent.direction,
         );
         updateFocusPage();
@@ -287,6 +324,13 @@ export function useReaderCrossPageSelection({
       }
 
       lastFocusPageRef.current = originPage;
+      trackForwardOffset = 0;
+      const trackElement = getPageTrackElement();
+
+      if (trackElement) {
+        setReaderCrossPageTrackForwardOffset(flow, trackElement, trackForwardOffset);
+      }
+
       publishSelectionView({
         mountedThroughPage: originPage + 1,
         originPage,
@@ -345,8 +389,9 @@ export function useReaderCrossPageSelection({
       }
 
       const scrollIntent = getReaderSelectionScrollIntent(
+        flow,
         frameElement.getBoundingClientRect(),
-        event.clientY,
+        event,
       );
 
       if (!selectionViewRef.current) {
@@ -398,8 +443,9 @@ export function useReaderCrossPageSelection({
 
         const scrollIntent = activePointer
           ? getReaderSelectionScrollIntent(
+              flow,
               frameElement.getBoundingClientRect(),
-              activePointer.y,
+              activePointer,
             )
           : null;
 
@@ -447,6 +493,7 @@ export function useReaderCrossPageSelection({
   }, [
     chapterId,
     frameElement,
+    flow,
     getTouchSelectionPointer,
     isEnabled,
     subscribeTouchSelection,

@@ -9,37 +9,104 @@ import {
 const frameRect = {
   bottom: 1100,
   height: 1000,
+  left: 200,
+  right: 1000,
   top: 100,
+  width: 800,
 };
 
-test('keeps selection stationary inside the center reading zone', () => {
-  assert.deepEqual(getReaderSelectionScrollIntent(frameRect, 600), {
+test('keeps selection stationary inside either center reading zone', () => {
+  assert.deepEqual(getReaderSelectionScrollIntent(
+    'horizontal',
+    frameRect,
+    {x: 600, y: 600},
+  ), {
+    direction: 0,
+    intensity: 0,
+  });
+  assert.deepEqual(getReaderSelectionScrollIntent(
+    'vertical',
+    frameRect,
+    {x: 600, y: 600},
+  ), {
     direction: 0,
     intensity: 0,
   });
 });
 
-test('coordinates cross-page selection only for stationary horizontal page turn', () => {
+test('coordinates cross-page selection for either stationary page flow', () => {
   assert.equal(canCoordinateReaderCrossPageSelection('horizontal', false), true);
   assert.equal(canCoordinateReaderCrossPageSelection('horizontal', true), false);
-  assert.equal(canCoordinateReaderCrossPageSelection('vertical', false), false);
+  assert.equal(canCoordinateReaderCrossPageSelection('vertical', false), true);
+  assert.equal(canCoordinateReaderCrossPageSelection('vertical', true), false);
 });
 
-test('scales selection auto-scroll intensity toward the frame edges', () => {
-  assert.deepEqual(getReaderSelectionScrollIntent(frameRect, 100), {
+test('scales horizontal selection auto-scroll toward the top and bottom edges', () => {
+  assert.deepEqual(getReaderSelectionScrollIntent(
+    'horizontal',
+    frameRect,
+    {x: 600, y: 100},
+  ), {
     direction: -1,
     intensity: 1,
   });
-  assert.deepEqual(getReaderSelectionScrollIntent(frameRect, 1100), {
+  assert.deepEqual(getReaderSelectionScrollIntent(
+    'horizontal',
+    frameRect,
+    {x: 600, y: 1100},
+  ), {
     direction: 1,
     intensity: 1,
   });
-  assert.deepEqual(getReaderSelectionScrollIntent(frameRect, 260), {
+  assert.deepEqual(getReaderSelectionScrollIntent(
+    'horizontal',
+    frameRect,
+    {x: 600, y: 260},
+  ), {
     direction: -1,
     intensity: 0.5,
   });
-  assert.deepEqual(getReaderSelectionScrollIntent(frameRect, 940), {
+  assert.deepEqual(getReaderSelectionScrollIntent(
+    'horizontal',
+    frameRect,
+    {x: 600, y: 940},
+  ), {
     direction: 1,
+    intensity: 0.5,
+  });
+});
+
+test('scales vertical selection forward toward the left edge and backward toward the right', () => {
+  assert.deepEqual(getReaderSelectionScrollIntent(
+    'vertical',
+    frameRect,
+    {x: 200, y: 600},
+  ), {
+    direction: 1,
+    intensity: 1,
+  });
+  assert.deepEqual(getReaderSelectionScrollIntent(
+    'vertical',
+    frameRect,
+    {x: 1000, y: 600},
+  ), {
+    direction: -1,
+    intensity: 1,
+  });
+  assert.deepEqual(getReaderSelectionScrollIntent(
+    'vertical',
+    frameRect,
+    {x: 328, y: 600},
+  ), {
+    direction: 1,
+    intensity: 0.5,
+  });
+  assert.deepEqual(getReaderSelectionScrollIntent(
+    'vertical',
+    frameRect,
+    {x: 872, y: 600},
+  ), {
+    direction: -1,
     intensity: 0.5,
   });
 });
