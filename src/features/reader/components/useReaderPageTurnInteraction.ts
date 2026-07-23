@@ -1,7 +1,7 @@
 import {useRef, type MouseEvent, type PointerEvent, type WheelEvent} from 'react';
 
 import type {ReaderPageFlow} from '@/features/reader/models/readerPageFlow';
-import {hasActiveReaderTextSelection} from '@/features/reader/models/textSelection';
+import {hasAnyActiveReaderTextSelection} from '@/features/reader/models/textSelection';
 import {
   clampReaderPageOffset,
   releaseReaderPagePointer,
@@ -115,7 +115,7 @@ export function useReaderPageTurnInteraction({
       return;
     }
 
-    if (hasActiveReaderTextSelection(event.currentTarget)) {
+    if (hasAnyActiveReaderTextSelection(event.currentTarget)) {
       updateSlideState(null);
       return;
     }
@@ -163,7 +163,7 @@ export function useReaderPageTurnInteraction({
 
     releaseReaderPagePointer(event);
 
-    if (hasActiveReaderTextSelection(event.currentTarget)) {
+    if (hasAnyActiveReaderTextSelection(event.currentTarget)) {
       updateSlideState(null);
       return;
     }
@@ -241,7 +241,7 @@ export function useReaderPageTurnInteraction({
 
     onReaderActivity();
 
-    if (hasActiveReaderTextSelection(event.currentTarget)) {
+    if (hasAnyActiveReaderTextSelection(event.currentTarget)) {
       return;
     }
 

@@ -8,21 +8,30 @@ import {
   searchReaderSelectionText,
   shareReaderSelectionText,
 } from '@/features/reader/models/readerSelectionActions';
+import {nativeReaderSelectionAdapter} from '@/features/reader/models/readerSelectionAdapters';
+import {
+  clampReaderSelectionMenuPosition,
+  getReaderSelectionMenuWidth,
+} from '@/features/reader/models/readerSelectionMenuPosition';
+import type {ReaderSelectionSource} from '@/features/reader/models/readerSelectionTypes';
 import {getActiveReaderTextSelection} from '@/features/reader/models/textSelection';
 import {messages} from '@/i18n';
 import {libraryGateway} from '@/services/library/libraryGateway';
 
 import {useReaderToast} from './useReaderToast';
+import type {ReaderTouchSelectionController} from './useReaderTouchSelection';
 
 interface UseReaderSelectionContextMenuInput {
   bookId?: string;
   contentContainerRef: RefObject<HTMLDivElement | null>;
   isEnabled: boolean;
   readerRef: RefObject<HTMLDivElement | null>;
+  touchSelection: ReaderTouchSelectionController;
 }
 
 interface ContextMenuState {
   left: number;
+  source: ReaderSelectionSource;
   text: string;
   top: number;
 }
@@ -35,12 +44,10 @@ interface TranslationDialogState {
   text: string;
 }
 
-const desktopContextMenuWidth = 296;
 const contextMenuHeight = 48;
 const contextMenuMargin = 12;
 const contextMenuVerticalGap = 10;
 const selectionSettleDelayMs = 40;
-const contextMenuHorizontalPadding = 18;
 const desktopContextMenuButtonWidth = 104;
 const mobileContextMenuButtonWidth = 86;
 const maxVisibleContextMenuActions = 4;
@@ -50,6 +57,7 @@ export function useReaderSelectionContextMenu({
   contentContainerRef,
   isEnabled,
   readerRef,
+  touchSelection,
 }: UseReaderSelectionContextMenuInput) {
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
   const [menuActions, setMenuActions] = useState(readerSelectionMenuSettingsDefaults.actions);
@@ -73,7 +81,11 @@ export function useReaderSelectionContextMenu({
     .filter((action) => action.id !== 'translate' || isTranslationConfigured)
     .slice(0, maxVisibleContextMenuActions)
     .map((action) => action.id);
-  const menuWidth = getContextMenuWidth(visibleMenuActionIds.length);
+  const menuWidth = getReaderSelectionMenuWidth(
+    visibleMenuActionIds.length,
+    isMobileBrowser() ? mobileContextMenuButtonWidth : desktopContextMenuButtonWidth,
+    window.innerWidth,
+  );
 
   const closeContextMenu = useCallback(() => {
     setContextMenu(null);
@@ -97,7 +109,14 @@ export function useReaderSelectionContextMenu({
       return;
     }
 
-    const activeSelection = getActiveReaderTextSelection(contentContainerRef.current);
+    const isTouchSelectionReady = touchSelection.presentation?.phase === 'selected';
+    const selectionAdapter = isTouchSelectionReady
+      ? touchSelection.adapter
+      : nativeReaderSelectionAdapter;
+    const activeSelection = getActiveReaderTextSelection(
+      contentContainerRef.current,
+      selectionAdapter,
+    );
 
     if (!activeSelection) {
       closeContextMenu();
@@ -110,15 +129,23 @@ export function useReaderSelectionContextMenu({
       : activeSelection.rect.bottom + contextMenuVerticalGap;
 
     setContextMenu({
-      left: clampPosition(
+      left: clampReaderSelectionMenuPosition(
         activeSelection.rect.left + activeSelection.rect.width / 2 - menuWidth / 2,
         menuWidth,
         window.innerWidth,
       ),
+      source: selectionAdapter.source,
       text: activeSelection.text,
-      top: clampPosition(top, contextMenuHeight, window.innerHeight),
+      top: clampReaderSelectionMenuPosition(top, contextMenuHeight, window.innerHeight),
     });
-  }, [closeContextMenu, contentContainerRef, isEnabled, menuWidth]);
+  }, [
+    closeContextMenu,
+    contentContainerRef,
+    isEnabled,
+    menuWidth,
+    touchSelection.adapter,
+    touchSelection.presentation?.phase,
+  ]);
 
   const scheduleContextMenuUpdate = useCallback((delay = selectionSettleDelayMs) => {
     clearPendingUpdate();
@@ -172,6 +199,24 @@ export function useReaderSelectionContextMenu({
   }, []);
 
   useEffect(() => {
+    if (touchSelection.presentation?.phase === 'selected') {
+      scheduleContextMenuUpdate(0);
+      return;
+    }
+
+    if (touchSelection.adapter.isActive()) {
+      clearPendingUpdate();
+      closeContextMenu();
+    }
+  }, [
+    clearPendingUpdate,
+    closeContextMenu,
+    scheduleContextMenuUpdate,
+    touchSelection.adapter,
+    touchSelection.presentation?.phase,
+  ]);
+
+  useEffect(() => {
     if (!isEnabled) {
       closeContextMenu();
       return;
@@ -204,6 +249,10 @@ export function useReaderSelectionContextMenu({
     };
 
     const handleSelectionEnd = (event: Event) => {
+      if (touchSelection.adapter.isActive()) {
+        return;
+      }
+
       const contentContainerElement = contentContainerRef.current;
       const selectionPointerWasActive = selectionPointerActiveRef.current;
       selectionPointerActiveRef.current = false;
@@ -253,6 +302,10 @@ export function useReaderSelectionContextMenu({
     };
 
     const handleSelectionChange = () => {
+      if (touchSelection.adapter.isActive()) {
+        return;
+      }
+
       const contentContainerElement = contentContainerRef.current;
       const activeSelection = getActiveReaderTextSelection(contentContainerElement);
 
@@ -304,6 +357,7 @@ export function useReaderSelectionContextMenu({
     readerRef,
     scheduleContextMenuUpdate,
     updateContextMenu,
+    touchSelection.adapter,
   ]);
 
   function handleCopy() {
@@ -312,7 +366,7 @@ export function useReaderSelectionContextMenu({
     }
 
     copyReaderSelectionText(contextMenu.text);
-    clearTextSelection();
+    clearTextSelection(contextMenu.source, touchSelection);
     closeContextMenu();
   }
 
@@ -322,7 +376,7 @@ export function useReaderSelectionContextMenu({
     }
 
     searchReaderSelectionText(contextMenu.text);
-    clearTextSelection();
+    clearTextSelection(contextMenu.source, touchSelection);
     closeContextMenu();
   }
 
@@ -332,7 +386,7 @@ export function useReaderSelectionContextMenu({
     }
 
     askChatGptWithReaderSelection(contextMenu.text, chatGptPrompt, showToast);
-    clearTextSelection();
+    clearTextSelection(contextMenu.source, touchSelection);
     closeContextMenu();
   }
 
@@ -342,7 +396,7 @@ export function useReaderSelectionContextMenu({
     }
 
     void shareReaderSelectionText(contextMenu.text, showToast);
-    clearTextSelection();
+    clearTextSelection(contextMenu.source, touchSelection);
     closeContextMenu();
   }
 
@@ -352,7 +406,7 @@ export function useReaderSelectionContextMenu({
     }
 
     const selectedText = contextMenu.text;
-    clearTextSelection();
+    clearTextSelection(contextMenu.source, touchSelection);
     closeContextMenu();
     setTranslationDialog({
       cacheHit: false,
@@ -413,7 +467,6 @@ export function useReaderSelectionContextMenu({
     handleSearch,
     handleShare,
     handleTranslate,
-    isMobile: isMobileBrowser(),
     menuElementRef,
     menuActionIds: visibleMenuActionIds,
     menuWidth,
@@ -422,27 +475,14 @@ export function useReaderSelectionContextMenu({
   };
 }
 
-function clampPosition(position: number, menuSize: number, viewportSize: number) {
-  return Math.min(
-    Math.max(position, contextMenuMargin),
-    Math.max(contextMenuMargin, viewportSize - menuSize - contextMenuMargin),
-  );
-}
-
-function getContextMenuWidth(actionCount: number) {
-  if (actionCount <= 0) {
-    return desktopContextMenuWidth;
+function clearTextSelection(
+  source: ReaderSelectionSource,
+  touchSelection: ReaderTouchSelectionController,
+) {
+  if (source === 'custom-touch') {
+    touchSelection.clearSelection();
+    return;
   }
 
-  const buttonWidth = isMobileBrowser() ? mobileContextMenuButtonWidth : desktopContextMenuButtonWidth;
-  const contentWidth = Math.max(
-    128,
-    actionCount * buttonWidth + contextMenuHorizontalPadding,
-  );
-
-  return Math.min(contentWidth, window.innerWidth - contextMenuMargin * 2);
-}
-
-function clearTextSelection() {
-  document.getSelection()?.removeAllRanges();
+  nativeReaderSelectionAdapter.clear();
 }

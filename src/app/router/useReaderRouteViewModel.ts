@@ -38,7 +38,7 @@ import {
   isVerticalPageTurnReader,
   scrollReaderToStart,
 } from '@/features/reader/models/readerScrollAxis';
-import {hasActiveReaderTextSelection} from '@/features/reader/models/textSelection';
+import {hasAnyActiveReaderTextSelection} from '@/features/reader/models/textSelection';
 import {messages} from '@/i18n';
 
 type PendingReaderScrollTarget =
@@ -414,7 +414,7 @@ export function useReaderRouteViewModel({
 
   function scheduleReaderUiHide() {
     readerInactivityTimeoutRef.current = setTimeout(() => {
-      if (hasActiveReaderTextSelection(readerRef.current)) {
+      if (hasAnyActiveReaderTextSelection(readerRef.current)) {
         return;
       }
 

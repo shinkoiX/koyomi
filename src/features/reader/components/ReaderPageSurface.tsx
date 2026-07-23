@@ -1,4 +1,4 @@
-import type {CSSProperties, Key, MouseEvent} from 'react';
+import {memo, useMemo, type CSSProperties, type Key, type MouseEvent} from 'react';
 
 import type {ReaderAppearanceSettings} from '@/features/reader/config/appearanceSettings';
 import {getReaderSurfaceClassName} from '@/features/reader/models/readerAppearanceSettings';
@@ -43,15 +43,36 @@ export function ReaderPageSurface({
         visibility: ariaHidden ? 'hidden' : undefined,
       }}
     >
-      <div
-        className={`reader-content reader-page-content reader-${flow}-page-content h-full w-full`}
-        dangerouslySetInnerHTML={{__html: html}}
-        onClick={(event) => handleReaderContentClick(event, onReaderLinkClick)}
+      <ReaderPageContent
+        flow={flow}
+        html={html}
+        onReaderLinkClick={onReaderLinkClick}
         style={style}
       />
     </div>
   );
 }
+
+const ReaderPageContent = memo(function ReaderPageContent({
+  flow,
+  html,
+  onReaderLinkClick,
+  style,
+}: Pick<
+  ReaderPageSurfaceProps,
+  'flow' | 'html' | 'onReaderLinkClick' | 'style'
+>) {
+  const contentHtml = useMemo(() => ({__html: html}), [html]);
+
+  return (
+    <div
+      className={`reader-content reader-page-content reader-${flow}-page-content h-full w-full`}
+      dangerouslySetInnerHTML={contentHtml}
+      onClick={(event) => handleReaderContentClick(event, onReaderLinkClick)}
+      style={style}
+    />
+  );
+});
 
 function handleReaderContentClick(
   event: MouseEvent<HTMLDivElement>,

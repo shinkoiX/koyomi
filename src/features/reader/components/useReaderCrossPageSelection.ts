@@ -6,7 +6,10 @@ import {
   getReaderSelectionScrollIntent,
   isCurrentReaderPageLastCharacterSelected,
 } from '@/features/reader/models/readerCrossPageSelection';
-import {hasActiveReaderTextSelection} from '@/features/reader/models/textSelection';
+import {getActiveReaderSelectionAdapter} from '@/features/reader/models/readerSelectionAdapters';
+import {getActiveReaderTextSelection} from '@/features/reader/models/textSelection';
+
+import type {ReaderTouchSelectionController} from './useReaderTouchSelection';
 
 export interface ReaderCrossPageSelectionView {
   mountedThroughPage: number;
@@ -14,14 +17,16 @@ export interface ReaderCrossPageSelectionView {
   phase: 'selecting' | 'settling';
 }
 
-interface UseReaderDesktopCrossPageSelectionInput {
+interface UseReaderCrossPageSelectionInput {
   chapterId: string;
   commitPage: (pageIndex: number) => boolean;
   currentPage: number;
   ensurePages: (minimumPageCount: number) => boolean;
   frameElement: HTMLDivElement | null;
   isEnabled: boolean;
+  isPaginationComplete: boolean;
   pageCount: number;
+  touchSelection: ReaderTouchSelectionController;
 }
 
 interface ActiveSelectionPointer {
@@ -34,27 +39,34 @@ const selectionAutoScrollMaximumPxPerSecond = 720;
 const selectionPagePreloadRatio = 0.65;
 const selectionSettleDurationMs = 240;
 
-export function useReaderDesktopCrossPageSelection({
+export function useReaderCrossPageSelection({
   chapterId,
   commitPage,
   currentPage,
   ensurePages,
   frameElement,
   isEnabled,
+  isPaginationComplete,
   pageCount,
-}: UseReaderDesktopCrossPageSelectionInput) {
+  touchSelection,
+}: UseReaderCrossPageSelectionInput) {
   const [selectionView, setSelectionView] = useState<ReaderCrossPageSelectionView | null>(null);
   const commitPageRef = useRef(commitPage);
   const currentPageRef = useRef(currentPage);
   const ensurePagesRef = useRef(ensurePages);
   const lastFocusPageRef = useRef(currentPage);
   const pageCountRef = useRef(pageCount);
+  const paginationCompleteRef = useRef(isPaginationComplete);
   const selectionViewRef = useRef(selectionView);
+  const getTouchSelectionPointer = touchSelection.getActivePointer;
+  const subscribeTouchSelection = touchSelection.subscribe;
+  const touchSelectionAdapter = touchSelection.adapter;
 
   commitPageRef.current = commitPage;
   currentPageRef.current = currentPage;
   ensurePagesRef.current = ensurePages;
   pageCountRef.current = pageCount;
+  paginationCompleteRef.current = isPaginationComplete;
   selectionViewRef.current = selectionView;
 
   useEffect(() => {
@@ -162,8 +174,15 @@ export function useReaderDesktopCrossPageSelection({
       });
     };
 
+    const getActiveSelectionAdapter = () => (
+      getActiveReaderSelectionAdapter(touchSelectionAdapter)
+    );
+
     const updateFocusPage = () => {
-      const focusPage = getReaderSelectionFocusPage(frameElement);
+      const selectionAdapter = getActiveSelectionAdapter();
+      const focusPage = selectionAdapter
+        ? getReaderSelectionFocusPage(selectionAdapter, frameElement)
+        : null;
 
       if (focusPage !== null) {
         lastFocusPageRef.current = focusPage;
@@ -187,11 +206,13 @@ export function useReaderDesktopCrossPageSelection({
     const runAutoScroll = (timestamp: number) => {
       autoScrollFrame = null;
       const activeView = selectionViewRef.current;
+      const selectionAdapter = getActiveSelectionAdapter();
 
       if (
         !activePointer
         || !activeView
         || activeView.phase !== 'selecting'
+        || !selectionAdapter
       ) {
         autoScrollStartedAt = null;
         return;
@@ -223,13 +244,23 @@ export function useReaderDesktopCrossPageSelection({
         scrollIntent.direction === 1
         && remainingScroll <= trackElement.clientHeight * selectionPagePreloadRatio
       ) {
-        mountNextSelectionPage(activeView);
+        const didMountPage = mountNextSelectionPage(activeView);
+
+        if (
+          !didMountPage
+          && paginationCompleteRef.current
+          && remainingScroll <= 1
+        ) {
+          autoScrollStartedAt = null;
+          return;
+        }
       }
 
       trackElement.scrollTop += scrollIntent.direction * scrollSpeed * elapsedSeconds;
 
       if (timestamp - lastSelectionExtendAt >= 32) {
         extendReaderSelectionAtPoint(
+          selectionAdapter,
           frameElement,
           activePointer.x,
           Math.min(Math.max(activePointer.y, frameRect.top + 4), frameRect.bottom - 4),
@@ -266,13 +297,22 @@ export function useReaderDesktopCrossPageSelection({
 
     const handlePointerDown = (event: PointerEvent) => {
       const targetElement = event.target instanceof Element ? event.target : null;
+      const isTouchSelectionHandle = Boolean(
+        targetElement?.closest('[data-reader-selection-handle]'),
+      );
+      const isMousePointer = event.pointerType === 'mouse' && event.button === 0;
+      const isTouchPointer = event.pointerType === 'pen' || event.pointerType === 'touch';
 
       if (
-        event.pointerType !== 'mouse'
-        || event.button !== 0
+        (!isMousePointer && !isTouchPointer)
         || !targetElement
-        || !frameElement.contains(targetElement)
-        || !targetElement.closest('.reader-content')
+        || (
+          !isTouchSelectionHandle
+          && (
+            !frameElement.contains(targetElement)
+            || !targetElement.closest('.reader-content')
+          )
+        )
       ) {
         activePointer = null;
         return;
@@ -286,20 +326,38 @@ export function useReaderDesktopCrossPageSelection({
     };
 
     const handlePointerMove = (event: PointerEvent) => {
-      if (!activePointer || activePointer.id !== event.pointerId || (event.buttons & 1) === 0) {
+      if (
+        !activePointer
+        || activePointer.id !== event.pointerId
+        || (event.pointerType === 'mouse' && (event.buttons & 1) === 0)
+      ) {
         return;
       }
 
       activePointer.x = event.clientX;
       activePointer.y = event.clientY;
 
-      if (!hasActiveReaderTextSelection(frameElement)) {
+      const selectionAdapter = getActiveSelectionAdapter();
+
+      if (!selectionAdapter || !getActiveReaderTextSelection(frameElement, selectionAdapter)) {
         cancelAutoScroll();
         return;
       }
 
+      const scrollIntent = getReaderSelectionScrollIntent(
+        frameElement.getBoundingClientRect(),
+        event.clientY,
+      );
+
       if (!selectionViewRef.current) {
-        if (!isCurrentReaderPageLastCharacterSelected(frameElement, currentPageRef.current)) {
+        if (
+          scrollIntent.direction !== 1
+          || !isCurrentReaderPageLastCharacterSelected(
+            selectionAdapter,
+            frameElement,
+            currentPageRef.current,
+          )
+        ) {
           return;
         }
 
@@ -307,11 +365,6 @@ export function useReaderDesktopCrossPageSelection({
           return;
         }
       }
-
-      const scrollIntent = getReaderSelectionScrollIntent(
-        frameElement.getBoundingClientRect(),
-        event.clientY,
-      );
 
       if (scrollIntent.direction === 0) {
         cancelAutoScroll();
@@ -331,23 +384,37 @@ export function useReaderDesktopCrossPageSelection({
     };
 
     const handleSelectionChange = () => {
-      if (hasActiveReaderTextSelection(frameElement)) {
+      const selectionAdapter = getActiveSelectionAdapter();
+
+      if (
+        selectionAdapter
+        && getActiveReaderTextSelection(frameElement, selectionAdapter)
+      ) {
+        if (!activePointer && selectionAdapter.source === 'custom-touch') {
+          activePointer = getTouchSelectionPointer();
+        }
+
         updateFocusPage();
+
+        const scrollIntent = activePointer
+          ? getReaderSelectionScrollIntent(
+              frameElement.getBoundingClientRect(),
+              activePointer.y,
+            )
+          : null;
 
         if (
           activePointer
+          && scrollIntent?.direction === 1
           && !selectionViewRef.current
-          && isCurrentReaderPageLastCharacterSelected(frameElement, currentPageRef.current)
+          && isCurrentReaderPageLastCharacterSelected(
+            selectionAdapter,
+            frameElement,
+            currentPageRef.current,
+          )
           && activateSelectionView()
         ) {
-          const scrollIntent = getReaderSelectionScrollIntent(
-            frameElement.getBoundingClientRect(),
-            activePointer.y,
-          );
-
-          if (scrollIntent.direction !== 0) {
-            startAutoScroll();
-          }
+          startAutoScroll();
         }
 
         return;
@@ -361,9 +428,11 @@ export function useReaderDesktopCrossPageSelection({
     document.addEventListener('pointerup', handlePointerEnd, true);
     document.addEventListener('pointercancel', handlePointerEnd, true);
     document.addEventListener('selectionchange', handleSelectionChange);
+    const unsubscribeTouchSelection = subscribeTouchSelection(handleSelectionChange);
 
     return () => {
       cancelAutoScroll();
+      unsubscribeTouchSelection();
 
       if (settleFrame !== null) {
         window.cancelAnimationFrame(settleFrame);
@@ -375,7 +444,14 @@ export function useReaderDesktopCrossPageSelection({
       document.removeEventListener('pointercancel', handlePointerEnd, true);
       document.removeEventListener('selectionchange', handleSelectionChange);
     };
-  }, [chapterId, frameElement, isEnabled]);
+  }, [
+    chapterId,
+    frameElement,
+    getTouchSelectionPointer,
+    isEnabled,
+    subscribeTouchSelection,
+    touchSelectionAdapter,
+  ]);
 
   return selectionView;
 }

@@ -26,6 +26,7 @@
     "test:performance": "npm run test:performance:cache && npm run test:performance:browser",
     "test:performance:browser": "npm run build:client && node --import tsx server/benchmarks/clientBrowserPerformance.ts",
     "test:performance:cache": "node --import tsx --test src/services/library/routeDataCache.performance.test.ts src/features/reader/models/readerPaginationScheduler.test.ts",
+    "test:reader-selection:browser": "npm run build:client && node --import tsx server/browserTests/readerSelectionBrowserTest.ts",
     "test:server": "node --import tsx --test --test-concurrency=1 \"server/**/*.test.ts\"",
     "typecheck": "npm run typecheck:client && npm run typecheck:server",
     "typecheck:client": "tsc --noEmit -p tsconfig.json",

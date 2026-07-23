@@ -132,8 +132,6 @@ export function getReaderContentStyle(settings: ReaderAppearanceSettings): CSSPr
     `max(12rem, calc(100dvh - ${verticalScrollMargins.top + verticalScrollMargins.bottom}rem))`;
 
   return {
-    WebkitTouchCallout: 'none',
-    WebkitUserSelect: 'text',
     color: textColorValues[settings.textColor],
     fontFamily: fontFamilyValues[settings.fontFamily],
     fontSize: `${settings.fontSize}px`,
@@ -142,7 +140,6 @@ export function getReaderContentStyle(settings: ReaderAppearanceSettings): CSSPr
     lineHeight: settings.lineHeight,
     minHeight: isVerticalScroll ? '28rem' : undefined,
     textOrientation: settings.readingDirection === 'vertical' ? 'mixed' : undefined,
-    userSelect: 'text',
     width: isVerticalScroll ? 'max-content' : undefined,
     writingMode: settings.readingDirection === 'vertical' ? 'vertical-rl' : undefined,
   };
