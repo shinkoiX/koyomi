@@ -77,6 +77,16 @@ export async function evaluate<T>(
   return response.result.value as T;
 }
 
+export async function navigate(
+  client: ChromeDevToolsClient,
+  sessionId: string,
+  url: string,
+) {
+  const loaded = client.once('Page.loadEventFired', sessionId);
+  await client.send('Page.navigate', {url}, sessionId);
+  await loaded;
+}
+
 export function wait(durationMs: number) {
   return new Promise((resolve) => setTimeout(resolve, durationMs));
 }

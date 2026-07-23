@@ -82,9 +82,7 @@ export function getReaderSelectionGeometry(
   focus: ReaderDomPoint,
 ): ReaderSelectionGeometry | null {
   const orderedRange = createOrderedReaderRange(anchor, focus);
-  const highlightRects = Array.from(orderedRange.range.getClientRects())
-    .filter((rect) => rect.width > 0 && rect.height > 0)
-    .map(toReaderSelectionRect);
+  const highlightRects = getReaderTextSelectionRects(orderedRange.range);
 
   if (highlightRects.length === 0) {
     return null;
@@ -104,6 +102,54 @@ export function getReaderSelectionGeometry(
     focusRect,
     highlightRects,
   };
+}
+
+function getReaderTextSelectionRects(selectionRange: Range) {
+  return getReaderSelectionTextNodes(selectionRange).flatMap((textNode) => {
+    const startOffset = textNode === selectionRange.startContainer
+      ? selectionRange.startOffset
+      : 0;
+    const endOffset = textNode === selectionRange.endContainer
+      ? selectionRange.endOffset
+      : textNode.length;
+
+    if (
+      startOffset >= endOffset
+      || !textNode.data.slice(startOffset, endOffset).trim()
+    ) {
+      return [];
+    }
+
+    const textRange = document.createRange();
+    textRange.setStart(textNode, startOffset);
+    textRange.setEnd(textNode, endOffset);
+
+    return Array.from(textRange.getClientRects())
+      .filter((rect) => rect.width > 0 && rect.height > 0)
+      .map(toReaderSelectionRect);
+  });
+}
+
+function getReaderSelectionTextNodes(selectionRange: Range) {
+  const rootNode = selectionRange.commonAncestorContainer;
+
+  if (rootNode.nodeType === Node.TEXT_NODE) {
+    return [rootNode as Text];
+  }
+
+  const walker = document.createTreeWalker(rootNode, NodeFilter.SHOW_TEXT);
+  const textNodes: Text[] = [];
+  let currentNode = walker.nextNode();
+
+  while (currentNode) {
+    if (selectionRange.intersectsNode(currentNode)) {
+      textNodes.push(currentNode as Text);
+    }
+
+    currentNode = walker.nextNode();
+  }
+
+  return textNodes;
 }
 
 export function compareReaderDomPoints(left: ReaderDomPoint, right: ReaderDomPoint) {

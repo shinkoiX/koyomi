@@ -7,35 +7,66 @@ export interface ReaderSelectionScrollIntent {
   intensity: number;
 }
 
+interface ReaderSelectionPointerPosition {
+  x: number;
+  y: number;
+}
+
 const selectionScrollZoneRatio = 0.32;
 const selectionCaretSearchDistancePx = 96;
 
 export function canCoordinateReaderCrossPageSelection(
-  flow: ReaderPageFlow,
+  _flow: ReaderPageFlow,
   isPageSliding: boolean,
 ) {
-  return flow === 'horizontal' && !isPageSliding;
+  return !isPageSliding;
 }
 
 export function getReaderSelectionScrollIntent(
-  frameRect: Pick<DOMRect, 'bottom' | 'height' | 'top'>,
-  pointerY: number,
+  flow: ReaderPageFlow,
+  frameRect: Pick<
+    DOMRect,
+    'bottom' | 'height' | 'left' | 'right' | 'top' | 'width'
+  >,
+  pointer: ReaderSelectionPointerPosition,
 ): ReaderSelectionScrollIntent {
+  if (flow === 'vertical') {
+    const zoneWidth = frameRect.width * selectionScrollZoneRatio;
+    const leftZoneEnd = frameRect.left + zoneWidth;
+    const rightZoneStart = frameRect.right - zoneWidth;
+
+    if (pointer.x < leftZoneEnd) {
+      return {
+        direction: 1,
+        intensity: Math.min(Math.max((leftZoneEnd - pointer.x) / zoneWidth, 0), 1),
+      };
+    }
+
+    if (pointer.x > rightZoneStart) {
+      return {
+        direction: -1,
+        intensity: Math.min(Math.max((pointer.x - rightZoneStart) / zoneWidth, 0), 1),
+      };
+    }
+
+    return {direction: 0, intensity: 0};
+  }
+
   const zoneHeight = frameRect.height * selectionScrollZoneRatio;
   const topZoneEnd = frameRect.top + zoneHeight;
   const bottomZoneStart = frameRect.bottom - zoneHeight;
 
-  if (pointerY < topZoneEnd) {
+  if (pointer.y < topZoneEnd) {
     return {
       direction: -1,
-      intensity: Math.min(Math.max((topZoneEnd - pointerY) / zoneHeight, 0), 1),
+      intensity: Math.min(Math.max((topZoneEnd - pointer.y) / zoneHeight, 0), 1),
     };
   }
 
-  if (pointerY > bottomZoneStart) {
+  if (pointer.y > bottomZoneStart) {
     return {
       direction: 1,
-      intensity: Math.min(Math.max((pointerY - bottomZoneStart) / zoneHeight, 0), 1),
+      intensity: Math.min(Math.max((pointer.y - bottomZoneStart) / zoneHeight, 0), 1),
     };
   }
 
@@ -64,7 +95,7 @@ export function isCurrentReaderPageLastCharacterSelected(
 
   return compareReaderDomPoints(focusPoint, {
     node: lastCharacterPoint.node,
-    offset: lastCharacterPoint.offset + 1,
+    offset: lastCharacterPoint.offset,
   }) >= 0;
 }
 
@@ -89,6 +120,7 @@ export function getReaderSelectionFocusPage(
 export function extendReaderSelectionAtPoint(
   adapter: ReaderSelectionAdapter,
   frameElement: HTMLElement,
+  flow: ReaderPageFlow,
   x: number,
   y: number,
   direction: -1 | 1,
@@ -97,7 +129,13 @@ export function extendReaderSelectionAtPoint(
     return;
   }
 
-  const selectionPoint = getReaderSelectionPoint(frameElement, x, y, direction);
+  const selectionPoint = getReaderSelectionPoint(
+    frameElement,
+    flow,
+    x,
+    y,
+    direction,
+  );
 
   if (!selectionPoint) {
     return;
@@ -132,17 +170,23 @@ function getLastReaderTextCharacterPoint(pageElement: HTMLElement) {
 
 function getReaderSelectionPoint(
   frameElement: HTMLElement,
+  flow: ReaderPageFlow,
   x: number,
   y: number,
   direction: -1 | 1,
 ) {
   for (let offset = 0; offset <= selectionCaretSearchDistancePx; offset += 8) {
-    const candidateY = y - offset * direction;
-    const targetElement = document.elementFromPoint(x, candidateY);
+    const candidateX = flow === 'vertical'
+      ? x + offset * direction
+      : x;
+    const candidateY = flow === 'horizontal'
+      ? y - offset * direction
+      : y;
+    const targetElement = document.elementFromPoint(candidateX, candidateY);
     const readerContentElement = targetElement?.closest('.reader-content');
 
     if (readerContentElement && frameElement.contains(readerContentElement)) {
-      return {x, y: candidateY};
+      return {x: candidateX, y: candidateY};
     }
   }
 
