@@ -26,11 +26,12 @@ export function MangaImageContextMenu({viewModel}: MangaImageContextMenuProps) {
           <motion.div
             key="manga-image-menu"
             animate={{opacity: 1}}
-            className="fixed inset-0 z-[200] flex items-end bg-overlay/30"
+            className="fixed inset-0 z-[200] flex select-none items-end bg-overlay/30"
             data-manga-image-menu="true"
             exit={{opacity: 0}}
             initial={{opacity: 0}}
             onClick={viewModel.closeMenu}
+            onContextMenu={(event) => event.preventDefault()}
             transition={{duration: 0.16}}
           >
             <motion.div

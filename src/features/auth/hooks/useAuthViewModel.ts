@@ -2,8 +2,16 @@ import {useEffect, useState} from 'react';
 
 import {messages} from '@/i18n';
 import {ApiError} from '@/services/http/apiClient';
-import {getCurrentAuthSession, loginWithPassword, logoutAuthSession} from '@/services/auth/authGateway';
+import {
+  getAuthConfig,
+  getCurrentAuthSession,
+  getOidcSignInUrl,
+  loginWithPassword,
+  logoutAuthSession,
+} from '@/services/auth/authGateway';
 
+import {readAndClearAuthCallbackError} from '../models/authCallback';
+import type {AuthMode} from '../models/authMode';
 import {
   clearAuthSession,
   readAuthSession,
@@ -17,6 +25,7 @@ interface AuthErrors {
 }
 
 export function useAuthViewModel() {
+  const [authMode, setAuthMode] = useState<AuthMode | null>(null);
   const [session, setSession] = useState<AuthSession | null>(() => readAuthSession());
   const [password, setPassword] = useState('');
   const [username, setUsername] = useState('');
@@ -28,29 +37,53 @@ export function useAuthViewModel() {
 
   useEffect(() => {
     let isActive = true;
+    const callbackError = readAndClearAuthCallbackError();
 
-    void getCurrentAuthSession()
-      .then((response) => {
+    if (callbackError) {
+      setFormError(messages.auth.unifiedSignInFailed);
+    }
+
+    async function initializeAuth() {
+      try {
+        const config = await getAuthConfig();
+
+        if (!isActive) {
+          return;
+        }
+
+        setAuthMode(config.mode);
+      } catch {
+        if (isActive) {
+          setFormError(messages.auth.configurationFailed);
+          setIsInitializing(false);
+        }
+        return;
+      }
+
+      try {
+        const response = await getCurrentAuthSession();
+
         if (!isActive) {
           return;
         }
 
         saveAuthSession(response.session);
         setSession(response.session);
-      })
-      .catch(() => {
+      } catch {
         if (!isActive) {
           return;
         }
 
         clearAuthSession();
         setSession(null);
-      })
-      .finally(() => {
+      } finally {
         if (isActive) {
           setIsInitializing(false);
         }
-      });
+      }
+    }
+
+    void initializeAuth();
 
     return () => {
       isActive = false;
@@ -84,18 +117,31 @@ export function useAuthViewModel() {
   }
 
   function signOut() {
-    void logoutAuthSession();
-    clearAuthSession();
-    setSession(null);
-    setPassword('');
+    void logoutAuthSession()
+      .then((response) => {
+        clearAuthSession();
+        setSession(null);
+        setPassword('');
+
+        if (response?.redirectTo) {
+          window.location.assign(response.redirectTo);
+        }
+      })
+      .catch(() => {
+        clearAuthSession();
+        setSession(null);
+        setPassword('');
+      });
   }
 
   return {
+    authMode,
     errors,
     formError,
     isInitializing,
     isPasswordVisible,
     isSubmitting,
+    oidcSignInUrl: getOidcSignInUrl(),
     password,
     session,
     setPassword,

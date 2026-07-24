@@ -33,6 +33,7 @@ export const headerMessages = {
 } as const;
 
 export const authMessages = {
+  configurationFailed: 'Authentication configuration could not be loaded.',
   hidePassword: 'Hide password',
   passwordLabel: 'Password',
   passwordPlaceholder: 'Enter your password',
@@ -40,7 +41,9 @@ export const authMessages = {
   showPassword: 'Show password',
   signIn: 'Sign in',
   signInFailed: 'Sign in failed. Try again.',
+  signInWithUnifiedAuth: 'Continue to unified sign-in',
   signingIn: 'Signing in...',
+  unifiedSignInFailed: 'Unified sign-in was not completed. Try again.',
   usernameLabel: 'Username',
   usernamePlaceholder: 'Enter your username',
   usernameRequired: 'Username is required.',

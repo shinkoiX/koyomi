@@ -22,6 +22,12 @@ export interface CreatedAuthSession extends AuthSessionRecord {
   token: string;
 }
 
+export interface OidcAuthIdentity {
+  displayName: string;
+  subject: string;
+  username: string;
+}
+
 export class AuthNotConfiguredError extends Error {
   constructor() {
     super('Authentication credentials are not configured.');
@@ -54,20 +60,22 @@ export function createAuthSession(input: AuthLoginInput, env: NodeJS.ProcessEnv 
     throw new InvalidAuthCredentialsError();
   }
 
-  const signedInAt = new Date().toISOString();
-  const expiresAt = new Date(Date.parse(signedInAt) + getSessionTtlMs(env)).toISOString();
-  const token = createAuthToken();
   const username = input.username.trim();
 
-  return {
-    csrfToken: createSessionCsrfToken(token, env),
+  return issueAuthSession({
     displayName: username,
-    expiresAt,
-    issuedAt: signedInAt,
-    signedInAt,
-    token,
     username,
-  };
+  }, env);
+}
+
+export function createOidcAuthSession(
+  identity: OidcAuthIdentity,
+  env: NodeJS.ProcessEnv = process.env,
+): CreatedAuthSession {
+  return issueAuthSession({
+    displayName: identity.displayName,
+    username: identity.username || identity.subject,
+  }, env);
 }
 
 export function toAuthSessionRecord(session: {
@@ -88,6 +96,28 @@ export function toAuthSessionRecord(session: {
 
 function createAuthToken() {
   return randomBytes(32).toString('base64url');
+}
+
+function issueAuthSession(
+  identity: {
+    displayName: string;
+    username: string;
+  },
+  env: NodeJS.ProcessEnv,
+): CreatedAuthSession {
+  const signedInAt = new Date().toISOString();
+  const expiresAt = new Date(Date.parse(signedInAt) + getSessionTtlMs(env)).toISOString();
+  const token = createAuthToken();
+
+  return {
+    csrfToken: createSessionCsrfToken(token, env),
+    displayName: identity.displayName,
+    expiresAt,
+    issuedAt: signedInAt,
+    signedInAt,
+    token,
+    username: identity.username,
+  };
 }
 
 function createSessionCsrfToken(token: string, env: NodeJS.ProcessEnv) {

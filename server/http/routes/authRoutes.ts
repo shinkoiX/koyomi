@@ -1,6 +1,7 @@
 import type {Express, Request} from 'express';
 import {createHash} from 'node:crypto';
 
+import {getAuthMode} from '../../auth/authMode.js';
 import {
   AuthNotConfiguredError,
   createAuthSession,
@@ -21,13 +22,25 @@ import {
   revokeAuthSession,
   saveAuthSession,
 } from '../../auth/authSessionRepository.js';
+import {createOidcClient} from '../../auth/oidc/oidcClient.js';
+import {readOidcConfig} from '../../auth/oidc/oidcConfig.js';
 import {getRequestLogger} from '../../logger.js';
 import {parseAuthLoginInput} from '../authRequestParsers.js';
 import {clearAuthSessionCookie, getAuthSessionCookieToken, setAuthSessionCookie} from '../authCookies.js';
 import {getRateLimitClientAddress} from '../clientAddress.js';
 import {hasValidCsrfToken} from '../csrfMiddleware.js';
+import {registerOidcAuthRoutes} from './oidcAuthRoutes.js';
 
 export function registerAuthRoutes(app: Express) {
+  const authMode = getAuthMode();
+  const oidcClient = authMode === 'oidc'
+    ? createOidcClient(readOidcConfig())
+    : null;
+
+  app.get('/api/auth/config', (_request, response) => {
+    response.json({mode: authMode});
+  });
+
   app.get('/api/auth/session', (request, response) => {
     const token = getAuthSessionCookieToken(request);
 
@@ -48,9 +61,47 @@ export function registerAuthRoutes(app: Express) {
     response.json({session: toAuthSessionRecord(session, token)});
   });
 
+  if (oidcClient) {
+    registerOidcAuthRoutes(app, oidcClient);
+  } else {
+    registerLocalLoginRoute(app);
+  }
+
+  app.delete('/api/auth/session', async (request, response) => {
+    const token = getAuthSessionCookieToken(request);
+
+    if (token) {
+      deleteExpiredAuthSessions();
+
+      if (findActiveAuthSession(token) && !hasValidCsrfToken(request)) {
+        response.status(403).json({error: 'CSRF token is invalid or missing.'});
+        return;
+      }
+
+      revokeAuthSession(token);
+    }
+
+    clearAuthSessionCookie(request, response);
+
+    if (oidcClient) {
+      try {
+        response.json({redirectTo: await oidcClient.createEndSessionUrl()});
+      } catch (error) {
+        getRequestLogger(response).error({err: error}, 'Failed to create OpenID Connect logout URL');
+        response.status(204).send();
+      }
+      return;
+    }
+
+    response.status(204).send();
+  });
+}
+
+function registerLocalLoginRoute(app: Express) {
   app.post('/api/auth/login', (request, response) => {
     const requestLogger = getRequestLogger(response);
     const parsedInput = parseAuthLoginInput(request.body);
+
     if (parsedInput.success === false) {
       response.status(400).json({error: parsedInput.error});
       return;
@@ -90,24 +141,6 @@ export function registerAuthRoutes(app: Express) {
       requestLogger.error({err: error}, 'Failed to create auth session');
       response.status(500).json({error: 'Failed to sign in.'});
     }
-  });
-
-  app.delete('/api/auth/session', (request, response) => {
-    const token = getAuthSessionCookieToken(request);
-
-    if (token) {
-      deleteExpiredAuthSessions();
-
-      if (findActiveAuthSession(token) && !hasValidCsrfToken(request)) {
-        response.status(403).json({error: 'CSRF token is invalid or missing.'});
-        return;
-      }
-
-      revokeAuthSession(token);
-    }
-
-    clearAuthSessionCookie(request, response);
-    response.status(204).send();
   });
 }
 

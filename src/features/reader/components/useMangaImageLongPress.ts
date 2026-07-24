@@ -114,6 +114,7 @@ export function useMangaImageLongPress({
       }
 
       event.preventDefault();
+      clearNativeSelection();
       window.setTimeout(() => {
         consumedPointerIdsRef.current.delete(event.pointerId);
       }, 0);
@@ -141,7 +142,20 @@ export function useMangaImageLongPress({
         return;
       }
 
+      clearNativeSelection();
       onOpenMenu(target);
+    };
+
+    const handleSelectionChange = () => {
+      if (pendingLongPressRef.current?.activated) {
+        clearNativeSelection();
+      }
+    };
+
+    const handleSelectStart = (event: Event) => {
+      if (pendingLongPressRef.current?.activated) {
+        event.preventDefault();
+      }
     };
 
     const handleClick = (event: MouseEvent) => {
@@ -160,6 +174,8 @@ export function useMangaImageLongPress({
     document.addEventListener('pointermove', handlePointerMove, {capture: true, passive: false});
     document.addEventListener('pointerup', handlePointerEnd, true);
     document.addEventListener('pointercancel', handlePointerEnd, true);
+    document.addEventListener('selectionchange', handleSelectionChange);
+    document.addEventListener('selectstart', handleSelectStart, true);
     document.addEventListener('touchmove', handleTouchMove, {capture: true, passive: false});
 
     return () => {
@@ -171,6 +187,8 @@ export function useMangaImageLongPress({
       document.removeEventListener('pointermove', handlePointerMove, true);
       document.removeEventListener('pointerup', handlePointerEnd, true);
       document.removeEventListener('pointercancel', handlePointerEnd, true);
+      document.removeEventListener('selectionchange', handleSelectionChange);
+      document.removeEventListener('selectstart', handleSelectStart, true);
       document.removeEventListener('touchmove', handleTouchMove, true);
     };
 
@@ -183,6 +201,7 @@ export function useMangaImageLongPress({
       consumedPointerIdsRef.current.add(pendingLongPress.pointerId);
       suppressClickRef.current = true;
       suppressClickTimeoutRef.current = window.setTimeout(clearClickSuppression, 1_000);
+      clearNativeSelection();
       onOpenMenu(pendingLongPress.target);
     }
 
@@ -206,6 +225,14 @@ export function useMangaImageLongPress({
   }, [isEnabled, onOpenMenu, readerRef]);
 
   return {isPointerInteractionBlocked};
+}
+
+function clearNativeSelection() {
+  const selection = document.getSelection();
+
+  if (selection?.rangeCount) {
+    selection.removeAllRanges();
+  }
 }
 
 function getMangaImageActionTarget(
