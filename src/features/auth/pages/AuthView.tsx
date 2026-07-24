@@ -1,4 +1,5 @@
 import {AuthLoginForm} from '@/features/auth/components/AuthLoginForm';
+import {OidcLoginButton} from '@/features/auth/components/OidcLoginButton';
 import {messages} from '@/i18n';
 import {themeClasses} from '@/theme/tokens';
 
@@ -17,19 +18,32 @@ export function AuthView({viewModel}: AuthViewProps) {
             <h1 className="text-5xl font-bold tracking-tight text-fg-primary">{messages.header.brand}</h1>
           </div>
 
-          <AuthLoginForm
-            formError={viewModel.formError}
-            isPasswordVisible={viewModel.isPasswordVisible}
-            isSubmitting={viewModel.isSubmitting}
-            onPasswordChange={viewModel.setPassword}
-            onSubmit={viewModel.signIn}
-            onTogglePasswordVisibility={viewModel.togglePasswordVisibility}
-            onUsernameChange={viewModel.setUsername}
-            password={viewModel.password}
-            passwordError={viewModel.errors.password}
-            username={viewModel.username}
-            usernameError={viewModel.errors.username}
-          />
+          {viewModel.authMode === 'oidc' ? (
+            <OidcLoginButton
+              error={viewModel.formError}
+              href={viewModel.oidcSignInUrl}
+            />
+          ) : null}
+
+          {viewModel.authMode === 'local' ? (
+            <AuthLoginForm
+              formError={viewModel.formError}
+              isPasswordVisible={viewModel.isPasswordVisible}
+              isSubmitting={viewModel.isSubmitting}
+              onPasswordChange={viewModel.setPassword}
+              onSubmit={viewModel.signIn}
+              onTogglePasswordVisibility={viewModel.togglePasswordVisibility}
+              onUsernameChange={viewModel.setUsername}
+              password={viewModel.password}
+              passwordError={viewModel.errors.password}
+              username={viewModel.username}
+              usernameError={viewModel.errors.username}
+            />
+          ) : null}
+
+          {viewModel.authMode === null && viewModel.formError ? (
+            <p className="text-sm text-danger">{viewModel.formError}</p>
+          ) : null}
         </section>
       </main>
     </div>

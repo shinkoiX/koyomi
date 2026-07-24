@@ -30,6 +30,13 @@ body {
   -webkit-user-drag: none;
 }
 
+.manga-image-menu-sheet,
+.manga-image-menu-sheet * {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
 @media (min-width: 48rem) {
   .manga-image-menu-sheet {
     width: min(

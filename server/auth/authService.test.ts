@@ -4,6 +4,7 @@ import test from 'node:test';
 import {
   AuthNotConfiguredError,
   createAuthSession,
+  createOidcAuthSession,
   InvalidAuthCredentialsError,
   toAuthSessionRecord,
 } from './authService.js';
@@ -69,6 +70,21 @@ test('creates auth session for local plaintext credentials', () => {
   );
 
   assert.equal(session.username, 'admin');
+});
+
+test('creates an application session from an OIDC identity', () => {
+  const session = createOidcAuthSession({
+    displayName: 'Reader',
+    subject: 'stable-user-id',
+    username: 'reader',
+  }, {
+    KOYOMI_SECRET_KEY: 'test-secret-key',
+  });
+
+  assert.equal(session.displayName, 'Reader');
+  assert.equal(session.username, 'reader');
+  assert.ok(session.csrfToken);
+  assert.ok(session.token);
 });
 
 test('rejects invalid auth credentials', () => {
