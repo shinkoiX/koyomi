@@ -47,6 +47,7 @@ class CatalogRepositoryTest {
         assertTrue(catalog.books.single().isCurrentlyReading)
         assertFalse(catalog.books.single().isStandalone)
         assertEquals("/covers/book-1.webp", catalog.books.single().coverUrl)
+        assertEquals(5, catalog.shelves.first().coverUrls.size)
         assertEquals("", catalog.books.single().coverThumbnailUrl)
         assertEquals("Contract Press", catalog.books.single().publisher)
         assertEquals(listOf("Fantasy", "Archive"), catalog.books.single().subjects)

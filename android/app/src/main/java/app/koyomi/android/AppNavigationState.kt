@@ -40,6 +40,11 @@ internal fun AppUiState.navigateToReader(destination: AppDestination): AppUiStat
     backStack = backStack + this.destination,
 )
 
+internal fun AppUiState.selectBook(bookId: String): AppUiState = copy(
+    selectedBookId = bookId,
+    selectedBookSnapshot = catalog.books.first { it.id == bookId },
+)
+
 internal fun AppUiState.navigateBack(): AppUiState = copy(
     destination = backStack.lastOrNull() ?: AppDestination.Home,
     backStack = backStack.dropLast(1),

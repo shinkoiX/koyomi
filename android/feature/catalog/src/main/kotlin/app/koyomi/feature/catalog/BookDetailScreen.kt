@@ -40,6 +40,8 @@ fun BookDetailScreen(
     onSetContentCompleted: (String, Boolean, Boolean) -> Unit,
     onToggleCompleted: () -> Unit,
     onToggleFavorite: () -> Unit,
+    isCompletedPending: Boolean,
+    isFavoritePending: Boolean,
     onStartReading: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -49,13 +51,13 @@ fun BookDetailScreen(
     ) { isWide ->
         LazyColumn(
             modifier = Modifier
-                .fillMaxSize()
-                .widthIn(max = KoyomiSizes.PageMaxWidth),
+                .widthIn(max = KoyomiSizes.PageMaxWidth)
+                .fillMaxSize(),
             contentPadding = PaddingValues(
                 start = KoyomiSpacing.PageHorizontal,
                 top = KoyomiSpacing.PageVertical,
                 end = KoyomiSpacing.PageHorizontal,
-                bottom = 132.dp,
+                bottom = KoyomiSpacing.PageVertical,
             ),
             verticalArrangement = Arrangement.spacedBy(40.dp),
         ) {
@@ -68,6 +70,8 @@ fun BookDetailScreen(
                     chapterCount = chapters.size,
                     isChapterLoading = isContentLoading,
                     isWide = isWide,
+                    isCompletedPending = isCompletedPending,
+                    isFavoritePending = isFavoritePending,
                     onToggleCompleted = onToggleCompleted,
                     onToggleFavorite = onToggleFavorite,
                     onStartReading = onStartReading,
@@ -128,6 +132,8 @@ private fun BookPhonePreview() {
             onSetContentCompleted = { _, _, _ -> },
             onToggleCompleted = {},
             onToggleFavorite = {},
+            isCompletedPending = false,
+            isFavoritePending = false,
             onStartReading = {},
         )
     }
@@ -150,6 +156,8 @@ private fun BookTabletPreview() {
             onSetContentCompleted = { _, _, _ -> },
             onToggleCompleted = {},
             onToggleFavorite = {},
+            isCompletedPending = false,
+            isFavoritePending = false,
             onStartReading = {},
         )
     }

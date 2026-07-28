@@ -15,6 +15,7 @@ import {
   toProgressAwareBookRecord,
 } from './catalogReadingBooks.js';
 import {buildShelfCollectionView, stripCollectionBooks} from './shelfCollections.js';
+import {listShelfCards} from './shelfCatalogService.js';
 
 export function getLibraryCatalogPage(
   offset: number,
@@ -118,6 +119,7 @@ export function getLibraryCatalog(): LibraryCatalogPayload {
     shelfBooksByShelfId,
     shelfStandaloneBooksByShelfId,
     shelves,
+    shelfCards: listShelfCards(),
   };
 }
 

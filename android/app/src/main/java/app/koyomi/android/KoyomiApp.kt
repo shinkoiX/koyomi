@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Arrangement
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.koyomi.core.designsystem.KoyomiAppNavigation
 import app.koyomi.core.designsystem.LocalKoyomiCoverImageLoader
@@ -54,6 +55,13 @@ fun KoyomiApp(
             viewModel.handleOidcCallback(it)
             onAuthCallbackConsumed()
         }
+    }
+
+    LifecycleResumeEffect(state.connection.stage) {
+        if (state.connection.stage == ConnectionStage.Ready) {
+            viewModel.refreshCatalog()
+        }
+        onPauseOrDispose {}
     }
 
     if (state.connection.stage != ConnectionStage.Ready) {
@@ -118,6 +126,8 @@ fun KoyomiApp(
                         state = state.home,
                         navigation = navigation,
                         onAction = { action -> handleHomeAction(action, viewModel) },
+                        pendingCompletedBookIds = state.bookMutations.pendingCompletedBookIds,
+                        pendingFavoriteBookIds = state.bookMutations.pendingFavoriteBookIds,
                         modifier = modifier,
                     )
                     AppDestination.Library -> CatalogGridScreen(
@@ -128,10 +138,12 @@ fun KoyomiApp(
                         onAction = { action -> handleCatalogAction(action, viewModel) },
                         emptyTitle = "No books in your library yet",
                         emptyDescription = "Synchronize a shelf from the Koyomi Web app to start browsing.",
+                        pendingCompletedBookIds = state.bookMutations.pendingCompletedBookIds,
+                        pendingFavoriteBookIds = state.bookMutations.pendingFavoriteBookIds,
                         modifier = modifier,
                     )
                     AppDestination.Favorites -> CatalogGridScreen(
-                        title = "Favorites",
+                        title = "Favorite",
                         books = state.catalog.favoriteBooks,
                         collections = emptyList(),
                         navigation = navigation,
@@ -140,6 +152,8 @@ fun KoyomiApp(
                         emptyDescription = "Add books to favorites from your library.",
                         emptyActionLabel = "Browse Library",
                         onEmptyAction = { viewModel.navigate(AppDestination.Library) },
+                        pendingCompletedBookIds = state.bookMutations.pendingCompletedBookIds,
+                        pendingFavoriteBookIds = state.bookMutations.pendingFavoriteBookIds,
                         modifier = modifier,
                     )
                     AppDestination.Shelves -> CatalogShelfGridScreen(
@@ -162,6 +176,8 @@ fun KoyomiApp(
                                 emptyTitle = "No books on this shelf yet",
                                 emptyDescription = "This shelf does not currently contain any visible books.",
                                 onBack = viewModel::goBack,
+                                pendingCompletedBookIds = state.bookMutations.pendingCompletedBookIds,
+                                pendingFavoriteBookIds = state.bookMutations.pendingFavoriteBookIds,
                                 modifier = modifier,
                             )
                         } else {
@@ -190,6 +206,8 @@ fun KoyomiApp(
                                 emptyTitle = "No books in this collection yet",
                                 emptyDescription = "This collection does not currently contain any visible books.",
                                 onBack = viewModel::goBack,
+                                pendingCompletedBookIds = state.bookMutations.pendingCompletedBookIds,
+                                pendingFavoriteBookIds = state.bookMutations.pendingFavoriteBookIds,
                                 modifier = modifier,
                             )
                         } else {
@@ -221,6 +239,10 @@ fun KoyomiApp(
                                 onSetContentCompleted = viewModel::updateMangaVolumeCompletion,
                                 onToggleCompleted = { viewModel.toggleCompleted(book.id) },
                                 onToggleFavorite = { viewModel.toggleFavorite(book.id) },
+                                isCompletedPending = book.id in
+                                    state.bookMutations.pendingCompletedBookIds,
+                                isFavoritePending = book.id in
+                                    state.bookMutations.pendingFavoriteBookIds,
                                 onStartReading = { viewModel.openReader() },
                                 modifier = modifier,
                             )
@@ -233,6 +255,8 @@ fun KoyomiApp(
                                 onAction = { action -> handleCatalogAction(action, viewModel) },
                                 emptyTitle = "No books in your library yet",
                                 emptyDescription = "Synchronize a shelf from the Koyomi Web app to start browsing.",
+                                pendingCompletedBookIds = state.bookMutations.pendingCompletedBookIds,
+                                pendingFavoriteBookIds = state.bookMutations.pendingFavoriteBookIds,
                                 modifier = modifier,
                             )
                         }
@@ -293,6 +317,12 @@ fun KoyomiApp(
                     modifier = modifier,
                 )
             }
+            AppStatusNotice(
+                notice = state.notice,
+                onRetry = viewModel::retrySync,
+                onDismiss = viewModel::dismissNotice,
+                modifier = Modifier.align(Alignment.TopCenter),
+            )
         }
     }
 }
@@ -366,7 +396,10 @@ private fun handleHomeAction(
         HomeAction.OpenSettings,
         -> viewModel.openTransient(AppDestination.Settings)
         HomeAction.OpenSearch -> viewModel.openSearch()
+        is HomeAction.ContinueReading -> viewModel.continueReading(action.bookId)
         is HomeAction.OpenBook -> viewModel.openBook(action.bookId)
+        is HomeAction.ToggleCompleted -> viewModel.toggleCompleted(action.bookId)
+        is HomeAction.ToggleFavorite -> viewModel.toggleFavorite(action.bookId)
     }
 }
 
@@ -377,6 +410,9 @@ private fun handleCatalogAction(
     when (action) {
         is CatalogAction.OpenBook -> viewModel.openBook(action.bookId)
         is CatalogAction.OpenCollection -> viewModel.openCollection(action.shelfId, action.collectionId)
+        is CatalogAction.SetCompleted -> viewModel.setCompleted(action.bookIds, action.completed)
+        is CatalogAction.SetFavorite -> viewModel.setFavorite(action.bookIds, action.favorite)
+        is CatalogAction.ToggleCompleted -> viewModel.toggleCompleted(action.bookId)
         is CatalogAction.ToggleFavorite -> viewModel.toggleFavorite(action.bookId)
     }
 }

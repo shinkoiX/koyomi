@@ -55,6 +55,8 @@ internal fun BookDetailHero(
     chapterCount: Int,
     isChapterLoading: Boolean,
     isWide: Boolean,
+    isCompletedPending: Boolean,
+    isFavoritePending: Boolean,
     onToggleCompleted: () -> Unit,
     onToggleFavorite: () -> Unit,
     onStartReading: () -> Unit,
@@ -64,12 +66,18 @@ internal fun BookDetailHero(
             horizontalArrangement = Arrangement.spacedBy(48.dp),
             verticalAlignment = Alignment.Top,
         ) {
-            DetailCover(book, onToggleCompleted, width = 224.dp)
+            DetailCover(
+                book,
+                onToggleCompleted,
+                isCompletedPending = isCompletedPending,
+                width = 224.dp,
+            )
             DetailSummary(
                 book = book,
                 chapterCount = chapterCount,
                 isChapterLoading = isChapterLoading,
                 isWide = true,
+                isFavoritePending = isFavoritePending,
                 onToggleFavorite = onToggleFavorite,
                 onStartReading = onStartReading,
                 modifier = Modifier.weight(1f),
@@ -77,13 +85,19 @@ internal fun BookDetailHero(
         }
     } else {
         Column(horizontalAlignment = Alignment.Start) {
-            DetailCover(book, onToggleCompleted, width = 160.dp)
+            DetailCover(
+                book,
+                onToggleCompleted,
+                isCompletedPending = isCompletedPending,
+                width = 160.dp,
+            )
             Spacer(Modifier.height(32.dp))
             DetailSummary(
                 book = book,
                 chapterCount = chapterCount,
                 isChapterLoading = isChapterLoading,
                 isWide = false,
+                isFavoritePending = isFavoritePending,
                 onToggleFavorite = onToggleFavorite,
                 onStartReading = onStartReading,
             )
@@ -95,6 +109,7 @@ internal fun BookDetailHero(
 private fun DetailCover(
     book: CatalogBook,
     onToggleCompleted: () -> Unit,
+    isCompletedPending: Boolean,
     width: androidx.compose.ui.unit.Dp,
 ) {
     Box {
@@ -112,7 +127,9 @@ private fun DetailCover(
             modifier = Modifier
                 .align(Alignment.TopStart)
                 .padding(12.dp),
-            onClick = if (book.type == CatalogBookType.Manga && book.isCompleted) {
+            onClick = if (isCompletedPending ||
+                (book.type == CatalogBookType.Manga && book.isCompleted)
+            ) {
                 null
             } else {
                 onToggleCompleted
@@ -127,6 +144,7 @@ private fun DetailSummary(
     chapterCount: Int,
     isChapterLoading: Boolean,
     isWide: Boolean,
+    isFavoritePending: Boolean,
     onToggleFavorite: () -> Unit,
     onStartReading: () -> Unit,
     modifier: Modifier = Modifier,
@@ -182,6 +200,7 @@ private fun DetailSummary(
             }
             OutlinedButton(
                 onClick = onToggleFavorite,
+                enabled = !isFavoritePending,
                 shape = CircleShape,
                 border = BorderStroke(1.dp, KoyomiColors.BorderSubtle),
                 colors = ButtonDefaults.outlinedButtonColors(

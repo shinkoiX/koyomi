@@ -83,8 +83,19 @@ data class RecentCatalogBookDto(
 )
 
 @Serializable
+data class ShelfCardDto(
+    val id: String,
+    val name: String,
+    val bookType: String,
+    val cover: String,
+    val covers: List<String>,
+    val count: Int,
+)
+
+@Serializable
 data class LibraryCatalogDto(
     val shelves: List<ShelfDto>,
+    val shelfCards: List<ShelfCardDto>,
     val shelfBooksByShelfId: Map<String, List<CatalogBookDto>>,
     val shelfCollectionBookIdsByShelfId: Map<String, Map<String, List<String>>>,
     val shelfCollectionsByShelfId: Map<String, List<CollectionDto>>,

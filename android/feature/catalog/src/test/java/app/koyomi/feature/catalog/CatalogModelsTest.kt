@@ -1,9 +1,18 @@
 package app.koyomi.feature.catalog
 
+import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class CatalogModelsTest {
+    @Test
+    fun followsTheWebCatalogGridBreakpoints() {
+        assertEquals(2, catalogGridColumnCount(767.dp))
+        assertEquals(3, catalogGridColumnCount(768.dp))
+        assertEquals(3, catalogGridColumnCount(1023.dp))
+        assertEquals(5, catalogGridColumnCount(1024.dp))
+    }
+
     @Test
     fun treatsZeroProgressAsNotStarted() {
         val book = CatalogFixtures.populated.books.first()

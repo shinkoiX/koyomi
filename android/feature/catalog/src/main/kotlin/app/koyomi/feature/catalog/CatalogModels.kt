@@ -1,6 +1,8 @@
 package app.koyomi.feature.catalog
 
 import app.koyomi.core.designsystem.KoyomiCoverPalette
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 
 enum class CatalogBookType {
     Epub,
@@ -96,5 +98,14 @@ data class CatalogUiState(
 sealed interface CatalogAction {
     data class OpenBook(val bookId: String) : CatalogAction
     data class OpenCollection(val shelfId: String, val collectionId: String) : CatalogAction
+    data class SetCompleted(val bookIds: List<String>, val completed: Boolean) : CatalogAction
+    data class SetFavorite(val bookIds: List<String>, val favorite: Boolean) : CatalogAction
+    data class ToggleCompleted(val bookId: String) : CatalogAction
     data class ToggleFavorite(val bookId: String) : CatalogAction
+}
+
+internal fun catalogGridColumnCount(availableWidth: Dp): Int = when {
+    availableWidth >= 1024.dp -> 5
+    availableWidth >= 768.dp -> 3
+    else -> 2
 }

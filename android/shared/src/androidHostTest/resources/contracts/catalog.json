@@ -10,6 +10,22 @@
       "updatedAt": "2026-07-28T08:00:00.000Z"
     }
   ],
+  "shelfCards": [
+    {
+      "id": "shelf-1",
+      "name": "Library",
+      "bookType": "NovelPublished",
+      "cover": "/covers/book-1.webp",
+      "covers": [
+        "/covers/book-1.webp",
+        "/covers/book-2.webp",
+        "/covers/book-3.webp",
+        "/covers/book-4.webp",
+        "/covers/book-5.webp"
+      ],
+      "count": 1
+    }
+  ],
   "shelfBooksByShelfId": {
     "shelf-1": [
       {
