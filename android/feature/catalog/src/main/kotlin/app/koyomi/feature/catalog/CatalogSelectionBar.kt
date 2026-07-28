@@ -32,6 +32,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -66,12 +68,16 @@ internal fun CatalogSelectionBar(
     ) {
         SelectionAction(
             icon = Icons.Outlined.Close,
-            label = "Clear Selection",
+            label = stringResource(R.string.catalog_clear_selection),
             enabled = !isPending,
             onClick = onClear,
         )
         Text(
-            text = "${books.size} selected",
+            text = pluralStringResource(
+                R.plurals.catalog_selected_count,
+                books.size,
+                books.size,
+            ),
             modifier = Modifier
                 .weight(1f)
                 .padding(horizontal = 8.dp),
@@ -83,9 +89,9 @@ internal fun CatalogSelectionBar(
         SelectionAction(
             icon = if (allFavorite) Icons.Outlined.HeartBroken else Icons.Outlined.FavoriteBorder,
             label = if (allFavorite) {
-                "Remove selected books from favorites"
+                stringResource(R.string.catalog_remove_selected_favorites)
             } else {
-                "Add selected books to favorites"
+                stringResource(R.string.catalog_add_selected_favorites)
             },
             enabled = !isPending,
             onClick = { onSetFavorite(!allFavorite) },
@@ -97,9 +103,9 @@ internal fun CatalogSelectionBar(
                 Icons.Outlined.TaskAlt
             },
             label = if (allCompleted) {
-                "Mark selected books as not completed"
+                stringResource(R.string.catalog_mark_selected_not_completed)
             } else {
-                "Mark selected books as completed"
+                stringResource(R.string.catalog_mark_selected_completed)
             },
             enabled = !isPending,
             onClick = { onSetCompleted(!allCompleted) },
@@ -107,7 +113,7 @@ internal fun CatalogSelectionBar(
         Box {
             SelectionAction(
                 icon = Icons.Outlined.MoreHoriz,
-                label = "More selection actions",
+                label = stringResource(R.string.catalog_more_selection_actions),
                 enabled = !isPending,
                 onClick = { moreExpanded = true },
             )
@@ -119,9 +125,9 @@ internal fun CatalogSelectionBar(
                     text = {
                         Text(
                             if (books.size == allBookIds.size) {
-                                "Deselect all"
+                                stringResource(R.string.catalog_deselect_all)
                             } else {
-                                "Select current page"
+                                stringResource(R.string.catalog_select_current_page)
                             },
                         )
                     },

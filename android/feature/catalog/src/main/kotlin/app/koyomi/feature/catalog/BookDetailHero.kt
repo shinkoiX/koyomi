@@ -38,6 +38,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -191,10 +193,11 @@ private fun DetailSummary(
             ) {
                 Text(
                     text = if (book.hasReadingProgress) {
-                        "Continue Reading"
+                        stringResource(R.string.catalog_continue_reading)
                     } else {
-                        "Start Reading"
+                        stringResource(R.string.catalog_start_reading)
                     },
+                    color = KoyomiColors.Surface,
                     fontWeight = FontWeight.SemiBold,
                 )
             }
@@ -220,9 +223,9 @@ private fun DetailSummary(
                 Spacer(Modifier.width(8.dp))
                 Text(
                     text = if (book.isFavorite) {
-                        "Remove from Favorite"
+                        stringResource(R.string.catalog_remove_from_favorite)
                     } else {
-                        "Add to Favorite"
+                        stringResource(R.string.catalog_add_to_favorite)
                     },
                     fontWeight = FontWeight.SemiBold,
                 )
@@ -243,18 +246,39 @@ private fun DetailMetadata(
     ) {
         MetadataItem(
             icon = Icons.Outlined.Speed,
-            text = "${book.progress?.takeIf { it > 0 }?.let { "$it%" } ?: "Not started"} Reading Progress",
+            text = stringResource(
+                R.string.catalog_reading_progress,
+                book.progress?.takeIf { it > 0 }?.let { "$it%" }
+                    ?: stringResource(R.string.catalog_not_started),
+            ),
         )
         MetadataItem(
             icon = Icons.Outlined.History,
-            text = "${book.lastRead.ifBlank { "Never read" }} Last Read",
+            text = stringResource(
+                R.string.catalog_last_read,
+                book.lastRead.ifBlank { stringResource(R.string.catalog_never_read) },
+            ),
         )
         MetadataItem(
             icon = Icons.AutoMirrored.Outlined.MenuBook,
             text = if (isChapterLoading) {
-                if (book.type == CatalogBookType.Manga) "Loading volumes..." else "Loading chapters..."
+                stringResource(
+                    if (book.type == CatalogBookType.Manga) {
+                        R.string.catalog_loading_volumes
+                    } else {
+                        R.string.catalog_loading_chapters
+                    },
+                )
             } else {
-                "$chapterCount ${if (book.type == CatalogBookType.Manga) "Volumes" else "Chapters"}"
+                pluralStringResource(
+                    if (book.type == CatalogBookType.Manga) {
+                        R.plurals.catalog_volume_count
+                    } else {
+                        R.plurals.catalog_chapter_count
+                    },
+                    chapterCount,
+                    chapterCount,
+                )
             },
         )
     }
@@ -300,7 +324,9 @@ private fun BookDescription(bookId: String, description: String) {
         )
         if (isFoldable) {
             Text(
-                text = if (isExpanded) "Show less" else "Show more",
+                text = stringResource(
+                    if (isExpanded) R.string.catalog_show_less else R.string.catalog_show_more,
+                ),
                 modifier = Modifier
                     .padding(top = 8.dp)
                     .clickable { isExpanded = !isExpanded },

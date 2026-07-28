@@ -42,6 +42,7 @@ import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -87,7 +88,10 @@ internal fun LoginForm(
                     modifier = Modifier.size(20.dp),
                 )
                 Spacer(Modifier.size(8.dp))
-                Text("Continue to unified sign-in")
+                Text(
+                    stringResource(R.string.koyomi_continue_unified_sign_in),
+                    color = KoyomiColors.Surface,
+                )
             }
         } else {
             PasswordLoginForm(
@@ -107,7 +111,7 @@ internal fun LoginForm(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(KoyomiRadii.Control),
             ) {
-                Text("Browse cached library offline")
+                Text(stringResource(R.string.koyomi_browse_cached_offline))
             }
         }
     }
@@ -126,8 +130,8 @@ private fun PasswordLoginForm(
     val focusManager = LocalFocusManager.current
     Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
         AuthTextField(
-            label = "Username",
-            placeholder = "Enter your username",
+            label = stringResource(R.string.koyomi_username),
+            placeholder = stringResource(R.string.koyomi_enter_username),
             value = username,
             onValueChange = onUsernameChange,
             icon = Icons.Outlined.Person,
@@ -142,8 +146,8 @@ private fun PasswordLoginForm(
             ),
         )
         AuthTextField(
-            label = "Password",
-            placeholder = "Enter your password",
+            label = stringResource(R.string.koyomi_password),
+            placeholder = stringResource(R.string.koyomi_enter_password),
             value = password,
             onValueChange = onPasswordChange,
             icon = Icons.Outlined.Lock,
@@ -176,9 +180,9 @@ private fun PasswordLoginForm(
                             Icons.Outlined.Visibility
                         },
                         contentDescription = if (isPasswordVisible) {
-                            "Hide password"
+                            stringResource(R.string.koyomi_hide_password)
                         } else {
-                            "Show password"
+                            stringResource(R.string.koyomi_show_password)
                         },
                         modifier = Modifier.size(20.dp),
                         tint = KoyomiColors.FgTertiary,
@@ -208,7 +212,10 @@ private fun PasswordLoginForm(
         colors = connectionButtonColors(),
     ) {
         Text(
-            text = if (state.isBusy) "Signing in..." else "Sign in",
+            text = stringResource(
+                if (state.isBusy) R.string.koyomi_signing_in else R.string.koyomi_sign_in,
+            ),
+            color = KoyomiColors.Surface,
             fontSize = 14.sp,
             fontWeight = FontWeight.SemiBold,
         )

@@ -8,6 +8,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -142,26 +144,30 @@ fun KoyomiApp(
                         modifier = modifier,
                     )
                     AppDestination.Library -> CatalogGridScreen(
-                        title = "Library",
+                        title = stringResource(R.string.koyomi_library),
                         books = state.catalog.libraryBooks,
                         collections = state.catalog.libraryCollections,
                         navigation = navigation,
                         onAction = { action -> handleCatalogAction(action, viewModel) },
-                        emptyTitle = "No books in your library yet",
-                        emptyDescription = "Synchronize a shelf from the Koyomi Web app to start browsing.",
+                        emptyTitle = stringResource(R.string.koyomi_no_library_books),
+                        emptyDescription = stringResource(
+                            R.string.koyomi_no_library_books_description,
+                        ),
                         pendingCompletedBookIds = state.bookMutations.pendingCompletedBookIds,
                         pendingFavoriteBookIds = state.bookMutations.pendingFavoriteBookIds,
                         modifier = modifier,
                     )
                     AppDestination.Favorites -> CatalogGridScreen(
-                        title = "Favorite",
+                        title = stringResource(R.string.koyomi_favorite),
                         books = state.catalog.favoriteBooks,
                         collections = emptyList(),
                         navigation = navigation,
                         onAction = { action -> handleCatalogAction(action, viewModel) },
-                        emptyTitle = "No favorite books yet",
-                        emptyDescription = "Add books to favorites from your library.",
-                        emptyActionLabel = "Browse Library",
+                        emptyTitle = stringResource(R.string.koyomi_no_favorite_books),
+                        emptyDescription = stringResource(
+                            R.string.koyomi_no_favorite_books_description,
+                        ),
+                        emptyActionLabel = stringResource(R.string.koyomi_browse_library),
                         onEmptyAction = { viewModel.navigate(AppDestination.Library) },
                         pendingCompletedBookIds = state.bookMutations.pendingCompletedBookIds,
                         pendingFavoriteBookIds = state.bookMutations.pendingFavoriteBookIds,
@@ -179,13 +185,19 @@ fun KoyomiApp(
                         if (shelf != null) {
                             CatalogGridScreen(
                                 title = shelf.title,
-                                subtitle = "${shelf.bookCount} books",
+                                subtitle = pluralStringResource(
+                                    R.plurals.koyomi_book_count_lowercase,
+                                    shelf.bookCount,
+                                    shelf.bookCount,
+                                ),
                                 books = state.catalog.standaloneBooksForShelf(shelf.id),
                                 collections = state.catalog.collectionsForShelf(shelf.id),
                                 navigation = navigation,
                                 onAction = { action -> handleCatalogAction(action, viewModel) },
-                                emptyTitle = "No books on this shelf yet",
-                                emptyDescription = "This shelf does not currently contain any visible books.",
+                                emptyTitle = stringResource(R.string.koyomi_no_shelf_books),
+                                emptyDescription = stringResource(
+                                    R.string.koyomi_no_shelf_books_description,
+                                ),
                                 onBack = viewModel::goBack,
                                 pendingCompletedBookIds = state.bookMutations.pendingCompletedBookIds,
                                 pendingFavoriteBookIds = state.bookMutations.pendingFavoriteBookIds,
@@ -209,13 +221,23 @@ fun KoyomiApp(
                         if (shelf != null && collection != null) {
                             CatalogGridScreen(
                                 title = collection.title,
-                                subtitle = "${shelf.title} · ${collection.bookCount} books",
+                                subtitle = stringResource(
+                                    R.string.koyomi_collection_subtitle,
+                                    shelf.title,
+                                    pluralStringResource(
+                                        R.plurals.koyomi_book_count_lowercase,
+                                        collection.bookCount,
+                                        collection.bookCount,
+                                    ),
+                                ),
                                 books = state.catalog.booksForCollection(shelf.id, collection.id),
                                 collections = emptyList(),
                                 navigation = navigation,
                                 onAction = { action -> handleCatalogAction(action, viewModel) },
-                                emptyTitle = "No books in this collection yet",
-                                emptyDescription = "This collection does not currently contain any visible books.",
+                                emptyTitle = stringResource(R.string.koyomi_no_collection_books),
+                                emptyDescription = stringResource(
+                                    R.string.koyomi_no_collection_books_description,
+                                ),
                                 onBack = viewModel::goBack,
                                 pendingCompletedBookIds = state.bookMutations.pendingCompletedBookIds,
                                 pendingFavoriteBookIds = state.bookMutations.pendingFavoriteBookIds,
@@ -259,13 +281,15 @@ fun KoyomiApp(
                             )
                         } else {
                             CatalogGridScreen(
-                                title = "Library",
+                                title = stringResource(R.string.koyomi_library),
                                 books = state.catalog.libraryBooks,
                                 collections = state.catalog.libraryCollections,
                                 navigation = navigation,
                                 onAction = { action -> handleCatalogAction(action, viewModel) },
-                                emptyTitle = "No books in your library yet",
-                                emptyDescription = "Synchronize a shelf from the Koyomi Web app to start browsing.",
+                                emptyTitle = stringResource(R.string.koyomi_no_library_books),
+                                emptyDescription = stringResource(
+                                    R.string.koyomi_no_library_books_description,
+                                ),
                                 pendingCompletedBookIds = state.bookMutations.pendingCompletedBookIds,
                                 pendingFavoriteBookIds = state.bookMutations.pendingFavoriteBookIds,
                                 modifier = modifier,

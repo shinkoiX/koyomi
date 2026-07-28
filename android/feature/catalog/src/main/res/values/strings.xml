@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="catalog_back">Back</string>
+    <string name="catalog_no_books">No books yet</string>
+    <string name="catalog_no_books_description">Books will appear here after your catalog synchronizes.</string>
+    <string name="catalog_bookshelf_collections">Bookshelf Collections</string>
+    <string name="catalog_no_bookshelves">No bookshelves yet</string>
+    <string name="catalog_no_bookshelves_description">Create and synchronize a shelf from the Koyomi Web app.</string>
+    <string name="catalog_open_actions_for">Open actions for %1$s</string>
+    <plurals name="catalog_book_count">
+        <item quantity="one">%1$d Book</item>
+        <item quantity="other">%1$d Books</item>
+    </plurals>
+    <string name="catalog_clear_selection">Clear Selection</string>
+    <plurals name="catalog_selected_count">
+        <item quantity="one">%1$d selected</item>
+        <item quantity="other">%1$d selected</item>
+    </plurals>
+    <string name="catalog_remove_selected_favorites">Remove selected books from favorites</string>
+    <string name="catalog_add_selected_favorites">Add selected books to favorites</string>
+    <string name="catalog_mark_selected_not_completed">Mark selected books as not completed</string>
+    <string name="catalog_mark_selected_completed">Mark selected books as completed</string>
+    <string name="catalog_more_selection_actions">More selection actions</string>
+    <string name="catalog_deselect_all">Deselect all</string>
+    <string name="catalog_select_current_page">Select current page</string>
+    <string name="catalog_close">Close</string>
+    <string name="catalog_search_novels">Search novels...</string>
+    <string name="catalog_clear_search">Clear search</string>
+    <string name="catalog_searching">Searching...</string>
+    <string name="catalog_no_books_found">No books found.</string>
+    <string name="catalog_continue_reading">Continue Reading</string>
+    <string name="catalog_start_reading">Start Reading</string>
+    <string name="catalog_remove_from_favorite">Remove from Favorite</string>
+    <string name="catalog_add_to_favorite">Add to Favorite</string>
+    <string name="catalog_not_started">Not started</string>
+    <string name="catalog_reading_progress">%1$s Reading Progress</string>
+    <string name="catalog_never_read">Never read</string>
+    <string name="catalog_last_read">%1$s Last Read</string>
+    <string name="catalog_loading_volumes">Loading volumes...</string>
+    <string name="catalog_loading_chapters">Loading chapters...</string>
+    <plurals name="catalog_volume_count">
+        <item quantity="one">%1$d Volume</item>
+        <item quantity="other">%1$d Volumes</item>
+    </plurals>
+    <plurals name="catalog_chapter_count">
+        <item quantity="one">%1$d Chapter</item>
+        <item quantity="other">%1$d Chapters</item>
+    </plurals>
+    <string name="catalog_show_less">Show less</string>
+    <string name="catalog_show_more">Show more</string>
+    <string name="catalog_all_volumes">All Volumes</string>
+    <string name="catalog_all_chapters">All Chapters</string>
+    <string name="catalog_retry">Retry</string>
+    <string name="catalog_volumes_unavailable">Volumes are unavailable.</string>
+    <string name="catalog_chapters_unavailable">Chapters are unavailable.</string>
+    <string name="catalog_cover_view">Cover View</string>
+    <string name="catalog_list_view">List View</string>
+    <string name="catalog_collapse">Collapse</string>
+    <string name="catalog_expand">Expand</string>
+    <plurals name="catalog_page_count">
+        <item quantity="one">%1$d page</item>
+        <item quantity="other">%1$d pages</item>
+    </plurals>
+    <string name="catalog_volume_actions_for">Volume actions for %1$s</string>
+    <string name="catalog_mark_volume_unread">Mark This Volume as Unread</string>
+    <string name="catalog_mark_volume_read">Mark This Volume as Read</string>
+    <string name="catalog_mark_through_volume_read">Mark This and Previous Volumes as Read</string>
+    <string name="catalog_mark_through_volume_unread">Mark This and Previous Volumes as Unread</string>
+</resources>

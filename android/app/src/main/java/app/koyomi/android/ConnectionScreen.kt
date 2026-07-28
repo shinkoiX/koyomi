@@ -23,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.koyomi.core.designsystem.KoyomiColors
@@ -53,7 +54,7 @@ fun ConnectionScreen(
                 verticalArrangement = Arrangement.Center,
             ) {
                 Text(
-                    text = "Checking session...",
+                    text = stringResource(R.string.koyomi_checking_session),
                     color = KoyomiColors.FgSecondary,
                     style = MaterialTheme.typography.bodyMedium,
                 )
@@ -76,7 +77,7 @@ fun ConnectionScreen(
                 horizontalAlignment = if (isLogin) Alignment.CenterHorizontally else Alignment.Start,
             ) {
                 Text(
-                    text = "Koyomi",
+                    text = stringResource(R.string.app_name),
                     color = KoyomiColors.FgPrimary,
                     fontSize = if (isLogin) 48.sp else MaterialTheme.typography.displaySmall.fontSize,
                     fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
@@ -88,7 +89,7 @@ fun ConnectionScreen(
                         text = when (state.stage) {
                         ConnectionStage.ServerSetup,
                         ConnectionStage.SecurityWarning,
-                        -> "Connect to your Koyomi server"
+                        -> stringResource(R.string.koyomi_connect_to_server)
                             else -> ""
                         },
                         color = KoyomiColors.FgSecondary,
@@ -132,23 +133,25 @@ fun ConnectionScreen(
     if (state.stage == ConnectionStage.SecurityWarning) {
         AlertDialog(
             onDismissRequest = onDismissSecurityWarning,
-            title = { Text("Private network connection") },
+            title = { Text(stringResource(R.string.koyomi_private_network_connection)) },
             text = {
-                Text(
-                    "HTTP and self-signed HTTPS do not provide normal public certificate " +
-                        "verification. Continue only if this is your own trusted home server.",
-                )
+                Text(stringResource(R.string.koyomi_private_network_warning))
             },
             confirmButton = {
                 Button(
                     onClick = onConfirmSecurityWarning,
                     colors = connectionButtonColors(),
                 ) {
-                    Text("Trust and continue", color = KoyomiColors.Surface)
+                    Text(
+                        stringResource(R.string.koyomi_trust_and_continue),
+                        color = KoyomiColors.Surface,
+                    )
                 }
             },
             dismissButton = {
-                OutlinedButton(onClick = onDismissSecurityWarning) { Text("Cancel") }
+                OutlinedButton(onClick = onDismissSecurityWarning) {
+                    Text(stringResource(R.string.koyomi_cancel))
+                }
             },
         )
     }
@@ -165,8 +168,8 @@ private fun ServerSetupForm(
         value = state.serverAddress,
         onValueChange = onServerAddressChange,
         modifier = Modifier.fillMaxWidth(),
-        label = { Text("Server address") },
-        placeholder = { Text("192.168.1.20:3000") },
+        label = { Text(stringResource(R.string.koyomi_server_address)) },
+        placeholder = { Text(stringResource(R.string.koyomi_server_address_example)) },
         singleLine = true,
     )
     Spacer(Modifier.height(12.dp))
@@ -175,7 +178,7 @@ private fun ServerSetupForm(
             checked = state.allowSelfSigned,
             onCheckedChange = onAllowSelfSignedChange,
         )
-        Text("Allow a self-signed HTTPS certificate")
+        Text(stringResource(R.string.koyomi_allow_self_signed))
     }
     Spacer(Modifier.height(20.dp))
     Button(
@@ -189,7 +192,7 @@ private fun ServerSetupForm(
         }
         else {
             Text(
-                "Connect",
+                stringResource(R.string.koyomi_connect),
                 color = if (state.serverAddress.isNotBlank()) {
                     KoyomiColors.Surface
                 } else {
@@ -200,7 +203,7 @@ private fun ServerSetupForm(
     }
     Spacer(Modifier.height(12.dp))
     Text(
-        "Enter the address directly. Koyomi never scans your local network.",
+        stringResource(R.string.koyomi_server_entry_description),
         color = KoyomiColors.FgTertiary,
         style = MaterialTheme.typography.bodySmall,
     )

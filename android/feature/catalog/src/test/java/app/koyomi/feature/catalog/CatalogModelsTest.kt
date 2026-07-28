@@ -6,6 +6,13 @@ import org.junit.Test
 
 class CatalogModelsTest {
     @Test
+    fun staggersOnlyTheFirstTwelveCatalogItems() {
+        assertEquals(0L, catalogGridEntranceDelayMillis(0))
+        assertEquals(198L, catalogGridEntranceDelayMillis(11))
+        assertEquals(null, catalogGridEntranceDelayMillis(12))
+    }
+
+    @Test
     fun followsTheWebCatalogGridBreakpoints() {
         assertEquals(2, catalogGridColumnCount(767.dp))
         assertEquals(3, catalogGridColumnCount(768.dp))

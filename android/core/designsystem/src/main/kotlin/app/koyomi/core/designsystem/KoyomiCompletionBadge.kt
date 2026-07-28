@@ -12,6 +12,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 
@@ -28,7 +29,13 @@ fun KoyomiCompletionBadge(
         Modifier
     } else {
         Modifier.clickable(
-            onClickLabel = if (isCompleted) "Mark as not completed" else "Mark as completed",
+            onClickLabel = stringResource(
+                if (isCompleted) {
+                    R.string.koyomi_mark_as_not_completed
+                } else {
+                    R.string.koyomi_mark_as_completed
+                },
+            ),
             role = Role.Button,
             onClick = onClick,
         )
@@ -44,7 +51,11 @@ fun KoyomiCompletionBadge(
     ) {
         Icon(
             imageVector = Icons.Rounded.Check,
-            contentDescription = if (onClick == null) "Completed" else null,
+            contentDescription = if (onClick == null) {
+                stringResource(R.string.koyomi_completed)
+            } else {
+                null
+            },
             modifier = Modifier.size(16.dp),
             tint = foreground,
         )

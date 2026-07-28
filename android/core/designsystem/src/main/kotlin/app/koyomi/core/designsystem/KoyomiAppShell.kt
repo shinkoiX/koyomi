@@ -51,14 +51,15 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-enum class KoyomiTopLevelDestination(val label: String) {
-    Home("Home"),
-    Library("Library"),
-    Favorites("Favorite"),
+enum class KoyomiTopLevelDestination {
+    Home,
+    Library,
+    Favorites,
 }
 
 data class KoyomiAppNavigation(
@@ -163,7 +164,7 @@ private fun KoyomiAppHeader(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            text = "Koyomi",
+            text = stringResource(R.string.koyomi_brand),
             modifier = Modifier.clickable(onClick = navigation.onHome),
             color = KoyomiColors.FgPrimary,
             fontSize = MaterialTheme.typography.titleLarge.fontSize,
@@ -179,7 +180,7 @@ private fun KoyomiAppHeader(
             ) {
                 KoyomiTopLevelDestination.entries.forEach { destination ->
                     Text(
-                        text = destination.label,
+                        text = destination.localizedLabel(),
                         modifier = Modifier.clickable {
                             when (destination) {
                                 KoyomiTopLevelDestination.Home -> navigation.onHome()
@@ -218,18 +219,30 @@ private fun KoyomiAppHeader(
                 )
                 Spacer(Modifier.width(10.dp))
                 Text(
-                    text = "Search novels...",
+                    text = stringResource(R.string.koyomi_search_novels),
                     color = KoyomiColors.FgTertiary,
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
             Spacer(Modifier.width(8.dp))
         } else {
-            HeaderAction("Search", Icons.Outlined.Search, navigation.onSearch)
+            HeaderAction(
+                stringResource(R.string.koyomi_search),
+                Icons.Outlined.Search,
+                navigation.onSearch,
+            )
         }
 
-        HeaderAction("Settings", Icons.Outlined.Settings, navigation.onSettings)
-        HeaderAction("Profile", Icons.Outlined.Person, navigation.onProfile)
+        HeaderAction(
+            stringResource(R.string.koyomi_settings),
+            Icons.Outlined.Settings,
+            navigation.onSettings,
+        )
+        HeaderAction(
+            stringResource(R.string.koyomi_profile),
+            Icons.Outlined.Person,
+            navigation.onProfile,
+        )
     }
 }
 
@@ -269,25 +282,34 @@ private fun KoyomiFloatingNavigation(
         ) {
             FloatingNavigationItem(
                 icon = Icons.Outlined.Home,
-                label = "Home",
+                label = stringResource(R.string.koyomi_home),
                 selected = navigation.selected == KoyomiTopLevelDestination.Home,
                 onClick = navigation.onHome,
             )
             FloatingNavigationItem(
                 icon = Icons.Outlined.LocalLibrary,
-                label = "Library",
+                label = stringResource(R.string.koyomi_library),
                 selected = navigation.selected == KoyomiTopLevelDestination.Library,
                 onClick = navigation.onLibrary,
             )
             FloatingNavigationItem(
                 icon = Icons.Outlined.FavoriteBorder,
-                label = "Favorite",
+                label = stringResource(R.string.koyomi_favorite),
                 selected = navigation.selected == KoyomiTopLevelDestination.Favorites,
                 onClick = navigation.onFavorites,
             )
         }
     }
 }
+
+@Composable
+private fun KoyomiTopLevelDestination.localizedLabel(): String = stringResource(
+    when (this) {
+        KoyomiTopLevelDestination.Home -> R.string.koyomi_home
+        KoyomiTopLevelDestination.Library -> R.string.koyomi_library
+        KoyomiTopLevelDestination.Favorites -> R.string.koyomi_favorite
+    },
+)
 
 @Composable
 private fun FloatingNavigationItem(

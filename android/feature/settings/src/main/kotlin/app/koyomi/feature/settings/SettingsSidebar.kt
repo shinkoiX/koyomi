@@ -23,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -38,7 +39,7 @@ internal fun SettingsSidebar(
 ) {
     Column(modifier = modifier) {
         Text(
-            text = "Settings",
+            text = stringResource(R.string.settings_title),
             modifier = Modifier.padding(horizontal = 16.dp),
             color = KoyomiColors.FgPrimary,
             fontSize = 24.sp,
@@ -57,7 +58,7 @@ internal fun SettingsSidebar(
             }
 
         Text(
-            text = "This device",
+            text = stringResource(R.string.settings_this_device),
             modifier = Modifier.padding(start = 16.dp, top = 24.dp, bottom = 8.dp),
             color = KoyomiColors.FgTertiary,
             fontSize = 12.sp,
@@ -102,7 +103,7 @@ private fun SettingsNavigationItem(
             tint = if (selected) KoyomiColors.Accent else KoyomiColors.FgSecondary,
         )
         Text(
-            text = panel.label,
+            text = panel.localizedLabel(),
             color = if (selected) KoyomiColors.Accent else KoyomiColors.FgSecondary,
             fontSize = 14.sp,
             fontWeight = FontWeight.Medium,
@@ -121,6 +122,17 @@ private fun SettingsNavigationItem(
         }
     }
 }
+
+@Composable
+private fun SettingsPanel.localizedLabel(): String = stringResource(
+    when (this) {
+        SettingsPanel.Theme -> R.string.settings_theme
+        SettingsPanel.User -> R.string.settings_user_profile
+        SettingsPanel.Notifications -> R.string.settings_notifications
+        SettingsPanel.Connection -> R.string.settings_connection
+        SettingsPanel.Device -> R.string.settings_device_settings
+    },
+)
 
 private fun SettingsPanel.icon(): ImageVector = when (this) {
     SettingsPanel.Theme -> Icons.Outlined.Palette

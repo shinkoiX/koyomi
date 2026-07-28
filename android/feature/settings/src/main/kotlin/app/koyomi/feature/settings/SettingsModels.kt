@@ -1,14 +1,11 @@
 package app.koyomi.feature.settings
 
-enum class SettingsPanel(
-    val label: String,
-    val isDeviceSpecific: Boolean = false,
-) {
-    Theme("Theme"),
-    User("User Profile"),
-    Notifications("Notifications"),
-    Connection("Connection", isDeviceSpecific = true),
-    Device("Device Settings", isDeviceSpecific = true),
+enum class SettingsPanel(val isDeviceSpecific: Boolean = false) {
+    Theme,
+    User,
+    Notifications,
+    Connection(isDeviceSpecific = true),
+    Device(isDeviceSpecific = true),
 }
 
 data class SettingsNotification(

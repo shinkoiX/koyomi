@@ -46,6 +46,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -168,7 +169,7 @@ fun CatalogMobileSearchOverlay(
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.Close,
-                            contentDescription = "Close",
+                            contentDescription = stringResource(R.string.catalog_close),
                             tint = KoyomiColors.FgSecondary,
                         )
                     }
@@ -253,7 +254,7 @@ private fun CatalogSearchField(
                 ) {
                     if (query.isEmpty()) {
                         Text(
-                            text = "Search novels...",
+                            text = stringResource(R.string.catalog_search_novels),
                             color = KoyomiColors.FgTertiary,
                             style = textStyle,
                         )
@@ -267,7 +268,7 @@ private fun CatalogSearchField(
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.Close,
-                            contentDescription = "Clear search",
+                            contentDescription = stringResource(R.string.catalog_clear_search),
                             modifier = Modifier.size(16.dp),
                             tint = KoyomiColors.FgTertiary,
                         )
@@ -288,9 +289,12 @@ private fun CatalogSearchResults(
     modifier: Modifier = Modifier,
 ) {
     when {
-        isLoading -> SearchMessage("Searching…", modifier)
+        isLoading -> SearchMessage(stringResource(R.string.catalog_searching), modifier)
         error != null -> SearchMessage(error, modifier, isError = true)
-        results.isEmpty() -> SearchMessage("No books found.", modifier)
+        results.isEmpty() -> SearchMessage(
+            stringResource(R.string.catalog_no_books_found),
+            modifier,
+        )
         variant == SearchResultVariant.Mobile -> LazyColumn(
             modifier = modifier,
             contentPadding = PaddingValues(bottom = 16.dp),
