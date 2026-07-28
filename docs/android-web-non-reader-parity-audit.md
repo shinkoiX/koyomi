@@ -7,7 +7,7 @@
 
 ## 1. 结论
 
-Android 已经复用了 Web 的大部分设计 token，也建立了对应的 Home、Library、Favorite、Search、Book Detail 和 Settings 页面骨架，但当前状态还不能视为“几乎一致”。实施按阶段推进；阶段 1 已修复真实封面数据链路、完成状态映射和 Library 顶层投影，阶段 2 已补齐书架/合集层级、缓存投影、自然排序和返回链，阶段 3 已完成离线一致搜索，阶段 4 已接通真实书籍详情目录，阶段 5 已对齐应用外壳、响应式目录、首页几何和跨页面 mutation。当前主要剩余障碍集中在登录/Theme/Profile/通知、动画与视觉验收：
+Android 已经复用了 Web 的大部分设计 token，也建立了对应的 Home、Library、Favorite、Search、Book Detail 和 Settings 页面。实施按阶段推进；阶段 1 已修复真实封面数据链路、完成状态映射和 Library 顶层投影，阶段 2 已补齐书架/合集层级、缓存投影、自然排序和返回链，阶段 3 已完成离线一致搜索，阶段 4 已接通真实书籍详情目录，阶段 5 已对齐应用外壳、响应式目录、首页几何和跨页面 mutation，阶段 6 已对齐共同登录表单并补齐 Theme、Profile、Sign Out 与轻量通知。当前主要剩余障碍集中在动画、文案资源与视觉验收：
 
 1. 真实封面、完成状态和独立书籍投影已经进入 Android UI；首页、目录、收藏与详情的收藏/完成 mutation 已统一为乐观更新、pending 锁定和失败回滚。
 2. 书架列表、书架详情与合集详情已经可用并保留返回位置；合集卡已改为 Web 的单封面信息构图，书架使用服务端平衡候选封面，剩余轮播动画和目标设备视觉验收。
@@ -15,9 +15,9 @@ Android 已经复用了 Web 的大部分设计 token，也建立了对应的 Hom
 4. 离线搜索现已覆盖书名、作者、简介、主题、ISBN、连载 URL、书架与合集，并对齐排名、最短长度、延迟和数量限制；Header 浮层与手机覆盖层仍需目标设备视觉验收。
 5. 响应式断点、2 / 3 / 5 列网格、页面留白与首页卡宽已经按 Web 合同编码并由单元测试覆盖，仍需合同尺寸截图确认。
 6. 浮动导航已经实现 Web 阈值对应的滚动隐藏动画；剩余明显动效差异是网格 stagger、封面轮播以及菜单和选择状态的细节动画。
-7. Android 的 Theme、Profile 和通知入口尚未达到 Web 的共同职责：主题只有无效的一行设置，Profile 与 Settings 指向同一页面，没有登录身份或退出入口，也没有轻量通知收件箱。
+7. Theme、Profile 与通知已进入和 Web 同层级的独立 panel；登录身份、Sign Out、通知列表、未读徽标、前台 SSE 失效提示和恢复刷新均已接通，Android 专属设置位于单独的 `This device` 分组。
 
-下一阶段处理登录、Theme/Profile 与通知；最后统一完成动效、文案资源和目标设备视觉回归。
+下一阶段统一完成动效、文案资源和目标设备视觉回归。
 
 ## 2. 判定方法
 
@@ -143,7 +143,7 @@ Android 专属设置可以保留；本文只比较它们是否挤压或破坏共
 | X10 | P2 · M4 · 🟨 部分完成 | Web 可通过页面数据刷新与已有请求机制较快反映目录变化 | Android 在启动、连接、mutation 后同步，并在应用回到前台时静默刷新；失败 notice 提供手动 Retry | 已补齐前台恢复和手动重试，尚无 SSE 失效订阅。`KoyomiApp.kt`、`KoyomiAppViewModel.kt` |
 | X11 | P2 · 🟨 已实现，待视觉验收 | Web 使用 `useRouteScrollRestoration` 保存路由滚动位置 | Android 通过按书架、合集和书籍身份分区的 `SaveableStateHolder` 保留各目的地 Lazy 状态 | 代码已覆盖详情往返，仍需长列表真机操作确认。`KoyomiApp.kt` |
 | X12 | P2 | Web 文案集中在 message catalog，可统一大小写和翻译 | Android 除 app name 外，大部分用户文案硬编码在 Kotlin | 当前已有大小写/措辞差异，后续也难以保持同步和 i18n。`src/i18n/messages/*`；`android/**/Screen.kt` |
-| X13 | P2 · 合同 | Web 控件大多显式使用 Koyomi 尺寸、圆角和字体 token | Android 页面混用 Koyomi token 与 Material 3 默认 Button、OutlinedTextField、Switch、`displaySmall` 等 | 色彩接近，但控件高度、内边距、字体和状态层不稳定地偏离 Web。`KoyomiTheme.kt`、`ConnectionScreen.kt`、`SettingsScreen.kt` |
+| X13 | P2 · 合同 · 🟨 部分完成 | Web 控件大多显式使用 Koyomi 尺寸、圆角和字体 token | Android Login 输入框、Theme 卡、动作菜单和主要几何已使用 Koyomi token；共同按钮及平台专属 Switch 仍保留 Material 状态层 | 结构性控件差异已收敛，剩余默认状态层和内距由阶段 7 截图判断是否需要继续自定义。`LoginForm.kt`、`CommonSettingsPanels.kt`、`KoyomiTheme.kt` |
 | X14 | P3 · 🟨 部分完成 | 不存在的书籍路由有独立加载/错误/未找到表现 | Android 会保留已打开书籍的详情快照和目录错误，不再因同步删除立即跳回 Library；从未成功解析的不存在目标仍无独立 not-found 页面 | 阶段 4 已消除当前详情身份丢失，直接无效目标留待路由错误 surface。`AppUiState.kt`、`KoyomiApp.kt` |
 
 ## 6. 应用外壳与响应式布局
@@ -162,7 +162,7 @@ Android 专属设置可以保留；本文只比较它们是否挤压或破坏共
 | S10 | P3 · 🟨 部分完成 | 浮动导航有半透明背景、backdrop blur 和 Web 阴影 | Android 已对齐约 0.95 的半透明层并保留 12dp 原生阴影，但没有等价 backdrop blur | Android 原生层没有直接的同构 backdrop filter；透明层已接近，最终轮廓待截图校准。`KoyomiAppShell.kt` |
 | S11 | P1 · 合同 · ✅ 阶段 5 完成 | 页面通常使用 48 上下留白；浮动导航由 fixed 层覆盖 | Android Home、目录、详情和 Settings 均使用 `PageVertical` 的 48dp 底部留白 | 不再为了浮动导航无条件预留 132dp。`HomeScreen.kt`、`CatalogGridScreen.kt`、`CatalogShelfGridScreen.kt`、`BookDetailScreen.kt`、`SettingsScreen.kt` |
 | S12 | P2 · ✅ 阶段 3 完成 | 搜索是当前页面之上的 transient surface，底层导航仍保持选中 | Android 搜索已改为覆盖当前目的地的 transient state，不再进入独立 destination | 关闭或打开结果后保留正确的来源页面与返回栈。`CatalogSearchCoordinator.kt`、`KoyomiApp.kt` |
-| S13 | P1 | Header 的齿轮进入 Theme；头像进入 User | Android 两个图标都进入同一个 Settings 页面 | 两个可见入口无法区分职责。`AppHeader.tsx:93-110`、`KoyomiApp.kt:215-218` |
+| S13 | P1 · ✅ 阶段 6 完成 | Header 的齿轮进入 Theme；头像进入 User | Android 使用同一 Settings destination 的独立可保存 panel，齿轮进入 Theme，头像进入 User | 已避免重复压入返回栈；导航状态测试覆盖从 Theme 切到 User。`KoyomiApp.kt`、`AppNavigationStateTest.kt` |
 | S14 | P3 · ✅ 阶段 5 完成 | Web Header icon button 约 40×40 | Android Header action 使用 40×40dp | 点击区域已按合同数值对齐。`KoyomiAppShell.kt` |
 | S15 | P3 · 🟨 已实现，待视觉验收 | Web brand 使用 20px Bold 和 `tracking-tighter` | Android 使用约 20sp Bold 和 -1sp 字距 | 字号、重量与字距已按 token/源码靠拢，字体渲染差异仍需截图校准。`KoyomiAppShell.kt` |
 
@@ -172,21 +172,21 @@ Android 专属设置可以保留；本文只比较它们是否挤压或破坏共
 
 | ID | 等级 | Web | Android | 差异与证据 |
 | --- | --- | --- | --- | --- |
-| A01 | P2 · 合同 | 登录表单最大宽度 384 | Android 整体连接/登录表单最大宽度 480 | 平板或横屏下表单明显更宽。`AuthView.tsx`、`ConnectionScreen.kt` |
-| A02 | P2 | 品牌字约 48px，下面直接进入表单 | Android 使用 Material `displaySmall`，并显示 `Sign in to <server>` 副标题 | Logo 尺寸和首屏纵向结构不同。服务器地址本身是 Android 专属，但共同登录阶段仍因此下移。 |
-| A03 | P1 · 合同 | 灰底、约 48 高、12 圆角、上方独立 label | Material `OutlinedTextField`，浮动 label 和默认描边 | 输入区是最显眼的视觉差异。`AuthView.tsx`、`ConnectionScreen.kt:209-225` |
-| A04 | P2 | 用户名和密码字段分别有 user/lock 图标 | Android 没有前置图标 | 信息密度与文本起始位置不同。 |
-| A05 | P1 | 密码字段有显示/隐藏按钮 | Android 没有可见性切换 | 共同登录行为缺失。 |
-| A06 | P2 | 字段提供 username/password placeholder | Android 仅依靠浮动 label | 空态和聚焦后的信息布局不同。 |
-| A07 | P2 | 字段间距约 24，按钮前约 20 | Android字段间距约 12，整体更紧 | 表单垂直节奏不同。 |
-| A08 | P1 | 空值也可提交；提交后在相应字段显示 `required` 错误 | 两字段非空之前按钮被禁用 | 相同操作得到不同反馈；Android 用户无法通过提交获知具体要求。`AuthViewModel`、`ConnectionScreen.kt:227-241` |
-| A09 | P1 | 用户名与密码错误可以分别显示在字段附近 | Android 只有表单下方聚合错误 | 错误归属和页面高度变化不同。 |
-| A10 | P2 | 提交前 trim 用户名 | Android 发送原始字符串 | 前后空格时结果不同。`useAuthViewModel`、`KoyomiAppViewModel.kt` |
-| A11 | P2 | HTML form 支持 Enter 提交 | Android 字段没有配置 `ImeAction`/`KeyboardActions` | 软键盘完成键不能完成同一动作。 |
-| A12 | P2 | 设置 `autocomplete=username/current-password` | Android 未设置对应 autofill/content type | 密码管理器与自动填充体验不同。 |
-| A13 | P2 | OIDC 按钮带 Shield 图标，文案为 `Continue to unified sign-in` | 无图标，文案为 `Continue in browser` | 共同认证选择的外观和措辞不同。 |
-| A14 | P3 | 加载文案使用三个句点 `Signing in...` | Android 使用省略号字符 `Signing in…` | 细微文案差异。 |
-| A15 | P2 | 初始化阶段在应用外壳内显示 `Checking session...` | Android 全屏显示 spinner 和 `Opening your library` | 登录恢复时的视觉与措辞不同；系统连接检查内部实现不要求一致。 |
+| A01 | P2 · 合同 · 🟨 已实现，待视觉验收 | 登录表单最大宽度 384 | Android 仅对共同 Login 阶段使用 384dp；平台专属服务器连接仍保持 480dp | 约束已分离，等待横屏/平板截图确认。`ConnectionScreen.kt` |
+| A02 | P2 · 🟨 已实现，待视觉验收 | 品牌字约 48px，下面直接进入表单 | Android Login 使用 48sp Bold、无服务器副标题，并保留约 48dp 品牌到表单间距 | 共同首屏结构已对齐，等待字体基线截图。`ConnectionScreen.kt` |
+| A03 | P1 · 合同 · 🟨 已实现，待视觉验收 | 灰底、约 48 高、12 圆角、上方独立 label | Android 改为自定义 `BasicTextField`，使用相同层级、最小高度、圆角、背景和焦点边框 | Material 浮动 label 已移除，等待目标设备状态层截图。`LoginForm.kt` |
+| A04 | P2 · ✅ 阶段 6 完成 | 用户名和密码字段分别有 user/lock 图标 | Android 使用对应的 20dp 前置图标 | 文本起点与信息层级已对齐。`LoginForm.kt` |
+| A05 | P1 · ✅ 阶段 6 完成 | 密码字段有显示/隐藏按钮 | Android 已增加带无障碍说明的显示/隐藏动作 | 状态保存在 Login surface 内。`LoginForm.kt` |
+| A06 | P2 · ✅ 阶段 6 完成 | 字段提供 username/password placeholder | Android 使用相同 placeholder | 聚焦后仍保留上方独立 label。`LoginForm.kt` |
+| A07 | P2 · ✅ 阶段 6 完成 | 字段间距约 24，按钮前约 20 | Android 使用 24dp 字段间距和 20dp 表单反馈/按钮间距 | 纵向节奏已按源码数值对齐。`LoginForm.kt` |
+| A08 | P1 · ✅ 阶段 6 完成 | 空值也可提交；提交后在相应字段显示 `required` 错误 | Android 按钮仅在请求中禁用；空提交后产生相同字段错误 | 验证函数单元测试覆盖空白用户名与空密码。`LoginInputValidationTest.kt` |
+| A09 | P1 · ✅ 阶段 6 完成 | 用户名与密码错误可以分别显示在字段附近 | Android required 错误附着于对应字段，服务端错误保留为表单级反馈 | 输入变化会清除对应字段错误。`ConnectionUiState.kt`、`LoginForm.kt` |
+| A10 | P2 · ✅ 阶段 6 完成 | 提交前 trim 用户名 | Android 验证和请求均使用 trim 后的用户名语义，密码保持原值 | 单元测试覆盖带前后空格的用户名。`AppConnectionCoordinator.kt`、`LoginInputValidationTest.kt` |
+| A11 | P2 · ✅ 阶段 6 完成 | HTML form 支持 Enter 提交 | Android Username 使用 Next，Password 使用 Done 并提交 | Done 同时清除键盘焦点。`LoginForm.kt` |
+| A12 | P2 · ✅ 阶段 6 完成 | 设置 `autocomplete=username/current-password` | Android 分别声明 `ContentType.Username` / `ContentType.Password` | 可由系统密码管理器识别共同凭据字段。`LoginForm.kt` |
+| A13 | P2 · ✅ 阶段 6 完成 | OIDC 按钮带 Shield 图标，文案为 `Continue to unified sign-in` | Android 使用相同图标语义和文案 | OIDC 仍按平台要求在系统浏览器完成。`LoginForm.kt` |
+| A14 | P3 · ✅ 阶段 6 完成 | 加载文案使用三个句点 `Signing in...` | Android 使用同样的三个 ASCII 句点 | `LoginForm.kt` |
+| A15 | P2 · ✅ 阶段 6 完成 | 初始化阶段显示 `Checking session...` | Android 使用相同文案和轻量居中状态，不再显示不同 spinner/副标题 | 系统连接检查内部实现仍按平台保留。`ConnectionScreen.kt` |
 
 ## 8. 首页
 
@@ -298,33 +298,34 @@ Android 专属设置可以保留；本文只比较它们是否挤压或破坏共
 
 | ID | 等级 | Web | Android | 差异与证据 |
 | --- | --- | --- | --- | --- |
-| T01 | P1 · 合同 | Settings 使用左侧约 256 的分类导航和右侧 panel；手机按分类呈现 | Android 是最大宽约 820 的单列长页面 | `settings-theme` 合同场景的信息结构完全不同。`SettingsView.tsx`、`SettingsScreen.kt` |
-| T02 | P1 | Header 齿轮直接打开 Theme panel | Android打开长设置页，Theme 位于连接与设备 section 中 | Android 专属项可以保留，但共同 Theme surface 没有独立落点。 |
-| T03 | P2 | Web sidebar 标题和 panel 标题约 24 | Android页标题约 30，section 标题约 20 | 字号与层级不同。 |
-| T04 | P1 | Theme 显示 Light、Dark、System 三张外观卡 | Android只有一行 `Theme — System` | 控件构图、选择反馈和可发现性不同。`ThemeSettingsPanel.tsx`、`SettingsScreen.kt` |
-| T05 | P1 | 当前 Web 明确显示 Light 被选中 | Android显示 System | 即使两端目前都只渲染浅色，显示的当前状态也不一致。 |
-| T06 | P2 | Web 三张卡当前没有接入实际切换 | Android `ChangeTheme` action 也没有改变 state | 行为上都尚未真正切换；修复时应先确定 Web 当前 UI 为视觉基线，再同时补真实行为，不应只改 Android 标签。 |
-| T07 | P1 | Profile icon 打开独立 User panel | Android Profile icon 与 Settings icon 打开同一页面 | 与 S13 相同。 |
-| T08 | P1 | User panel 显示头像、display name 和 email/身份信息 | Android已经保存 profile display name，但不展示 | 用户无法确认当前登录身份。`UserSettingsPanel.tsx`、Android profile/state model |
-| T09 | P0 | Web 有 Sign Out | Android已登录后的 UI 没有退出/移除连接入口 | 无法完成共同的账号会话操作。 |
-| T10 | P1 · M5 | Web 有 Notifications 分类、内容与未读数 | Android首发计划包含轻量通知收件箱，但当前没有 destination/screen | 这是文档已延期到 Milestone 5 的当前差异，不是永久排除。`android-app-plan.md:244-249` |
-| T11 | P2 · M5 | Web Settings 导航可显示 unread badge | Android Header/Settings 没有通知徽标 | 即使后台后续接入，也缺少可见入口。 |
-| T12 | P2 | Web Theme panel 底部显示应用版本 | Android共同设置 UI 中不显示版本 | 次要信息差异。 |
-| T13 | P2 | Web 各分类在独立 panel 中保持较短页面 | Android专属设置与共同设置混排，Theme/Profile 无法形成与 Web 相同的截图场景 | 建议保留专属分类，但让共同分类复用 Web 的信息层级。 |
+| T01 | P1 · 合同 · 🟨 已实现，待视觉验收 | Settings 使用左侧约 256 的分类导航和右侧 panel；手机按分类呈现 | Android 在 768dp 起使用 256dp sidebar + 64dp 间距，窄屏纵向呈现分类和当前 panel | 结构和最大宽度已对齐，等待 `settings-theme` 合同截图。`SettingsScreen.kt` |
+| T02 | P1 · ✅ 阶段 6 完成 | Header 齿轮直接打开 Theme panel | Android 齿轮直接选择 Theme panel | 重复点击或从 User 切换不会重复压栈。`KoyomiApp.kt`、`AppNavigationState.kt` |
+| T03 | P2 · 🟨 已实现，待视觉验收 | Web sidebar 标题和 panel 标题约 24 | Android 两级共同标题均使用 24sp | 字号代码已对齐，字重/基线待截图确认。`SettingsSidebar.kt`、`CommonSettingsPanels.kt` |
+| T04 | P1 · 🟨 已实现，待视觉验收 | Theme 显示 Light、Dark、System 三张外观卡 | Android 使用相同三卡、2dp 选中边框、accent soft 背景，并在 640dp 起横排 | 等待 393/640/1024 截图确认卡宽和内距。`CommonSettingsPanels.kt` |
+| T05 | P1 · ✅ 阶段 6 完成 | 当前 Web 明确显示 Light 被选中 | Android 同样显示 Light 选中 | 两端仍只真正渲染浅色主题。`SettingsModels.kt` |
+| T06 | P2 · ✅ 阶段 6 一致 | Web 三张卡当前没有接入实际切换 | Android 保持相同的展示行为，点击后仍由 Light 视觉基线主导 | 真实多主题不属于单端补丁；后续应由共同主题合同同时引入。 |
+| T07 | P1 · ✅ 阶段 6 完成 | Profile icon 打开独立 User panel | Android Profile icon 直接打开 User panel | 与 S13 同一修复。 |
+| T08 | P1 · 🟨 已实现，待视觉验收 | User panel 显示头像、display name 和 email/身份信息 | Android 显示同构头像、Change Avatar、真实 session display name 和 Email Address 字段 | session DTO/状态已接通，等待长 display name 截图。`CommonSettingsPanels.kt`、`AppConnectionCoordinator.kt` |
+| T09 | P0 · ✅ 阶段 6 完成 | Web 有 Sign Out，失败时仍清除本地会话；OIDC 可进入上游退出 URL | Android 撤销服务端 Bearer、清除 Keystore token 并返回登录；请求失败仍本地退出，OIDC 安全校验 http(s) 后打开上游退出 URL | 共同会话结果已闭环。`KoyomiApiClient.kt`、`KoyomiAppViewModel.kt` |
+| T10 | P1 · M5 · 🟨 已实现，待视觉验收 | Web 有 Notifications 分类、内容与未读数 | Android 已增加只读轻量收件箱、loading/empty/error、严重度/类型图标和本地化时间 | DTO fixture 与 coordinator 测试覆盖数据、失败保留和重置，等待真实通知截图。`NotificationsPanel.kt`、`NotificationCoordinatorTest.kt` |
+| T11 | P2 · M5 · ✅ 阶段 6 完成 | Web Settings 导航可显示 unread badge | Android Settings sidebar 的 Notifications 项显示相同未读徽标 | 登录、打开页面、回到前台、手动刷新和前台 SSE 事件都会更新计数。`SettingsSidebar.kt`、`NotificationCoordinator.kt` |
+| T12 | P2 · ✅ 阶段 6 完成 | Web Theme panel 底部显示应用版本 | Android 从安装包读取真实 `versionName` 并显示在 Theme panel 底部 | 不再在 feature UI 硬编码实际运行版本。`KoyomiAppViewModel.kt`、`CommonSettingsPanels.kt` |
+| T13 | P2 · ✅ 阶段 6 完成 | Web 各分类在独立 panel 中保持较短页面 | Android 的 Theme、User、Notifications 为共同分类；连接与设备偏好明确位于 `This device` 分组 | Android 专属项不再挤入共同对比 surface。`SettingsSidebar.kt`、`DeviceSettingsPanels.kt` |
+| T14 | 排除 | Web 可标记已读、全部已读和清理已读通知 | Android 只实现计划中的轻量只读 inbox | 通知管理操作属于 3.1 明确排除的 Web 管理职责，不为视觉一致复制。 |
 
 ## 13. 动画与状态过渡
 
-Android 已生成 200/250/300/500ms duration token，但在非阅读器功能中没有使用 Compose `Animated*`、`animate*` 或 transition API。当前 duration token 只在被本轮排除的 reader 代码中被使用。
+Android 已在共同封面淡入和移动浮动导航中使用 duration token 与 Compose 动画 API；目录动作菜单和选择 surface 也已存在。剩余差异集中在网格进入、封面轮播以及菜单/选择的精确 duration、位移与 stagger。
 
 | ID | 等级 | Web | Android | 差异与证据 |
 | --- | --- | --- | --- | --- |
 | M01 | P1 | Library/Favorites 第一批最多 12 项从 `opacity 0 + y 10` 进入，220ms ease-out，间隔 18ms | 无进入动画 | `CatalogGridItem.tsx`、`catalogGridPresentation.ts` |
-| M02 | P1 | 移动浮动导航滚动隐藏/显示，300ms 位移和淡入淡出 | 始终可见且无过渡 | `MobileFloatingNav.tsx`、`KoyomiAppShell.kt` |
+| M02 | P1 · 🟨 已实现，待视觉验收 | 移动浮动导航滚动隐藏/显示，300ms 位移和淡入淡出 | Android 已按相同方向阈值用 300ms 位移和淡入淡出显示/隐藏 | 与 S09 同一实现，等待长列表录屏。`KoyomiAppShell.kt` |
 | M03 | P1 | Home 书架拼贴每 12 秒换封面组，slot 有错峰，图片约 1.4 秒淡入 | 静态拼贴 | `CoverCollage.tsx`、`HomeSections.kt` |
 | M04 | P1 | Library 合集封面每 12 秒轮换，约 1.4 秒交叉淡入 | 静态 2×2 拼贴 | `CoverSlideshow.tsx`、`CatalogCards.kt` |
 | M05 | P2 · 🟨 已实现，待视觉验收 | 真实封面 decode 后以约 200ms 淡入，避免突然跳变 | Android共同封面组件使用 `KoyomiDurations.Fast` 的 fade-in | 代码和构建已验证，等待录屏确认只发生一次且无闪烁。`KoyomiBookCover.kt` |
-| M06 | P2 | 书籍动作菜单以约 120ms 的 opacity/scale/y 过渡打开和关闭 | Android没有动作菜单 | 动画依赖先补齐共同动作 surface。 |
-| M07 | P2 | 选择状态约 200ms 过渡，批量操作栏约 180ms 进入/退出 | Android没有选择状态或批量栏 | 仅涉及收藏/完成的部分计入；删除排除。`src/index.css`、`BookSelectionBar.tsx` |
+| M06 | P2 | 书籍动作菜单以约 120ms 的 opacity/scale/y 过渡打开和关闭 | Android 已有共同动作菜单，但使用 Compose 默认菜单过渡，没有声明 Web 的精确 duration/位移 | surface 已由阶段 5 补齐，精确动画留待阶段 7。`KoyomiBookActionMenu.kt` |
+| M07 | P2 | 选择状态约 200ms 过渡，批量操作栏约 180ms 进入/退出 | Android 已有选择覆盖层和批量栏，但尚未为选择变化与栏位声明对应过渡 | 收藏/完成行为已闭环；删除继续排除。`CatalogSelectionBar.kt`、`CatalogGridScreen.kt` |
 | M08 | 已一致 | 两端都没有通用页面 push/pop 动画合同 | Android无需为了“像 Web”新增任意页面转场 | 系统返回或原生系统动画仍按平台处理。 |
 | M09 | 排除 | Web hover lift、标题变色和鼠标箭头 | Android触摸涟漪/按压层 | 这些是各自平台行为，不要求逐项复制。 |
 
@@ -337,7 +338,7 @@ Android 已生成 200/250/300/500ms duration token，但在非阅读器功能中
 | D01 | P3 · ✅ 阶段 5 完成 | 两端 Header 品牌均为 `Koyomi`。 |
 | D02 | P3 · ✅ 阶段 5 完成 | 两端可见导航与页面标题均使用 `Favorite`。 |
 | D03 | P3 · ✅ 阶段 5 完成 | Home 对应英文 section 均使用 Web 的 Title Case。 |
-| D04 | P3 | Web `Signing in...` 使用三个点，Android `Signing in…` 使用单个省略号字符。 |
+| D04 | P3 · ✅ 阶段 6 完成 | 两端 `Signing in...` 均使用三个 ASCII 句点。 |
 | D05 | P3 · ✅ 阶段 4 完成 | 两端无简介文案均为 `No description available.`。 |
 | D06 | P3 · ✅ 阶段 4 完成 | 两端均使用 `Continue Reading` / `Start Reading`，并按大于 0 的进度判断。 |
 | D07 | P3 · ✅ 阶段 4 完成 | 两端详情目录均为 `All Chapters` / `All Volumes`。 |
@@ -356,8 +357,8 @@ Android 已生成 200/250/300/500ms duration token，但在非阅读器功能中
 | D20 | P3 · 🟨 已实现，待视觉验收 | 两端详情返回 icon 均约 16，页面顶部均约 48。 |
 | D21 | P3 · 🟨 已实现，待视觉验收 | 两端详情手机封面均为 160，768 起均为 224。 |
 | D22 | P3 · 🟨 已实现，待视觉验收 | 两端详情作者均使用 accent 和约 18 字号。 |
-| D23 | P3 | Settings Web panel title 24，对 Android页面 title 30。 |
-| D24 | P3 | Android Material 默认字段、按钮和 Switch 的状态层、圆角、内距与 Web 自定义控件不同。 |
+| D23 | P3 · 🟨 已实现，待视觉验收 | 两端 Settings 共同 sidebar/panel 标题标称均为 24。 |
+| D24 | P3 · 🟨 部分完成 | Login 输入框和 Theme 卡已改为 Koyomi 自定义几何；共同按钮及 Android 专属 Switch 仍由 Material 状态层渲染，系统级细节按 3.5 不逐像素要求。 |
 
 ## 15. 分阶段实施计划
 
@@ -399,12 +400,12 @@ Android 已生成 200/250/300/500ms duration token，但在非阅读器功能中
 4. 补收藏/完成 mutation 的 pending、乐观更新、失败回滚和共同动作菜单。
 5. 将目录快照协议升级为 v3，增加目录选择/批量操作、同步错误 notice/Retry、前台恢复刷新，并持久化服务端平衡书架封面候选。
 
-### 阶段 6：登录、共同设置与通知
+### 阶段 6：登录、共同设置与通知（代码完成，待视觉验收）
 
 1. 对齐 Password/OIDC 登录表单、验证、键盘和 autofill。
 2. 增加登录身份与 Sign Out；把 Profile 与 Theme 分成独立共同 surface。
 3. 让 Android 专属设置进入独立分类，不改变 Theme/Profile 对比结构。
-4. 按 Milestone 5 增加轻量通知入口、列表和未读徽标。
+4. 按 Milestone 5 增加轻量通知入口、列表、未读徽标、前台 SSE 失效提示与恢复刷新；通知管理操作按排除范围不复制。
 
 ### 阶段 7：动画、文案与视觉回归
 
@@ -489,6 +490,7 @@ Android 已生成 200/250/300/500ms duration token，但在非阅读器功能中
 - `src/features/settings/pages/SettingsView.tsx`
 - `src/features/settings/components/ThemeSettingsPanel.tsx`
 - `src/features/settings/components/UserSettingsPanel.tsx`
+- `src/features/settings/components/NotificationsPanel.tsx`
 - `server/catalog/libraryCatalogService.ts`
 - `server/catalog/shelfCoverSelection.ts`
 - `server/books/catalogBookRepository.ts`
@@ -498,6 +500,9 @@ Android 已生成 200/250/300/500ms duration token，但在非阅读器功能中
 - `android/app/src/main/java/app/koyomi/android/KoyomiApp.kt`
 - `android/app/src/main/java/app/koyomi/android/KoyomiAppViewModel.kt`
 - `android/app/src/main/java/app/koyomi/android/AppNavigationState.kt`
+- `android/app/src/main/java/app/koyomi/android/AppConnectionCoordinator.kt`
+- `android/app/src/main/java/app/koyomi/android/NotificationCoordinator.kt`
+- `android/app/src/main/java/app/koyomi/android/LoginForm.kt`
 - `android/app/src/main/java/app/koyomi/android/CatalogSearchCoordinator.kt`
 - `android/app/src/main/java/app/koyomi/android/BookContentCoordinator.kt`
 - `android/app/src/main/java/app/koyomi/android/AppModelMappers.kt`
@@ -508,6 +513,8 @@ Android 已生成 200/250/300/500ms duration token，但在非阅读器功能中
 - `android/feature/home/src/main/kotlin/app/koyomi/feature/home/HomeScreen.kt`
 - `android/feature/home/src/main/kotlin/app/koyomi/feature/home/HomeSections.kt`
 - `android/feature/catalog/src/main/kotlin/app/koyomi/feature/catalog/CatalogGridScreen.kt`
+- `android/feature/settings/src/main/kotlin/app/koyomi/feature/settings/SettingsScreen.kt`
+- `android/feature/settings/src/main/kotlin/app/koyomi/feature/settings/NotificationsPanel.kt`
 - `android/feature/catalog/src/main/kotlin/app/koyomi/feature/catalog/CatalogShelfGridScreen.kt`
 - `android/feature/catalog/src/main/kotlin/app/koyomi/feature/catalog/CatalogCards.kt`
 - `android/feature/catalog/src/main/kotlin/app/koyomi/feature/catalog/CatalogSorting.kt`

@@ -14,8 +14,12 @@ data class ConnectionUiState(
     val allowSelfSigned: Boolean = false,
     val authMode: String = "",
     val displayName: String = "",
+    val username: String = "",
     val isBusy: Boolean = false,
     val error: String? = null,
+    val usernameError: String? = null,
+    val passwordError: String? = null,
+    val externalAuthUrl: String? = null,
     val canBrowseOffline: Boolean = false,
 ) {
     val usesInsecureTransport: Boolean

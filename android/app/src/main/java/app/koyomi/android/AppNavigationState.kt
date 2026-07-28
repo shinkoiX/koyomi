@@ -1,5 +1,6 @@
 package app.koyomi.android
 
+import app.koyomi.feature.settings.SettingsPanel
 import app.koyomi.shared.navigation.AppDestination
 
 internal fun AppUiState.navigateToPrimary(destination: AppDestination): AppUiState = copy(
@@ -34,6 +35,15 @@ internal fun AppUiState.navigateToCollection(
     selectedShelfId = shelfId,
     selectedCollectionId = collectionId,
 )
+
+internal fun AppUiState.navigateToSettings(panel: SettingsPanel): AppUiState {
+    val withPanel = copy(settings = settings.copy(activePanel = panel))
+    return if (destination == AppDestination.Settings) {
+        withPanel
+    } else {
+        withPanel.navigateToTransient(AppDestination.Settings)
+    }
+}
 
 internal fun AppUiState.navigateToReader(destination: AppDestination): AppUiState = copy(
     destination = destination,

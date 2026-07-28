@@ -1,19 +1,23 @@
 package app.koyomi.feature.settings
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import app.koyomi.core.designsystem.KoyomiAppNavigation
 import app.koyomi.core.designsystem.KoyomiAppShell
-import app.koyomi.core.designsystem.KoyomiColors
+import app.koyomi.core.designsystem.KoyomiBreakpoints
+import app.koyomi.core.designsystem.KoyomiSizes
 import app.koyomi.core.designsystem.KoyomiSpacing
 import app.koyomi.core.designsystem.KoyomiTheme
 
@@ -28,87 +32,89 @@ fun SettingsScreen(
         navigation = navigation,
         modifier = modifier,
     ) {
-        LazyColumn(
-            modifier = Modifier
-                .widthIn(max = 820.dp)
-                .fillMaxSize(),
-            contentPadding = PaddingValues(
-                start = KoyomiSpacing.PageHorizontal,
-                top = KoyomiSpacing.PageVertical,
-                end = KoyomiSpacing.PageHorizontal,
-                bottom = KoyomiSpacing.PageVertical,
-            ),
-            verticalArrangement = Arrangement.spacedBy(40.dp),
-        ) {
-            item(key = "title") {
-                Text(
-                    text = "Settings",
-                    color = KoyomiColors.FgPrimary,
-                    style = MaterialTheme.typography.headlineMedium,
-                )
-            }
-            item(key = "connection") {
-                SettingsSection("Connection") {
-                    SettingsValueRow(
-                        title = "Home server",
-                        description = state.serverAddress.ifBlank {
-                            "Connect to a Koyomi server to synchronize your library."
-                        },
-                        value = state.connectionStatus,
-                        onClick = { onAction(SettingsAction.OpenServerConnection) },
-                    )
-                    if (state.lastSynchronizedAt.isNotBlank()) {
-                        SettingsValueRow(
-                            title = "Catalog snapshot",
-                            description = "The UI reads this local copy online and offline.",
-                            value = state.lastSynchronizedAt,
-                            onClick = {},
-                        )
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            val showSideBySide = maxWidth >= KoyomiBreakpoints.Medium
+            val showThemeCardsInRow = maxWidth >= KoyomiBreakpoints.Small
+
+            LazyColumn(
+                modifier = Modifier
+                    .widthIn(max = KoyomiSizes.PageMaxWidth)
+                    .fillMaxSize(),
+                contentPadding = PaddingValues(
+                    start = KoyomiSpacing.PageHorizontal,
+                    top = KoyomiSpacing.PageVertical,
+                    end = KoyomiSpacing.PageHorizontal,
+                    bottom = KoyomiSpacing.PageVertical,
+                ),
+            ) {
+                item(key = state.activePanel) {
+                    if (showSideBySide) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(64.dp),
+                        ) {
+                            SettingsSidebar(
+                                activePanel = state.activePanel,
+                                unreadCount = state.notifications.unreadCount,
+                                onSelectPanel = {
+                                    onAction(SettingsAction.OpenPanel(it))
+                                },
+                                modifier = Modifier.width(256.dp),
+                            )
+                            SettingsPanelContent(
+                                state = state,
+                                showThemeCardsInRow = showThemeCardsInRow,
+                                onAction = onAction,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    } else {
+                        Column(verticalArrangement = Arrangement.spacedBy(32.dp)) {
+                            SettingsSidebar(
+                                activePanel = state.activePanel,
+                                unreadCount = state.notifications.unreadCount,
+                                onSelectPanel = {
+                                    onAction(SettingsAction.OpenPanel(it))
+                                },
+                            )
+                            SettingsPanelContent(
+                                state = state,
+                                showThemeCardsInRow = showThemeCardsInRow,
+                                onAction = onAction,
+                            )
+                        }
                     }
                 }
             }
-            item(key = "appearance") {
-                SettingsSection("Appearance") {
-                    SettingsValueRow(
-                        title = "Theme",
-                        description = "Follow the device or choose an app appearance.",
-                        value = state.theme,
-                        onClick = { onAction(SettingsAction.ChangeTheme) },
-                    )
-                    SettingsToggleRow(
-                        title = "Keep screen awake",
-                        description = "Prevent sleep while a book is open.",
-                        checked = state.keepScreenAwake,
-                        onCheckedChange = { onAction(SettingsAction.ToggleKeepScreenAwake) },
-                    )
-                }
-            }
-            item(key = "sync") {
-                SettingsSection("Reading and sync") {
-                    SettingsToggleRow(
-                        title = "Sync reading state",
-                        description = "Progress and favorites follow this reader.",
-                        checked = state.syncReadingState,
-                        onCheckedChange = { onAction(SettingsAction.ToggleSyncReadingState) },
-                    )
-                    SettingsToggleRow(
-                        title = "Download on Wi-Fi only",
-                        description = "Large offline copies wait for Wi-Fi.",
-                        checked = state.downloadOnWifiOnly,
-                        onCheckedChange = { onAction(SettingsAction.ToggleDownloadOnWifiOnly) },
-                    )
-                }
-            }
-            item(key = "storage") {
-                SettingsSection("Device storage") {
-                    SettingsValueRow(
-                        title = "Offline copies and cache",
-                        description = "Manage durable books separately from reclaimable cache.",
-                        value = "2.4 GB",
-                        onClick = { onAction(SettingsAction.OpenStorage) },
-                    )
-                }
-            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsPanelContent(
+    state: SettingsUiState,
+    showThemeCardsInRow: Boolean,
+    onAction: (SettingsAction) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier) {
+        when (state.activePanel) {
+            SettingsPanel.Theme -> ThemeSettingsPanel(
+                selectedTheme = state.theme,
+                appVersion = state.appVersion,
+                showCardsInRow = showThemeCardsInRow,
+                onSelectTheme = { onAction(SettingsAction.ChangeTheme) },
+            )
+            SettingsPanel.User -> UserSettingsPanel(
+                displayName = state.displayName,
+                onSignOut = { onAction(SettingsAction.SignOut) },
+            )
+            SettingsPanel.Notifications -> NotificationsPanel(
+                state = state.notifications,
+                onRefresh = { onAction(SettingsAction.LoadNotifications) },
+            )
+            SettingsPanel.Connection -> ConnectionSettingsPanel(state, onAction)
+            SettingsPanel.Device -> DeviceSettingsPanel(state, onAction)
         }
     }
 }

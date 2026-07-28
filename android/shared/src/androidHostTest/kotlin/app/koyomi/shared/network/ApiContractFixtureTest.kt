@@ -14,6 +14,7 @@ class ApiContractFixtureTest {
         val catalog = json.decodeFromString<LibraryCatalogDto>(fixture("catalog.json"))
         val reader = json.decodeFromString<EpubReaderDto>(fixture("epub-reader.json"))
         val bookChapters = json.decodeFromString<BookChaptersDto>(fixture("book-chapters.json"))
+        val notifications = json.decodeFromString<NotificationsDto>(fixture("notifications.json"))
         val catalogBook = catalog.shelfBooksByShelfId.getValue("shelf-1").single()
 
         assertEquals(3, compatibility.protocolVersion)
@@ -35,6 +36,8 @@ class ApiContractFixtureTest {
         assertEquals("Part One", bookChapters.chapters.first().majorTitle)
         assertEquals(184, bookChapters.chapters.last().pageCount)
         assertTrue(bookChapters.chapters.last().isCompleted)
+        assertEquals(1, notifications.unreadCount)
+        assertEquals("Shelf scan completed", notifications.notifications.single().title)
     }
 
     @Test
