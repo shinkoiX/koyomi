@@ -1,5 +1,7 @@
 import {messages} from '@/i18n';
 
+import {copyReaderSelectionText} from './readerSelectionActions';
+
 export interface MangaImageActionTarget {
   imageElement: HTMLImageElement;
   imageUrl: string;
@@ -36,11 +38,18 @@ export async function shareMangaImageWithChatGpt(
   target: MangaImageActionTarget,
   prompt: string,
   imageBlob: Blob,
-  onError: (message: string) => void,
+  showToast: (message: string) => void,
 ) {
   if (!navigator.share) {
-    onError(messages.reader.mangaImageMenu.chatgptUnavailable);
+    showToast(messages.reader.mangaImageMenu.chatgptUnavailable);
     return;
+  }
+
+  const trimmedPrompt = prompt.trim();
+
+  if (trimmedPrompt) {
+    copyReaderSelectionText(trimmedPrompt);
+    showToast(messages.reader.mangaImageMenu.chatgptPromptCopied);
   }
 
   const imageFile = new File(
@@ -50,12 +59,12 @@ export async function shareMangaImageWithChatGpt(
   );
   const shareData: ShareData = {
     files: [imageFile],
-    text: prompt.trim(),
+    text: trimmedPrompt,
     title: messages.reader.selection.chatgpt,
   };
 
   if (navigator.canShare && !navigator.canShare({files: shareData.files})) {
-    onError(messages.reader.mangaImageMenu.chatgptUnavailable);
+    showToast(messages.reader.mangaImageMenu.chatgptUnavailable);
     return;
   }
 
@@ -66,7 +75,7 @@ export async function shareMangaImageWithChatGpt(
       return;
     }
 
-    onError(messages.reader.mangaImageMenu.chatgptFailed);
+    showToast(messages.reader.mangaImageMenu.chatgptFailed);
   }
 }
 

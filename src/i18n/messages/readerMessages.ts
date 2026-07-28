@@ -123,6 +123,7 @@ export const readerMessages = {
   mangaImageMenu: {
     actions: 'Image actions',
     chatgptFailed: 'Could not share the image with ChatGPT',
+    chatgptPromptCopied: 'Prompt copied. Paste it into ChatGPT after sharing.',
     chatgptUnavailable: 'Image sharing is not available in this browser',
     copyFailed: 'Could not copy the image',
     copyUnavailable: 'Image copying is not available in this browser',

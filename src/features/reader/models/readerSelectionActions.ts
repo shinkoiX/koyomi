@@ -37,19 +37,48 @@ export function askChatGptWithReaderSelection(
   chatGptPrompt: string,
   onError: (message: string) => void,
 ) {
-  const encodedText = encodeURIComponent(buildChatGptPrompt(chatGptPrompt, text));
-  const chatGptWebUrl = `https://chatgpt.com/?prompt=${encodedText}`;
+  const launchUrls = createChatGptLaunchUrls(buildChatGptPrompt(chatGptPrompt, text));
+  const mobilePlatform = detectChatGptMobilePlatform(navigator.userAgent);
 
-  if (isMobileBrowser()) {
-    openChatGptMobileApp(encodedText, chatGptWebUrl, onError);
+  if (mobilePlatform) {
+    openChatGptMobileApp(
+      mobilePlatform === 'android' ? launchUrls.android : launchUrls.ios,
+      launchUrls.web,
+      onError,
+    );
     return;
   }
 
-  window.open(chatGptWebUrl, '_blank', 'noopener,noreferrer');
+  window.open(launchUrls.web, '_blank', 'noopener,noreferrer');
+}
+
+export function detectChatGptMobilePlatform(userAgent: string) {
+  if (/Android/i.test(userAgent)) {
+    return 'android';
+  }
+
+  if (/iPhone|iPad|iPod/i.test(userAgent)) {
+    return 'ios';
+  }
+
+  return null;
 }
 
 export function isMobileBrowser() {
-  return /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+  return detectChatGptMobilePlatform(navigator.userAgent) !== null;
+}
+
+export function createChatGptLaunchUrls(prompt: string) {
+  const encodedPrompt = encodeURIComponent(prompt);
+  const web = `https://chatgpt.com/?prompt=${encodedPrompt}`;
+
+  return {
+    android: `intent://chatgpt.com/?prompt=${encodedPrompt}`
+      + '#Intent;scheme=https;package=com.openai.chatgpt;'
+      + `S.browser_fallback_url=${encodeURIComponent(web)};end`,
+    ios: `chatgpt://?prompt=${encodedPrompt}`,
+    web,
+  };
 }
 
 function buildChatGptPrompt(chatGptPrompt: string, selectedText: string) {
@@ -59,7 +88,7 @@ function buildChatGptPrompt(chatGptPrompt: string, selectedText: string) {
 }
 
 function openChatGptMobileApp(
-  encodedText: string,
+  appUrl: string,
   fallbackUrl: string,
   onError: (message: string) => void,
 ) {
@@ -83,7 +112,7 @@ function openChatGptMobileApp(
   window.addEventListener('pagehide', cancelErrorPrompt);
 
   try {
-    window.location.href = `chatgpt://?prompt=${encodedText}`;
+    window.location.href = appUrl;
   } catch {
     if (errorTimeout !== null) {
       window.clearTimeout(errorTimeout);
