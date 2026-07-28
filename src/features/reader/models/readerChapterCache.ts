@@ -8,6 +8,7 @@ import {
 } from '@/features/reader/models/preloadScheduler';
 import {loadTextReaderRoutePayload} from '@/features/reader/models/readerRoutePayloadCache';
 import {libraryGateway} from '@/services/library/libraryGateway';
+import type {ReaderDocumentGateway} from '@/services/library/readerGateway';
 
 import type {AbortableReaderRequestCache} from './abortableReaderRequestCache';
 
@@ -28,6 +29,7 @@ export async function preloadChapterTextCache(input: {
   currentChapterId: string;
   currentChapterIndex: number;
   generation: number;
+  gateway?: ReaderDocumentGateway;
   inflightBatchChapterIds: Set<string>;
   maxTextBytes: number | null;
   onCacheChange: () => void;
@@ -58,7 +60,7 @@ export async function preloadChapterTextCache(input: {
     }
 
     try {
-      const batchPayload = await libraryGateway.getReaderBookChapters(
+      const batchPayload = await (input.gateway ?? libraryGateway).getReaderBookChapters(
         input.bookId,
         {chapterIds},
         {signal: input.signal},
@@ -151,17 +153,22 @@ export async function getChapterEntry(
   bookId: string,
   chapterId: string | undefined,
   requests: AbortableReaderRequestCache<CachedChapterEntry>,
+  gateway: ReaderDocumentGateway = libraryGateway,
+  useRoutePayloadCache = true,
 ) {
   const requestKey = chapterId ?? '__default__';
 
-  return requests.getOrCreate(requestKey, (signal) => (
-    loadTextReaderRoutePayload(
-      bookId,
-      chapterId ?? null,
-      () => libraryGateway.getReaderBook(bookId, {chapterId, signal}),
-    )
-      .then((readerBook) => createCachedChapterEntry(readerBook))
-  ));
+  return requests.getOrCreate(requestKey, async (signal) => {
+    const readerBook = useRoutePayloadCache
+      ? await loadTextReaderRoutePayload(
+        bookId,
+        chapterId ?? null,
+        () => gateway.getReaderBook(bookId, {chapterId, signal}),
+      )
+      : await gateway.getReaderBook(bookId, {chapterId, signal});
+
+    return createCachedChapterEntry(readerBook);
+  });
 }
 
 export function createCachedChapterEntry(readerBook: ReaderBookPayload): CachedChapterEntry {

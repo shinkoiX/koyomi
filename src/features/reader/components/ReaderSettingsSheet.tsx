@@ -26,6 +26,7 @@ interface ReaderSettingsSheetProps {
   onUpdateSetting: <K extends ReaderAppearanceSettingKey>(key: K, value: ReaderAppearanceSettings[K]) => void;
   scope: ReaderAppearanceScope;
   settings: ReaderAppearanceSettings;
+  showScopeSelector?: boolean;
   showDoubleClickFullscreenSetting: boolean;
 }
 
@@ -37,6 +38,7 @@ export function ReaderSettingsSheet({
   onUpdateSetting,
   scope,
   settings,
+  showScopeSelector = true,
   showDoubleClickFullscreenSetting,
 }: ReaderSettingsSheetProps) {
   return (
@@ -77,23 +79,25 @@ export function ReaderSettingsSheet({
                 </button>
               </div>
 
-              <div className="flex items-center justify-between gap-4 rounded-xl bg-surface-muted p-3">
-                <span className="text-sm font-medium text-fg-secondary">{messages.reader.applyTo}</span>
-                <DropdownSelect
-                  buttonClassName="px-3 py-2"
-                  className="w-40"
-                  menuClassName="right-0"
-                  onChange={(value) => onUpdateScope(value as ReaderAppearanceScope)}
-                  optionClassName="px-3 py-2 font-semibold"
-                  options={[
-                    {label: messages.reader.scopeThisBook, value: 'book'},
-                    {label: messages.reader.scopeCurrentShelf, value: 'shelf'},
-                    {label: messages.reader.scopeGlobal, value: 'global'},
-                  ]}
-                  value={scope}
-                  valueClassName="font-bold text-fg-primary"
-                />
-              </div>
+              {showScopeSelector ? (
+                <div className="flex items-center justify-between gap-4 rounded-xl bg-surface-muted p-3">
+                  <span className="text-sm font-medium text-fg-secondary">{messages.reader.applyTo}</span>
+                  <DropdownSelect
+                    buttonClassName="px-3 py-2"
+                    className="w-40"
+                    menuClassName="right-0"
+                    onChange={(value) => onUpdateScope(value as ReaderAppearanceScope)}
+                    optionClassName="px-3 py-2 font-semibold"
+                    options={[
+                      {label: messages.reader.scopeThisBook, value: 'book'},
+                      {label: messages.reader.scopeCurrentShelf, value: 'shelf'},
+                      {label: messages.reader.scopeGlobal, value: 'global'},
+                    ]}
+                    value={scope}
+                    valueClassName="font-bold text-fg-primary"
+                  />
+                </div>
+              ) : null}
 
               {showDoubleClickFullscreenSetting ? (
                 <ReaderSwitchSetting

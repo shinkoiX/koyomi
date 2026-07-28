@@ -15,7 +15,6 @@ import {
   scrollToReaderFragment,
 } from '@/app/router/readerRouteNavigation';
 import type {BookRouteState} from '@/app/router/routeNavigation';
-import type {LibraryBook} from '@/features/library/models/types';
 import type {
   ReaderAppearanceSettingKey,
   ReaderAppearanceSettings,
@@ -40,6 +39,7 @@ import {
 } from '@/features/reader/models/readerScrollAxis';
 import {hasAnyActiveReaderTextSelection} from '@/features/reader/models/textSelection';
 import {messages} from '@/i18n';
+import type {ReaderDocumentGateway} from '@/services/library/readerGateway';
 
 type PendingReaderScrollTarget =
   | {type: 'bottom'}
@@ -50,11 +50,13 @@ type PendingReaderPagePosition = 'first' | 'last' | 'keep';
 
 interface ReaderRouteViewModelInput {
   backTo: string;
-  book: LibraryBook | null;
+  book: {id: string; shelfId: string; title: string} | null;
   bookId: string;
   closeTo?: string | null;
   initialChapterId?: string | null;
+  isTemporary?: boolean;
   navigate: NavigateFunction;
+  readerGateway?: ReaderDocumentGateway;
   restoreProgress?: boolean;
 }
 
@@ -64,7 +66,9 @@ export function useReaderRouteViewModel({
   bookId,
   closeTo = null,
   initialChapterId,
+  isTemporary = false,
   navigate,
+  readerGateway,
   restoreProgress = false,
 }: ReaderRouteViewModelInput) {
   const [showReaderUI, setShowReaderUI] = useState(false);
@@ -76,12 +80,20 @@ export function useReaderRouteViewModel({
   const readerRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef(0);
   const readerInactivityTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isReaderEnabled = book !== null || isTemporary;
   const reader = useReaderViewModel({
     bookId,
-    enabled: book !== null,
+    enabled: isReaderEnabled,
+    gateway: readerGateway,
     initialChapterId,
+    useRoutePayloadCache: !isTemporary,
   });
-  const readerAppearance = useReaderAppearanceSettings(bookId, book?.shelfId ?? null, book !== null);
+  const readerAppearance = useReaderAppearanceSettings(
+    bookId,
+    book?.shelfId ?? null,
+    isReaderEnabled,
+    isTemporary,
+  );
   const isReaderLoading = reader.isReaderLoading || !readerAppearance.isReady;
   const readerScrollAxis = getReaderScrollAxis(readerAppearance.settings);
   const isHorizontalPageTurnMode = isHorizontalPageTurnReader(readerAppearance.settings);
@@ -202,7 +214,7 @@ export function useReaderRouteViewModel({
   ]);
 
   const closeReader = () => {
-    if (!book) {
+    if (!book && !closeTo) {
       return;
     }
 
@@ -212,11 +224,13 @@ export function useReaderRouteViewModel({
       return;
     }
 
-    void navigate(appRoutes.book(book.id), {
-      state: {
-        backTo,
-      } satisfies BookRouteState,
-    });
+    if (book) {
+      void navigate(appRoutes.book(book.id), {
+        state: {
+          backTo,
+        } satisfies BookRouteState,
+      });
+    }
   };
 
   const hideReaderUI = () => {
@@ -306,7 +320,9 @@ export function useReaderRouteViewModel({
   return {
     book,
     readerOverlayProps: {
-      activeBook: book,
+      activeBook: isTemporary
+        ? {title: reader.readerData?.title || messages.header.brand}
+        : book,
       bookId,
       chapterCacheVersion: reader.chapterCacheVersion,
       chapterId: reader.readerData?.selectedChapterId ?? '',
@@ -401,6 +417,7 @@ export function useReaderRouteViewModel({
       readerAppearanceSettings: readerAppearance.settings,
       readerRef,
       showReaderUI,
+      showReaderAppearanceScopeSelector: !isTemporary,
       verticalPagePosition,
     },
   };

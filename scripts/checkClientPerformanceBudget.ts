@@ -1,4 +1,4 @@
-import {readdir, readFile} from 'node:fs/promises';
+import {readFile} from 'node:fs/promises';
 import path from 'node:path';
 import {gzipSync} from 'node:zlib';
 
@@ -10,8 +10,8 @@ import {
   type ClientAssetSizes,
 } from '../src/app/performance/clientPerformanceBudget';
 
-const assetsDirectory = path.resolve(process.cwd(), 'dist/assets');
-const assetSizes = await collectClientAssetSizes(assetsDirectory);
+const outputDirectory = path.resolve(process.cwd(), 'dist');
+const assetSizes = await collectClientAssetSizes(outputDirectory);
 const violations = evaluateClientPerformanceBudget(assetSizes);
 
 for (const assetKind of ['javascript', 'stylesheet'] as const) {
@@ -44,7 +44,10 @@ async function collectClientAssetSizes(
     javascript: {gzipBytes: 0, rawBytes: 0},
     stylesheet: {gzipBytes: 0, rawBytes: 0},
   };
-  const fileNames = await readdir(directory);
+  const indexHtml = await readFile(path.join(directory, 'index.html'), 'utf8');
+  const fileNames = Array.from(indexHtml.matchAll(
+    /(?:src|href)="\/assets\/([^"]+\.(?:css|js))"/g,
+  ), (match) => match[1]);
 
   for (const fileName of fileNames) {
     const assetKind = toClientAssetKind(fileName);
@@ -53,7 +56,7 @@ async function collectClientAssetSizes(
       continue;
     }
 
-    const content = await readFile(path.join(directory, fileName));
+    const content = await readFile(path.join(directory, 'assets', fileName));
     sizes[assetKind].rawBytes += content.byteLength;
     sizes[assetKind].gzipBytes += gzipSync(content).byteLength;
   }

@@ -1,6 +1,6 @@
 import type {RefObject, UIEvent} from 'react';
 
-import type {SelectableBook, TocChapter} from '@/features/library/models/types';
+import type {TocChapter} from '@/features/library/models/types';
 import type {
   ReaderAppearanceSettingKey,
   ReaderAppearanceSettings,
@@ -10,7 +10,7 @@ import type {CachedChapterEntry} from '@/features/reader/models/readerChapterCac
 import type {ReaderPagePosition} from '@/features/reader/models/readerPageFlow';
 
 export interface ReaderOverlayProps {
-  activeBook: SelectableBook | null;
+  activeBook: {id?: string; title: string} | null;
   bookId: string;
   chapterCacheVersion: number;
   chapterId: string;
@@ -36,6 +36,7 @@ export interface ReaderOverlayProps {
   readerAppearanceSettings: ReaderAppearanceSettings;
   previousChapterId: string | null;
   showReaderUI: boolean;
+  showReaderAppearanceScopeSelector?: boolean;
   onReaderActivity: () => void;
   onCloseReader: () => void;
   onCloseSettings: () => void;
