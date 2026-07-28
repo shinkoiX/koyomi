@@ -34,6 +34,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
@@ -48,10 +49,12 @@ import app.koyomi.shared.reader.EpubReadingMode
 @Composable
 fun EpubReaderRoute(
     onBack: () -> Unit,
+    publication: EpubPublication? = null,
     modifier: Modifier = Modifier,
     viewModel: EpubReaderViewModel = viewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    LaunchedEffect(publication) { viewModel.setPublication(publication) }
 
     EpubReaderScreen(
         state = state,
@@ -94,6 +97,15 @@ private fun EpubReaderScreen(
                 direction = state.direction,
                 mode = state.mode,
                 paragraphCount = state.paragraphCount,
+                publication = state.paragraphs?.let {
+                    EpubPublication(
+                        title = state.title,
+                        author = state.author,
+                        chapterTitle = state.chapterTitle,
+                        contentRevision = state.contentRevision,
+                        paragraphs = it,
+                    )
+                },
             ),
             rendererReady = state.isRendererReady,
             command = state.command,
@@ -203,14 +215,14 @@ private fun ReaderTopBar(
             }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "The Lantern Library",
+                    text = state.title,
                     color = KoyomiColors.FgPrimary,
                     maxLines = 1,
                     style = MaterialTheme.typography.titleSmall,
                 )
                 Text(
                     text = "${state.direction.name} ${state.mode.name} · " +
-                        "${state.paragraphCount} paragraphs · " +
+                        "${state.paragraphCount} fragments · " +
                         "${state.viewportWidth}×${state.viewportHeight}",
                     color = KoyomiColors.FgTertiary,
                     style = MaterialTheme.typography.labelSmall,

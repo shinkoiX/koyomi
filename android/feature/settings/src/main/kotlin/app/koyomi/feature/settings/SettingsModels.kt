@@ -5,6 +5,9 @@ data class SettingsUiState(
     val syncReadingState: Boolean,
     val downloadOnWifiOnly: Boolean,
     val keepScreenAwake: Boolean,
+    val serverAddress: String,
+    val connectionStatus: String,
+    val lastSynchronizedAt: String,
 )
 
 sealed interface SettingsAction {
@@ -22,5 +25,8 @@ object SettingsFixtures {
         syncReadingState = true,
         downloadOnWifiOnly = false,
         keepScreenAwake = true,
+        serverAddress = "",
+        connectionStatus = "Not connected",
+        lastSynchronizedAt = "",
     )
 }

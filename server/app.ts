@@ -15,6 +15,7 @@ import {registerBookRoutes} from './http/routes/bookRoutes.js';
 import {registerHealthRoutes} from './http/routes/healthRoutes.js';
 import {registerLibraryRoutes} from './http/routes/libraryRoutes.js';
 import {registerMetadataRoutes} from './http/routes/metadataRoutes.js';
+import {registerMobileRoutes} from './http/routes/mobileRoutes.js';
 import {registerNotificationRoutes} from './http/routes/notificationRoutes.js';
 import {registerPluginRoutes} from './http/routes/pluginRoutes.js';
 import {registerReaderRoutes} from './http/routes/readerRoutes.js';
@@ -38,6 +39,7 @@ export function createKoyomiApp() {
   fs.mkdirSync(coverAssetsDirectoryPath, {recursive: true});
 
   registerAuthRoutes(app);
+  registerMobileRoutes(app);
   registerHealthRoutes(app);
   app.use('/api', requireAuthSession);
   app.use('/api', requireCsrfToken);

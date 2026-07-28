@@ -21,6 +21,11 @@ data class EpubReaderCommand(
 )
 
 data class EpubReaderUiState(
+    val title: String = "The Lantern Library",
+    val author: String = "Local renderer fixture",
+    val chapterTitle: String = "EPUB layout laboratory",
+    val contentRevision: String = "local-risk-fixture",
+    val paragraphs: List<String>? = null,
     val direction: EpubReadingDirection = EpubReadingDirection.Horizontal,
     val mode: EpubReadingMode = EpubReadingMode.Scroll,
     val pageIndex: Int = 0,
@@ -41,6 +46,22 @@ data class EpubReaderUiState(
 class EpubReaderViewModel : ViewModel() {
     private val mutableState = MutableStateFlow(EpubReaderUiState())
     val state = mutableState.asStateFlow()
+
+    fun setPublication(publication: EpubPublication?) {
+        if (publication == null) return
+        mutableState.update { current ->
+            current.copy(
+                title = publication.title,
+                author = publication.author,
+                chapterTitle = publication.chapterTitle,
+                contentRevision = publication.contentRevision,
+                paragraphs = publication.paragraphs,
+                paragraphCount = publication.paragraphs.size,
+                pageIndex = 0,
+                selection = null,
+            )
+        }
+    }
 
     fun setDirection(direction: EpubReadingDirection) {
         mutableState.update { current ->

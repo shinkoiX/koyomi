@@ -1,16 +1,138 @@
 package app.koyomi.android
 
-import androidx.lifecycle.ViewModel
+import android.app.Application
+import android.util.Log
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import app.koyomi.android.data.ConnectedServices
+import app.koyomi.android.data.ServerProfile
 import app.koyomi.feature.catalog.CatalogBookType
 import app.koyomi.feature.settings.SettingsAction
+import app.koyomi.shared.catalog.LocalBook
 import app.koyomi.shared.navigation.AppDestination
+import app.koyomi.shared.network.KoyomiApiException
+import app.koyomi.shared.network.normalizeServerUrl
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 
-class KoyomiAppViewModel : ViewModel() {
+class KoyomiAppViewModel(application: Application) : AndroidViewModel(application) {
+    private val container = (application as KoyomiApplication).container
     private val mutableState = MutableStateFlow(AppUiState())
     val state = mutableState.asStateFlow()
+
+    private val mutableUsername = MutableStateFlow("")
+    val username = mutableUsername.asStateFlow()
+    private val mutablePassword = MutableStateFlow("")
+    val password = mutablePassword.asStateFlow()
+
+    private var connectedServices: ConnectedServices? = null
+    private var catalogObservation: Job? = null
+    private var pendingProfile: ServerProfile? = null
+    private var searchJob: Job? = null
+
+    init {
+        bootstrap()
+    }
+
+    fun updateServerAddress(value: String) = updateConnection {
+        copy(serverAddress = value, error = null)
+    }
+
+    fun updateAllowSelfSigned(value: Boolean) = updateConnection {
+        copy(allowSelfSigned = value, error = null)
+    }
+
+    fun updateUsername(value: String) {
+        mutableUsername.value = value
+    }
+
+    fun updatePassword(value: String) {
+        mutablePassword.value = value
+    }
+
+    fun connect() {
+        val connection = state.value.connection
+        val profile = ServerProfile(
+            id = "",
+            baseUrl = normalizeServerUrl(connection.serverAddress),
+            allowSelfSigned = connection.allowSelfSigned,
+        )
+        pendingProfile = profile
+        if (connection.usesInsecureTransport) {
+            updateConnection { copy(stage = ConnectionStage.SecurityWarning, error = null) }
+        } else {
+            connectToPendingProfile()
+        }
+    }
+
+    fun confirmSecurityWarning() = connectToPendingProfile()
+
+    fun dismissSecurityWarning() {
+        pendingProfile = null
+        updateConnection { copy(stage = ConnectionStage.ServerSetup) }
+    }
+
+    fun login() {
+        val services = connectedServices ?: return
+        viewModelScope.launch {
+            updateConnection { copy(isBusy = true, error = null) }
+            runCatching {
+                services.apiClient.login(mutableUsername.value, mutablePassword.value)
+            }.onSuccess { auth ->
+                container.sessions.saveToken(services.profile.id, auth.accessToken)
+                mutablePassword.value = ""
+                synchronizeAndOpen(auth.session.displayName)
+            }.onFailure { error ->
+                updateConnection {
+                    copy(isBusy = false, error = error.userMessage("Sign-in failed."))
+                }
+            }
+        }
+    }
+
+    fun oidcLoginUrl(): String? = connectedServices?.apiClient?.oidcLoginUrl()
+
+    fun handleOidcCallback(uri: String) {
+        val code = readQueryParameter(uri, "code")
+        if (code.isNullOrBlank()) {
+            updateConnection { copy(error = "Browser sign-in did not complete.") }
+            return
+        }
+        val services = connectedServices ?: return
+        viewModelScope.launch {
+            updateConnection { copy(isBusy = true, error = null) }
+            runCatching { services.apiClient.exchangeOidcCode(code) }
+                .onSuccess { auth ->
+                    container.sessions.saveToken(services.profile.id, auth.accessToken)
+                    synchronizeAndOpen(auth.session.displayName)
+                }
+                .onFailure { error ->
+                    updateConnection {
+                        copy(isBusy = false, error = error.userMessage("Browser sign-in failed."))
+                    }
+                }
+        }
+    }
+
+    fun browseOffline() {
+        updateConnection { copy(stage = ConnectionStage.Ready, isBusy = false, error = null) }
+        mutableState.update { it.copy(syncMessage = "Offline · showing the latest local catalog") }
+    }
+
+    fun retrySync() {
+        viewModelScope.launch {
+            runCatching { connectedServices?.syncService?.synchronize() }
+                .onSuccess { mutableState.update { it.copy(syncMessage = "Library is up to date") } }
+                .onFailure { error ->
+                    mutableState.update {
+                        it.copy(syncMessage = error.userMessage("Could not reach the server."))
+                    }
+                }
+        }
+    }
 
     fun navigate(destination: AppDestination) {
         mutableState.update { current ->
@@ -47,49 +169,107 @@ class KoyomiAppViewModel : ViewModel() {
     }
 
     fun openReader() {
+        val selectedId = state.value.selectedBookId ?: return
+        val selectedBook = state.value.catalog.books.firstOrNull { it.id == selectedId } ?: return
         mutableState.update { current ->
-            val selectedBook = current.catalog.books.first { book ->
-                book.id == current.selectedBookId
-            }
             current.copy(
-                destination = when (selectedBook.type) {
-                    CatalogBookType.Epub -> AppDestination.EpubReader
-                    CatalogBookType.Manga -> AppDestination.MangaReader
-                },
+                destination = readerDestination(selectedBook.type),
+                epubReader = null,
+                mangaReader = null,
+                mangaPageImages = emptyMap(),
+                readerLoading = true,
+                readerError = null,
             )
+        }
+        val services = connectedServices ?: return
+        viewModelScope.launch {
+            val result = when (selectedBook.type) {
+                CatalogBookType.Epub -> runCatching {
+                    services.apiClient.getEpubReader(selectedId)
+                }.onSuccess { reader ->
+                    mutableState.update {
+                        it.copy(epubReader = reader, readerLoading = false)
+                    }
+                }
+                CatalogBookType.Manga -> runCatching {
+                    services.apiClient.getMangaReader(selectedId)
+                }.onSuccess { reader ->
+                    mutableState.update {
+                        it.copy(mangaReader = reader, readerLoading = false)
+                    }
+                    loadMangaPage(0)
+                }
+            }
+            result.onFailure { error ->
+                mutableState.update {
+                    it.copy(
+                        readerLoading = false,
+                        readerError = error.userMessage(
+                            "Online reading requires a connection to the server.",
+                        ),
+                    )
+                }
+            }
+        }
+    }
+
+    fun loadMangaPage(index: Int) {
+        val current = state.value
+        if (index in current.mangaPageImages) return
+        val page = current.mangaReader?.pages?.firstOrNull { it.index == index } ?: return
+        val services = connectedServices ?: return
+        viewModelScope.launch {
+            runCatching { services.apiClient.getBytes(page.imageUrl) }
+                .onSuccess { bytes ->
+                    mutableState.update {
+                        it.copy(mangaPageImages = it.mangaPageImages + (index to bytes))
+                    }
+                }
+                .onFailure { error ->
+                    mutableState.update {
+                        it.copy(readerError = error.userMessage("A manga page could not be loaded."))
+                    }
+                }
         }
     }
 
     fun goBack() {
         mutableState.update { current ->
             current.copy(
-                destination = when (current.destination) {
-                    AppDestination.EpubReader,
-                    AppDestination.MangaReader,
-                    -> AppDestination.BookDetail
-                    else -> current.returnDestination
-                },
+                destination = destinationAfterBack(
+                    current.destination,
+                    current.returnDestination,
+                ),
             )
         }
     }
 
     fun updateSearchQuery(query: String) {
-        mutableState.update { current -> current.copy(searchQuery = query) }
+        mutableState.update { it.copy(searchQuery = query) }
+        val profile = connectedServices?.profile ?: return
+        searchJob?.cancel()
+        searchJob = viewModelScope.launch {
+            val localBooks = if (query.isBlank()) {
+                state.value.catalog.books
+            } else {
+                container.catalogRepository.search(profile.id, query).map(LocalBook::toCatalogBook)
+            }
+            mutableState.update { it.copy(searchResults = localBooks) }
+        }
     }
 
     fun toggleFavorite(bookId: String) {
-        mutableState.update { current ->
-            current.copy(
-                catalog = current.catalog.copy(
-                    books = current.catalog.books.map { book ->
-                        if (book.id == bookId) {
-                            book.copy(isFavorite = !book.isFavorite)
-                        } else {
-                            book
-                        }
-                    },
-                ),
-            )
+        val services = connectedServices ?: return
+        val book = state.value.catalog.books.firstOrNull { it.id == bookId } ?: return
+        viewModelScope.launch {
+            runCatching {
+                services.apiClient.setFavorite(bookId, !book.isFavorite)
+                services.syncService.synchronize()
+            }.onFailure { error ->
+                mutableState.update {
+                    it.copy(syncMessage = error.userMessage("Favorite could not be changed."))
+                }
+            }
         }
     }
 
@@ -111,11 +291,161 @@ class KoyomiAppViewModel : ViewModel() {
             )
         }
     }
-}
 
-private fun AppDestination.isTransient(): Boolean =
-    this == AppDestination.Search ||
-        this == AppDestination.BookDetail ||
-        this == AppDestination.EpubReader ||
-        this == AppDestination.MangaReader ||
-        this == AppDestination.Settings
+    private fun bootstrap() {
+        val profile = container.profiles.read()
+        if (profile == null) {
+            updateConnection { copy(stage = ConnectionStage.ServerSetup) }
+            return
+        }
+
+        connectedServices = container.services(profile)
+        observeCatalog(profile)
+        updateConnection {
+            copy(
+                stage = ConnectionStage.Loading,
+                serverAddress = profile.baseUrl,
+                allowSelfSigned = profile.allowSelfSigned,
+                authMode = profile.authMode,
+            )
+        }
+        viewModelScope.launch {
+            val token = container.sessions.readToken(profile.id)
+            if (token == null) {
+                showLogin(profile.authMode)
+                return@launch
+            }
+
+            runCatching { connectedServices?.apiClient?.getSession() }
+                .onSuccess { session -> synchronizeAndOpen(session?.session?.displayName.orEmpty()) }
+                .onFailure { error ->
+                    if (error is KoyomiApiException && error.statusCode == 401) {
+                        container.sessions.clearToken(profile.id)
+                        showLogin(profile.authMode)
+                    } else {
+                        browseOfflineIfAvailable(error)
+                    }
+                }
+        }
+    }
+
+    private fun connectToPendingProfile() {
+        val draft = pendingProfile ?: return
+        viewModelScope.launch {
+            updateConnection { copy(stage = ConnectionStage.ServerSetup, isBusy = true, error = null) }
+            val temporaryProfile = draft.copy(id = profileId(draft.baseUrl))
+            val services = container.services(temporaryProfile)
+            runCatching { services.syncService.negotiate() }
+                .onSuccess { compatibility ->
+                    val profile = container.profiles.save(
+                        baseUrl = draft.baseUrl,
+                        allowSelfSigned = draft.allowSelfSigned,
+                        authMode = compatibility.authMode,
+                    )
+                    connectedServices = container.services(profile)
+                    observeCatalog(profile)
+                    pendingProfile = null
+                    showLogin(compatibility.authMode)
+                }
+                .onFailure { error ->
+                    updateConnection {
+                        copy(
+                            stage = ConnectionStage.ServerSetup,
+                            isBusy = false,
+                            error = error.userMessage("Could not connect to this Koyomi server."),
+                        )
+                    }
+                }
+        }
+    }
+
+    private fun observeCatalog(profile: ServerProfile) {
+        catalogObservation?.cancel()
+        catalogObservation = viewModelScope.launch {
+            container.catalogRepository.observe(profile.id).collect { catalog ->
+                mutableState.update { current ->
+                    val uiCatalog = catalog.toCatalogUiState()
+                    current.copy(
+                        catalog = uiCatalog,
+                        home = catalog.toHomeUiState(),
+                        searchResults = if (current.searchQuery.isBlank()) {
+                            uiCatalog.books
+                        } else {
+                            current.searchResults
+                        },
+                        selectedBookId = current.selectedBookId
+                            ?.takeIf { selected -> uiCatalog.books.any { it.id == selected } }
+                            ?: uiCatalog.books.firstOrNull()?.id,
+                        settings = current.settings.copy(
+                            serverAddress = profile.baseUrl,
+                            connectionStatus = if (current.connection.stage == ConnectionStage.Ready) {
+                                "Connected"
+                            } else {
+                                "Configured"
+                            },
+                            lastSynchronizedAt = catalog.synchronizedAt.orEmpty(),
+                        ),
+                        connection = current.connection.copy(
+                            canBrowseOffline = catalog.books.isNotEmpty(),
+                        ),
+                    )
+                }
+            }
+        }
+    }
+
+    private suspend fun synchronizeAndOpen(displayName: String) {
+        val result = runCatching { connectedServices?.syncService?.synchronize() }
+        result.exceptionOrNull()?.let { error ->
+            Log.e("KoyomiSync", "Catalog synchronization failed", error)
+        }
+        updateConnection {
+            copy(
+                stage = ConnectionStage.Ready,
+                displayName = displayName,
+                isBusy = false,
+                error = null,
+            )
+        }
+        mutableState.update {
+            it.copy(
+                syncMessage = result.exceptionOrNull()?.userMessage(
+                    "Connected · catalog refresh will retry later.",
+                ),
+                settings = it.settings.copy(connectionStatus = "Connected"),
+            )
+        }
+    }
+
+    private fun showLogin(authMode: String) {
+        updateConnection {
+            copy(
+                stage = ConnectionStage.Login,
+                authMode = authMode,
+                isBusy = false,
+                error = null,
+            )
+        }
+    }
+
+    private fun browseOfflineIfAvailable(error: Throwable) {
+        if (state.value.connection.canBrowseOffline) {
+            updateConnection { copy(stage = ConnectionStage.Ready, isBusy = false, error = null) }
+            mutableState.update {
+                it.copy(syncMessage = error.userMessage("Offline · showing the latest local catalog"))
+            }
+        } else {
+            updateConnection {
+                copy(
+                    stage = ConnectionStage.Login,
+                    isBusy = false,
+                    error = error.userMessage("The server is unavailable."),
+                )
+            }
+        }
+    }
+
+    private fun updateConnection(transform: ConnectionUiState.() -> ConnectionUiState) {
+        mutableState.update { current -> current.copy(connection = transform(current.connection)) }
+    }
+}

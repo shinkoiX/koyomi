@@ -35,6 +35,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -62,26 +63,38 @@ import app.koyomi.shared.reader.MangaSpread
 @Composable
 fun MangaReaderRoute(
     onBack: () -> Unit,
+    publication: MangaPublication? = null,
+    pageImages: Map<Int, ByteArray> = emptyMap(),
+    onRequestPage: (Int) -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: MangaReaderViewModel = viewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    LaunchedEffect(publication) { viewModel.setPublication(publication) }
+    LaunchedEffect(state.spreadIndex, state.spreads, pageImages.keys) {
+        state.spreads.getOrNull(state.spreadIndex)?.pages
+            ?.map { it.index }
+            ?.filterNot(pageImages::containsKey)
+            ?.forEach(onRequestPage)
+    }
 
-    MangaReaderScreen(
-        state = state,
-        onBack = onBack,
-        onPrevious = viewModel::previousSpread,
-        onNext = viewModel::nextSpread,
-        onSpreadChange = viewModel::goToSpread,
-        onLandscapeChange = viewModel::setLandscape,
-        onSettingsVisibilityChange = viewModel::showSettings,
-        onReadingModeChange = viewModel::setReadingMode,
-        onPageLayoutChange = viewModel::setPageLayout,
-        onReadingDirectionChange = viewModel::setReadingDirection,
-        onIncludeCoverChange = viewModel::setIncludeCoverInDoublePage,
-        onToggleStressPublication = viewModel::toggleStressPublication,
-        modifier = modifier,
-    )
+    CompositionLocalProvider(LocalMangaPageImages provides pageImages) {
+        MangaReaderScreen(
+            state = state,
+            onBack = onBack,
+            onPrevious = viewModel::previousSpread,
+            onNext = viewModel::nextSpread,
+            onSpreadChange = viewModel::goToSpread,
+            onLandscapeChange = viewModel::setLandscape,
+            onSettingsVisibilityChange = viewModel::showSettings,
+            onReadingModeChange = viewModel::setReadingMode,
+            onPageLayoutChange = viewModel::setPageLayout,
+            onReadingDirectionChange = viewModel::setReadingDirection,
+            onIncludeCoverChange = viewModel::setIncludeCoverInDoublePage,
+            onToggleStressPublication = viewModel::toggleStressPublication,
+            modifier = modifier,
+        )
+    }
 }
 
 @Composable
@@ -364,7 +377,7 @@ private fun MangaReaderChrome(
                 }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Glass Harbor",
+                        text = state.title,
                         color = KoyomiColors.Surface,
                         style = MaterialTheme.typography.titleSmall,
                     )

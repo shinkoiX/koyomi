@@ -1,0 +1,10 @@
+{
+  "bookId": "book-1",
+  "contentRevision": "revision-2",
+  "title": "Contract Book",
+  "author": "Contract Author",
+  "chapters": [{"id": "chapter-1", "title": "Chapter One", "order": 0}],
+  "selectedChapterId": "chapter-1",
+  "selectedChapterTitle": "Chapter One",
+  "chapterParagraphs": ["<p>A real server paragraph with <ruby>暦<rt>こよみ</rt></ruby>.</p>"]
+}

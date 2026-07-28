@@ -1,0 +1,70 @@
+{
+  "shelves": [
+    {
+      "id": "shelf-1",
+      "name": "Library",
+      "bookType": "NovelPublished",
+      "watchedPath": "",
+      "uploadsPath": "",
+      "createdAt": "2026-07-28T08:00:00.000Z",
+      "updatedAt": "2026-07-28T08:00:00.000Z"
+    }
+  ],
+  "shelfBooksByShelfId": {
+    "shelf-1": [
+      {
+        "id": "book-1",
+        "shelfId": "shelf-1",
+        "bookType": "NovelPublished",
+        "isCompleted": false,
+        "isFavorite": true,
+        "title": "Contract Book",
+        "author": "Contract Author",
+        "cover": "/covers/book-1.webp",
+        "description": "Searchable contract description.",
+        "progress": 0.42,
+        "chapter": "Chapter 4",
+        "lastRead": "2026-07-28T07:00:00.000Z"
+      }
+    ]
+  },
+  "shelfCollectionsByShelfId": {
+    "shelf-1": [
+      {
+        "id": "collection-1",
+        "name": "Series",
+        "sourceType": "upload",
+        "bookCount": 1,
+        "cover": "/covers/book-1.webp",
+        "covers": ["/covers/book-1.webp"]
+      }
+    ]
+  },
+  "shelfStandaloneBooksByShelfId": {"shelf-1": []},
+  "currentlyReading": {
+    "id": "book-1",
+    "shelfId": "shelf-1",
+    "bookType": "NovelPublished",
+    "isCompleted": false,
+    "isFavorite": true,
+    "title": "Contract Book",
+    "author": "Contract Author",
+    "cover": "/covers/book-1.webp",
+    "progress": 0.42,
+    "chapter": "Chapter 4",
+    "lastRead": "2026-07-28T07:00:00.000Z"
+  },
+  "favoriteBooksByShelfId": {"shelf-1": []},
+  "recentlyReading": [],
+  "recentlyAdded": [
+    {
+      "id": "book-1",
+      "shelfId": "shelf-1",
+      "bookType": "NovelPublished",
+      "title": "Contract Book",
+      "author": "Contract Author",
+      "cover": "/covers/book-1.webp",
+      "added": "2026-07-28T06:00:00.000Z"
+    }
+  ]
+}

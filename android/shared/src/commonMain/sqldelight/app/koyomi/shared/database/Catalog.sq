@@ -1,0 +1,113 @@
+CREATE TABLE catalog_shelf (
+  server_id TEXT NOT NULL,
+  id TEXT NOT NULL,
+  name TEXT NOT NULL,
+  book_type TEXT NOT NULL,
+  book_count INTEGER NOT NULL,
+  sort_order INTEGER NOT NULL,
+  PRIMARY KEY (server_id, id)
+);
+
+CREATE TABLE catalog_book (
+  server_id TEXT NOT NULL,
+  id TEXT NOT NULL,
+  shelf_id TEXT NOT NULL,
+  book_type TEXT NOT NULL,
+  title TEXT NOT NULL,
+  author TEXT NOT NULL,
+  description TEXT NOT NULL,
+  cover_url TEXT NOT NULL,
+  is_favorite INTEGER NOT NULL,
+  is_completed INTEGER NOT NULL,
+  progress INTEGER,
+  chapter TEXT NOT NULL,
+  last_read TEXT NOT NULL,
+  added TEXT NOT NULL,
+  is_currently_reading INTEGER NOT NULL,
+  recent_reading_order INTEGER,
+  recently_added_order INTEGER,
+  sort_order INTEGER NOT NULL,
+  PRIMARY KEY (server_id, id)
+);
+
+CREATE TABLE catalog_collection (
+  server_id TEXT NOT NULL,
+  id TEXT NOT NULL,
+  shelf_id TEXT NOT NULL,
+  name TEXT NOT NULL,
+  book_count INTEGER NOT NULL,
+  cover_urls TEXT NOT NULL,
+  sort_order INTEGER NOT NULL,
+  PRIMARY KEY (server_id, shelf_id, id)
+);
+
+CREATE TABLE catalog_sync_state (
+  server_id TEXT NOT NULL PRIMARY KEY,
+  synchronized_at TEXT NOT NULL
+);
+
+selectShelves:
+SELECT * FROM catalog_shelf
+WHERE server_id = ?
+ORDER BY sort_order;
+
+selectBooks:
+SELECT * FROM catalog_book
+WHERE server_id = ?
+ORDER BY sort_order;
+
+selectBookById:
+SELECT * FROM catalog_book
+WHERE server_id = ? AND id = ?;
+
+searchBooks:
+SELECT * FROM catalog_book
+WHERE server_id = ?
+  AND (
+    lower(title) LIKE '%' || lower(?) || '%'
+    OR lower(author) LIKE '%' || lower(?) || '%'
+    OR lower(description) LIKE '%' || lower(?) || '%'
+  )
+ORDER BY sort_order;
+
+selectCollections:
+SELECT * FROM catalog_collection
+WHERE server_id = ?
+ORDER BY sort_order;
+
+selectSyncState:
+SELECT * FROM catalog_sync_state
+WHERE server_id = ?;
+
+deleteShelves:
+DELETE FROM catalog_shelf WHERE server_id = ?;
+
+deleteBooks:
+DELETE FROM catalog_book WHERE server_id = ?;
+
+deleteCollections:
+DELETE FROM catalog_collection WHERE server_id = ?;
+
+deleteSyncState:
+DELETE FROM catalog_sync_state WHERE server_id = ?;
+
+insertShelf:
+INSERT INTO catalog_shelf (
+  server_id, id, name, book_type, book_count, sort_order
+) VALUES (?, ?, ?, ?, ?, ?);
+
+insertBook:
+INSERT INTO catalog_book (
+  server_id, id, shelf_id, book_type, title, author, description, cover_url,
+  is_favorite, is_completed, progress, chapter, last_read, added,
+  is_currently_reading, recent_reading_order, recently_added_order, sort_order
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+insertCollection:
+INSERT INTO catalog_collection (
+  server_id, id, shelf_id, name, book_count, cover_urls, sort_order
+) VALUES (?, ?, ?, ?, ?, ?, ?);
+
+upsertSyncState:
+INSERT OR REPLACE INTO catalog_sync_state (server_id, synchronized_at)
+VALUES (?, ?);

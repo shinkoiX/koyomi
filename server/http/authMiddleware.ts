@@ -4,10 +4,10 @@ import {
   deleteExpiredAuthSessions,
   findActiveAuthSession,
 } from '../auth/authSessionRepository.js';
-import {getAuthSessionCookieToken} from './authCookies.js';
+import {getRequestAuthToken} from './authToken.js';
 
 export function requireAuthSession(request: Request, response: Response, next: NextFunction) {
-  const token = getAuthSessionCookieToken(request);
+  const token = getRequestAuthToken(request);
 
   if (!token) {
     response.status(401).json({error: 'Authentication token is required.'});

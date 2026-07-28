@@ -1,0 +1,129 @@
+package app.koyomi.shared.network
+
+import io.ktor.client.HttpClient
+import io.ktor.client.call.body
+import io.ktor.client.request.bearerAuth
+import io.ktor.client.request.delete
+import io.ktor.client.request.get
+import io.ktor.client.request.post
+import io.ktor.client.request.put
+import io.ktor.client.request.setBody
+import io.ktor.client.statement.HttpResponse
+import io.ktor.client.statement.bodyAsBytes
+import io.ktor.http.ContentType
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.contentType
+import kotlinx.serialization.Serializable
+
+class KoyomiApiException(
+    val statusCode: Int,
+    message: String,
+) : Exception(message)
+
+class KoyomiApiClient(
+    private val httpClient: HttpClient,
+    serverUrl: String,
+    private val accessToken: () -> String?,
+) {
+    val baseUrl = normalizeServerUrl(serverUrl)
+
+    suspend fun getCompatibility(): CompatibilityDto =
+        httpClient.get(url("/api/mobile/compatibility")).checkedBody()
+
+    suspend fun login(username: String, password: String): MobileAuthDto =
+        httpClient.post(url("/api/mobile/auth/login")) {
+            contentType(ContentType.Application.Json)
+            setBody(LoginRequest(username, password))
+        }.checkedBody()
+
+    suspend fun exchangeOidcCode(code: String): MobileAuthDto =
+        httpClient.post(url("/api/mobile/auth/oidc/exchange")) {
+            contentType(ContentType.Application.Json)
+            setBody(OidcExchangeRequest(code))
+        }.checkedBody()
+
+    suspend fun getSession(): AuthSessionEnvelopeDto =
+        authorizedGet("/api/auth/session").checkedBody()
+
+    suspend fun logout() {
+        authorizedDelete("/api/auth/session").requireSuccess()
+    }
+
+    suspend fun getCatalog(): LibraryCatalogDto =
+        authorizedGet("/api/catalog").checkedBody()
+
+    suspend fun setFavorite(bookId: String, favorite: Boolean) {
+        val path = "/api/books/$bookId/favorite"
+        val response = if (favorite) {
+            httpClient.put(url(path)) { accessToken()?.let(::bearerAuth) }
+        } else {
+            authorizedDelete(path)
+        }
+        response.requireSuccess()
+    }
+
+    suspend fun getEpubReader(bookId: String): EpubReaderDto =
+        authorizedGet("/api/books/$bookId/reader").checkedBody()
+
+    suspend fun getMangaReader(bookId: String): MangaReaderDto =
+        authorizedGet(
+            "/api/books/$bookId/manga/reader?pageLayout=single" +
+                "&pageTurnDirection=rightToLeft&doublePageIncludesCover=false",
+        ).checkedBody()
+
+    suspend fun getBytes(pathOrUrl: String): ByteArray {
+        val response = httpClient.get(resolveUrl(pathOrUrl)) {
+            accessToken()?.let(::bearerAuth)
+        }
+        response.requireSuccess()
+        return response.bodyAsBytes()
+    }
+
+    fun oidcLoginUrl(): String {
+        val returnTo = "/api/mobile/auth/oidc/complete"
+        return url("/api/auth/oidc/login?returnTo=$returnTo")
+    }
+
+    fun resolveUrl(pathOrUrl: String): String =
+        if (pathOrUrl.startsWith("http://") || pathOrUrl.startsWith("https://")) {
+            pathOrUrl
+        } else {
+            url(pathOrUrl)
+        }
+
+    private suspend fun authorizedGet(path: String) = httpClient.get(url(path)) {
+        accessToken()?.let(::bearerAuth)
+    }
+
+    private suspend fun authorizedDelete(path: String) = httpClient.delete(url(path)) {
+        accessToken()?.let(::bearerAuth)
+    }
+
+    private fun url(path: String) = "$baseUrl${if (path.startsWith('/')) path else "/$path"}"
+}
+
+fun normalizeServerUrl(value: String): String {
+    val trimmed = value.trim().trimEnd('/')
+    return when {
+        trimmed.startsWith("http://") || trimmed.startsWith("https://") -> trimmed
+        else -> "http://$trimmed"
+    }
+}
+
+private suspend inline fun <reified T> HttpResponse.checkedBody(): T {
+    requireSuccess()
+    return body()
+}
+
+private suspend fun HttpResponse.requireSuccess() {
+    if (status.value in 200..299) return
+    val message = runCatching { body<ErrorDto>().error }
+        .getOrDefault("Server request failed.")
+    throw KoyomiApiException(status.value, message)
+}
+
+@Serializable
+private data class LoginRequest(val username: String, val password: String)
+
+@Serializable
+private data class OidcExchangeRequest(val code: String)

@@ -1,0 +1,161 @@
+package app.koyomi.shared.catalog
+
+import app.cash.sqldelight.coroutines.asFlow
+import app.cash.sqldelight.coroutines.mapToList
+import app.koyomi.shared.database.KoyomiDatabase
+import app.koyomi.shared.network.LibraryCatalogDto
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+
+class CatalogRepository(
+    private val database: KoyomiDatabase,
+    private val dispatcher: CoroutineDispatcher,
+) {
+    fun observe(serverId: String): Flow<LocalCatalog> {
+        val queries = database.catalogQueries
+        return combine(
+            queries.selectShelves(serverId).asFlow().mapToList(dispatcher),
+            queries.selectBooks(serverId).asFlow().mapToList(dispatcher),
+            queries.selectCollections(serverId).asFlow().mapToList(dispatcher),
+            queries.selectSyncState(serverId).asFlow().mapToList(dispatcher),
+        ) { shelves, books, collections, syncStates ->
+            LocalCatalog(
+                shelves = shelves.map {
+                    LocalShelf(it.id, it.name, it.book_type, it.book_count.toInt())
+                },
+                books = books.map {
+                    LocalBook(
+                        id = it.id,
+                        shelfId = it.shelf_id,
+                        bookType = it.book_type,
+                        title = it.title,
+                        author = it.author,
+                        description = it.description,
+                        coverUrl = it.cover_url,
+                        isFavorite = it.is_favorite == 1L,
+                        isCompleted = it.is_completed == 1L,
+                        progress = it.progress?.toInt(),
+                        chapter = it.chapter,
+                        lastRead = it.last_read,
+                        added = it.added,
+                        isCurrentlyReading = it.is_currently_reading == 1L,
+                        recentReadingOrder = it.recent_reading_order?.toInt(),
+                        recentlyAddedOrder = it.recently_added_order?.toInt(),
+                    )
+                },
+                collections = collections.map {
+                    LocalCollection(
+                        id = it.id,
+                        shelfId = it.shelf_id,
+                        name = it.name,
+                        bookCount = it.book_count.toInt(),
+                        coverUrls = Json.decodeFromString(it.cover_urls),
+                    )
+                },
+                synchronizedAt = syncStates.singleOrNull()?.synchronized_at,
+            )
+        }
+    }
+
+    fun replace(serverId: String, payload: LibraryCatalogDto, synchronizedAt: String) {
+        val queries = database.catalogQueries
+        val currentId = payload.currentlyReading?.id
+        val recentReadingOrder = payload.recentlyReading
+            .mapIndexed { index, book -> book.id to index.toLong() }
+            .toMap()
+        val recentlyAdded = payload.recentlyAdded
+            .mapIndexed { index, book -> book.id to (book.added to index.toLong()) }
+            .toMap()
+
+        database.transaction {
+            queries.deleteCollections(serverId)
+            queries.deleteBooks(serverId)
+            queries.deleteShelves(serverId)
+
+            payload.shelves.forEachIndexed { shelfIndex, shelf ->
+                val shelfBooks = payload.shelfBooksByShelfId[shelf.id].orEmpty()
+                queries.insertShelf(
+                    server_id = serverId,
+                    id = shelf.id,
+                    name = shelf.name,
+                    book_type = shelf.bookType,
+                    book_count = shelfBooks.size.toLong(),
+                    sort_order = shelfIndex.toLong(),
+                )
+
+                shelfBooks.forEachIndexed { bookIndex, book ->
+                    val added = recentlyAdded[book.id]
+                    queries.insertBook(
+                        server_id = serverId,
+                        id = book.id,
+                        shelf_id = book.shelfId,
+                        book_type = book.bookType,
+                        title = book.title,
+                        author = book.author,
+                        description = book.description.orEmpty(),
+                        cover_url = book.coverThumbnail ?: book.cover,
+                        is_favorite = book.isFavorite.toSqlLong(),
+                        is_completed = book.isCompleted.toSqlLong(),
+                        progress = book.progress?.let { progress ->
+                            if (progress <= 1.0) (progress * 100).toLong() else progress.toLong()
+                        },
+                        chapter = book.chapter.orEmpty(),
+                        last_read = book.lastRead.orEmpty(),
+                        added = added?.first.orEmpty(),
+                        is_currently_reading = (book.id == currentId).toSqlLong(),
+                        recent_reading_order = recentReadingOrder[book.id],
+                        recently_added_order = added?.second,
+                        sort_order = shelfIndex * 100_000L + bookIndex,
+                    )
+                }
+
+                payload.shelfCollectionsByShelfId[shelf.id].orEmpty()
+                    .forEachIndexed { collectionIndex, collection ->
+                        queries.insertCollection(
+                            server_id = serverId,
+                            id = collection.id,
+                            shelf_id = shelf.id,
+                            name = collection.name,
+                            book_count = collection.bookCount.toLong(),
+                            cover_urls = Json.encodeToString(collection.covers),
+                            sort_order = shelfIndex * 10_000L + collectionIndex,
+                        )
+                    }
+            }
+
+            queries.upsertSyncState(serverId, synchronizedAt)
+        }
+    }
+
+    suspend fun search(serverId: String, query: String): List<LocalBook> =
+        withContext(dispatcher) {
+            database.catalogQueries.searchBooks(serverId, query, query, query)
+            .executeAsList()
+            .map {
+                LocalBook(
+                    id = it.id,
+                    shelfId = it.shelf_id,
+                    bookType = it.book_type,
+                    title = it.title,
+                    author = it.author,
+                    description = it.description,
+                    coverUrl = it.cover_url,
+                    isFavorite = it.is_favorite == 1L,
+                    isCompleted = it.is_completed == 1L,
+                    progress = it.progress?.toInt(),
+                    chapter = it.chapter,
+                    lastRead = it.last_read,
+                    added = it.added,
+                    isCurrentlyReading = it.is_currently_reading == 1L,
+                    recentReadingOrder = it.recent_reading_order?.toInt(),
+                    recentlyAddedOrder = it.recently_added_order?.toInt(),
+                )
+            }
+        }
+}
+
+private fun Boolean.toSqlLong() = if (this) 1L else 0L

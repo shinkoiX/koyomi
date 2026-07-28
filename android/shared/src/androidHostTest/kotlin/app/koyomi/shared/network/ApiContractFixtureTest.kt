@@ -1,0 +1,31 @@
+package app.koyomi.shared.network
+
+import kotlinx.serialization.json.Json
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+class ApiContractFixtureTest {
+    private val json = Json { ignoreUnknownKeys = true }
+
+    @Test
+    fun decodesConnectedAlphaContracts() {
+        val compatibility = json.decodeFromString<CompatibilityDto>(fixture("compatibility.json"))
+        val catalog = json.decodeFromString<LibraryCatalogDto>(fixture("catalog.json"))
+        val reader = json.decodeFromString<EpubReaderDto>(fixture("epub-reader.json"))
+
+        assertEquals(1, compatibility.protocolVersion)
+        assertEquals("Contract Book", catalog.shelfBooksByShelfId.getValue("shelf-1").single().title)
+        assertEquals("revision-2", reader.contentRevision)
+        assertTrue(reader.chapterParagraphs.single().contains("<ruby>"))
+    }
+
+    @Test
+    fun normalizesExplicitHouseholdServerAddresses() {
+        assertEquals("http://192.168.1.20:3000", normalizeServerUrl("192.168.1.20:3000/"))
+        assertEquals("https://reader.example.test", normalizeServerUrl("https://reader.example.test/"))
+    }
+
+    private fun fixture(name: String): String =
+        checkNotNull(javaClass.getResource("/contracts/$name")).readText()
+}
