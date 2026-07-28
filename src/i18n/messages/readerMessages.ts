@@ -106,7 +106,6 @@ export const readerMessages = {
     shareFailed: 'Could not share selected text',
     shareUnavailable: 'Sharing is not available in this browser',
     translate: 'Translate',
-    translationCached: 'Cached',
     translationCopy: 'Copy translation',
     defaultChatGptPrompt: 'Translate to ZH',
     translationFailed: 'Translation failed.',

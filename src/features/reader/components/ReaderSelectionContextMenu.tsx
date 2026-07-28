@@ -39,10 +39,13 @@ export function ReaderSelectionContextMenu({
       {viewModel.toast && <ReaderToast message={viewModel.toast.message} />}
       {viewModel.translationDialog.isOpen ? (
         <ReaderTranslationDialog
-          cacheHit={viewModel.translationDialog.cacheHit}
           errorMessage={viewModel.translationDialog.errorMessage}
           isStreaming={viewModel.translationDialog.isStreaming}
+          modelOptions={viewModel.translationModelOptions}
           onClose={viewModel.closeTranslationDialog}
+          onModelChange={viewModel.changeTranslationModel}
+          selectedModel={viewModel.selectedTranslationModel}
+          status={viewModel.translationDialog.status}
           text={viewModel.translationDialog.text}
         />
       ) : null}

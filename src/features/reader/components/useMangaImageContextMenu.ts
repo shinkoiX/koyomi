@@ -17,11 +17,8 @@ import {
 import {messages} from '@/i18n';
 import {libraryGateway} from '@/services/library/libraryGateway';
 
-import {
-  closedReaderTranslationDialogState,
-  type ReaderTranslationDialogState,
-} from './ReaderTranslationDialog';
 import {useMangaImageLongPress} from './useMangaImageLongPress';
+import {useReaderTranslationDialog} from './useReaderTranslationDialog';
 import {useReaderToast} from './useReaderToast';
 
 interface UseMangaImageContextMenuInput {
@@ -53,9 +50,7 @@ export function useMangaImageContextMenu({
     readerSelectionMenuSettingsDefaults.chatGptPrompt,
   );
   const [translationSettings, setTranslationSettings] = useState<TranslationSettings | null>(null);
-  const [translationDialog, setTranslationDialog] = useState<ReaderTranslationDialogState>(
-    closedReaderTranslationDialogState,
-  );
+  const readerTranslation = useReaderTranslationDialog(translationSettings);
   const [isImageBlobReady, setIsImageBlobReady] = useState(false);
   const imageBlobRef = useRef<Blob | null>(null);
   const menuTargetRef = useRef<MangaImageActionTarget | null>(null);
@@ -167,86 +162,40 @@ export function useMangaImageContextMenu({
     closeMenu();
 
     if (!translationSettings || translationSettings.provider === 'none') {
-      setTranslationDialog({
-        ...closedReaderTranslationDialogState,
-        isOpen: true,
-        text: messages.reader.mangaImageMenu.translationNotConfigured,
-      });
+      readerTranslation.openMessage(messages.reader.mangaImageMenu.translationNotConfigured);
       return;
     }
 
     if (translationSettings.provider !== 'openai') {
-      setTranslationDialog({
-        ...closedReaderTranslationDialogState,
-        isOpen: true,
-        text: messages.reader.mangaImageMenu.providerDoesNotAcceptImages(
+      readerTranslation.openMessage(
+        messages.reader.mangaImageMenu.providerDoesNotAcceptImages(
           getTranslationProviderName(translationSettings.provider),
         ),
-      });
+      );
       return;
     }
 
-    setTranslationDialog({
-      ...closedReaderTranslationDialogState,
-      isOpen: true,
-      isStreaming: true,
-    });
-
-    void libraryGateway.translateReaderSelection(
-      {
-        bookId,
-        mangaImage: {
-          doublePageIncludesCover,
-          pageIndex: target.pageIndex,
-          pageLayout,
-          pageTurnDirection,
-          volumeId: volumeId!,
-        },
-        prompt: chatGptPrompt,
-        selectedText: '',
+    readerTranslation.startTranslation({
+      bookId,
+      mangaImage: {
+        doublePageIncludesCover,
+        pageIndex: target.pageIndex,
+        pageLayout,
+        pageTurnDirection,
+        volumeId: volumeId!,
       },
-      {
-        onDone: ({cacheHit}) => {
-          setTranslationDialog((current) => ({
-            ...current,
-            cacheHit,
-            isStreaming: false,
-          }));
-        },
-        onError: (message) => {
-          setTranslationDialog((current) => ({
-            ...current,
-            errorMessage: message,
-            isStreaming: false,
-          }));
-        },
-        onText: (text) => {
-          setTranslationDialog((current) => ({
-            ...current,
-            text: `${current.text}${text}`,
-          }));
-        },
-      },
-    ).catch((error) => {
-      setTranslationDialog((current) => ({
-        ...current,
-        errorMessage: error instanceof Error
-          ? error.message
-          : messages.reader.selection.translationFailed,
-        isStreaming: false,
-      }));
+      prompt: chatGptPrompt,
+      selectedText: '',
     });
   }
 
   function closeTranslationDialog() {
-    setTranslationDialog((current) => ({
-      ...current,
-      isOpen: false,
-    }));
+    readerTranslation.closeDialog();
   }
 
   return {
     closeMenu,
+    changeTranslationModel: readerTranslation.changeModel,
     closeTranslationDialog,
     handleAskChatGpt,
     handleCopy,
@@ -257,8 +206,10 @@ export function useMangaImageContextMenu({
     isPointerInteractionBlocked,
     isTranslateEnabled,
     menuTarget,
+    selectedTranslationModel: readerTranslation.selectedModel,
     toast,
-    translationDialog,
+    translationDialog: readerTranslation.dialog,
+    translationModelOptions: readerTranslation.modelOptions,
   };
 }
 

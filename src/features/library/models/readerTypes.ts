@@ -162,10 +162,11 @@ export interface TranslationSettings {
   apiKeyConfigured: boolean;
   apiKeyMasked: string;
   baseUrl: string;
+  defaultModel: string;
   deeplxApiKeyConfigured: boolean;
   deeplxApiKeyMasked: string;
   deeplxBaseUrl: string;
-  model: string;
+  models: string[];
   openAiApiKeyConfigured: boolean;
   openAiApiKeyMasked: string;
   openAiBaseUrl: string;
@@ -176,7 +177,8 @@ export interface TranslationSettings {
 export interface UpdateTranslationSettingsRequest {
   apiKey?: string;
   baseUrl: string;
-  model: string;
+  defaultModel: string;
+  models: string[];
   provider: TranslationProvider;
   targetLang: string;
 }
@@ -190,6 +192,7 @@ export interface ReaderSelectionTranslationRequest {
     pageTurnDirection: MangaReaderPageTurnDirection;
     volumeId: string;
   };
+  model?: string;
   prompt?: string;
   selectedText: string;
 }

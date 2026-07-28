@@ -171,7 +171,8 @@ export function useReaderSelectionMenuSettingsViewModel() {
       const savedSettings = await libraryGateway.updateTranslationSettings({
         apiKey: translationDraft.apiKey || undefined,
         baseUrl: translationDraft.baseUrl,
-        model: translationDraft.model,
+        defaultModel: translationDraft.defaultModel,
+        models: translationDraft.models,
         provider: translationDraft.provider,
         targetLang: translationDraft.targetLang,
       });
@@ -208,7 +209,8 @@ export function useReaderSelectionMenuSettingsViewModel() {
     try {
       const savedSettings = await libraryGateway.updateTranslationSettings({
         baseUrl: translationSettings?.baseUrl ?? '',
-        model: translationSettings?.model ?? 'gpt-5.5',
+        defaultModel: translationSettings?.defaultModel ?? 'gpt-5.5',
+        models: translationSettings?.models ?? ['gpt-5.5'],
         provider: 'none',
         targetLang: translationSettings?.targetLang ?? 'ZH',
       });

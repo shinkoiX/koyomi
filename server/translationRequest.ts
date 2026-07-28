@@ -15,6 +15,7 @@ export interface ReaderTranslationInput {
     pageTurnDirection: MangaReaderPageTurnDirection;
     volumeId: string;
   };
+  model?: string;
   prompt?: string;
   selectedText: string;
 }
@@ -32,8 +33,12 @@ export function parseTranslationSettingsInput(body: unknown): ParseResult<Transl
     return {success: false, error: 'Translation base URL must be a string.'};
   }
 
-  if (typeof body.model !== 'string') {
-    return {success: false, error: 'Translation model must be a string.'};
+  if (!Array.isArray(body.models) || body.models.some((model) => typeof model !== 'string')) {
+    return {success: false, error: 'Translation models must be an array of strings.'};
+  }
+
+  if (typeof body.defaultModel !== 'string') {
+    return {success: false, error: 'Default translation model must be a string.'};
   }
 
   if (typeof body.targetLang !== 'string') {
@@ -49,7 +54,8 @@ export function parseTranslationSettingsInput(body: unknown): ParseResult<Transl
     data: {
       apiKey: typeof body.apiKey === 'string' ? body.apiKey : undefined,
       baseUrl: body.baseUrl,
-      model: body.model,
+      defaultModel: body.defaultModel,
+      models: body.models,
       provider: body.provider,
       targetLang: body.targetLang,
     },
@@ -73,6 +79,10 @@ export function parseReaderTranslationInput(body: unknown): ParseResult<ReaderTr
     return {success: false, error: 'Translation prompt must be a string.'};
   }
 
+  if ('model' in body && body.model !== undefined && typeof body.model !== 'string') {
+    return {success: false, error: 'Translation model must be a string.'};
+  }
+
   const mangaImage = parseMangaImageReference(body.mangaImage);
 
   if (mangaImage.success === false) {
@@ -88,6 +98,7 @@ export function parseReaderTranslationInput(body: unknown): ParseResult<ReaderTr
     data: {
       bookId: typeof body.bookId === 'string' ? body.bookId : undefined,
       mangaImage: mangaImage.data,
+      model: typeof body.model === 'string' ? body.model : undefined,
       prompt: typeof body.prompt === 'string' ? body.prompt : undefined,
       selectedText: body.selectedText,
     },
