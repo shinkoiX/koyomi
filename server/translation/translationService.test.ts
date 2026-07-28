@@ -38,7 +38,8 @@ test('streams reader selection translations and caches results through the share
       updateTranslationSettings({
         apiKey: 'sk-test',
         baseUrl: 'https://api.openai.example/v1',
-        model: 'gpt-5.5',
+        defaultModel: 'gpt-5.5',
+        models: ['gpt-5.5', 'gpt-5.5-mini'],
         provider: 'openai',
         targetLang: 'ZH',
       });
@@ -48,15 +49,15 @@ test('streams reader selection translations and caches results through the share
         upstreamRequestCount += 1;
         assert.equal(init?.method, 'POST');
         assert.equal((init?.headers as Record<string, string>)?.Authorization, 'Bearer sk-test');
-        assert.deepEqual(JSON.parse(String(init?.body)), {
-          input: 'Translate to ZH\n\nHello',
-          model: 'gpt-5.5',
-          stream: true,
-        });
+        const body = JSON.parse(String(init?.body)) as {input: string; model: string; stream: boolean};
+        assert.equal(body.input, 'Translate to ZH\n\nHello');
+        assert.equal(body.stream, true);
+        assert.ok(body.model === 'gpt-5.5' || body.model === 'gpt-5.5-mini');
+        const translatedText = body.model === 'gpt-5.5-mini' ? '您好' : '你好';
 
         return new Response(toReadableStream([
           'event: response.output_text.delta\n',
-          'data: {"type":"response.output_text.delta","delta":"你好"}\n\n',
+          `data: ${JSON.stringify({type: 'response.output_text.delta', delta: translatedText})}\n\n`,
           'data: [DONE]\n\n',
         ]), {
           headers: {'Content-Type': 'text/event-stream'},
@@ -80,6 +81,62 @@ test('streams reader selection translations and caches results through the share
         {event: 'done', data: {cacheHit: true}},
       ]);
 
+      const alternateModelResponse = createFakeResponse();
+      await streamReaderSelectionTranslation({
+        bookId: 'book-1',
+        model: 'gpt-5.5-mini',
+        selectedText: 'Hello',
+      }, alternateModelResponse.response);
+      assert.equal(upstreamRequestCount, 2);
+      assert.deepEqual(parseSseEvents(alternateModelResponse.output), [
+        {event: 'delta', data: {text: '您好'}},
+        {event: 'done', data: {cacheHit: false}},
+      ]);
+
+      const cachedAlternateModelResponse = createFakeResponse();
+      await streamReaderSelectionTranslation({
+        bookId: 'book-1',
+        model: 'gpt-5.5-mini',
+        selectedText: 'Hello',
+      }, cachedAlternateModelResponse.response);
+      assert.equal(upstreamRequestCount, 2);
+      assert.deepEqual(parseSseEvents(cachedAlternateModelResponse.output), [
+        {event: 'delta', data: {text: '您好'}},
+        {event: 'done', data: {cacheHit: true}},
+      ]);
+
+      const unconfiguredModelResponse = createFakeResponse();
+      await streamReaderSelectionTranslation({
+        bookId: 'book-1',
+        model: 'gpt-unconfigured',
+        selectedText: 'Hello',
+      }, unconfiguredModelResponse.response);
+      assert.equal(upstreamRequestCount, 2);
+      assert.deepEqual(parseSseEvents(unconfiguredModelResponse.output), [
+        {event: 'error', data: {message: 'Translation model is not configured.'}},
+      ]);
+
+      let upstreamRequestAborted = false;
+      globalThis.fetch = ((_input: Parameters<typeof fetch>[0], init?: RequestInit) => (
+        new Promise<globalThis.Response>((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => {
+            upstreamRequestAborted = true;
+            reject(new DOMException('Aborted', 'AbortError'));
+          }, {once: true});
+        })
+      )) as typeof fetch;
+      const abortController = new AbortController();
+      const abortedResponse = createFakeResponse();
+      const abortedTranslation = streamReaderSelectionTranslation(
+        {bookId: 'book-1', selectedText: 'Cancel this translation'},
+        abortedResponse.response,
+        abortController.signal,
+      );
+      abortController.abort();
+      await abortedTranslation;
+      assert.equal(upstreamRequestAborted, true);
+      assert.deepEqual(abortedResponse.output, []);
+
       await assert.rejects(
         fs.promises.access(path.join(tempDirectoryPath, 'data', 'logs', 'translation-full.jsonl')),
         {code: 'ENOENT'},
@@ -88,7 +145,8 @@ test('streams reader selection translations and caches results through the share
       updateTranslationSettings({
         apiKey: 'deeplx-key',
         baseUrl: 'https://deeplx.example/api',
-        model: 'gpt-5.5',
+        defaultModel: 'gpt-5.5',
+        models: ['gpt-5.5', 'gpt-5.5-mini'],
         provider: 'deeplx',
         targetLang: 'JA',
       });

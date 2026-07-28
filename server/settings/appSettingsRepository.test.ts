@@ -297,10 +297,11 @@ test('reads default app settings and persists updates in the database', async ()
         apiKeyConfigured: false,
         apiKeyMasked: '',
         baseUrl: '',
+        defaultModel: 'gpt-5.5',
         deeplxApiKeyConfigured: false,
         deeplxApiKeyMasked: '',
         deeplxBaseUrl: '',
-        model: 'gpt-5.5',
+        models: ['gpt-5.5'],
         openAiApiKeyConfigured: false,
         openAiApiKeyMasked: '',
         openAiBaseUrl: '',
@@ -413,7 +414,8 @@ test('reads default app settings and persists updates in the database', async ()
       const updatedTranslationSettings = updateTranslationSettings({
         apiKey: 'sk-test',
         baseUrl: 'https://api.openai.example/v1/',
-        model: 'gpt-5.5',
+        defaultModel: 'gpt-5.5',
+        models: ['gpt-5.5'],
         provider: 'openai',
         targetLang: 'ZH',
       });
@@ -422,10 +424,11 @@ test('reads default app settings and persists updates in the database', async ()
         apiKeyConfigured: true,
         apiKeyMasked: 'Configured',
         baseUrl: 'https://api.openai.example/v1',
+        defaultModel: 'gpt-5.5',
         deeplxApiKeyConfigured: false,
         deeplxApiKeyMasked: '',
         deeplxBaseUrl: '',
-        model: 'gpt-5.5',
+        models: ['gpt-5.5'],
         openAiApiKeyConfigured: true,
         openAiApiKeyMasked: 'Configured',
         openAiBaseUrl: 'https://api.openai.example/v1',
@@ -435,17 +438,19 @@ test('reads default app settings and persists updates in the database', async ()
 
       assert.deepEqual(updateTranslationSettings({
         baseUrl: 'https://api.openai.example/v1',
-        model: 'gpt-5.5',
+        defaultModel: 'gpt-5.5',
+        models: ['gpt-5.5'],
         provider: 'openai',
         targetLang: 'ZH',
       }), {
         apiKeyConfigured: true,
         apiKeyMasked: 'Configured',
         baseUrl: 'https://api.openai.example/v1',
+        defaultModel: 'gpt-5.5',
         deeplxApiKeyConfigured: false,
         deeplxApiKeyMasked: '',
         deeplxBaseUrl: '',
-        model: 'gpt-5.5',
+        models: ['gpt-5.5'],
         openAiApiKeyConfigured: true,
         openAiApiKeyMasked: 'Configured',
         openAiBaseUrl: 'https://api.openai.example/v1',
@@ -456,17 +461,19 @@ test('reads default app settings and persists updates in the database', async ()
       assert.deepEqual(updateTranslationSettings({
         apiKey: 'deeplx-key',
         baseUrl: 'https://deeplx.example/',
-        model: 'gpt-5.5',
+        defaultModel: 'gpt-5.5',
+        models: ['gpt-5.5'],
         provider: 'deeplx',
         targetLang: 'JA',
       }), {
         apiKeyConfigured: true,
         apiKeyMasked: 'Configured',
         baseUrl: 'https://deeplx.example',
+        defaultModel: 'gpt-5.5',
         deeplxApiKeyConfigured: true,
         deeplxApiKeyMasked: 'Configured',
         deeplxBaseUrl: 'https://deeplx.example',
-        model: 'gpt-5.5',
+        models: ['gpt-5.5'],
         openAiApiKeyConfigured: true,
         openAiApiKeyMasked: 'Configured',
         openAiBaseUrl: 'https://api.openai.example/v1',
@@ -476,22 +483,64 @@ test('reads default app settings and persists updates in the database', async ()
 
       assert.deepEqual(updateTranslationSettings({
         baseUrl: 'https://api.openai.example/v1',
-        model: 'gpt-5.5',
+        defaultModel: 'gpt-5.5',
+        models: ['gpt-5.5'],
         provider: 'openai',
         targetLang: 'JA',
       }), {
         apiKeyConfigured: true,
         apiKeyMasked: 'Configured',
         baseUrl: 'https://api.openai.example/v1',
+        defaultModel: 'gpt-5.5',
         deeplxApiKeyConfigured: true,
         deeplxApiKeyMasked: 'Configured',
         deeplxBaseUrl: 'https://deeplx.example',
-        model: 'gpt-5.5',
+        models: ['gpt-5.5'],
         openAiApiKeyConfigured: true,
         openAiApiKeyMasked: 'Configured',
         openAiBaseUrl: 'https://api.openai.example/v1',
         provider: 'openai',
         targetLang: 'JA',
+      });
+
+      assert.throws(() => updateTranslationSettings({
+        baseUrl: 'https://api.openai.example/v1',
+        defaultModel: 'gpt-5.5',
+        models: ['gpt-5.5', ' gpt-5.5 '],
+        provider: 'openai',
+        targetLang: 'ZH',
+      }), /Translation model names must be unique/);
+
+      assert.throws(() => updateTranslationSettings({
+        baseUrl: 'https://api.openai.example/v1',
+        defaultModel: 'gpt-missing',
+        models: ['gpt-5.5'],
+        provider: 'openai',
+        targetLang: 'ZH',
+      }), /Default translation model must be in the model list/);
+
+      upsertAppSettingJson('translation_settings', {
+        deeplxBaseUrl: '',
+        model: 'gpt-legacy',
+        openAiBaseUrl: '',
+        provider: 'none',
+        targetLang: 'ZH',
+      });
+
+      assert.deepEqual(getTranslationSettingsStatus(), {
+        apiKeyConfigured: false,
+        apiKeyMasked: '',
+        baseUrl: '',
+        defaultModel: 'gpt-legacy',
+        deeplxApiKeyConfigured: false,
+        deeplxApiKeyMasked: '',
+        deeplxBaseUrl: '',
+        models: ['gpt-legacy'],
+        openAiApiKeyConfigured: false,
+        openAiApiKeyMasked: '',
+        openAiBaseUrl: '',
+        provider: 'none',
+        targetLang: 'ZH',
       });
 
       database.prepare(`

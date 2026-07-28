@@ -1,7 +1,57 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import {parseReaderTranslationInput} from './translationRequest.js';
+import {
+  parseReaderTranslationInput,
+  parseTranslationSettingsInput,
+} from './translationRequest.js';
+
+test('parses translation model lists and per-request models', () => {
+  assert.deepEqual(parseTranslationSettingsInput({
+    baseUrl: 'https://api.example/v1',
+    defaultModel: 'gpt-default',
+    models: ['gpt-default', 'gpt-fast'],
+    provider: 'openai',
+    targetLang: 'ZH',
+  }), {
+    data: {
+      apiKey: undefined,
+      baseUrl: 'https://api.example/v1',
+      defaultModel: 'gpt-default',
+      models: ['gpt-default', 'gpt-fast'],
+      provider: 'openai',
+      targetLang: 'ZH',
+    },
+    success: true,
+  });
+
+  assert.deepEqual(parseReaderTranslationInput({
+    model: 'gpt-fast',
+    selectedText: 'Hello',
+  }), {
+    data: {
+      bookId: undefined,
+      mangaImage: undefined,
+      model: 'gpt-fast',
+      prompt: undefined,
+      selectedText: 'Hello',
+    },
+    success: true,
+  });
+});
+
+test('rejects invalid translation model list shapes', () => {
+  assert.deepEqual(parseTranslationSettingsInput({
+    baseUrl: 'https://api.example/v1',
+    defaultModel: 'gpt-default',
+    models: 'gpt-default',
+    provider: 'openai',
+    targetLang: 'ZH',
+  }), {
+    error: 'Translation models must be an array of strings.',
+    success: false,
+  });
+});
 
 test('parses manga image translation requests', () => {
   assert.deepEqual(parseReaderTranslationInput({
@@ -25,6 +75,7 @@ test('parses manga image translation requests', () => {
         pageTurnDirection: 'rightToLeft',
         volumeId: 'volume-1',
       },
+      model: undefined,
       prompt: 'Translate the manga text.',
       selectedText: '',
     },

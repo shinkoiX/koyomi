@@ -1,33 +1,39 @@
-import {Copy, X} from 'lucide-react';
+import {Bot, Copy, X} from 'lucide-react';
 
 import {messages} from '@/i18n';
 
 import {ReaderSelectionMarkdown} from './ReaderSelectionMarkdown';
 
 export interface ReaderTranslationDialogState {
-  cacheHit: boolean;
   errorMessage: string | null;
   isOpen: boolean;
   isStreaming: boolean;
+  status: string;
   text: string;
 }
 
 export const closedReaderTranslationDialogState: ReaderTranslationDialogState = {
-  cacheHit: false,
   errorMessage: null,
   isOpen: false,
   isStreaming: false,
+  status: '',
   text: '',
 };
 
 export function ReaderTranslationDialog({
-  cacheHit,
   errorMessage,
   isStreaming,
+  modelOptions,
   onClose,
+  onModelChange,
+  selectedModel,
+  status,
   text,
 }: Omit<ReaderTranslationDialogState, 'isOpen'> & {
+  modelOptions: string[];
   onClose: () => void;
+  onModelChange: (model: string) => void;
+  selectedModel: string;
 }) {
   return (
     <div className="fixed inset-0 z-[220] flex items-center justify-center bg-overlay/40 p-4 backdrop-blur-sm">
@@ -38,14 +44,26 @@ export function ReaderTranslationDialog({
               {messages.reader.selection.translationTitle}
             </h3>
             <p className="mt-1 text-xs text-fg-tertiary">
-              {cacheHit
-                ? messages.reader.selection.translationCached
-                : isStreaming
-                  ? messages.reader.selection.translationLoading
-                  : ''}
+              {status}
             </p>
           </div>
           <div className="flex items-center gap-2">
+            {modelOptions.length > 0 ? (
+              <label
+                className="relative rounded-full p-2 text-fg-tertiary transition-colors hover:bg-surface-muted hover:text-fg-secondary"
+              >
+                <Bot className="h-4 w-4" />
+                <select
+                  className="absolute inset-0 h-full w-full opacity-0"
+                  defaultValue={selectedModel}
+                  onChange={(event) => onModelChange(event.target.value)}
+                >
+                  {modelOptions.map((model) => (
+                    <option key={model}>{model}</option>
+                  ))}
+                </select>
+              </label>
+            ) : null}
             <button
               className="rounded-full p-2 text-fg-tertiary transition-colors hover:bg-surface-muted hover:text-fg-secondary disabled:cursor-not-allowed disabled:opacity-40"
               disabled={!text}
@@ -68,11 +86,7 @@ export function ReaderTranslationDialog({
           </div>
         </div>
         <div className="min-h-48 overflow-y-auto px-5 py-5 text-sm text-fg-primary">
-          {text
-            ? <ReaderSelectionMarkdown isStreaming={isStreaming} text={text} />
-            : isStreaming
-              ? messages.reader.selection.translationLoading
-              : ''}
+          {text ? <ReaderSelectionMarkdown isStreaming={isStreaming} text={text} /> : null}
           {errorMessage ? <p className="mt-4 text-sm text-danger">{errorMessage}</p> : null}
         </div>
       </div>

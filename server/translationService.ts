@@ -52,6 +52,16 @@ export async function streamReaderSelectionTranslation(
     return;
   }
 
+  const model = runtimeSettings.provider === 'openai'
+    ? input.model?.trim() || runtimeSettings.defaultModel
+    : '';
+
+  if (runtimeSettings.provider === 'openai' && !runtimeSettings.models.includes(model)) {
+    writeSseEvent(response, 'error', {message: 'Translation model is not configured.'});
+    response.end();
+    return;
+  }
+
   if (input.mangaImage && runtimeSettings.provider !== 'openai') {
     writeSseEvent(response, 'error', {
       message: `${getTranslationProviderName(runtimeSettings.provider)} does not accept images.`,
@@ -85,7 +95,7 @@ export async function streamReaderSelectionTranslation(
     selectedTextHash = hashText(cacheSource);
     const cacheKey = createTranslationCacheKey({
       baseUrl: runtimeSettings.baseUrl,
-      model: runtimeSettings.provider === 'openai' ? runtimeSettings.model : '',
+      model,
       prompt,
       provider: runtimeSettings.provider,
       selectedText: cacheSource,
@@ -112,7 +122,7 @@ export async function streamReaderSelectionTranslation(
         bookId: input.bookId,
         cacheHit: true,
         durationMs: performance.now() - startedAt,
-        model: runtimeSettings.model,
+        model,
         provider: runtimeSettings.provider,
         requestId,
         selectedTextLength: selectedText.length,
@@ -137,7 +147,7 @@ export async function streamReaderSelectionTranslation(
         imageDataUrl: mangaPage
           ? `data:${mangaPage.contentType};base64,${mangaPage.buffer.toString('base64')}`
           : undefined,
-        model: runtimeSettings.model,
+        model,
         onDelta: (text) => writeSseEvent(response, 'delta', {text}),
         prompt,
         selectedText,
@@ -147,7 +157,7 @@ export async function streamReaderSelectionTranslation(
     upsertTranslationCache({
       baseUrl: runtimeSettings.baseUrl,
       cacheKey,
-      model: runtimeSettings.model,
+      model,
       prompt,
       provider: runtimeSettings.provider,
       selectedText: cacheSource,
@@ -161,7 +171,7 @@ export async function streamReaderSelectionTranslation(
       bookId: input.bookId,
       cacheHit: false,
       durationMs: performance.now() - startedAt,
-      model: runtimeSettings.model,
+      model,
       provider: runtimeSettings.provider,
       requestId,
       selectedTextLength: selectedText.length,
@@ -169,12 +179,19 @@ export async function streamReaderSelectionTranslation(
       status: 'completed',
     });
   } catch (error) {
+    if (signal?.aborted) {
+      if (!response.writableEnded) {
+        response.end();
+      }
+      return;
+    }
+
     translationLogger.warn({
       bookId: input.bookId,
       cacheHit: false,
       durationMs: performance.now() - startedAt,
       err: error,
-      model: runtimeSettings.model,
+      model,
       provider: runtimeSettings.provider,
       requestId,
       selectedTextHash,

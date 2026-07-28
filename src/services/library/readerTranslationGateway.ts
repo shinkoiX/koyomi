@@ -10,11 +10,12 @@ export interface ReaderTranslationGateway {
       onError: (message: string) => void;
       onText: (text: string) => void;
     },
+    signal?: AbortSignal,
   ): Promise<void>;
 }
 
 export const readerTranslationGateway: ReaderTranslationGateway = {
-  async translateReaderSelection(input, handlers) {
+  async translateReaderSelection(input, handlers, signal) {
     const response = await fetch('/api/reader/translate', {
       body: JSON.stringify(input),
       credentials: 'same-origin',
@@ -24,6 +25,7 @@ export const readerTranslationGateway: ReaderTranslationGateway = {
         ...getCsrfHeader(),
       },
       method: 'POST',
+      signal,
     });
 
     if (!response.ok) {

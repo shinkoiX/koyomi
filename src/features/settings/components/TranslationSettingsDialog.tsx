@@ -1,10 +1,14 @@
-import {X} from 'lucide-react';
+import {Trash2, X} from 'lucide-react';
 
 import {DropdownSelect} from '@/components/shared/DropdownSelect';
 import {messages} from '@/i18n';
 import {themeClasses} from '@/theme/tokens';
 
-import type {TranslationSettingsDraft} from '../models/translationSettingsDraft';
+import {
+  removeTranslationDraftModel,
+  updateTranslationDraftModel,
+  type TranslationSettingsDraft,
+} from '../models/translationSettingsDraft';
 
 interface TranslationSettingsDialogProps {
   apiKeyConfigured: boolean;
@@ -65,11 +69,10 @@ export function TranslationSettingsDialog({
             value={draft.baseUrl}
           />
           {draft.provider === 'openai' ? (
-            <TranslationSettingsField
+            <TranslationModelsField
               disabled={isSaving}
-              label={messages.settings.menuForm.openAiModel}
-              onChange={(value) => onChange({model: value})}
-              value={draft.model}
+              draft={draft}
+              onChange={onChange}
             />
           ) : (
             <TargetLanguageSelect
@@ -107,6 +110,86 @@ export function TranslationSettingsDialog({
             {messages.common.save}
           </button>
         </div>
+      </div>
+    </div>
+  );
+}
+
+function TranslationModelsField({
+  disabled,
+  draft,
+  onChange,
+}: {
+  disabled: boolean;
+  draft: TranslationSettingsDraft;
+  onChange: (nextDraft: Partial<TranslationSettingsDraft>) => void;
+}) {
+  const defaultModelOptions = draft.models
+    .filter((model) => model.trim() !== '')
+    .filter((model, index, models) => models.indexOf(model) === index)
+    .map((model) => ({label: model, value: model}));
+
+  return (
+    <div className="space-y-4">
+      <div>
+        <label className="mb-2 block text-sm font-medium text-fg-secondary">
+          {messages.settings.menuForm.openAiModels}
+        </label>
+        <div className="space-y-2">
+          {draft.models.map((model, index) => (
+            <div className="flex items-center gap-2" key={index}>
+              <input
+                aria-label={`${messages.settings.menuForm.openAiModels} ${index + 1}`}
+                className={themeClasses.formInput}
+                disabled={disabled}
+                onChange={(event) => {
+                  const nextDraft = updateTranslationDraftModel(draft, index, event.target.value);
+                  onChange({
+                    defaultModel: nextDraft.defaultModel,
+                    models: nextDraft.models,
+                  });
+                }}
+                spellCheck={false}
+                type="text"
+                value={model}
+              />
+              <button
+                aria-label={messages.settings.menuForm.removeModel}
+                className="rounded-xl p-3 text-fg-tertiary transition-colors hover:bg-danger-soft hover:text-danger disabled:cursor-not-allowed disabled:opacity-40"
+                disabled={disabled || draft.models.length === 1}
+                onClick={() => {
+                  const nextDraft = removeTranslationDraftModel(draft, index);
+                  onChange({
+                    defaultModel: nextDraft.defaultModel,
+                    models: nextDraft.models,
+                  });
+                }}
+                type="button"
+              >
+                <Trash2 className="h-4 w-4" />
+              </button>
+            </div>
+          ))}
+        </div>
+        <button
+          className={`${themeClasses.controlButtonCompact} mt-2`}
+          disabled={disabled}
+          onClick={() => onChange({models: [...draft.models, '']})}
+          type="button"
+        >
+          {messages.settings.menuForm.addModel}
+        </button>
+      </div>
+      <div>
+        <label className="mb-2 block text-sm font-medium text-fg-secondary">
+          {messages.settings.menuForm.defaultModel}
+        </label>
+        <DropdownSelect
+          disabled={disabled || defaultModelOptions.length === 0}
+          onChange={(defaultModel) => onChange({defaultModel})}
+          options={defaultModelOptions}
+          value={draft.defaultModel}
+        />
       </div>
     </div>
   );

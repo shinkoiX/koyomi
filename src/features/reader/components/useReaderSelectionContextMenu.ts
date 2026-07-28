@@ -1,5 +1,6 @@
 import {useCallback, useEffect, useRef, useState, type RefObject} from 'react';
 
+import type {TranslationSettings} from '@/features/library/models/types';
 import {readerSelectionMenuSettingsDefaults} from '@/features/reader/config/selectionMenuSettings';
 import {
   askChatGptWithReaderSelection,
@@ -18,11 +19,8 @@ import {getActiveReaderTextSelection} from '@/features/reader/models/textSelecti
 import {messages} from '@/i18n';
 import {libraryGateway} from '@/services/library/libraryGateway';
 
+import {useReaderTranslationDialog} from './useReaderTranslationDialog';
 import {useReaderToast} from './useReaderToast';
-import {
-  closedReaderTranslationDialogState,
-  type ReaderTranslationDialogState,
-} from './ReaderTranslationDialog';
 import type {ReaderTouchSelectionController} from './useReaderTouchSelection';
 
 interface UseReaderSelectionContextMenuInput {
@@ -58,15 +56,20 @@ export function useReaderSelectionContextMenu({
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
   const [menuActions, setMenuActions] = useState(readerSelectionMenuSettingsDefaults.actions);
   const [chatGptPrompt, setChatGptPrompt] = useState(readerSelectionMenuSettingsDefaults.chatGptPrompt);
-  const [isTranslationConfigured, setIsTranslationConfigured] = useState(false);
-  const [translationDialog, setTranslationDialog] = useState<ReaderTranslationDialogState>(
-    closedReaderTranslationDialogState,
-  );
+  const [translationSettings, setTranslationSettings] = useState<TranslationSettings | null>(null);
+  const readerTranslation = useReaderTranslationDialog(translationSettings);
   const {clearToast, showToast, toast} = useReaderToast();
   const menuElementRef = useRef<HTMLDivElement | null>(null);
   const selectionPaintFrameRef = useRef<number | null>(null);
   const selectionPointerActiveRef = useRef(false);
   const updateTimeoutRef = useRef<number | null>(null);
+  const isTranslationConfigured = (
+    (translationSettings?.provider === 'openai' || translationSettings?.provider === 'deeplx')
+    && translationSettings.apiKeyConfigured
+    && translationSettings.baseUrl.trim() !== ''
+    && (translationSettings.provider === 'deeplx' || translationSettings.models.length > 0)
+    && (translationSettings.provider === 'openai' || translationSettings.targetLang.trim() !== '')
+  );
   const visibleMenuActionIds = menuActions
     .filter((action) => action.enabled)
     .filter((action) => action.id !== 'share' || isMobileBrowser())
@@ -166,19 +169,13 @@ export function useReaderSelectionContextMenu({
         if (!isCancelled) {
           setMenuActions(settings.actions);
           setChatGptPrompt(settings.chatGptPrompt);
-          setIsTranslationConfigured(
-            (translationSettings.provider === 'openai' || translationSettings.provider === 'deeplx') &&
-            translationSettings.apiKeyConfigured &&
-            translationSettings.baseUrl.trim() !== '' &&
-            (translationSettings.provider === 'deeplx' || translationSettings.model.trim() !== '') &&
-            (translationSettings.provider === 'openai' || translationSettings.targetLang.trim() !== ''),
-          );
+          setTranslationSettings(translationSettings);
         }
       } catch {
         if (!isCancelled) {
           setMenuActions(readerSelectionMenuSettingsDefaults.actions);
           setChatGptPrompt(readerSelectionMenuSettingsDefaults.chatGptPrompt);
-          setIsTranslationConfigured(false);
+          setTranslationSettings(null);
         }
       }
     }
@@ -400,59 +397,19 @@ export function useReaderSelectionContextMenu({
     const selectedText = contextMenu.text;
     clearTextSelection(contextMenu.source, touchSelection);
     closeContextMenu();
-    setTranslationDialog({
-      cacheHit: false,
-      errorMessage: null,
-      isOpen: true,
-      isStreaming: true,
-      text: '',
-    });
-
-    void libraryGateway.translateReaderSelection(
-      {
-        bookId,
-        selectedText,
-      },
-      {
-        onDone: ({cacheHit}) => {
-          setTranslationDialog((current) => ({
-            ...current,
-            cacheHit,
-            isStreaming: false,
-          }));
-        },
-        onError: (message) => {
-          setTranslationDialog((current) => ({
-            ...current,
-            errorMessage: message,
-            isStreaming: false,
-          }));
-        },
-        onText: (text) => {
-          setTranslationDialog((current) => ({
-            ...current,
-            text: `${current.text}${text}`,
-          }));
-        },
-      },
-    ).catch((error) => {
-      setTranslationDialog((current) => ({
-        ...current,
-        errorMessage: error instanceof Error ? error.message : messages.reader.selection.translationFailed,
-        isStreaming: false,
-      }));
+    readerTranslation.startTranslation({
+      bookId,
+      selectedText,
     });
   }
 
   function closeTranslationDialog() {
-    setTranslationDialog((current) => ({
-      ...current,
-      isOpen: false,
-    }));
+    readerTranslation.closeDialog();
   }
 
   return {
     contextMenu,
+    changeTranslationModel: readerTranslation.changeModel,
     closeTranslationDialog,
     handleAskChatGpt,
     handleCopy,
@@ -463,7 +420,9 @@ export function useReaderSelectionContextMenu({
     menuActionIds: visibleMenuActionIds,
     menuWidth,
     toast,
-    translationDialog,
+    translationDialog: readerTranslation.dialog,
+    translationModelOptions: readerTranslation.modelOptions,
+    selectedTranslationModel: readerTranslation.selectedModel,
   };
 }
 
