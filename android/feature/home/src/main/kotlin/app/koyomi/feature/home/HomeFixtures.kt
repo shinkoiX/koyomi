@@ -9,6 +9,7 @@ object HomeFixtures {
                 id = "light-novels",
                 name = "Light Novels",
                 bookCount = 48,
+                coverUrls = emptyList(),
                 covers = listOf(
                     KoyomiCoverPalette.Indigo,
                     KoyomiCoverPalette.Rose,
@@ -20,6 +21,7 @@ object HomeFixtures {
                 id = "manga",
                 name = "Manga",
                 bookCount = 126,
+                coverUrls = emptyList(),
                 covers = listOf(
                     KoyomiCoverPalette.Clay,
                     KoyomiCoverPalette.Slate,
@@ -31,6 +33,7 @@ object HomeFixtures {
                 id = "literature",
                 name = "Literature",
                 bookCount = 32,
+                coverUrls = emptyList(),
                 covers = listOf(
                     KoyomiCoverPalette.Walnut,
                     KoyomiCoverPalette.Ink,
@@ -42,6 +45,7 @@ object HomeFixtures {
                 id = "reference",
                 name = "Reference",
                 bookCount = 19,
+                coverUrls = emptyList(),
                 covers = listOf(
                     KoyomiCoverPalette.Forest,
                     KoyomiCoverPalette.Ochre,
@@ -58,7 +62,9 @@ object HomeFixtures {
                 chapter = "Chapter 18 · The West Wing",
                 lastRead = "12 minutes ago",
                 progress = 64,
+                coverUrl = "",
                 coverPalette = KoyomiCoverPalette.Indigo,
+                isCompleted = false,
             ),
             HomeReadingBook(
                 id = "quiet-alchemist",
@@ -67,7 +73,9 @@ object HomeFixtures {
                 chapter = "Volume 3 · Chapter 7",
                 lastRead = "Yesterday",
                 progress = 37,
+                coverUrl = "",
                 coverPalette = KoyomiCoverPalette.Forest,
+                isCompleted = false,
             ),
             HomeReadingBook(
                 id = "garden-after-rain",
@@ -76,7 +84,9 @@ object HomeFixtures {
                 chapter = "Chapter 9 · Green Glass",
                 lastRead = "3 days ago",
                 progress = 82,
+                coverUrl = "",
                 coverPalette = KoyomiCoverPalette.Rose,
+                isCompleted = false,
             ),
         ),
         recentlyAdded = listOf(
@@ -85,6 +95,7 @@ object HomeFixtures {
                 title = "Paper Constellations",
                 author = "Haruto Seki",
                 added = "Today",
+                coverUrl = "",
                 coverPalette = KoyomiCoverPalette.Ink,
             ),
             HomeRecentBook(
@@ -92,6 +103,7 @@ object HomeFixtures {
                 title = "The Tea House at the Edge of Summer",
                 author = "Noa Fujimoto",
                 added = "Yesterday",
+                coverUrl = "",
                 coverPalette = KoyomiCoverPalette.Ochre,
             ),
             HomeRecentBook(
@@ -99,6 +111,7 @@ object HomeFixtures {
                 title = "Glass Harbor",
                 author = "Emi Watanabe",
                 added = "2 days ago",
+                coverUrl = "",
                 coverPalette = KoyomiCoverPalette.Slate,
             ),
             HomeRecentBook(
@@ -106,6 +119,7 @@ object HomeFixtures {
                 title = "A Catalogue of Small Mysteries",
                 author = "Leo Takahashi",
                 added = "4 days ago",
+                coverUrl = "",
                 coverPalette = KoyomiCoverPalette.Clay,
             ),
         ),

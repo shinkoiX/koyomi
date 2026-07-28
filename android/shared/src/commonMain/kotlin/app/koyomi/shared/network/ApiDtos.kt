@@ -65,6 +65,7 @@ data class CollectionDto(
     val bookCount: Int,
     val cover: String,
     val covers: List<String>,
+    val sourceType: String,
 )
 
 @Serializable
@@ -78,6 +79,7 @@ data class LibraryCatalogDto(
     val shelves: List<ShelfDto>,
     val shelfBooksByShelfId: Map<String, List<CatalogBookDto>>,
     val shelfCollectionsByShelfId: Map<String, List<CollectionDto>>,
+    val shelfStandaloneBooksByShelfId: Map<String, List<CatalogBookDto>>,
     val currentlyReading: CatalogBookDto? = null,
     val recentlyReading: List<CatalogBookDto>,
     val recentlyAdded: List<RecentCatalogBookDto>,

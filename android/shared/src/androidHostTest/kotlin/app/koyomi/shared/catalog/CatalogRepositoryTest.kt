@@ -9,6 +9,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class CatalogRepositoryTest {
@@ -39,8 +40,12 @@ class CatalogRepositoryTest {
         assertEquals("Contract Book", catalog.books.single().title)
         assertEquals(42, catalog.books.single().progress)
         assertTrue(catalog.books.single().isCurrentlyReading)
+        assertFalse(catalog.books.single().isStandalone)
+        assertEquals("/covers/book-1.webp", catalog.books.single().coverUrl)
+        assertEquals("", catalog.books.single().coverThumbnailUrl)
         assertEquals(2, catalog.collections.size)
         assertEquals(setOf("shelf-1", "shelf-2"), catalog.collections.map { it.shelfId }.toSet())
+        assertTrue(catalog.collections.all { it.sourceType == "upload" })
         assertEquals("Contract Book", repository.search("server-1", "searchable").single().title)
         driver.close()
     }

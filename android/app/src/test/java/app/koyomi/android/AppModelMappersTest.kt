@@ -1,0 +1,87 @@
+package app.koyomi.android
+
+import app.koyomi.shared.catalog.LocalBook
+import app.koyomi.shared.catalog.LocalCatalog
+import app.koyomi.shared.catalog.LocalCollection
+import app.koyomi.shared.catalog.LocalShelf
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class AppModelMappersTest {
+    @Test
+    fun preservesCatalogPresentationState() {
+        val catalog = localCatalog()
+
+        val catalogUiState = catalog.toCatalogUiState()
+        val book = catalogUiState.books.single()
+        val collection = catalogUiState.collections.single()
+
+        assertEquals("/api/assets/covers/book.webp", book.coverUrl)
+        assertEquals("/api/assets/covers/book.thumb.webp", book.coverThumbnailUrl)
+        assertTrue(book.isCompleted)
+        assertFalse(book.isStandalone)
+        assertTrue(catalogUiState.libraryBooks.isEmpty())
+        assertEquals("shelf-1", collection.shelfId)
+        assertEquals("upload", collection.sourceType)
+        assertEquals(listOf("/api/assets/covers/book.thumb.webp"), collection.coverUrls)
+    }
+
+    @Test
+    fun preservesHomeCoverAndCompletionState() {
+        val home = localCatalog().toHomeUiState()
+
+        assertEquals(
+            listOf("/api/assets/covers/book.thumb.webp"),
+            home.shelves.single().coverUrls,
+        )
+        assertEquals("/api/assets/covers/book.thumb.webp", home.readingBooks.single().coverUrl)
+        assertTrue(home.readingBooks.single().isCompleted)
+        assertEquals("/api/assets/covers/book.thumb.webp", home.recentlyAdded.single().coverUrl)
+    }
+
+    private fun localCatalog() = LocalCatalog(
+        shelves = listOf(
+            LocalShelf(
+                id = "shelf-1",
+                name = "Library",
+                bookType = "NovelPublished",
+                bookCount = 1,
+            ),
+        ),
+        books = listOf(
+            LocalBook(
+                id = "book-1",
+                shelfId = "shelf-1",
+                bookType = "NovelPublished",
+                title = "Contract Book",
+                author = "Contract Author",
+                description = "Description",
+                coverUrl = "/api/assets/covers/book.webp",
+                coverThumbnailUrl = "/api/assets/covers/book.thumb.webp",
+                isFavorite = true,
+                isCompleted = true,
+                isStandalone = false,
+                progress = 42,
+                chapter = "Chapter 4",
+                lastRead = "Recently",
+                added = "Today",
+                isCurrentlyReading = true,
+                recentReadingOrder = 0,
+                recentlyAddedOrder = 0,
+            ),
+        ),
+        collections = listOf(
+            LocalCollection(
+                id = "collection-1",
+                shelfId = "shelf-1",
+                name = "Series",
+                bookCount = 1,
+                coverUrls = listOf("/api/assets/covers/book.thumb.webp"),
+                sourceType = "upload",
+            ),
+        ),
+        synchronizedAt = "2026-07-28T08:00:00.000Z",
+    )
+}

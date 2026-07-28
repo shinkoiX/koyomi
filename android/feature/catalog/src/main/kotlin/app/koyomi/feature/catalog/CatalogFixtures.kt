@@ -78,25 +78,31 @@ object CatalogFixtures {
         collections = listOf(
             CatalogCollection(
                 id = "light-novels",
+                shelfId = "library",
                 title = "Light Novels",
                 bookCount = 48,
+                coverUrls = emptyList(),
                 palettes = listOf(
                     KoyomiCoverPalette.Indigo,
                     KoyomiCoverPalette.Rose,
                     KoyomiCoverPalette.Ink,
                     KoyomiCoverPalette.Ochre,
                 ),
+                sourceType = "upload",
             ),
             CatalogCollection(
                 id = "manga",
+                shelfId = "library",
                 title = "Manga",
                 bookCount = 126,
+                coverUrls = emptyList(),
                 palettes = listOf(
                     KoyomiCoverPalette.Clay,
                     KoyomiCoverPalette.Slate,
                     KoyomiCoverPalette.Forest,
                     KoyomiCoverPalette.Walnut,
                 ),
+                sourceType = "upload",
             ),
         ),
     )
@@ -117,8 +123,12 @@ object CatalogFixtures {
         subtitle = subtitle,
         description = "A carefully collected story about memory, place, and the quiet choices that shape a life.",
         type = type,
+        coverUrl = "",
+        coverThumbnailUrl = "",
         coverPalette = palette,
+        isCompleted = false,
         isFavorite = favorite,
+        isStandalone = true,
         progress = progress,
     )
 }

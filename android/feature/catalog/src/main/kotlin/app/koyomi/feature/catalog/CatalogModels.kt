@@ -14,16 +14,26 @@ data class CatalogBook(
     val subtitle: String,
     val description: String,
     val type: CatalogBookType,
+    val coverUrl: String,
+    val coverThumbnailUrl: String,
     val coverPalette: KoyomiCoverPalette,
+    val isCompleted: Boolean,
     val isFavorite: Boolean,
+    val isStandalone: Boolean,
     val progress: Int?,
-)
+) {
+    val listCoverUrl: String
+        get() = coverThumbnailUrl.ifBlank { coverUrl }
+}
 
 data class CatalogCollection(
     val id: String,
+    val shelfId: String,
     val title: String,
     val bookCount: Int,
+    val coverUrls: List<String>,
     val palettes: List<KoyomiCoverPalette>,
+    val sourceType: String,
 )
 
 data class CatalogUiState(
@@ -32,6 +42,9 @@ data class CatalogUiState(
 ) {
     val favoriteBooks: List<CatalogBook>
         get() = books.filter(CatalogBook::isFavorite)
+
+    val libraryBooks: List<CatalogBook>
+        get() = books.filter(CatalogBook::isStandalone)
 }
 
 sealed interface CatalogAction {

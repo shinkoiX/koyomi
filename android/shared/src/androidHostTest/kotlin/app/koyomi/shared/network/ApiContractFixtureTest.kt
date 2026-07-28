@@ -16,6 +16,11 @@ class ApiContractFixtureTest {
 
         assertEquals(1, compatibility.protocolVersion)
         assertEquals("Contract Book", catalog.shelfBooksByShelfId.getValue("shelf-1").single().title)
+        assertTrue(catalog.shelfStandaloneBooksByShelfId.getValue("shelf-1").isEmpty())
+        assertEquals(
+            "upload",
+            catalog.shelfCollectionsByShelfId.getValue("shelf-1").single().sourceType,
+        )
         assertEquals("revision-2", reader.contentRevision)
         assertTrue(reader.chapterParagraphs.single().contains("<ruby>"))
     }

@@ -32,6 +32,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.koyomi.core.designsystem.KoyomiBookCover
 import app.koyomi.core.designsystem.KoyomiColors
+import app.koyomi.core.designsystem.KoyomiCompletionBadge
 import app.koyomi.core.designsystem.KoyomiCoverPalette
 import app.koyomi.core.designsystem.KoyomiRadii
 import app.koyomi.core.designsystem.KoyomiSpacing
@@ -50,11 +51,19 @@ internal fun CatalogBookCard(
             KoyomiBookCover(
                 title = book.title,
                 palette = book.coverPalette,
+                coverUrl = book.listCoverUrl,
                 modifier = Modifier
                     .fillMaxWidth()
                     .aspectRatio(2f / 3f)
                     .shadow(2.dp, RoundedCornerShape(KoyomiRadii.Cover)),
             )
+            if (book.isCompleted) {
+                KoyomiCompletionBadge(
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(12.dp),
+                )
+            }
             Icon(
                 imageVector = if (book.isFavorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
                 contentDescription = if (book.isFavorite) "Remove from favorites" else "Add to favorites",
@@ -143,6 +152,7 @@ internal fun CatalogCollectionCard(
                         KoyomiBookCover(
                             title = "",
                             palette = displayPalettes[row * 2 + column],
+                            coverUrl = collection.coverUrls.getOrElse(row * 2 + column) { "" },
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxHeight(),
