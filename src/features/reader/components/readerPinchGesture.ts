@@ -9,6 +9,19 @@ export interface ReaderTouchPoint {
   y: number;
 }
 
+export function trackReaderTouchPointer(
+  touchPointsById: Map<number, ReaderTouchPoint>,
+  pointerId: number,
+  point: ReaderTouchPoint,
+  startsSequence: boolean,
+) {
+  if (startsSequence) {
+    touchPointsById.clear();
+  }
+
+  touchPointsById.set(pointerId, point);
+}
+
 export function getReaderPinchState(touchPointsById: Map<number, ReaderTouchPoint>): ReaderPinchState | null {
   const touchPoints = [...touchPointsById.values()];
 
