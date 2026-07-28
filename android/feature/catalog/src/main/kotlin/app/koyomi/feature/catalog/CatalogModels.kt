@@ -22,10 +22,24 @@ data class CatalogBook(
     val isFavorite: Boolean,
     val isStandalone: Boolean,
     val progress: Int?,
+    val lastRead: String,
 ) {
     val listCoverUrl: String
         get() = coverThumbnailUrl.ifBlank { coverUrl }
+
+    val hasReadingProgress: Boolean
+        get() = (progress ?: 0) > 0
 }
+
+data class CatalogChapter(
+    val id: String,
+    val title: String,
+    val majorTitle: String?,
+    val order: Int,
+    val pageCount: Int?,
+    val coverThumbnailUrl: String,
+    val isCompleted: Boolean,
+)
 
 data class CatalogCollection(
     val id: String,

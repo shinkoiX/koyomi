@@ -203,15 +203,25 @@ fun KoyomiApp(
                         }
                     }
                     AppDestination.BookDetail -> {
-                        val book = state.catalog.books.firstOrNull { book -> book.id == state.selectedBookId }
+                        val book = state.catalog.books
+                            .firstOrNull { book -> book.id == state.selectedBookId }
+                            ?: state.selectedBookSnapshot
                         if (book != null) {
+                            val content = state.bookContent.takeIf { it.bookId == book.id }
                             BookDetailScreen(
                                 book = book,
+                                chapters = content?.chapters.orEmpty(),
+                                isContentLoading = content == null || content.isLoading,
+                                isContentMutationPending = content?.isMutationPending == true,
+                                contentError = content?.error,
                                 navigation = navigation,
                                 onBack = viewModel::goBack,
+                                onRetryContent = viewModel::retryBookContent,
+                                onSelectContent = viewModel::openReader,
+                                onSetContentCompleted = viewModel::updateMangaVolumeCompletion,
                                 onToggleCompleted = { viewModel.toggleCompleted(book.id) },
                                 onToggleFavorite = { viewModel.toggleFavorite(book.id) },
-                                onStartReading = viewModel::openReader,
+                                onStartReading = { viewModel.openReader() },
                                 modifier = modifier,
                             )
                         } else {

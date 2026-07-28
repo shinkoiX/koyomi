@@ -7,17 +7,17 @@
 
 ## 1. 结论
 
-Android 已经复用了 Web 的大部分设计 token，也建立了对应的 Home、Library、Favorites、Search、Book Detail 和 Settings 页面骨架，但当前状态还不能视为“几乎一致”。实施按阶段推进；阶段 1 已修复真实封面数据链路、完成状态映射和 Library 顶层投影，阶段 2 已补齐书架/合集层级、缓存投影、自然排序和返回链。当前主要剩余障碍并非抗锯齿或几 dp 的微调，而是以下结构性差异：
+Android 已经复用了 Web 的大部分设计 token，也建立了对应的 Home、Library、Favorites、Search、Book Detail 和 Settings 页面骨架，但当前状态还不能视为“几乎一致”。实施按阶段推进；阶段 1 已修复真实封面数据链路、完成状态映射和 Library 顶层投影，阶段 2 已补齐书架/合集层级、缓存投影、自然排序和返回链，阶段 3 已完成离线一致搜索，阶段 4 已接通真实书籍详情目录。当前主要剩余障碍并非抗锯齿或几 dp 的微调，而是以下结构性差异：
 
-1. 真实封面、完成状态和独立书籍投影已经进入 Android UI；仍需目标设备截图验收，完成动作的乐观反馈与漫画卷状态仍未闭环。
+1. 真实封面、完成状态和独立书籍投影已经进入 Android UI；详情页漫画卷状态已具备乐观反馈、pending 锁定和失败回滚，跨目录卡片的收藏/完成 mutation 仍待统一。
 2. 书架列表、书架详情与合集详情已经可用并保留返回位置；合集卡的 Web 单封面构图、轮播动画和目标设备视觉验收仍未完成。
-3. Android 书籍详情仍显示硬编码的章节或卷列表，点击也没有行为；Web 使用真实目录、加载/失败/重试、章节分组和漫画卷网格。
+3. Android 书籍详情已使用真实章节/卷 API，具备加载、失败、重试、空态、EPUB 分组折叠和漫画 2–5 列封面/列表视图；Hero 与目录几何仍需目标设备截图验收。
 4. 离线搜索现已覆盖书名、作者、简介、主题、ISBN、连载 URL、书架与合集，并对齐排名、最短长度、延迟和数量限制；Header 浮层与手机覆盖层仍需目标设备视觉验收。
 5. 响应式行为不一致。尤其在设计合同明确列出的 `800 × 360` 横屏中，Android 会切换为桌面文字导航并隐藏浮动导航，Web 则仍保留移动浮动导航；网格列数也不同。
 6. 除阶段 1 新增的真实封面淡入外，Android 非阅读器代码仍缺少 Web 已有的网格进入、浮动导航隐藏、封面轮播、菜单和选择状态动画。
 7. Android 的 Theme、Profile 和通知入口尚未达到 Web 的共同职责：主题只有无效的一行设置，Profile 与 Settings 指向同一页面，没有登录身份或退出入口，也没有轻量通知收件箱。
 
-下一阶段处理真实书籍目录；响应式视觉与其余动画在共同页面结构稳定后统一收敛。
+下一阶段处理应用外壳、目录页面和跨页面 mutation；响应式视觉与其余动画在共同页面结构稳定后统一收敛。
 
 ## 2. 判定方法
 
@@ -133,7 +133,7 @@ Android 专属设置可以保留；本文只比较它们是否挤压或破坏共
 | --- | --- | --- | --- | --- |
 | X01 | P0 · 合同 · 🟨 已实现，待视觉验收 | 真实封面优先，缺失或加载失败时才显示默认封面 | UI model 保留原图与缩略图 URL；共同封面组件通过当前认证客户端加载、缓存并淡入，失败时保留默认封面 | 阶段 1 已覆盖 Home、Library、Favorites、Search、Detail 和拼贴封面；仍需真机截图确认裁切与清晰度。`KoyomiCoverImageLoader.kt`、`ConnectedCoverImageLoader.kt`、`KoyomiBookCover.kt` |
 | X02 | P1 · 合同 | 默认封面根据书名选色；标题竖排靠右，有右侧渐变书脊和左下装饰线 | 默认封面根据书籍 ID/URL 的 Kotlin `hashCode` 选色；标题水平居中，左侧实体书脊，顶部装饰线 | 即使两端都进入 fallback，也会得到不同颜色和完全不同构图。`defaultBookCoverPresentation.ts:163-174`、`DefaultBookCover.tsx`、`AppModelMappers.kt:113-116`、`KoyomiBookCover.kt` |
-| X03 | P0 · 🟨 部分完成 | Web model、卡片、详情和卷列表都呈现完成状态并允许切换 | 阶段 1 已保留完成状态，在网格/首页显示徽标，并在详情封面提供服务端切换 | 真实漫画卷列表及其完成状态仍依赖详情阶段；动作菜单与乐观 pending 仍待后续阶段。`KoyomiCompletionBadge.kt`、`CatalogCards.kt`、`BookDetailScreen.kt`、`KoyomiApiClient.setCompleted` |
+| X03 | P0 · 🟨 已实现，待视觉验收 | Web model、卡片、详情和卷列表都呈现完成状态并允许切换 | Android 网格、首页、详情封面和真实漫画卷均呈现状态；卷动作菜单支持单卷/截至当前卷切换、乐观 pending 与失败回滚 | 阶段 4 已闭环详情页卷状态，自动化覆盖映射与乐观状态；仍需真机和真实服务端联调。`KoyomiCompletionBadge.kt`、`CatalogCards.kt`、`MangaVolumeContent.kt`、`BookContentCoordinatorTest.kt` |
 | X04 | P0 · ✅ 阶段 1 完成 | Library 顶层由“合集 + 不属于合集的独立书籍”组成 | Android 同步并持久化 `shelfStandaloneBooksByShelfId`，Library 只渲染 `libraryBooks`，Favorites/Search 仍使用完整目录 | 已由 repository 与 mapper 测试验证合集成员不会再次出现在 Library 顶层。`CatalogRepository.kt`、`CatalogModels.kt`、`KoyomiApp.kt`、`CatalogRepositoryTest.kt` |
 | X05 | P0 · ✅ 阶段 2 完成 | 书架、合集、书籍详情都有明确路由 | Android 已增加书架列表、书架详情、合集详情和堆栈式返回目的地 | Home、Library 与合集入口均进入稳定的目标页面，路由链有独立单元测试。`AppDestination.kt`、`AppNavigationState.kt`、`KoyomiApp.kt` |
 | X06 | P1 · ✅ 阶段 1 完成 | 合集路由携带 `shelfId`，可区分不同书架中相同的合集 ID | Android UI `CatalogCollection` 已保留 `shelfId`，并同时持久化 `sourceType` | 阶段 2 已使用稳定的 `(shelfId, collectionId)` 构造路由。`CatalogModels.kt`、`AppModelMappersTest.kt` |
@@ -144,7 +144,7 @@ Android 专属设置可以保留；本文只比较它们是否挤压或破坏共
 | X11 | P2 · 🟨 已实现，待视觉验收 | Web 使用 `useRouteScrollRestoration` 保存路由滚动位置 | Android 通过按书架、合集和书籍身份分区的 `SaveableStateHolder` 保留各目的地 Lazy 状态 | 代码已覆盖详情往返，仍需长列表真机操作确认。`KoyomiApp.kt` |
 | X12 | P2 | Web 文案集中在 message catalog，可统一大小写和翻译 | Android 除 app name 外，大部分用户文案硬编码在 Kotlin | 当前已有大小写/措辞差异，后续也难以保持同步和 i18n。`src/i18n/messages/*`；`android/**/Screen.kt` |
 | X13 | P2 · 合同 | Web 控件大多显式使用 Koyomi 尺寸、圆角和字体 token | Android 页面混用 Koyomi token 与 Material 3 默认 Button、OutlinedTextField、Switch、`displaySmall` 等 | 色彩接近，但控件高度、内边距、字体和状态层不稳定地偏离 Web。`KoyomiTheme.kt`、`ConnectionScreen.kt`、`SettingsScreen.kt` |
-| X14 | P3 | 不存在的书籍路由有独立加载/错误/未找到表现 | Android 找不到当前选中书籍时静默显示 Library | 链接失效或同步删除后的反馈不同。`BookDetailView.tsx`、`KoyomiApp.kt:110-130` |
+| X14 | P3 · 🟨 部分完成 | 不存在的书籍路由有独立加载/错误/未找到表现 | Android 会保留已打开书籍的详情快照和目录错误，不再因同步删除立即跳回 Library；从未成功解析的不存在目标仍无独立 not-found 页面 | 阶段 4 已消除当前详情身份丢失，直接无效目标留待路由错误 surface。`AppUiState.kt`、`KoyomiApp.kt` |
 
 ## 6. 应用外壳与响应式布局
 
@@ -268,28 +268,28 @@ Android 专属设置可以保留；本文只比较它们是否挤压或破坏共
 
 | ID | 等级 | Web | Android | 差异与证据 |
 | --- | --- | --- | --- | --- |
-| B01 | P2 · 合同 | 返回行从页面 48dp 顶部开始，图标约 16 | Android 内容顶部约 32，图标约 24 | 整个详情内容上移约 16，返回控件更大。`BookDetailView.tsx`、`BookDetailScreen.kt:65-90` |
-| B02 | P1 · 合同 | 手机封面宽 160，`md` 起 224；手机左对齐，宽屏横向排列 | Android 封面固定约 196；窄屏居中，宽屏横排 | 手机和宽屏都不匹配。`BookDetailHero.tsx:50-55`、`BookDetailScreen.kt` |
+| B01 | P2 · 合同 · 🟨 已实现，待视觉验收 | 返回行从页面 48dp 顶部开始，图标约 16 | Android 已使用 48dp 页面顶部和 16dp 返回图标 | 静态几何已对齐，等待目标设备截图确认文字基线与点击区。`BookDetailScreen.kt` |
+| B02 | P1 · 合同 · 🟨 已实现，待视觉验收 | 手机封面宽 160，`md` 起 224；手机左对齐，宽屏横向排列 | Android 已使用手机 160dp、768dp 起 224dp；手机左对齐、宽屏横排 | 断点和几何代码已对齐，等待 360/768/1024 截图。`BookDetailHero.kt` |
 | B03 | P0 · 🟨 已实现，待视觉验收 | 使用真实大封面 | Android 详情使用原始封面 URL，列表场景继续使用缩略图 | 与 X01 同一实现，等待真机清晰度与裁切验收。 |
-| B04 | P2 | Hero 没有 EPUB/Manga 类型 chip | Android 在标题上方显示类型 pill | Android 多一行内容，标题整体下移。 |
-| B05 | P2 | 标题手机约 30、`md` 起约 36 | Android始终使用约 30 的 `headlineMedium` | 平板/桌面标题偏小。 |
-| B06 | P2 | 作者约 18，并使用 accent 色 | Android约 16，使用 secondary 前景色 | 强调层级不同。 |
-| B07 | P1 | 显示进度、最后阅读章节/时间、章节数等 metadata 行 | Android Hero 没有该行 | 关键阅读状态缺失。`BookDetailHero.tsx`、`BookDetailScreen.kt` |
+| B04 | P2 · ✅ 阶段 4 完成 | Hero 没有 EPUB/Manga 类型 chip | Android 已移除类型 pill | 标题上方不再多出 Web 没有的信息行。`BookDetailHero.kt` |
+| B05 | P2 · 🟨 已实现，待视觉验收 | 标题手机约 30、`md` 起约 36 | Android 已按窄屏 30sp、宽屏 36sp 呈现 | 等待字体栅格化与换行截图验收。`BookDetailHero.kt` |
+| B06 | P2 · 🟨 已实现，待视觉验收 | 作者约 18，并使用 accent 色 | Android 已使用 18sp medium 和 accent token | 等待目标设备视觉验收。`BookDetailHero.kt` |
+| B07 | P1 · 🟨 已实现，待视觉验收 | 显示进度、最后阅读章节/时间、章节数等 metadata 行 | Android 已显示阅读进度、最后阅读与真实章节/卷数量；加载中显示对应 loading 文案 | 数据与响应式 `FlowRow` 已接通，等待窄屏换行验收。`BookDetailHero.kt` |
 | B08 | P0 · 🟨 已实现，待视觉验收 | 封面上显示完成状态并允许切换 | Android详情封面已有 28dp 完成徽标，并调用真实 completion API；已完成漫画按 Web 约束只显示状态 | 自动化已覆盖状态映射，仍需截图和服务端联调确认。 |
-| B09 | P1 | 长简介默认收起到约 4 行，可 `Show more/less` | Android完整显示且不可收起 | 长简介会把目录推到很远。`BookDescription.tsx`、`BookDetailScreen.kt` |
-| B10 | P3 | 缺失简介文案为 `No description available.` | Android 为 `No description provided.` | 细微措辞差异。`BookDescription.tsx`、`AppModelMappers.kt:72-84` |
-| B11 | P2 | 主要按钮为 Koyomi pill，Title Case，并带相应 icon | Android 使用 Material Button，sentence case | 形状、内距、字重和文案大小写不同。 |
-| B12 | P1 | Favorite 是带图标和文字的动作按钮 | Android 是仅图标的 tonal button | 动作含义和按钮宽度不同。 |
-| B13 | P1 | `progress > 0` 才显示 Continue，否则 Start | Android只要 `progress != null` 就显示 Continue | 进度为 0 的书会显示不同主动作。`bookDetailPresentation.ts`、`BookDetailScreen.kt:180-184` |
-| B14 | P0 | 目录从真实 API 加载 | Android EPUB 固定显示 6 个示例章节；漫画固定显示 4 个示例卷 | 当前内容不是用户书籍数据。`BookContentSection.tsx`、`BookDetailScreen.kt:199-250` |
-| B15 | P0 | 点击真实章节/卷进入相应内容 | Android目录行使用空 `onClick` | 详情页核心行为无效；进入阅读器后的呈现仍排除。 |
-| B16 | P1 | 目录有 loading、error、retry 和 unavailable 状态 | Android没有对应状态 | 网络/目录解析失败时无法解释。`BookContentSection.tsx:11-75` |
-| B17 | P2 | 标题为 `All Chapters` / `All Volumes`，约 18 bold | Android为 `Contents` / `Volumes`，约 20 bold | 文案和字号不同。 |
-| B18 | P2 | 目录区顶部有边界线和约 32 padding | Android没有相同 section 顶部分隔 | Hero 与目录的分组感不同。 |
-| B19 | P1 | EPUB 目录可分组/折叠，`md` 起可两列，并显示真实标题和页数 | Android单列、扁平、编号 pill、固定标题 | 目录结构、密度和响应式布局不同。 |
-| B20 | P1 · 合同 | 漫画卷默认是 2 / 3 / 4 / 5 列真实封面网格，并可切换列表 | Android是纯文字单列示例列表 | 漫画详情外观完全不同。 |
-| B21 | P1 | 漫画卷有完成徽标和状态动作 | Android没有 | 个人完成状态缺失。 |
-| B22 | P2 | Web 目录与页面错误状态仍保留当前详情身份 | Android选中书籍消失时直接回退到 Library | X14。 |
+| B09 | P1 · 🟨 已实现，待视觉验收 | 长简介默认收起到约 4 行，可 `Show more/less` | Android 已按 4 行截断，只有溢出时显示 `Show more/less`，书籍或简介变化时重置 | 行为代码已对齐，等待长简介、旋转和宽屏截图。`BookDetailHero.kt` |
+| B10 | P3 · ✅ 阶段 4 完成 | 缺失简介文案为 `No description available.` | Android 已使用相同文案 | mapper 单元测试覆盖空简介。`AppModelMappersTest.kt` |
+| B11 | P2 · 🟨 已实现，待视觉验收 | 主要按钮为 Koyomi pill 和 Title Case | Android 已使用圆形 pill、32×12 内距、semibold 与 `Start Reading` / `Continue Reading` | 结构与文案已对齐，等待按钮高度和字重截图校准。`BookDetailHero.kt` |
+| B12 | P1 · 🟨 已实现，待视觉验收 | Favorite 是带图标和文字的动作按钮 | Android 已显示 add/remove 图标及 `Add to Favorite` / `Remove from Favorite` | 行为仍复用真实 favorite API，等待视觉验收。`BookDetailHero.kt` |
+| B13 | P1 · ✅ 阶段 4 完成 | `progress > 0` 才显示 Continue，否则 Start | Android 已使用相同判断，`null` 和 `0` 均为未开始 | model 单元测试覆盖 null、0 和 1。`CatalogModelsTest.kt` |
+| B14 | P0 · ✅ 阶段 4 完成 | 目录从真实 API 加载 | Android 调用 `/api/books/:bookId/chapters`，DTO 与 UI model 保留分组、封面、页数和完成状态 | contract fixture、mapper 与 coordinator 测试已覆盖真实 payload。`KoyomiApiClient.kt`、`ApiContractFixtureTest.kt` |
+| B15 | P0 · ✅ 阶段 4 完成 | 点击真实章节/卷进入相应内容 | Android 目录和封面均把真实 ID 传入 EPUB `chapter` 或 Manga `volume` 请求 | 详情页到指定内容的路由已接通；进入阅读器后的呈现仍按范围排除。`KoyomiAppViewModel.kt`、`KoyomiApiClient.kt` |
+| B16 | P1 · ✅ 阶段 4 完成 | 目录有 loading、error、retry 和 unavailable 状态 | Android 已提供对应状态和 Retry，并丢弃过期请求结果 | coordinator 自动化覆盖加载、错误与恢复。`BookContentCoordinator.kt`、`BookContentCoordinatorTest.kt` |
+| B17 | P2 · 🟨 已实现，待视觉验收 | 标题为 `All Chapters` / `All Volumes`，约 18 bold | Android 已使用相同文案与 18sp bold | 等待标题与右侧视图切换/Retry 同行布局截图。`BookContentSection.kt` |
+| B18 | P2 · 🟨 已实现，待视觉验收 | 目录区顶部有边界线和约 32 padding | Android 已使用 subtle divider 与 32dp 顶部内距 | 等待目标设备边界线和纵向节奏验收。`BookContentSection.kt` |
+| B19 | P1 · 🟨 已实现，待视觉验收 | EPUB 目录可分组/折叠，`md` 起可两列，并显示真实标题和页数 | Android 已按相邻 `majorTitle` 分组、默认折叠、768dp 起两列，并呈现真实标题/页数 | 分组算法有单元测试，列宽、折叠面板和长标题等待截图。`CatalogChapterGroups.kt`、`BookContentSection.kt` |
+| B20 | P1 · 合同 · 🟨 已实现，待视觉验收 | 漫画卷默认是 2 / 3 / 4 / 5 列真实封面网格，并可切换列表 | Android 已以真实缩略图默认显示 2/3/4/5 列，并提供 cover/list pill toggle | 断点和列数代码已对齐，等待合同尺寸截图。`MangaVolumeContent.kt`、`BookContentSection.kt` |
+| B21 | P1 · 🟨 已实现，待视觉验收 | 漫画卷有完成徽标和状态动作 | Android 已显示完成徽标和动作菜单，支持单卷及“当前和之前卷”读完/未读；请求中锁定、失败回滚 | mapper/coordinator 测试通过，等待真实服务端联调和菜单视觉验收。`MangaVolumeContent.kt`、`BookContentCoordinatorTest.kt` |
+| B22 | P2 · ✅ 阶段 4 完成 | Web 目录与页面错误状态仍保留当前详情身份 | Android 保存已打开书籍快照；同步暂时移除该书时仍保留 Hero 与目录错误/重试状态 | 不再静默切回 Library。`AppUiState.kt`、`KoyomiApp.kt` |
 | B23 | 排除 | Web Delete/下载到浏览器文件；Android Keep offline | 二者分别属于 Web 管理/文件操作与 Android 离线能力 | 不作为一致性缺陷，也不要求按钮互相复制。 |
 
 ## 12. Settings、Profile 与轻量通知
@@ -338,11 +338,11 @@ Android 已生成 200/250/300/500ms duration token，但在非阅读器功能中
 | D02 | P3 | Web 使用 `Favorite`，Android 使用 `Favorites`。 |
 | D03 | P3 | Home 多个英文 section 在 Web 使用 Title Case，Android 使用 sentence case。 |
 | D04 | P3 | Web `Signing in...` 使用三个点，Android `Signing in…` 使用单个省略号字符。 |
-| D05 | P3 | Web 无简介文案为 `No description available.`，Android 为 `No description provided.`。 |
-| D06 | P3 | Web `Continue Reading` / `Start Reading` 是 Title Case，Android `Continue` / `Start reading` 为 sentence case 且 Continue 少一个词。 |
-| D07 | P3 | Web详情目录为 `All Chapters`，Android为 `Contents`。 |
-| D08 | P3 | Android书籍详情多一个 EPUB/Manga pill；Web无此元素。 |
-| D09 | P3 | Header 搜索宽 256 对 240。 |
+| D05 | P3 · ✅ 阶段 4 完成 | 两端无简介文案均为 `No description available.`。 |
+| D06 | P3 · ✅ 阶段 4 完成 | 两端均使用 `Continue Reading` / `Start Reading`，并按大于 0 的进度判断。 |
+| D07 | P3 · ✅ 阶段 4 完成 | 两端详情目录均为 `All Chapters` / `All Volumes`。 |
+| D08 | P3 · ✅ 阶段 4 完成 | Android 已移除 Web 不存在的 EPUB/Manga pill。 |
+| D09 | P3 · ✅ 阶段 3 完成 | 两端 Header 搜索宽度均为 256。 |
 | D10 | P3 | Header 边框 1 对 0.5。 |
 | D11 | P3 | Header icon target 约 40 对 42。 |
 | D12 | P3 | 桌面 Header Logo→nav 间距约 32 对 40，nav item gap 24 对 28。 |
@@ -351,11 +351,11 @@ Android 已生成 200/250/300/500ms duration token，但在非阅读器功能中
 | D15 | P3 | Library Web 书名 14/单行，Android 16/两行；Android额外显示作者。 |
 | D16 | P3 | Home 阅读遮罩 Web 较浅，Android较深。 |
 | D17 | P3 | Recently Added 封面 Web 圆角约 4，Android约 8。 |
-| D18 | P3 | 搜索 placeholder `Search novels...` 对 `Title or author`。 |
-| D19 | P3 | 搜索结果封面约 40×56/56×80 对 Android 56×84。 |
-| D20 | P3 | 详情返回 icon 约 16 对 24；顶部 48 对 32。 |
-| D21 | P3 | 详情手机封面 160 对 196；宽屏 224 对 196。 |
-| D22 | P3 | 详情作者 Web accent 18，对 Android secondary 16。 |
+| D18 | P3 · ✅ 阶段 3 完成 | 两端搜索 placeholder 均为 `Search novels...`。 |
+| D19 | P3 · ✅ 阶段 3 完成 | 两端搜索结果封面均按桌面 40×56、移动 56×80 呈现。 |
+| D20 | P3 · 🟨 已实现，待视觉验收 | 两端详情返回 icon 均约 16，页面顶部均约 48。 |
+| D21 | P3 · 🟨 已实现，待视觉验收 | 两端详情手机封面均为 160，768 起均为 224。 |
+| D22 | P3 · 🟨 已实现，待视觉验收 | 两端详情作者均使用 accent 和约 18 字号。 |
 | D23 | P3 | Settings Web panel title 24，对 Android页面 title 30。 |
 | D24 | P3 | Android Material 默认字段、按钮和 Switch 的状态层、圆角、内距与 Web 自定义控件不同。 |
 
@@ -385,7 +385,7 @@ Android 已生成 200/250/300/500ms duration token，但在非阅读器功能中
 2. 对齐最短长度、debounce、结果上限与排名。
 3. 对齐桌面内联/移动覆盖层、焦点、关闭、加载、空态和错误。
 
-### 阶段 4：真实书籍详情
+### 阶段 4：真实书籍详情（代码完成，待视觉验收）
 
 1. 用真实目录/卷 API 和本地 model 替换硬编码内容。
 2. 补 loading/error/retry/empty、EPUB 分组目录与漫画卷网格。
@@ -498,6 +498,7 @@ Android 已生成 200/250/300/500ms duration token，但在非阅读器功能中
 - `android/app/src/main/java/app/koyomi/android/KoyomiAppViewModel.kt`
 - `android/app/src/main/java/app/koyomi/android/AppNavigationState.kt`
 - `android/app/src/main/java/app/koyomi/android/CatalogSearchCoordinator.kt`
+- `android/app/src/main/java/app/koyomi/android/BookContentCoordinator.kt`
 - `android/app/src/main/java/app/koyomi/android/AppModelMappers.kt`
 - `android/app/src/main/java/app/koyomi/android/ConnectionScreen.kt`
 - `android/core/designsystem/src/main/kotlin/app/koyomi/core/designsystem/KoyomiAppShell.kt`
@@ -511,6 +512,9 @@ Android 已生成 200/250/300/500ms duration token，但在非阅读器功能中
 - `android/feature/catalog/src/main/kotlin/app/koyomi/feature/catalog/CatalogSorting.kt`
 - `android/feature/catalog/src/main/kotlin/app/koyomi/feature/catalog/CatalogSearchScreen.kt`
 - `android/feature/catalog/src/main/kotlin/app/koyomi/feature/catalog/BookDetailScreen.kt`
+- `android/feature/catalog/src/main/kotlin/app/koyomi/feature/catalog/BookDetailHero.kt`
+- `android/feature/catalog/src/main/kotlin/app/koyomi/feature/catalog/BookContentSection.kt`
+- `android/feature/catalog/src/main/kotlin/app/koyomi/feature/catalog/MangaVolumeContent.kt`
 - `android/feature/settings/src/main/kotlin/app/koyomi/feature/settings/SettingsScreen.kt`
 - `android/shared/src/commonMain/kotlin/app/koyomi/shared/catalog/CatalogRepository.kt`
 - `android/shared/src/commonMain/kotlin/app/koyomi/shared/catalog/CatalogModels.kt`

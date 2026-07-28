@@ -148,5 +148,6 @@ object CatalogFixtures {
         isFavorite = favorite,
         isStandalone = true,
         progress = progress,
+        lastRead = if (progress == null) "" else "Recently",
     )
 }

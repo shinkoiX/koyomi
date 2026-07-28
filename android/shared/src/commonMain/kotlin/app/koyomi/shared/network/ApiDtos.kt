@@ -96,9 +96,19 @@ data class LibraryCatalogDto(
 
 @Serializable
 data class ReaderChapterDto(
+    val coverThumbnail: String? = null,
     val id: String,
+    val isCompleted: Boolean = false,
+    val majorTitle: String? = null,
     val title: String,
     val order: Int,
+    val pageCount: Int? = null,
+)
+
+@Serializable
+data class BookChaptersDto(
+    val bookId: String,
+    val chapters: List<ReaderChapterDto>,
 )
 
 @Serializable

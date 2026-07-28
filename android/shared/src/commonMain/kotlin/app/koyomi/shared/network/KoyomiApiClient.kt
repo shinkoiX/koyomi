@@ -13,6 +13,7 @@ import io.ktor.client.statement.bodyAsBytes
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
+import io.ktor.http.encodeURLParameter
 import kotlinx.serialization.Serializable
 
 class KoyomiApiException(
@@ -72,13 +73,46 @@ class KoyomiApiClient(
         response.requireSuccess()
     }
 
-    suspend fun getEpubReader(bookId: String): EpubReaderDto =
-        authorizedGet("/api/books/$bookId/reader").checkedBody()
+    suspend fun setMangaVolumeCompleted(
+        bookId: String,
+        volumeId: String,
+        completed: Boolean,
+        through: Boolean,
+    ) {
+        val path = "/api/books/$bookId/manga/volumes/${volumeId.encodeURLParameter()}/completion"
+        val request = MangaVolumeCompletionRequest(
+            scope = if (through) "through" else "volume",
+        )
+        val response = if (completed) {
+            httpClient.put(url(path)) {
+                accessToken()?.let(::bearerAuth)
+                contentType(ContentType.Application.Json)
+                setBody(request)
+            }
+        } else {
+            httpClient.delete(url(path)) {
+                accessToken()?.let(::bearerAuth)
+                contentType(ContentType.Application.Json)
+                setBody(request)
+            }
+        }
+        response.requireSuccess()
+    }
 
-    suspend fun getMangaReader(bookId: String): MangaReaderDto =
+    suspend fun getBookChapters(bookId: String): BookChaptersDto =
+        authorizedGet("/api/books/$bookId/chapters").checkedBody()
+
+    suspend fun getEpubReader(bookId: String, chapterId: String? = null): EpubReaderDto =
+        authorizedGet(
+            "/api/books/$bookId/reader" +
+                (chapterId?.let { "?chapter=${it.encodeURLParameter()}" } ?: ""),
+        ).checkedBody()
+
+    suspend fun getMangaReader(bookId: String, volumeId: String? = null): MangaReaderDto =
         authorizedGet(
             "/api/books/$bookId/manga/reader?pageLayout=single" +
-                "&pageTurnDirection=rightToLeft&doublePageIncludesCover=false",
+                "&pageTurnDirection=rightToLeft&doublePageIncludesCover=false" +
+                (volumeId?.let { "&volume=${it.encodeURLParameter()}" } ?: ""),
         ).checkedBody()
 
     suspend fun getBytes(pathOrUrl: String): ByteArray {
@@ -140,3 +174,6 @@ private data class LoginRequest(val username: String, val password: String)
 
 @Serializable
 private data class OidcExchangeRequest(val code: String)
+
+@Serializable
+private data class MangaVolumeCompletionRequest(val scope: String)
