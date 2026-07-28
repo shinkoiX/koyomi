@@ -1,6 +1,6 @@
 # Koyomi Android
 
-This directory contains the first native Android client milestone: a Jetpack Compose implementation of the home screen. The screen currently uses local fixtures and does not connect to the backend.
+This directory contains the completed UI Baseline milestone for the native Android client. The navigable Compose screens currently use local fixtures and do not connect to the backend.
 
 The approved product direction, offline model, synchronization boundaries, and implementation milestones are documented in [`docs/android-app-plan.md`](../docs/android-app-plan.md).
 
@@ -22,14 +22,18 @@ sdk.dir=/path/to/android-sdk
 From this directory, run:
 
 ```shell
-./gradlew testDebugUnitTest lintDebug assembleDebug
+./gradlew :shared:testAndroidHostTest testDebugUnitTest lintInternal assembleInternal
 ```
 
-The debug APK is written to:
+The signed internal APK is written to:
 
 ```text
-app/build/outputs/apk/debug/app-debug.apk
+app/build/outputs/apk/internal/app-internal.apk
 ```
+
+The internal variant uses the standard Android debug certificate and is intended
+only for development and milestone review. Release signing is deliberately not
+stored in the repository.
 
 ## Structure
 
@@ -49,13 +53,21 @@ android/
     book/
     settings/
     reader/
+  shared/
 ```
 
 Current modules:
 
 - `app`: Android application entry point and composition root.
 - `core:designsystem`: generated semantic tokens and the Compose theme.
-- `feature:home`: home UI state, fixture model, reusable sections, and screen.
+- `feature:home`: home UI state, fixtures, and screen sections.
+- `feature:catalog`: library, favorites, search, and book-detail baselines.
+- `feature:settings`: device, reading, sync, and connection setting baselines.
+- `shared`: Kotlin Multiplatform navigation and domain foundations.
+
+Responsive previews cover phone portrait, short-height landscape, and tablet
+windows. In the APK, primary navigation and local UI state are functional while
+network, database, download, and reader actions remain intentionally inert.
 
 Planned reader boundary:
 

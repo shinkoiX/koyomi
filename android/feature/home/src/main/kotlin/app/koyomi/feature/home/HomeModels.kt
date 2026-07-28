@@ -1,21 +1,12 @@
 package app.koyomi.feature.home
 
-enum class CoverPalette {
-    Walnut,
-    Forest,
-    Ink,
-    Rose,
-    Ochre,
-    Slate,
-    Clay,
-    Indigo,
-}
+import app.koyomi.core.designsystem.KoyomiCoverPalette
 
 data class HomeShelf(
     val id: String,
     val name: String,
     val bookCount: Int,
-    val covers: List<CoverPalette>,
+    val covers: List<KoyomiCoverPalette>,
 )
 
 data class HomeReadingBook(
@@ -25,7 +16,7 @@ data class HomeReadingBook(
     val chapter: String,
     val lastRead: String,
     val progress: Int,
-    val coverPalette: CoverPalette,
+    val coverPalette: KoyomiCoverPalette,
 )
 
 data class HomeRecentBook(
@@ -33,7 +24,7 @@ data class HomeRecentBook(
     val title: String,
     val author: String,
     val added: String,
-    val coverPalette: CoverPalette,
+    val coverPalette: KoyomiCoverPalette,
 )
 
 data class HomeUiState(

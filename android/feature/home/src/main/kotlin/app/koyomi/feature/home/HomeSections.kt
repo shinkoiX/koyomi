@@ -39,6 +39,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.koyomi.core.designsystem.KoyomiColors
+import app.koyomi.core.designsystem.KoyomiBookCover
+import app.koyomi.core.designsystem.KoyomiCoverPalette
 import app.koyomi.core.designsystem.KoyomiRadii
 import app.koyomi.core.designsystem.KoyomiSpacing
 
@@ -107,11 +109,11 @@ private fun ShelfCard(
 
 @Composable
 private fun ShelfCoverCollage(
-    covers: List<CoverPalette>,
+    covers: List<KoyomiCoverPalette>,
     modifier: Modifier = Modifier,
 ) {
     val displayCovers = List(4) { index ->
-        covers.getOrElse(index) { CoverPalette.Slate }
+        covers.getOrElse(index) { KoyomiCoverPalette.Slate }
     }
 
     Column(
@@ -132,7 +134,7 @@ private fun ShelfCoverCollage(
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 repeat(2) { column ->
-                    BookCoverArtwork(
+                    KoyomiBookCover(
                         title = "",
                         palette = displayCovers[row * 2 + column],
                         modifier = Modifier
@@ -180,7 +182,7 @@ private fun ReadingBookCard(
             .width(width)
             .clickable(onClick = onClick),
     ) {
-        BookCoverArtwork(
+        KoyomiBookCover(
             title = book.title,
             palette = book.coverPalette,
             modifier = Modifier
@@ -267,7 +269,7 @@ internal fun RecentlyAddedSection(
                     .padding(vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                BookCoverArtwork(
+                KoyomiBookCover(
                     title = book.title,
                     palette = book.coverPalette,
                     modifier = Modifier

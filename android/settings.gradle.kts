@@ -18,4 +18,7 @@ rootProject.name = "KoyomiAndroid"
 
 include(":app")
 include(":core:designsystem")
+include(":feature:catalog")
 include(":feature:home")
+include(":feature:settings")
+include(":shared")
