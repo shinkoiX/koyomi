@@ -10,3 +10,5 @@ data/*.sqlite
 data/*.sqlite-*
 data/
 /library/
+/android/.gradle/
+/android/local.properties

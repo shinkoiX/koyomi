@@ -1,0 +1,3 @@
+# Cache the catalog and explicitly download reading content
+
+The Android client will automatically cache the complete searchable catalog metadata and reading state for offline browsing, while EPUB and manga content become durable offline copies only after explicit download. Visible, recent, and favorite cover thumbnails are fetched first, with the rest prefetched opportunistically; covers remain reclaimable assets and missing offline covers fall back to Koyomi defaults. Ordinary cache reclamation must not remove an offline copy chosen by the reader, while a synchronized source-content tombstone terminates and removes its corresponding copy.
