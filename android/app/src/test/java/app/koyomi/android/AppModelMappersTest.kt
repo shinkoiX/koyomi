@@ -24,8 +24,11 @@ class AppModelMappersTest {
         assertFalse(book.isStandalone)
         assertTrue(catalogUiState.libraryBooks.isEmpty())
         assertEquals("shelf-1", collection.shelfId)
+        assertEquals(listOf("book-1"), collection.bookIds)
         assertEquals("upload", collection.sourceType)
         assertEquals(listOf("/api/assets/covers/book.thumb.webp"), collection.coverUrls)
+        assertEquals("Library", catalogUiState.shelves.single().title)
+        assertEquals(listOf(book), catalogUiState.booksForCollection("shelf-1", "collection-1"))
     }
 
     @Test
@@ -78,6 +81,7 @@ class AppModelMappersTest {
                 shelfId = "shelf-1",
                 name = "Series",
                 bookCount = 1,
+                bookIds = listOf("book-1"),
                 coverUrls = listOf("/api/assets/covers/book.thumb.webp"),
                 sourceType = "upload",
             ),

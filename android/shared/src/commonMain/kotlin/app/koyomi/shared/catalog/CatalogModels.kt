@@ -33,6 +33,7 @@ data class LocalCollection(
     val shelfId: String,
     val name: String,
     val bookCount: Int,
+    val bookIds: List<String>,
     val coverUrls: List<String>,
     val sourceType: String,
 )

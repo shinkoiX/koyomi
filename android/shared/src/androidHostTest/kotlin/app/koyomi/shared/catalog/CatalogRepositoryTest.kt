@@ -25,6 +25,9 @@ class CatalogRepositoryTest {
         val payloadWithRepeatedCollectionId = payload.copy(
             shelves = payload.shelves + secondShelf,
             shelfBooksByShelfId = payload.shelfBooksByShelfId + ("shelf-2" to emptyList()),
+            shelfCollectionBookIdsByShelfId = payload.shelfCollectionBookIdsByShelfId + (
+                "shelf-2" to payload.shelfCollectionBookIdsByShelfId.getValue("shelf-1")
+            ),
             shelfCollectionsByShelfId = payload.shelfCollectionsByShelfId + (
                 "shelf-2" to payload.shelfCollectionsByShelfId.getValue("shelf-1")
             ),
@@ -46,6 +49,7 @@ class CatalogRepositoryTest {
         assertEquals(2, catalog.collections.size)
         assertEquals(setOf("shelf-1", "shelf-2"), catalog.collections.map { it.shelfId }.toSet())
         assertTrue(catalog.collections.all { it.sourceType == "upload" })
+        assertTrue(catalog.collections.all { it.bookIds == listOf("book-1") })
         assertEquals("Contract Book", repository.search("server-1", "searchable").single().title)
         driver.close()
     }

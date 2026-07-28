@@ -14,12 +14,16 @@ class ApiContractFixtureTest {
         val catalog = json.decodeFromString<LibraryCatalogDto>(fixture("catalog.json"))
         val reader = json.decodeFromString<EpubReaderDto>(fixture("epub-reader.json"))
 
-        assertEquals(1, compatibility.protocolVersion)
+        assertEquals(2, compatibility.protocolVersion)
         assertEquals("Contract Book", catalog.shelfBooksByShelfId.getValue("shelf-1").single().title)
         assertTrue(catalog.shelfStandaloneBooksByShelfId.getValue("shelf-1").isEmpty())
         assertEquals(
             "upload",
             catalog.shelfCollectionsByShelfId.getValue("shelf-1").single().sourceType,
+        )
+        assertEquals(
+            listOf("book-1"),
+            catalog.shelfCollectionBookIdsByShelfId.getValue("shelf-1").getValue("collection-1"),
         )
         assertEquals("revision-2", reader.contentRevision)
         assertTrue(reader.chapterParagraphs.single().contains("<ruby>"))

@@ -83,6 +83,7 @@ export interface ReadingBookRecord extends CatalogLibraryBookRecord {
 export interface LibraryCatalogPayload {
   shelves: ShelfRecord[];
   shelfBooksByShelfId: Record<string, CatalogLibraryBookRecord[]>;
+  shelfCollectionBookIdsByShelfId: Record<string, Record<string, string[]>>;
   shelfCollectionsByShelfId: Record<string, ShelfCollectionSummaryRecord[]>;
   shelfStandaloneBooksByShelfId: Record<string, CatalogLibraryBookRecord[]>;
   currentlyReading: ReadingBookRecord | null;

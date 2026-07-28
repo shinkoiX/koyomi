@@ -12,8 +12,10 @@ import app.koyomi.shared.network.MangaReaderDto
 data class AppUiState(
     val connection: ConnectionUiState = ConnectionUiState(),
     val destination: AppDestination = AppDestination.Home,
-    val returnDestination: AppDestination = AppDestination.Home,
+    val backStack: List<AppDestination> = emptyList(),
     val selectedBookId: String? = null,
+    val selectedShelfId: String? = null,
+    val selectedCollectionId: String? = null,
     val searchQuery: String = "",
     val searchResults: List<CatalogBook> = emptyList(),
     val catalog: CatalogUiState = CatalogUiState(emptyList(), emptyList()),

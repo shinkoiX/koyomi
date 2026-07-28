@@ -57,6 +57,9 @@ export function getLibraryCatalog(): LibraryCatalogPayload {
   const shelfCollectionsByShelfId = Object.fromEntries(
     shelves.map((shelf) => [shelf.id, []]),
   ) as LibraryCatalogPayload['shelfCollectionsByShelfId'];
+  const shelfCollectionBookIdsByShelfId = Object.fromEntries(
+    shelves.map((shelf) => [shelf.id, {}]),
+  ) as LibraryCatalogPayload['shelfCollectionBookIdsByShelfId'];
   const shelfStandaloneBooksByShelfId = Object.fromEntries(
     shelves.map((shelf) => [shelf.id, []]),
   ) as LibraryCatalogPayload['shelfStandaloneBooksByShelfId'];
@@ -78,6 +81,12 @@ export function getLibraryCatalog(): LibraryCatalogPayload {
     );
 
     shelfCollectionsByShelfId[shelf.id] = collectionView.collections.map(stripCollectionBooks);
+    shelfCollectionBookIdsByShelfId[shelf.id] = Object.fromEntries(
+      collectionView.collections.map((collection) => [
+        collection.id,
+        collection.books.map((book) => book.id),
+      ]),
+    );
     shelfStandaloneBooksByShelfId[shelf.id] = collectionView.standaloneBooks;
   }
 
@@ -104,6 +113,7 @@ export function getLibraryCatalog(): LibraryCatalogPayload {
       subjects: book.subjects,
       added: book.added,
     })),
+    shelfCollectionBookIdsByShelfId,
     shelfCollectionsByShelfId,
     shelfBooksByShelfId,
     shelfStandaloneBooksByShelfId,

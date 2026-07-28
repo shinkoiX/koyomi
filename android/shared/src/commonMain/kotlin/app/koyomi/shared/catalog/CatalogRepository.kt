@@ -55,6 +55,7 @@ class CatalogRepository(
                         shelfId = it.shelf_id,
                         name = it.name,
                         bookCount = it.book_count.toInt(),
+                        bookIds = Json.decodeFromString(it.book_ids),
                         coverUrls = Json.decodeFromString(it.cover_urls),
                         sourceType = it.source_type,
                     )
@@ -129,6 +130,11 @@ class CatalogRepository(
                             shelf_id = shelf.id,
                             name = collection.name,
                             book_count = collection.bookCount.toLong(),
+                            book_ids = Json.encodeToString(
+                                payload.shelfCollectionBookIdsByShelfId[shelf.id]
+                                    ?.get(collection.id)
+                                    .orEmpty(),
+                            ),
                             cover_urls = Json.encodeToString(collection.covers),
                             source_type = collection.sourceType,
                             sort_order = shelfIndex * 10_000L + collectionIndex,

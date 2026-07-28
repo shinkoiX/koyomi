@@ -81,6 +81,7 @@ object CatalogFixtures {
                 shelfId = "library",
                 title = "Light Novels",
                 bookCount = 48,
+                bookIds = listOf("moonlit-archive", "quiet-alchemist"),
                 coverUrls = emptyList(),
                 palettes = listOf(
                     KoyomiCoverPalette.Indigo,
@@ -95,6 +96,7 @@ object CatalogFixtures {
                 shelfId = "library",
                 title = "Manga",
                 bookCount = 126,
+                bookIds = listOf("glass-harbor", "winter-orchard"),
                 coverUrls = emptyList(),
                 palettes = listOf(
                     KoyomiCoverPalette.Clay,
@@ -103,6 +105,21 @@ object CatalogFixtures {
                     KoyomiCoverPalette.Walnut,
                 ),
                 sourceType = "upload",
+            ),
+        ),
+        shelves = listOf(
+            CatalogShelf(
+                id = "library",
+                title = "Library",
+                bookType = "NovelPublished",
+                bookCount = 8,
+                coverUrls = emptyList(),
+                palettes = listOf(
+                    KoyomiCoverPalette.Indigo,
+                    KoyomiCoverPalette.Forest,
+                    KoyomiCoverPalette.Rose,
+                    KoyomiCoverPalette.Ink,
+                ),
             ),
         ),
     )
@@ -118,6 +135,7 @@ object CatalogFixtures {
         type: CatalogBookType = CatalogBookType.Epub,
     ) = CatalogBook(
         id = id,
+        shelfId = "library",
         title = title,
         author = author,
         subtitle = subtitle,

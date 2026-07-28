@@ -4,6 +4,7 @@ import app.koyomi.core.designsystem.KoyomiCoverPalette
 import app.koyomi.feature.catalog.CatalogBook
 import app.koyomi.feature.catalog.CatalogBookType
 import app.koyomi.feature.catalog.CatalogCollection
+import app.koyomi.feature.catalog.CatalogShelf
 import app.koyomi.feature.catalog.CatalogUiState
 import app.koyomi.feature.home.HomeReadingBook
 import app.koyomi.feature.home.HomeRecentBook
@@ -11,7 +12,6 @@ import app.koyomi.feature.home.HomeShelf
 import app.koyomi.feature.home.HomeUiState
 import app.koyomi.shared.catalog.LocalBook
 import app.koyomi.shared.catalog.LocalCatalog
-import app.koyomi.shared.navigation.AppDestination
 import app.koyomi.shared.network.KoyomiApiException
 import java.net.URLDecoder
 import java.security.MessageDigest
@@ -24,10 +24,22 @@ internal fun LocalCatalog.toCatalogUiState() = CatalogUiState(
             shelfId = collection.shelfId,
             title = collection.name,
             bookCount = collection.bookCount,
+            bookIds = collection.bookIds,
             coverUrls = collection.coverUrls,
             palettes = collection.coverUrls.ifEmpty { listOf(collection.id) }
                 .map(String::toCoverPalette),
             sourceType = collection.sourceType,
+        )
+    },
+    shelves = shelves.map { shelf ->
+        val shelfBooks = books.filter { it.shelfId == shelf.id }
+        CatalogShelf(
+            id = shelf.id,
+            title = shelf.name,
+            bookType = shelf.bookType,
+            bookCount = shelf.bookCount,
+            coverUrls = shelfBooks.take(4).map(LocalBook::listCoverUrl),
+            palettes = shelfBooks.take(4).map { it.title.toCoverPalette() },
         )
     },
 )
@@ -79,6 +91,7 @@ internal fun LocalCatalog.toHomeUiState(): HomeUiState {
 
 internal fun LocalBook.toCatalogBook() = CatalogBook(
     id = id,
+    shelfId = shelfId,
     title = title,
     author = author,
     subtitle = chapter.ifBlank {
@@ -114,13 +127,6 @@ internal fun readQueryParameter(uri: String, name: String): String? {
         }
         .firstOrNull()
 }
-
-internal fun AppDestination.isTransient(): Boolean =
-    this == AppDestination.Search ||
-        this == AppDestination.BookDetail ||
-        this == AppDestination.EpubReader ||
-        this == AppDestination.MangaReader ||
-        this == AppDestination.Settings
 
 private fun String.toCoverPalette(): KoyomiCoverPalette {
     val palettes = KoyomiCoverPalette.entries

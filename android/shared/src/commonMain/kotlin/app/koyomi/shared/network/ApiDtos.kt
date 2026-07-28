@@ -78,6 +78,7 @@ data class RecentCatalogBookDto(
 data class LibraryCatalogDto(
     val shelves: List<ShelfDto>,
     val shelfBooksByShelfId: Map<String, List<CatalogBookDto>>,
+    val shelfCollectionBookIdsByShelfId: Map<String, Map<String, List<String>>>,
     val shelfCollectionsByShelfId: Map<String, List<CollectionDto>>,
     val shelfStandaloneBooksByShelfId: Map<String, List<CatalogBookDto>>,
     val currentlyReading: CatalogBookDto? = null,

@@ -9,6 +9,7 @@ enum class CatalogBookType {
 
 data class CatalogBook(
     val id: String,
+    val shelfId: String,
     val title: String,
     val author: String,
     val subtitle: String,
@@ -31,24 +32,55 @@ data class CatalogCollection(
     val shelfId: String,
     val title: String,
     val bookCount: Int,
+    val bookIds: List<String>,
     val coverUrls: List<String>,
     val palettes: List<KoyomiCoverPalette>,
     val sourceType: String,
 )
 
+data class CatalogShelf(
+    val id: String,
+    val title: String,
+    val bookType: String,
+    val bookCount: Int,
+    val coverUrls: List<String>,
+    val palettes: List<KoyomiCoverPalette>,
+)
+
 data class CatalogUiState(
     val books: List<CatalogBook>,
     val collections: List<CatalogCollection>,
+    val shelves: List<CatalogShelf> = emptyList(),
 ) {
     val favoriteBooks: List<CatalogBook>
-        get() = books.filter(CatalogBook::isFavorite)
+        get() = books.filter(CatalogBook::isFavorite).sortedByCatalogTitle()
 
     val libraryBooks: List<CatalogBook>
-        get() = books.filter(CatalogBook::isStandalone)
+        get() = books.filter(CatalogBook::isStandalone).sortedByCatalogTitle()
+
+    val libraryCollections: List<CatalogCollection>
+        get() = collections.sortedByCatalogIdentity()
+
+    fun booksForCollection(shelfId: String, collectionId: String): List<CatalogBook> {
+        val bookIds = collections
+            .firstOrNull { it.shelfId == shelfId && it.id == collectionId }
+            ?.bookIds
+            .orEmpty()
+        val booksById = books
+            .filter { it.shelfId == shelfId }
+            .associateBy(CatalogBook::id)
+        return bookIds.mapNotNull(booksById::get)
+    }
+
+    fun collectionsForShelf(shelfId: String): List<CatalogCollection> =
+        collections.filter { it.shelfId == shelfId }.sortedByCatalogIdentity()
+
+    fun standaloneBooksForShelf(shelfId: String): List<CatalogBook> =
+        libraryBooks.filter { it.shelfId == shelfId }.sortedByCatalogTitle()
 }
 
 sealed interface CatalogAction {
     data class OpenBook(val bookId: String) : CatalogAction
-    data class OpenCollection(val collectionId: String) : CatalogAction
+    data class OpenCollection(val shelfId: String, val collectionId: String) : CatalogAction
     data class ToggleFavorite(val bookId: String) : CatalogAction
 }

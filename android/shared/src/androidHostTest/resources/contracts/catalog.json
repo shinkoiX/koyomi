@@ -28,6 +28,11 @@
       }
     ]
   },
+  "shelfCollectionBookIdsByShelfId": {
+    "shelf-1": {
+      "collection-1": ["book-1"]
+    }
+  },
   "shelfCollectionsByShelfId": {
     "shelf-1": [
       {
