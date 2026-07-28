@@ -7,6 +7,8 @@ enum class AppDestination {
     Search,
     BookDetail,
     Settings,
+    EpubReader,
+    MangaReader,
 }
 
 fun AppDestination.isPrimary(): Boolean =

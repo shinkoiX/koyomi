@@ -1,0 +1,62 @@
+package app.koyomi.feature.reader.epub
+
+import java.net.URLDecoder
+import java.nio.charset.StandardCharsets
+import app.koyomi.shared.reader.EpubSelection
+
+sealed interface EpubBridgeEvent {
+    data class Ready(
+        val pageCount: Int,
+        val layoutDurationMs: Int,
+        val paragraphCount: Int,
+        val viewportWidth: Int,
+        val viewportHeight: Int,
+        val contentWidth: Int,
+        val contentHeight: Int,
+    ) : EpubBridgeEvent
+
+    data class Progress(
+        val pageIndex: Int,
+        val pageCount: Int,
+    ) : EpubBridgeEvent
+
+    data class SelectionChanged(val selection: EpubSelection) : EpubBridgeEvent
+    data object SelectionCleared : EpubBridgeEvent
+    data class NavigationBlocked(val url: String) : EpubBridgeEvent
+    data object RendererGone : EpubBridgeEvent
+}
+
+fun parseEpubBridgeMessage(message: String): EpubBridgeEvent? {
+    val parts = message.split('|', limit = 8)
+
+    return when (parts.firstOrNull()) {
+        "ready" -> EpubBridgeEvent.Ready(
+            pageCount = parts.getOrNull(1)?.toIntOrNull() ?: return null,
+            layoutDurationMs = parts.getOrNull(2)?.toIntOrNull() ?: return null,
+            paragraphCount = parts.getOrNull(3)?.toIntOrNull() ?: return null,
+            viewportWidth = parts.getOrNull(4)?.toIntOrNull() ?: return null,
+            viewportHeight = parts.getOrNull(5)?.toIntOrNull() ?: return null,
+            contentWidth = parts.getOrNull(6)?.toIntOrNull() ?: return null,
+            contentHeight = parts.getOrNull(7)?.toIntOrNull() ?: return null,
+        )
+        "progress" -> EpubBridgeEvent.Progress(
+            pageIndex = parts.getOrNull(1)?.toIntOrNull() ?: return null,
+            pageCount = parts.getOrNull(2)?.toIntOrNull() ?: return null,
+        )
+        "selection" -> EpubBridgeEvent.SelectionChanged(
+            EpubSelection(
+                startPage = parts.getOrNull(1)?.toIntOrNull() ?: return null,
+                endPage = parts.getOrNull(2)?.toIntOrNull() ?: return null,
+                text = parts.getOrNull(3)?.decodeComponent() ?: return null,
+            ),
+        )
+        "selection-cleared" -> EpubBridgeEvent.SelectionCleared
+        "blocked" -> EpubBridgeEvent.NavigationBlocked(
+            url = parts.getOrNull(1)?.decodeComponent() ?: return null,
+        )
+        else -> null
+    }
+}
+
+private fun String.decodeComponent(): String =
+    URLDecoder.decode(this, StandardCharsets.UTF_8.name())

@@ -14,6 +14,8 @@ import app.koyomi.feature.catalog.CatalogSearchScreen
 import app.koyomi.feature.home.HomeAction
 import app.koyomi.feature.home.HomeFixtures
 import app.koyomi.feature.home.HomeScreen
+import app.koyomi.feature.reader.epub.EpubReaderRoute
+import app.koyomi.feature.reader.manga.MangaReaderRoute
 import app.koyomi.feature.settings.SettingsScreen
 import app.koyomi.shared.navigation.AppDestination
 
@@ -61,6 +63,15 @@ fun KoyomiApp(
             navigation = navigation,
             onBack = viewModel::goBack,
             onToggleFavorite = { viewModel.toggleFavorite(state.selectedBookId) },
+            onStartReading = viewModel::openReader,
+            modifier = modifier,
+        )
+        AppDestination.EpubReader -> EpubReaderRoute(
+            onBack = viewModel::goBack,
+            modifier = modifier,
+        )
+        AppDestination.MangaReader -> MangaReaderRoute(
+            onBack = viewModel::goBack,
             modifier = modifier,
         )
         AppDestination.Settings -> SettingsScreen(

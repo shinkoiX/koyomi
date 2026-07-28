@@ -1,0 +1,116 @@
+:root {
+  color-scheme: light;
+  font-family: Georgia, "Noto Serif", serif;
+  --page-inline: 2rem;
+  --page-block: 2.5rem;
+  --page-gap: 4rem;
+  --reader-bg: #fafafa;
+  --reader-text: #1f2937;
+  background: var(--reader-bg);
+  color: var(--reader-text);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#viewport {
+  height: 100%;
+  margin: 0;
+  width: 100%;
+}
+
+body {
+  background: var(--reader-bg);
+  overflow: hidden;
+}
+
+#viewport {
+  overscroll-behavior: none;
+  scroll-behavior: smooth;
+}
+
+#publication {
+  font-size: 1.08rem;
+  letter-spacing: 0.01em;
+  line-height: 1.85;
+  margin: 0 auto;
+  max-width: 44rem;
+  padding: var(--page-block) var(--page-inline) 6rem;
+}
+
+h1,
+h2 {
+  color: #111827;
+  line-height: 1.25;
+}
+
+h1 {
+  font-size: 2.25rem;
+  margin: 0.35rem 0 0.5rem;
+}
+
+h2 {
+  font-size: 1.35rem;
+  margin: 3rem 0 1.25rem;
+}
+
+p {
+  margin: 0 0 1.15em;
+}
+
+.eyebrow,
+.byline {
+  color: #9ca3af;
+  font-family: system-ui, sans-serif;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+body[data-direction="vertical"] #viewport {
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+body[data-direction="vertical"] #publication {
+  height: 100%;
+  max-width: none;
+  min-width: max-content;
+  padding: var(--page-inline) var(--page-block);
+  writing-mode: vertical-rl;
+}
+
+body[data-direction="horizontal"][data-mode="scroll"] #viewport {
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+body[data-mode="pageTurn"] #viewport {
+  overflow: hidden;
+  scroll-snap-type: x mandatory;
+}
+
+body[data-mode="pageTurn"] #publication {
+  column-fill: auto;
+  column-gap: var(--page-gap);
+  column-width: calc(100vw - 4rem);
+  height: 100%;
+  max-width: none;
+  padding: var(--page-block) var(--page-inline);
+  width: max-content;
+}
+
+body[data-direction="vertical"][data-mode="pageTurn"] #publication {
+  column-gap: var(--page-gap);
+  column-width: auto;
+  min-width: 100%;
+  width: max-content;
+}
+
+::selection {
+  background: rgba(236, 72, 153, 0.3);
+}

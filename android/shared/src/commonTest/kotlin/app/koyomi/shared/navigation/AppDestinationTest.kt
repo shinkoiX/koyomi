@@ -13,5 +13,7 @@ class AppDestinationTest {
         assertFalse(AppDestination.Search.isPrimary())
         assertFalse(AppDestination.BookDetail.isPrimary())
         assertFalse(AppDestination.Settings.isPrimary())
+        assertFalse(AppDestination.EpubReader.isPrimary())
+        assertFalse(AppDestination.MangaReader.isPrimary())
     }
 }

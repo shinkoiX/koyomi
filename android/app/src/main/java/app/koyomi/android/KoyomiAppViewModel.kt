@@ -1,6 +1,7 @@
 package app.koyomi.android
 
 import androidx.lifecycle.ViewModel
+import app.koyomi.feature.catalog.CatalogBookType
 import app.koyomi.feature.settings.SettingsAction
 import app.koyomi.shared.navigation.AppDestination
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -45,9 +46,30 @@ class KoyomiAppViewModel : ViewModel() {
         }
     }
 
+    fun openReader() {
+        mutableState.update { current ->
+            val selectedBook = current.catalog.books.first { book ->
+                book.id == current.selectedBookId
+            }
+            current.copy(
+                destination = when (selectedBook.type) {
+                    CatalogBookType.Epub -> AppDestination.EpubReader
+                    CatalogBookType.Manga -> AppDestination.MangaReader
+                },
+            )
+        }
+    }
+
     fun goBack() {
         mutableState.update { current ->
-            current.copy(destination = current.returnDestination)
+            current.copy(
+                destination = when (current.destination) {
+                    AppDestination.EpubReader,
+                    AppDestination.MangaReader,
+                    -> AppDestination.BookDetail
+                    else -> current.returnDestination
+                },
+            )
         }
     }
 
@@ -94,4 +116,6 @@ class KoyomiAppViewModel : ViewModel() {
 private fun AppDestination.isTransient(): Boolean =
     this == AppDestination.Search ||
         this == AppDestination.BookDetail ||
+        this == AppDestination.EpubReader ||
+        this == AppDestination.MangaReader ||
         this == AppDestination.Settings
