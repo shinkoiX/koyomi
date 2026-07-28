@@ -16,6 +16,9 @@ private const val NormalPageCount = 24
 private const val StressPageCount = 500
 
 data class MangaReaderUiState(
+    val title: String = "Glass Harbor",
+    val contentRevision: String = "local-risk-fixture",
+    val onlinePageCount: Int? = null,
     val readingMode: MangaReadingMode = MangaReadingMode.PageTurn,
     val pageLayout: MangaPageLayout = MangaPageLayout.Adaptive,
     val readingDirection: MangaReadingDirection = MangaReadingDirection.RightToLeft,
@@ -33,12 +36,31 @@ data class MangaReaderUiState(
     val isSettingsOpen: Boolean = false,
 ) {
     val pageCount: Int
-        get() = if (isStressPublication) StressPageCount else NormalPageCount
+        get() = onlinePageCount ?: if (isStressPublication) StressPageCount else NormalPageCount
 }
 
 class MangaReaderViewModel : ViewModel() {
     private val mutableState = MutableStateFlow(MangaReaderUiState())
     val state = mutableState.asStateFlow()
+
+    fun setPublication(publication: MangaPublication?) {
+        if (publication == null) return
+        mutableState.update { current ->
+            current.copy(
+                title = publication.title,
+                contentRevision = publication.contentRevision,
+                onlinePageCount = publication.pageCount,
+                spreads = buildMangaSpreads(
+                    pageCount = publication.pageCount,
+                    pageLayout = current.pageLayout,
+                    readingDirection = current.readingDirection,
+                    includeCoverInDoublePage = current.includeCoverInDoublePage,
+                    isLandscape = current.isLandscape,
+                ),
+                spreadIndex = 0,
+            )
+        }
+    }
 
     fun setReadingMode(readingMode: MangaReadingMode) {
         mutableState.update { current -> current.copy(readingMode = readingMode) }

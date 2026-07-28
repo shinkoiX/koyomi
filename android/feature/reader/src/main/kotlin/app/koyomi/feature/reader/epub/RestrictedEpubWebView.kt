@@ -25,6 +25,8 @@ import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import app.koyomi.shared.reader.EpubReadingDirection
 import app.koyomi.shared.reader.EpubReadingMode
+import org.json.JSONArray
+import org.json.JSONObject
 
 private const val TrustedOrigin = "https://appassets.androidplatform.net"
 private const val ReaderUrl = "$TrustedOrigin/assets/reader/reader.html"
@@ -33,6 +35,7 @@ data class EpubRendererConfig(
     val direction: EpubReadingDirection,
     val mode: EpubReadingMode,
     val paragraphCount: Int,
+    val publication: EpubPublication?,
 )
 
 @Composable
@@ -166,7 +169,16 @@ private fun EpubRendererConfig.toJavaScript(): String {
         "vertical"
     }
     val modeValue = if (mode == EpubReadingMode.Scroll) "scroll" else "pageTurn"
-    return "window.koyomiReader?.applyConfig('$directionValue','$modeValue',$paragraphCount)"
+    val publicationScript = publication?.let {
+        val paragraphs = JSONArray(it.paragraphs).toString()
+        "window.koyomiReader?.setPublication(" +
+            "${JSONObject.quote(it.title)}," +
+            "${JSONObject.quote(it.author)}," +
+            "${JSONObject.quote(it.chapterTitle)}," +
+            "$paragraphs);"
+    }.orEmpty()
+    return publicationScript +
+        "window.koyomiReader?.applyConfig('$directionValue','$modeValue',$paragraphCount)"
 }
 
 private fun EpubReaderCommand.toJavaScript(): String = when (type) {

@@ -51,10 +51,20 @@ fun SettingsScreen(
                 SettingsSection("Connection") {
                     SettingsValueRow(
                         title = "Home server",
-                        description = "Server setup becomes active in Connected Alpha.",
-                        value = "Not connected",
+                        description = state.serverAddress.ifBlank {
+                            "Connect to a Koyomi server to synchronize your library."
+                        },
+                        value = state.connectionStatus,
                         onClick = { onAction(SettingsAction.OpenServerConnection) },
                     )
+                    if (state.lastSynchronizedAt.isNotBlank()) {
+                        SettingsValueRow(
+                            title = "Catalog snapshot",
+                            description = "The UI reads this local copy online and offline.",
+                            value = state.lastSynchronizedAt,
+                            onClick = {},
+                        )
+                    }
                 }
             }
             item(key = "appearance") {

@@ -8,32 +8,19 @@ import org.junit.Test
 class ReaderNavigationTest {
     @Test
     fun epubBookOpensEpubReaderAndReturnsThroughBookDetail() {
-        val viewModel = KoyomiAppViewModel()
-        val epubBook = viewModel.state.value.catalog.books.first { book ->
-            book.type == CatalogBookType.Epub
-        }
-
-        viewModel.navigate(AppDestination.Library)
-        viewModel.openBook(epubBook.id)
-        viewModel.openReader()
-        assertEquals(AppDestination.EpubReader, viewModel.state.value.destination)
-
-        viewModel.goBack()
-        assertEquals(AppDestination.BookDetail, viewModel.state.value.destination)
-        viewModel.goBack()
-        assertEquals(AppDestination.Library, viewModel.state.value.destination)
+        assertEquals(AppDestination.EpubReader, readerDestination(CatalogBookType.Epub))
+        assertEquals(
+            AppDestination.BookDetail,
+            destinationAfterBack(AppDestination.EpubReader, AppDestination.Library),
+        )
+        assertEquals(
+            AppDestination.Library,
+            destinationAfterBack(AppDestination.BookDetail, AppDestination.Library),
+        )
     }
 
     @Test
     fun mangaBookOpensNativeMangaReader() {
-        val viewModel = KoyomiAppViewModel()
-        val mangaBook = viewModel.state.value.catalog.books.first { book ->
-            book.type == CatalogBookType.Manga
-        }
-
-        viewModel.openBook(mangaBook.id)
-        viewModel.openReader()
-
-        assertEquals(AppDestination.MangaReader, viewModel.state.value.destination)
+        assertEquals(AppDestination.MangaReader, readerDestination(CatalogBookType.Manga))
     }
 }

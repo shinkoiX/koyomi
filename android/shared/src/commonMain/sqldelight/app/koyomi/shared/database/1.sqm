@@ -1,0 +1,33 @@
+ALTER TABLE catalog_collection RENAME TO catalog_collection_legacy;
+
+CREATE TABLE catalog_collection (
+  server_id TEXT NOT NULL,
+  id TEXT NOT NULL,
+  shelf_id TEXT NOT NULL,
+  name TEXT NOT NULL,
+  book_count INTEGER NOT NULL,
+  cover_urls TEXT NOT NULL,
+  sort_order INTEGER NOT NULL,
+  PRIMARY KEY (server_id, shelf_id, id)
+);
+
+INSERT INTO catalog_collection (
+  server_id,
+  id,
+  shelf_id,
+  name,
+  book_count,
+  cover_urls,
+  sort_order
+)
+SELECT
+  server_id,
+  id,
+  shelf_id,
+  name,
+  book_count,
+  cover_urls,
+  sort_order
+FROM catalog_collection_legacy;
+
+DROP TABLE catalog_collection_legacy;

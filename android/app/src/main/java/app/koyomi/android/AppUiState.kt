@@ -1,26 +1,28 @@
 package app.koyomi.android
 
-import app.koyomi.feature.catalog.CatalogFixtures
+import app.koyomi.feature.catalog.CatalogBook
 import app.koyomi.feature.catalog.CatalogUiState
+import app.koyomi.feature.home.HomeUiState
 import app.koyomi.feature.settings.SettingsFixtures
 import app.koyomi.feature.settings.SettingsUiState
 import app.koyomi.shared.navigation.AppDestination
+import app.koyomi.shared.network.EpubReaderDto
+import app.koyomi.shared.network.MangaReaderDto
 
 data class AppUiState(
+    val connection: ConnectionUiState = ConnectionUiState(),
     val destination: AppDestination = AppDestination.Home,
     val returnDestination: AppDestination = AppDestination.Home,
-    val selectedBookId: String = CatalogFixtures.populated.books.first().id,
+    val selectedBookId: String? = null,
     val searchQuery: String = "",
-    val catalog: CatalogUiState = CatalogFixtures.populated,
+    val searchResults: List<CatalogBook> = emptyList(),
+    val catalog: CatalogUiState = CatalogUiState(emptyList(), emptyList()),
+    val home: HomeUiState = HomeUiState(emptyList(), emptyList(), emptyList()),
     val settings: SettingsUiState = SettingsFixtures.default,
-) {
-    val searchResults
-        get() = if (searchQuery.isBlank()) {
-            catalog.books
-        } else {
-            catalog.books.filter { book ->
-                book.title.contains(searchQuery, ignoreCase = true) ||
-                    book.author.contains(searchQuery, ignoreCase = true)
-            }
-        }
-}
+    val syncMessage: String? = null,
+    val epubReader: EpubReaderDto? = null,
+    val mangaReader: MangaReaderDto? = null,
+    val mangaPageImages: Map<Int, ByteArray> = emptyMap(),
+    val readerLoading: Boolean = false,
+    val readerError: String? = null,
+)

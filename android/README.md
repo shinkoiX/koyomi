@@ -1,8 +1,10 @@
 # Koyomi Android
 
-This directory contains the UI Baseline and Reader Risk Validation milestones
-for the native Android client. The navigable Compose screens and reader labs
-currently use local fixtures and do not connect to the backend.
+This directory contains the first three native Android milestones. The
+`0.3.0-internal` Connected Alpha connects to an existing Koyomi server, signs
+in, synchronizes the catalog into SQLDelight, browses and searches that local
+projection offline, and opens the server's latest EPUB or manga revision while
+online.
 
 The approved product direction, offline model, synchronization boundaries, and implementation milestones are documented in [`docs/android-app-plan.md`](../docs/android-app-plan.md).
 
@@ -56,19 +58,23 @@ android/
 
 Current modules:
 
-- `app`: Android application entry point and composition root.
+- `app`: Android application entry point, platform security, and composition root.
 - `core:designsystem`: generated semantic tokens and the Compose theme.
 - `feature:home`: home UI state, fixtures, and screen sections.
 - `feature:catalog`: library, favorites, search, and book-detail baselines.
 - `feature:reader`: restricted EPUB WebView and native Compose manga reader.
 - `feature:settings`: device, reading, sync, and connection setting baselines.
-- `shared`: Kotlin Multiplatform navigation, reader layout, and domain foundations.
+- `shared`: Kotlin Multiplatform DTO, Ktor, SQLDelight, catalog projection,
+  synchronization, navigation, and reader domain foundations.
 
-Responsive validation covers phone portrait, short-height landscape, and tablet
-windows. In the APK, primary navigation, local UI state, EPUB layout modes, and
-manga reader interactions are functional. Network, database, real-publication
-ingestion, persistence, and downloads remain intentionally outside this
-milestone.
+The app asks for one explicit server address and never scans the local network.
+HTTP and self-signed HTTPS are available after a first-use warning for trusted
+household servers. Local-password sessions and one-time browser OIDC exchange
+are supported. Credentials stay in Android Keystore-backed storage.
+
+Durable publication downloads, offline reading, pending mutations, incremental
+cursors, tombstones, epochs, and background synchronization remain milestone 4
+work.
 
 Reader boundary:
 
@@ -80,5 +86,7 @@ Reader boundary:
 
 The milestone validation matrix is recorded in
 [`docs/android-reader-risk-validation.md`](../docs/android-reader-risk-validation.md).
+Connected Alpha boundaries are recorded in
+[`docs/android-connected-alpha.md`](../docs/android-connected-alpha.md).
 
 Before adding or changing visual constants in Android, update `design/tokens.json` and run `npm run design:generate` from the repository root.

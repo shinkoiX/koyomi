@@ -12,6 +12,7 @@
   let layoutStartedAt = performance.now();
   let layoutDuration = 0;
   let isLayoutPending = true;
+  let hasOnlinePublication = false;
 
   const sampleSentences = [
     "The catalogue described a room whose door appeared only in reflections.",
@@ -41,6 +42,30 @@
     }
 
     sampleBody.appendChild(fragment);
+  }
+
+  function setPublication(title, author, chapterTitle, paragraphs) {
+    hasOnlinePublication = true;
+    document.getElementById("book-title").textContent = title;
+    document.getElementById("book-author").textContent = author;
+    document.getElementById("chapter-title").textContent = chapterTitle;
+    sampleBody.replaceChildren();
+
+    paragraphs.forEach((html, index) => {
+      const fragment = document.createElement("div");
+      fragment.className = "reader-fragment";
+      if (index === 0) fragment.classList.add("sample-start");
+      if (index === paragraphs.length - 1) fragment.classList.add("sample-end");
+      fragment.innerHTML = html;
+      sampleBody.appendChild(fragment);
+    });
+
+    stressParagraphCount = paragraphs.length;
+    currentPage = 0;
+    needsPositionReset = true;
+    layoutStartedAt = performance.now();
+    isLayoutPending = true;
+    scheduleMeasure();
   }
 
   function isVerticalFlow() {
@@ -130,7 +155,9 @@
     isLayoutPending = true;
     document.body.dataset.direction = direction;
     document.body.dataset.mode = mode;
-    const nextCount = Math.max(baseParagraphCount, Number(paragraphCount) || baseParagraphCount);
+    const nextCount = hasOnlinePublication
+      ? stressParagraphCount
+      : Math.max(baseParagraphCount, Number(paragraphCount) || baseParagraphCount);
 
     if (stressParagraphCount !== nextCount) {
       stressParagraphCount = nextCount;
@@ -219,6 +246,7 @@
   window.koyomiReader = {
     applyConfig,
     goRelative,
+    setPublication,
     selectCrossPageSample,
     testBlockedNavigation
   };

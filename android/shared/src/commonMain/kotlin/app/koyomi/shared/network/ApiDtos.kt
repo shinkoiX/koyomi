@@ -1,0 +1,122 @@
+package app.koyomi.shared.network
+
+import kotlinx.serialization.Serializable
+
+@Serializable
+data class CompatibilityDto(
+    val authMode: String,
+    val capabilities: List<String>,
+    val minimumClientProtocolVersion: Int,
+    val protocolVersion: Int,
+    val serverTime: String,
+)
+
+@Serializable
+data class AuthSessionDto(
+    val displayName: String,
+    val expiresAt: String,
+    val issuedAt: String,
+    val signedInAt: String,
+    val username: String,
+)
+
+@Serializable
+data class MobileAuthDto(
+    val accessToken: String,
+    val session: AuthSessionDto,
+)
+
+@Serializable
+data class AuthSessionEnvelopeDto(
+    val session: AuthSessionDto,
+)
+
+@Serializable
+data class ErrorDto(val error: String)
+
+@Serializable
+data class ShelfDto(
+    val id: String,
+    val name: String,
+    val bookType: String,
+)
+
+@Serializable
+data class CatalogBookDto(
+    val id: String,
+    val shelfId: String,
+    val bookType: String,
+    val isCompleted: Boolean,
+    val isFavorite: Boolean,
+    val title: String,
+    val author: String,
+    val cover: String,
+    val coverThumbnail: String? = null,
+    val description: String? = null,
+    val progress: Double? = null,
+    val chapter: String? = null,
+    val lastRead: String? = null,
+)
+
+@Serializable
+data class CollectionDto(
+    val id: String,
+    val name: String,
+    val bookCount: Int,
+    val cover: String,
+    val covers: List<String>,
+)
+
+@Serializable
+data class RecentCatalogBookDto(
+    val id: String,
+    val added: String,
+)
+
+@Serializable
+data class LibraryCatalogDto(
+    val shelves: List<ShelfDto>,
+    val shelfBooksByShelfId: Map<String, List<CatalogBookDto>>,
+    val shelfCollectionsByShelfId: Map<String, List<CollectionDto>>,
+    val currentlyReading: CatalogBookDto? = null,
+    val recentlyReading: List<CatalogBookDto>,
+    val recentlyAdded: List<RecentCatalogBookDto>,
+)
+
+@Serializable
+data class ReaderChapterDto(
+    val id: String,
+    val title: String,
+    val order: Int,
+)
+
+@Serializable
+data class EpubReaderDto(
+    val bookId: String,
+    val contentRevision: String,
+    val title: String,
+    val author: String,
+    val chapters: List<ReaderChapterDto>,
+    val selectedChapterId: String,
+    val selectedChapterTitle: String,
+    val chapterParagraphs: List<String>,
+)
+
+@Serializable
+data class MangaPageDto(
+    val imageUrl: String,
+    val index: Int,
+    val sourcePageIndexes: List<Int>,
+)
+
+@Serializable
+data class MangaReaderDto(
+    val author: String,
+    val bookId: String,
+    val contentRevision: String,
+    val pages: List<MangaPageDto>,
+    val selectedVolumeId: String,
+    val selectedVolumeTitle: String,
+    val title: String,
+    val volumes: List<ReaderChapterDto>,
+)

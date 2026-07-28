@@ -78,7 +78,35 @@ test('rejects unsafe requests without an allowed origin', () => {
   });
 });
 
-function createRequest(method: string, headers: Record<string, string>, protocol = 'http') {
+test('allows native bearer requests without a browser origin', () => {
+  const request = createRequest('POST', {
+    authorization: 'Bearer mobile_token-1',
+  });
+  const response = createResponse();
+  let nextCalled = false;
+
+  requireAllowedOriginForUnsafeMethods(request, response, (() => {
+    nextCalled = true;
+  }) as NextFunction);
+
+  assert.equal(nextCalled, true);
+  assert.equal(response.statusCode, undefined);
+});
+
+test('allows public mobile authentication requests without a browser origin', () => {
+  const request = createRequest('POST', {}, 'http', '/api/mobile/auth/login');
+  const response = createResponse();
+  let nextCalled = false;
+
+  requireAllowedOriginForUnsafeMethods(request, response, (() => {
+    nextCalled = true;
+  }) as NextFunction);
+
+  assert.equal(nextCalled, true);
+  assert.equal(response.statusCode, undefined);
+});
+
+function createRequest(method: string, headers: Record<string, string>, protocol = 'http', originalUrl = '/') {
   const normalizedHeaders = Object.fromEntries(
     Object.entries(headers).map(([key, value]) => [key.toLowerCase(), value]),
   );
@@ -86,6 +114,7 @@ function createRequest(method: string, headers: Record<string, string>, protocol
   return {
     header: (name: string) => normalizedHeaders[name.toLowerCase()],
     method,
+    originalUrl,
     protocol,
   } as Request;
 }

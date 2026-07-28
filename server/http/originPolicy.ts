@@ -24,7 +24,11 @@ export function applyAllowedOriginHeaders(request: Request, response: Response, 
 }
 
 export function requireAllowedOriginForUnsafeMethods(request: Request, response: Response, next: NextFunction) {
-  if (safeMethods.has(request.method.toUpperCase())) {
+  if (
+    safeMethods.has(request.method.toUpperCase())
+    || hasBearerAuthorization(request)
+    || request.originalUrl.startsWith('/api/mobile/auth/')
+  ) {
     next();
     return;
   }
@@ -37,6 +41,10 @@ export function requireAllowedOriginForUnsafeMethods(request: Request, response:
   }
 
   next();
+}
+
+function hasBearerAuthorization(request: Request) {
+  return /^Bearer [A-Za-z0-9_-]+$/i.test(request.header('authorization')?.trim() ?? '');
 }
 
 function isAllowedOrigin(request: Request, requestOrigin: string) {

@@ -212,13 +212,24 @@ landscape, and tablet-sized windows were exercised on Android 36. See
 the validation boundary and results. Real publication ingestion, persistence,
 downloads, and backend integration remain in later milestones.
 
-### Milestone 3: Connected Alpha
+### Milestone 3: Connected Alpha — Complete
 
 - Implement explicit server setup, compatibility negotiation, local login, and OIDC.
 - Add Ktor DTOs and API contract fixtures.
 - Add SQLDelight catalog projection and offline search.
 - Synchronize into the local database.
 - Connect Home, Library, Favorites, Search, Book Detail, and online latest-revision reading.
+
+Completed on July 28, 2026. The `0.3.0-internal` build adds explicit server
+configuration with a first-use household-network warning, protocol/capability
+negotiation, local-password and browser OIDC authentication, Keystore-backed
+Bearer sessions, Ktor contract DTOs and fixtures, a SQLDelight catalog
+projection, SQL-backed offline metadata search, and catalog snapshot refresh.
+Home, Library, Favorites, Search, and Book Detail observe the local projection
+only. Opening an EPUB or manga while connected resolves and displays the
+server's current `contentRevision`; those transient online bytes are not an
+offline copy. See [`android-connected-alpha.md`](android-connected-alpha.md)
+for the delivered boundary and validation.
 
 ### Milestone 4: Offline and Sync Beta
 

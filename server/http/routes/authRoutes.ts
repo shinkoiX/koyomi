@@ -27,6 +27,7 @@ import {readOidcConfig} from '../../auth/oidc/oidcConfig.js';
 import {getRequestLogger} from '../../logger.js';
 import {parseAuthLoginInput} from '../authRequestParsers.js';
 import {clearAuthSessionCookie, getAuthSessionCookieToken, setAuthSessionCookie} from '../authCookies.js';
+import {getRequestAuthToken} from '../authToken.js';
 import {getRateLimitClientAddress} from '../clientAddress.js';
 import {hasValidCsrfToken} from '../csrfMiddleware.js';
 import {registerOidcAuthRoutes} from './oidcAuthRoutes.js';
@@ -42,7 +43,7 @@ export function registerAuthRoutes(app: Express) {
   });
 
   app.get('/api/auth/session', (request, response) => {
-    const token = getAuthSessionCookieToken(request);
+    const token = getRequestAuthToken(request);
 
     if (!token) {
       response.status(401).json({error: 'Authentication token is required.'});
@@ -68,12 +69,16 @@ export function registerAuthRoutes(app: Express) {
   }
 
   app.delete('/api/auth/session', async (request, response) => {
-    const token = getAuthSessionCookieToken(request);
+    const token = getRequestAuthToken(request);
 
     if (token) {
       deleteExpiredAuthSessions();
 
-      if (findActiveAuthSession(token) && !hasValidCsrfToken(request)) {
+      if (
+        findActiveAuthSession(token)
+        && token === getAuthSessionCookieToken(request)
+        && !hasValidCsrfToken(request)
+      ) {
         response.status(403).json({error: 'CSRF token is invalid or missing.'});
         return;
       }
@@ -144,7 +149,7 @@ function registerLocalLoginRoute(app: Express) {
   });
 }
 
-function getLoginAttemptKeys(request: Request, username: string) {
+export function getLoginAttemptKeys(request: Request, username: string) {
   const accountIdentity = createHash('sha256').update(username.toLocaleLowerCase('en-US')).digest('hex');
 
   return [

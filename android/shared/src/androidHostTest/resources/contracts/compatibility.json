@@ -1,0 +1,12 @@
+{
+  "authMode": "local",
+  "capabilities": [
+    "catalog-snapshot-v1",
+    "epub-online-v1",
+    "manga-online-v1",
+    "mobile-bearer-session-v1"
+  ],
+  "minimumClientProtocolVersion": 1,
+  "protocolVersion": 1,
+  "serverTime": "2026-07-28T08:00:00.000Z"
+}
