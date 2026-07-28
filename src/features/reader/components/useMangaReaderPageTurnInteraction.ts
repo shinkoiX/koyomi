@@ -13,6 +13,7 @@ import {
 } from './readerPageTurnPointer';
 import {
   getReaderPinchState,
+  trackReaderTouchPointer,
   type ReaderPinchState,
   type ReaderTouchPoint,
 } from './readerPinchGesture';
@@ -115,7 +116,11 @@ export function useMangaReaderPageTurnInteraction({
     }
 
     if (event.pointerType === 'touch') {
-      trackTouchPointer(event);
+      if (event.isPrimary) {
+        resetStaleTouchInteraction(event);
+      }
+
+      trackTouchPointer(event, event.isPrimary);
 
       if (touchPointersRef.current.size >= 2) {
         startPinch(event);
@@ -501,11 +506,40 @@ export function useMangaReaderPageTurnInteraction({
     pinchRef.current = nextPinch;
   }
 
-  function trackTouchPointer(event: PointerEvent<HTMLDivElement>) {
-    touchPointersRef.current.set(event.pointerId, {
-      x: event.clientX,
-      y: event.clientY,
-    });
+  function trackTouchPointer(
+    event: PointerEvent<HTMLDivElement>,
+    startsSequence = false,
+  ) {
+    trackReaderTouchPointer(
+      touchPointersRef.current,
+      event.pointerId,
+      {x: event.clientX, y: event.clientY},
+      startsSequence,
+    );
+  }
+
+  function resetStaleTouchInteraction(event: PointerEvent<HTMLDivElement>) {
+    if (
+      touchPointersRef.current.size === 0
+      && !pointerRef.current
+      && !pinchRef.current
+    ) {
+      return;
+    }
+
+    for (const pointerId of touchPointersRef.current.keys()) {
+      if (event.currentTarget.hasPointerCapture(pointerId)) {
+        event.currentTarget.releasePointerCapture(pointerId);
+      }
+    }
+
+    touchPointersRef.current.clear();
+    pointerRef.current = null;
+    pinchRef.current = null;
+
+    if (slideStateRef.current?.phase === 'dragging') {
+      updateSlideState(null);
+    }
   }
 
   return {

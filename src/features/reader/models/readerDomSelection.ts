@@ -4,12 +4,10 @@ import type {
   ReaderSelectionHandlePoint,
   ReaderSelectionRect,
 } from './readerSelectionTypes';
-
-const readerSelectableBlockSelector = [
-  '.reader-paragraph',
-  '.reader-chapter-heading',
-  '.reader-section-heading',
-].join(',');
+import {
+  getReaderTextGeometryCaretPoint,
+  readerSelectableBlockSelector,
+} from './readerDomTextHitTesting';
 const wordSegmenter = new Intl.Segmenter(undefined, {granularity: 'word'});
 const graphemeSegmenter = new Intl.Segmenter(undefined, {granularity: 'grapheme'});
 
@@ -38,12 +36,21 @@ export function getReaderCaretPoint(
     : null;
 }
 
+export function getReaderTouchCaretPoint(
+  readerElement: HTMLElement,
+  x: number,
+  y: number,
+) {
+  return getReaderTextGeometryCaretPoint(readerElement, x, y)
+    ?? getReaderCaretPoint(readerElement, x, y);
+}
+
 export function getReaderWordSelectionAtPoint(
   readerElement: HTMLElement,
   x: number,
   y: number,
 ) {
-  const caretPoint = getReaderCaretPoint(readerElement, x, y);
+  const caretPoint = getReaderTouchCaretPoint(readerElement, x, y);
   const caretElement = getReaderDomPointElement(caretPoint);
   const blockElement = caretElement?.closest<HTMLElement>(readerSelectableBlockSelector);
 

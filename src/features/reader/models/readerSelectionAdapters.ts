@@ -1,6 +1,7 @@
 import {
   createReaderSelectionRange,
   getReaderCaretPoint,
+  getReaderTouchCaretPoint,
 } from './readerDomSelection';
 import type {
   ReaderDomPoint,
@@ -76,7 +77,7 @@ export function createTouchReaderSelectionAdapter(input: {
   return {
     clear: input.clear,
     extendFocusAtPoint(readerElement, x, y) {
-      const caretPoint = getReaderCaretPoint(readerElement, x, y);
+      const caretPoint = getReaderTouchCaretPoint(readerElement, x, y);
 
       if (!caretPoint || !input.getAnchorPoint()) {
         return false;
