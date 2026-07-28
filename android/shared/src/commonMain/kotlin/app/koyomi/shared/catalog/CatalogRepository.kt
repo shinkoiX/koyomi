@@ -2,6 +2,7 @@ package app.koyomi.shared.catalog
 
 import app.cash.sqldelight.coroutines.asFlow
 import app.cash.sqldelight.coroutines.mapToList
+import app.koyomi.shared.database.Catalog_book
 import app.koyomi.shared.database.KoyomiDatabase
 import app.koyomi.shared.network.LibraryCatalogDto
 import kotlinx.coroutines.CoroutineDispatcher
@@ -27,28 +28,7 @@ class CatalogRepository(
                 shelves = shelves.map {
                     LocalShelf(it.id, it.name, it.book_type, it.book_count.toInt())
                 },
-                books = books.map {
-                    LocalBook(
-                        id = it.id,
-                        shelfId = it.shelf_id,
-                        bookType = it.book_type,
-                        title = it.title,
-                        author = it.author,
-                        description = it.description,
-                        coverUrl = it.cover_url,
-                        coverThumbnailUrl = it.cover_thumbnail_url,
-                        isFavorite = it.is_favorite == 1L,
-                        isCompleted = it.is_completed == 1L,
-                        isStandalone = it.is_standalone == 1L,
-                        progress = it.progress?.toInt(),
-                        chapter = it.chapter,
-                        lastRead = it.last_read,
-                        added = it.added,
-                        isCurrentlyReading = it.is_currently_reading == 1L,
-                        recentReadingOrder = it.recent_reading_order?.toInt(),
-                        recentlyAddedOrder = it.recently_added_order?.toInt(),
-                    )
-                },
+                books = books.map(Catalog_book::toLocalBook),
                 collections = collections.map {
                     LocalCollection(
                         id = it.id,
@@ -85,6 +65,16 @@ class CatalogRepository(
 
             payload.shelves.forEachIndexed { shelfIndex, shelf ->
                 val shelfBooks = payload.shelfBooksByShelfId[shelf.id].orEmpty()
+                val collectionNamesByBookId = buildMap<String, MutableList<String>> {
+                    payload.shelfCollectionsByShelfId[shelf.id].orEmpty().forEach { collection ->
+                        payload.shelfCollectionBookIdsByShelfId[shelf.id]
+                            ?.get(collection.id)
+                            .orEmpty()
+                            .forEach { bookId ->
+                                getOrPut(bookId, ::mutableListOf).add(collection.name)
+                            }
+                    }
+                }
                 queries.insertShelf(
                     server_id = serverId,
                     id = shelf.id,
@@ -104,6 +94,15 @@ class CatalogRepository(
                         title = book.title,
                         author = book.author,
                         description = book.description.orEmpty(),
+                        publisher = book.publisher.orEmpty(),
+                        language = book.language.orEmpty(),
+                        published_at = book.publishedAt.orEmpty(),
+                        isbn = book.isbn.orEmpty(),
+                        serial_url = book.serialUrl.orEmpty(),
+                        serial_started_at = book.serialStartedAt.orEmpty(),
+                        serial_updated_at = book.serialUpdatedAt.orEmpty(),
+                        subjects_json = Json.encodeToString(book.subjects),
+                        collection_names = Json.encodeToString(collectionNamesByBookId[book.id].orEmpty()),
                         cover_url = book.cover,
                         cover_thumbnail_url = book.coverThumbnail.orEmpty(),
                         is_favorite = book.isFavorite.toSqlLong(),
@@ -146,33 +145,55 @@ class CatalogRepository(
         }
     }
 
-    suspend fun search(serverId: String, query: String): List<LocalBook> =
-        withContext(dispatcher) {
-            database.catalogQueries.searchBooks(serverId, query, query, query)
-            .executeAsList()
-            .map {
-                LocalBook(
-                    id = it.id,
-                    shelfId = it.shelf_id,
-                    bookType = it.book_type,
-                    title = it.title,
-                    author = it.author,
-                    description = it.description,
-                    coverUrl = it.cover_url,
-                    coverThumbnailUrl = it.cover_thumbnail_url,
-                    isFavorite = it.is_favorite == 1L,
-                    isCompleted = it.is_completed == 1L,
-                    isStandalone = it.is_standalone == 1L,
-                    progress = it.progress?.toInt(),
-                    chapter = it.chapter,
-                    lastRead = it.last_read,
-                    added = it.added,
-                    isCurrentlyReading = it.is_currently_reading == 1L,
-                    recentReadingOrder = it.recent_reading_order?.toInt(),
-                    recentlyAddedOrder = it.recently_added_order?.toInt(),
-                )
-            }
+    suspend fun search(serverId: String, query: String, limit: Int = 8): List<LocalBook> {
+        val normalizedQuery = query.trim()
+        if (normalizedQuery.length < 2) {
+            return emptyList()
         }
+        return withContext(dispatcher) {
+            database.catalogQueries.searchBooks(
+                server_id = serverId,
+                query = normalizedQuery.escapeSqlLikePattern(),
+                result_limit = limit.coerceIn(1, 20).toLong(),
+            )
+                .executeAsList()
+                .map(Catalog_book::toLocalBook)
+        }
+    }
 }
 
 private fun Boolean.toSqlLong() = if (this) 1L else 0L
+
+private fun Catalog_book.toLocalBook() = LocalBook(
+    id = id,
+    shelfId = shelf_id,
+    bookType = book_type,
+    title = title,
+    author = author,
+    description = description,
+    publisher = publisher,
+    language = language,
+    publishedAt = published_at,
+    isbn = isbn,
+    serialUrl = serial_url,
+    serialStartedAt = serial_started_at,
+    serialUpdatedAt = serial_updated_at,
+    subjects = Json.decodeFromString(subjects_json),
+    coverUrl = cover_url,
+    coverThumbnailUrl = cover_thumbnail_url,
+    isFavorite = is_favorite == 1L,
+    isCompleted = is_completed == 1L,
+    isStandalone = is_standalone == 1L,
+    progress = progress?.toInt(),
+    chapter = chapter,
+    lastRead = last_read,
+    added = added,
+    isCurrentlyReading = is_currently_reading == 1L,
+    recentReadingOrder = recent_reading_order?.toInt(),
+    recentlyAddedOrder = recently_added_order?.toInt(),
+)
+
+private fun String.escapeSqlLikePattern(): String =
+    replace("\\", "\\\\")
+        .replace("%", "\\%")
+        .replace("_", "\\_")

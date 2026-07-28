@@ -54,6 +54,7 @@ data class KoyomiAppNavigation(
     val onSearch: () -> Unit,
     val onSettings: () -> Unit,
     val onProfile: () -> Unit,
+    val desktopSearch: (@Composable () -> Unit)? = null,
 )
 
 @Composable
@@ -76,10 +77,11 @@ fun KoyomiAppShell(
                 .fillMaxSize()
                 .statusBarsPadding(),
         ) {
-            KoyomiAppHeader(
-                navigation = navigation,
-                showDesktopNavigation = showDesktopNavigation,
-            )
+        KoyomiAppHeader(
+            navigation = navigation,
+            showDesktopNavigation = showDesktopNavigation,
+            showInlineSearch = isWide,
+        )
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -106,6 +108,7 @@ fun KoyomiAppShell(
 private fun KoyomiAppHeader(
     navigation: KoyomiAppNavigation,
     showDesktopNavigation: Boolean,
+    showInlineSearch: Boolean,
 ) {
     Row(
         modifier = Modifier
@@ -156,10 +159,10 @@ private fun KoyomiAppHeader(
 
         Spacer(Modifier.weight(1f))
 
-        if (showDesktopNavigation) {
-            Row(
+        if (showInlineSearch) {
+            navigation.desktopSearch?.invoke() ?: Row(
                 modifier = Modifier
-                    .width(240.dp)
+                    .width(256.dp)
                     .height(42.dp)
                     .background(KoyomiColors.SurfaceMuted, RoundedCornerShape(KoyomiRadii.Pill))
                     .clickable(onClick = navigation.onSearch)
@@ -174,7 +177,7 @@ private fun KoyomiAppHeader(
                 )
                 Spacer(Modifier.width(10.dp))
                 Text(
-                    text = "Search books",
+                    text = "Search novels...",
                     color = KoyomiColors.FgTertiary,
                     style = MaterialTheme.typography.bodyMedium,
                 )

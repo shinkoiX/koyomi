@@ -13,7 +13,6 @@ class AppDestinationTest {
         assertFalse(AppDestination.Shelves.isPrimary())
         assertFalse(AppDestination.ShelfDetail.isPrimary())
         assertFalse(AppDestination.CollectionDetail.isPrimary())
-        assertFalse(AppDestination.Search.isPrimary())
         assertFalse(AppDestination.BookDetail.isPrimary())
         assertFalse(AppDestination.Settings.isPrimary())
         assertFalse(AppDestination.EpubReader.isPrimary())

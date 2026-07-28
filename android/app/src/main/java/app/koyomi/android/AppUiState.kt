@@ -1,6 +1,5 @@
 package app.koyomi.android
 
-import app.koyomi.feature.catalog.CatalogBook
 import app.koyomi.feature.catalog.CatalogUiState
 import app.koyomi.feature.home.HomeUiState
 import app.koyomi.feature.settings.SettingsFixtures
@@ -16,8 +15,7 @@ data class AppUiState(
     val selectedBookId: String? = null,
     val selectedShelfId: String? = null,
     val selectedCollectionId: String? = null,
-    val searchQuery: String = "",
-    val searchResults: List<CatalogBook> = emptyList(),
+    val search: CatalogSearchUiState = CatalogSearchUiState(),
     val catalog: CatalogUiState = CatalogUiState(emptyList(), emptyList()),
     val home: HomeUiState = HomeUiState(emptyList(), emptyList(), emptyList()),
     val settings: SettingsUiState = SettingsFixtures.default,
