@@ -9,4 +9,7 @@ export const appRoutes = {
     `/shelf/${shelfId}/collection/${encodeURIComponent(collectionId)}`,
   reader: (bookId: string) => `/read/${bookId}`,
   settings: '/settings',
+  temporaryEpubs: '/temp',
+  temporaryEpubReader: (documentId: string) =>
+    `/read/temporary/${encodeURIComponent(documentId)}`,
 } as const;

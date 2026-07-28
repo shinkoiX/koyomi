@@ -23,11 +23,14 @@ import {
 import {buildPreloadIndexSequence} from '@/features/reader/models/preloadScheduler';
 import {messages} from '@/i18n';
 import {libraryGateway} from '@/services/library/libraryGateway';
+import type {ReaderDocumentGateway} from '@/services/library/readerGateway';
 
 interface UseReaderViewModelOptions {
   bookId: string;
   enabled: boolean;
+  gateway?: ReaderDocumentGateway;
   initialChapterId?: string | null;
+  useRoutePayloadCache?: boolean;
 }
 
 interface ReaderViewModel {
@@ -41,7 +44,13 @@ interface ReaderViewModel {
   retryReader: () => void;
 }
 
-export function useReaderViewModel({bookId, enabled, initialChapterId}: UseReaderViewModelOptions): ReaderViewModel {
+export function useReaderViewModel({
+  bookId,
+  enabled,
+  gateway = libraryGateway,
+  initialChapterId,
+  useRoutePayloadCache = true,
+}: UseReaderViewModelOptions): ReaderViewModel {
   const [activeChapterId, setActiveChapterId] = useState<string | null>(null);
   const [chapterCacheVersion, setChapterCacheVersion] = useState(0);
   const [isReaderCacheSettingsReady, setIsReaderCacheSettingsReady] = useState(false);
@@ -132,7 +141,13 @@ export function useReaderViewModel({bookId, enabled, initialChapterId}: UseReade
       setReaderError(null);
 
       try {
-        const nextEntry = await getChapterEntry(bookId, requestedChapterId, chapterRequestsRef.current);
+        const nextEntry = await getChapterEntry(
+          bookId,
+          requestedChapterId,
+          chapterRequestsRef.current,
+          gateway,
+          useRoutePayloadCache,
+        );
 
         if (isCancelled) {
           return;
@@ -163,7 +178,7 @@ export function useReaderViewModel({bookId, enabled, initialChapterId}: UseReade
     return () => {
       isCancelled = true;
     };
-  }, [activeChapterId, bookId, enabled, retryKey]);
+  }, [activeChapterId, bookId, enabled, gateway, retryKey, useRoutePayloadCache]);
 
   useEffect(() => {
     if (!enabled || !readerData || !isReaderCacheSettingsReady) {
@@ -221,6 +236,7 @@ export function useReaderViewModel({bookId, enabled, initialChapterId}: UseReade
       currentChapterId: readerData.selectedChapterId,
       currentChapterIndex,
       generation,
+      gateway,
       inflightBatchChapterIds,
       maxTextBytes: toBudgetBytes(readerCacheSettings.textCacheLimitMb),
       onCacheChange: () => setChapterCacheVersion((current) => current + 1),
@@ -253,7 +269,7 @@ export function useReaderViewModel({bookId, enabled, initialChapterId}: UseReade
     return () => {
       preloadAbortController.abort();
     };
-  }, [bookId, enabled, isReaderCacheSettingsReady, readerCacheSettings, readerData]);
+  }, [bookId, enabled, gateway, isReaderCacheSettingsReady, readerCacheSettings, readerData]);
 
   useEffect(() => () => {
     preloadGenerationRef.current += 1;

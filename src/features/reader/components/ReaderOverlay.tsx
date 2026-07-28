@@ -53,6 +53,7 @@ export function ReaderOverlay({
   readerAppearanceSettings,
   previousChapterId,
   showReaderUI,
+  showReaderAppearanceScopeSelector = true,
   onReaderActivity,
   onCloseReader,
   onCloseSettings,
@@ -456,6 +457,7 @@ export function ReaderOverlay({
               onUpdateSetting={onUpdateReaderAppearanceSetting}
               scope={readerAppearanceScope}
               settings={readerAppearanceEditorSettings}
+              showScopeSelector={showReaderAppearanceScopeSelector}
               showDoubleClickFullscreenSetting={!isStandaloneDisplayMode}
             />
         </motion.div>

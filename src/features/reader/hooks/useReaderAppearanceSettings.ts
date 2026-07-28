@@ -28,7 +28,12 @@ export interface ReaderAppearanceScopeResetSummary {
   items: ReaderAppearanceScopeResetItem[];
 }
 
-export function useReaderAppearanceSettings(bookId: string, shelfId: string | null, enabled: boolean) {
+export function useReaderAppearanceSettings(
+  bookId: string,
+  shelfId: string | null,
+  enabled: boolean,
+  globalOnly = false,
+) {
   const settingsKey = `${bookId}:${shelfId ?? ''}`;
   const [globalSettings, setGlobalSettings] = useState<ReaderAppearanceSettings>(readerAppearanceSettingsDefaults);
   const [readySettingsKey, setReadySettingsKey] = useState<string | null>(null);
@@ -51,7 +56,11 @@ export function useReaderAppearanceSettings(bookId: string, shelfId: string | nu
     let isCancelled = false;
 
     setReadySettingsKey(null);
-    applyBookOverrides(readBookReaderAppearanceOverrides(bookId));
+    applyBookOverrides(globalOnly ? {} : readBookReaderAppearanceOverrides(bookId));
+
+    if (globalOnly) {
+      setScope('global');
+    }
 
     async function loadSettings() {
       try {
@@ -81,7 +90,7 @@ export function useReaderAppearanceSettings(bookId: string, shelfId: string | nu
     return () => {
       isCancelled = true;
     };
-  }, [bookId, enabled, settingsKey, shelfId]);
+  }, [bookId, enabled, globalOnly, settingsKey, shelfId]);
 
   const effectiveBaseSettings = shelfSettings ?? globalSettings;
   const settings = useMemo(
@@ -103,6 +112,11 @@ export function useReaderAppearanceSettings(bookId: string, shelfId: string | nu
   }
 
   function updateScope(nextScope: ReaderAppearanceScope) {
+    if (globalOnly) {
+      setScope('global');
+      return;
+    }
+
     if (nextScope === 'shelf' || nextScope === 'global') {
       clearBookReaderAppearanceOverrides(bookId);
       applyBookOverrides({});
@@ -117,13 +131,15 @@ export function useReaderAppearanceSettings(bookId: string, shelfId: string | nu
   }
 
   function updateSetting<K extends ReaderAppearanceSettingKey>(key: K, value: ReaderAppearanceSettings[K]) {
-    if (scope === 'global') {
+    if (globalOnly || scope === 'global') {
       const nextSettings = normalizeSupportedReaderAppearanceMode({
         ...globalSettingsRef.current,
         [key]: value,
       });
 
-      applyBookOverrides(clearBookReaderAppearanceOverride(bookId, key));
+      if (!globalOnly) {
+        applyBookOverrides(clearBookReaderAppearanceOverride(bookId, key));
+      }
       applyGlobalSettings(nextSettings);
       void libraryGateway.updateReaderAppearanceSettings(nextSettings);
       return;
@@ -145,7 +161,7 @@ export function useReaderAppearanceSettings(bookId: string, shelfId: string | nu
   }
 
   function resetSettings() {
-    if (scope === 'global') {
+    if (globalOnly || scope === 'global') {
       applyGlobalSettings(readerAppearanceSettingsDefaults);
       void libraryGateway.updateReaderAppearanceSettings(readerAppearanceSettingsDefaults);
       return;

@@ -1,20 +1,25 @@
+import {lazy, Suspense} from 'react';
+
 import {Route, Routes} from 'react-router-dom';
 
 import {appRoutes} from '@/app/router/paths';
-import {NotFoundRoute} from '@/app/router/RoutePanels';
+import {LoadingPanel, NotFoundRoute} from '@/app/router/RoutePanels';
 import type {AppRoutesProps} from '@/app/router/routeTypes';
 import BookRoute from '@/app/router/routes/BookRoute';
 import BookshelfCollectionsRoute from '@/app/router/routes/BookshelfCollectionsRoute';
 import FavoriteRoute from '@/app/router/routes/FavoriteRoute';
 import {HomeRoute} from '@/app/router/routes/HomeRoute';
 import LibraryRoute from '@/app/router/routes/LibraryRoute';
-import ReaderRoute from '@/app/router/routes/ReaderRoute';
 import SettingsRoute from '@/app/router/routes/SettingsRoute';
 import ShelfCollectionRoute from '@/app/router/routes/ShelfCollectionRoute';
 import ShelfRoute from '@/app/router/routes/ShelfRoute';
 import {BookSelectionBar} from '@/features/library/components/BookSelectionBar';
 import type {LibraryBook} from '@/features/library/models/types';
 import {libraryGateway} from '@/services/library/libraryGateway';
+
+const TemporaryEpubRoute = lazy(() => import('@/app/router/routes/TemporaryEpubRoute'));
+const TemporaryEpubReaderRoute = lazy(() => import('@/app/router/routes/TemporaryEpubReaderRoute'));
+const ReaderRoute = lazy(() => import('@/app/router/routes/ReaderRoute'));
 
 export function AppRoutes({
   activeScanShelfId,
@@ -101,7 +106,30 @@ export function AppRoutes({
           )}
           path="/book/:bookId"
         />
-        <Route element={<ReaderRoute refreshVersion={refreshVersion} />} path="/read/:bookId" />
+        <Route
+          element={(
+            <Suspense fallback={<LoadingPanel />}>
+              <TemporaryEpubRoute />
+            </Suspense>
+          )}
+          path={appRoutes.temporaryEpubs}
+        />
+        <Route
+          element={(
+            <Suspense fallback={<LoadingPanel />}>
+              <TemporaryEpubReaderRoute />
+            </Suspense>
+          )}
+          path="/read/temporary/:documentId"
+        />
+        <Route
+          element={(
+            <Suspense fallback={<LoadingPanel />}>
+              <ReaderRoute refreshVersion={refreshVersion} />
+            </Suspense>
+          )}
+          path="/read/:bookId"
+        />
         <Route element={<NotFoundRoute />} path="*" />
       </Routes>
       <BookSelectionBar actions={bookActions} />

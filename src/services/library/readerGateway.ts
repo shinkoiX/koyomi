@@ -14,7 +14,16 @@ import {
   writeRouteDataCache,
 } from '@/services/library/routeDataCache';
 
-export interface ReaderGateway {
+export interface ReaderDocumentGateway {
+  getReaderBook(bookId: string, options?: {chapterId?: string; signal?: AbortSignal}): Promise<ReaderBookPayload>;
+  getReaderBookChapters(
+    bookId: string,
+    input: {chapterIds: string[]},
+    options?: {signal?: AbortSignal},
+  ): Promise<ReaderBookChaptersPayload>;
+}
+
+export interface ReaderGateway extends ReaderDocumentGateway {
   getMangaReaderBook(bookId: string, options?: {
     doublePageIncludesCover?: boolean;
     pageLayout?: MangaReaderResolvedPageLayout;
@@ -22,12 +31,6 @@ export interface ReaderGateway {
     signal?: AbortSignal;
     volumeId?: string;
   }): Promise<MangaReaderPayload>;
-  getReaderBook(bookId: string, options?: {chapterId?: string; signal?: AbortSignal}): Promise<ReaderBookPayload>;
-  getReaderBookChapters(
-    bookId: string,
-    input: {chapterIds: string[]},
-    options?: {signal?: AbortSignal},
-  ): Promise<ReaderBookChaptersPayload>;
   getReadingProgress(bookId: string): Promise<ReadingProgress | null>;
   updateReadingProgress(bookId: string, input: UpdateReadingProgressRequest): Promise<ReadingProgress>;
 }

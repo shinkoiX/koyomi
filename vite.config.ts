@@ -31,6 +31,11 @@ export default defineConfig(({mode}) => {
         strategies: 'generateSW',
         workbox: {
           cleanupOutdatedCaches: true,
+          globIgnores: [
+            '**/TemporaryEpubRoute-*.js',
+            '**/TemporaryEpubReaderRoute-*.js',
+            '**/browserEpubSessionStore-*.js',
+          ],
           globPatterns: ['**/*.{css,html,js,png}'],
           navigateFallback: '/index.html',
           navigateFallbackDenylist: [/^\/api(?:\/|$)/],
