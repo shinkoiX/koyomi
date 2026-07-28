@@ -1,0 +1,177 @@
+package app.koyomi.feature.reader.epub
+
+import android.annotation.SuppressLint
+import android.content.pm.ApplicationInfo
+import android.graphics.Color
+import android.net.Uri
+import android.webkit.RenderProcessGoneDetail
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.view.ViewGroup
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.webkit.JavaScriptReplyProxy
+import androidx.webkit.WebMessageCompat
+import androidx.webkit.WebViewAssetLoader
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
+import app.koyomi.shared.reader.EpubReadingDirection
+import app.koyomi.shared.reader.EpubReadingMode
+
+private const val TrustedOrigin = "https://appassets.androidplatform.net"
+private const val ReaderUrl = "$TrustedOrigin/assets/reader/reader.html"
+
+data class EpubRendererConfig(
+    val direction: EpubReadingDirection,
+    val mode: EpubReadingMode,
+    val paragraphCount: Int,
+)
+
+@Composable
+internal fun RestrictedEpubWebView(
+    config: EpubRendererConfig,
+    rendererReady: Boolean,
+    command: EpubReaderCommand?,
+    onEvent: (EpubBridgeEvent) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var appliedConfig by remember { mutableStateOf<EpubRendererConfig?>(null) }
+    var appliedWhileReady by remember { mutableStateOf(false) }
+    var appliedCommandSequence by remember { mutableStateOf(0) }
+
+    AndroidView(
+        factory = { context ->
+            createRestrictedWebView(
+                context = context,
+                onEvent = onEvent,
+            )
+        },
+        modifier = modifier,
+        update = { webView ->
+            if (!rendererReady) {
+                appliedWhileReady = false
+            }
+            if (rendererReady && (!appliedWhileReady || appliedConfig != config)) {
+                appliedConfig = config
+                appliedWhileReady = true
+                webView.evaluateJavascript(config.toJavaScript(), null)
+            }
+            if (command != null && command.sequence > appliedCommandSequence) {
+                appliedCommandSequence = command.sequence
+                webView.evaluateJavascript(command.toJavaScript(), null)
+            }
+        },
+        onRelease = WebView::destroy,
+    )
+}
+
+@SuppressLint("SetJavaScriptEnabled")
+private fun createRestrictedWebView(
+    context: android.content.Context,
+    onEvent: (EpubBridgeEvent) -> Unit,
+): WebView {
+    val assetLoader = WebViewAssetLoader.Builder()
+        .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(context))
+        .build()
+    val webView = WebView(context)
+    webView.layoutParams = ViewGroup.LayoutParams(
+        ViewGroup.LayoutParams.MATCH_PARENT,
+        ViewGroup.LayoutParams.MATCH_PARENT,
+    )
+
+    if (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) {
+        WebView.setWebContentsDebuggingEnabled(true)
+    }
+
+    with(webView.settings) {
+        javaScriptEnabled = true
+        allowFileAccess = false
+        allowContentAccess = false
+        allowFileAccessFromFileURLs = false
+        allowUniversalAccessFromFileURLs = false
+        blockNetworkLoads = true
+        cacheMode = WebSettings.LOAD_NO_CACHE
+        databaseEnabled = false
+        domStorageEnabled = false
+        javaScriptCanOpenWindowsAutomatically = false
+        mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+        setSupportMultipleWindows(false)
+    }
+
+    webView.setBackgroundColor(Color.TRANSPARENT)
+    webView.isLongClickable = true
+    webView.webViewClient = object : WebViewClient() {
+        override fun shouldInterceptRequest(
+            view: WebView,
+            request: WebResourceRequest,
+        ): WebResourceResponse? = assetLoader.shouldInterceptRequest(request.url)
+
+        override fun shouldOverrideUrlLoading(
+            view: WebView,
+            request: WebResourceRequest,
+        ): Boolean = !request.url.isTrustedReaderUri()
+
+        override fun onRenderProcessGone(
+            view: WebView,
+            detail: RenderProcessGoneDetail,
+        ): Boolean {
+            onEvent(EpubBridgeEvent.RendererGone)
+            view.destroy()
+            return true
+        }
+    }
+
+    check(WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER))
+    WebViewCompat.addWebMessageListener(
+        webView,
+        "KoyomiBridge",
+        setOf(TrustedOrigin),
+        object : WebViewCompat.WebMessageListener {
+            override fun onPostMessage(
+                view: WebView,
+                message: WebMessageCompat,
+                sourceOrigin: Uri,
+                isMainFrame: Boolean,
+                replyProxy: JavaScriptReplyProxy,
+            ) {
+                if (!isMainFrame || !sourceOrigin.isTrustedReaderUri()) {
+                    return
+                }
+                message.data
+                    ?.let(::parseEpubBridgeMessage)
+                    ?.let(onEvent)
+            }
+        },
+    )
+
+    webView.loadUrl(ReaderUrl)
+    return webView
+}
+
+private fun Uri.isTrustedReaderUri(): Boolean =
+    scheme == "https" && host == "appassets.androidplatform.net"
+
+private fun EpubRendererConfig.toJavaScript(): String {
+    val directionValue = if (direction == EpubReadingDirection.Horizontal) {
+        "horizontal"
+    } else {
+        "vertical"
+    }
+    val modeValue = if (mode == EpubReadingMode.Scroll) "scroll" else "pageTurn"
+    return "window.koyomiReader?.applyConfig('$directionValue','$modeValue',$paragraphCount)"
+}
+
+private fun EpubReaderCommand.toJavaScript(): String = when (type) {
+    EpubReaderCommandType.Previous -> "window.koyomiReader?.goRelative(-1)"
+    EpubReaderCommandType.Next -> "window.koyomiReader?.goRelative(1)"
+    EpubReaderCommandType.SelectAcrossPages -> "window.koyomiReader?.selectCrossPageSample()"
+    EpubReaderCommandType.TestBlockedNavigation -> "window.koyomiReader?.testBlockedNavigation()"
+}

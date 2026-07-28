@@ -193,13 +193,24 @@ internally signed `0.1.0-internal` APK. Phone portrait, short-height landscape,
 and large tablet windows were exercised on an Android 36 emulator. Backend,
 persistence, downloads, and reader engines remain outside this milestone.
 
-### Milestone 2: Reader Risk Validation
+### Milestone 2: Reader Risk Validation — Complete
 
 - Prove EPUB horizontal and vertical scrolling and pagination.
 - Prove EPUB resource isolation and the typed reader bridge.
 - Prove touch and cross-page text selection.
 - Prove manga spread layout, direction, zoom, and page-turn interaction.
 - Validate large local publications on representative devices.
+
+Completed on July 28, 2026. The `0.2.0-internal` build adds an isolated local
+EPUB renderer with all four direction/mode combinations, an origin-scoped typed
+bridge, touch and cross-page selection, and a native Compose manga reader with
+scroll/page-turn modes, adaptive/original/single/double layouts, both reading
+directions, cover pairing, zoom, pan, and tap/swipe navigation. Synthetic local
+fixtures exercise 2,000 EPUB paragraphs and 500 manga pages. Phone portrait,
+landscape, and tablet-sized windows were exercised on Android 36. See
+[`android-reader-risk-validation.md`](android-reader-risk-validation.md) for
+the validation boundary and results. Real publication ingestion, persistence,
+downloads, and backend integration remain in later milestones.
 
 ### Milestone 3: Connected Alpha
 

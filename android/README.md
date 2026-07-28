@@ -1,6 +1,8 @@
 # Koyomi Android
 
-This directory contains the completed UI Baseline milestone for the native Android client. The navigable Compose screens currently use local fixtures and do not connect to the backend.
+This directory contains the UI Baseline and Reader Risk Validation milestones
+for the native Android client. The navigable Compose screens and reader labs
+currently use local fixtures and do not connect to the backend.
 
 The approved product direction, offline model, synchronization boundaries, and implementation milestones are documented in [`docs/android-app-plan.md`](../docs/android-app-plan.md).
 
@@ -44,15 +46,11 @@ android/
   app/
   core/
     designsystem/
-    model/
-    network/
   feature/
-    auth/
     home/
-    library/
-    book/
-    settings/
+    catalog/
     reader/
+    settings/
   shared/
 ```
 
@@ -62,17 +60,25 @@ Current modules:
 - `core:designsystem`: generated semantic tokens and the Compose theme.
 - `feature:home`: home UI state, fixtures, and screen sections.
 - `feature:catalog`: library, favorites, search, and book-detail baselines.
+- `feature:reader`: restricted EPUB WebView and native Compose manga reader.
 - `feature:settings`: device, reading, sync, and connection setting baselines.
-- `shared`: Kotlin Multiplatform navigation and domain foundations.
+- `shared`: Kotlin Multiplatform navigation, reader layout, and domain foundations.
 
-Responsive previews cover phone portrait, short-height landscape, and tablet
-windows. In the APK, primary navigation and local UI state are functional while
-network, database, download, and reader actions remain intentionally inert.
+Responsive validation covers phone portrait, short-height landscape, and tablet
+windows. In the APK, primary navigation, local UI state, EPUB layout modes, and
+manga reader interactions are functional. Network, database, real-publication
+ingestion, persistence, and downloads remain intentionally outside this
+milestone.
 
-Planned reader boundary:
+Reader boundary:
 
 - Compose owns the app shell, catalog, settings, book detail, and manga reader.
-- The first EPUB reader implementation keeps the existing HTML/CSS renderer inside a local, restricted WebView so pagination, ruby text, vertical writing, and inline EPUB content remain consistent with the Web client.
+- The EPUB reader keeps its HTML/CSS renderer inside a local, restricted
+  WebView so pagination, ruby text, vertical writing, and inline EPUB content
+  remain consistent with the Web client.
 - Navigation, progress, settings, and selection state remain native and are exchanged through a narrow reader bridge.
+
+The milestone validation matrix is recorded in
+[`docs/android-reader-risk-validation.md`](../docs/android-reader-risk-validation.md).
 
 Before adding or changing visual constants in Android, update `design/tokens.json` and run `npm run design:generate` from the repository root.

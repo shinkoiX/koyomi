@@ -11,8 +11,8 @@ android {
         applicationId = "app.koyomi.android"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
     }
 
     buildTypes {
@@ -54,6 +54,7 @@ dependencies {
     implementation(project(":core:designsystem"))
     implementation(project(":feature:catalog"))
     implementation(project(":feature:home"))
+    implementation(project(":feature:reader"))
     implementation(project(":feature:settings"))
     implementation(project(":shared"))
 

@@ -52,6 +52,7 @@ fun BookDetailScreen(
     navigation: KoyomiAppNavigation,
     onBack: () -> Unit,
     onToggleFavorite: () -> Unit,
+    onStartReading: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     KoyomiAppShell(
@@ -98,6 +99,7 @@ fun BookDetailScreen(
                         DetailSummary(
                             book = book,
                             onToggleFavorite = onToggleFavorite,
+                            onStartReading = onStartReading,
                             modifier = Modifier.weight(1f),
                         )
                     }
@@ -110,6 +112,7 @@ fun BookDetailScreen(
                         DetailSummary(
                             book = book,
                             onToggleFavorite = onToggleFavorite,
+                            onStartReading = onStartReading,
                         )
                     }
                 }
@@ -137,6 +140,7 @@ private fun DetailCover(book: CatalogBook) {
 private fun DetailSummary(
     book: CatalogBook,
     onToggleFavorite: () -> Unit,
+    onStartReading: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier) {
@@ -173,7 +177,7 @@ private fun DetailSummary(
         Row(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Button(onClick = {}) {
+            Button(onClick = onStartReading) {
                 Icon(Icons.AutoMirrored.Outlined.MenuBook, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
                 Text(if (book.progress == null) "Start reading" else "Continue")
@@ -254,6 +258,7 @@ private fun BookPhonePreview() {
             navigation = previewDetailNavigation(),
             onBack = {},
             onToggleFavorite = {},
+            onStartReading = {},
         )
     }
 }
@@ -267,6 +272,7 @@ private fun BookTabletPreview() {
             navigation = previewDetailNavigation(),
             onBack = {},
             onToggleFavorite = {},
+            onStartReading = {},
         )
     }
 }
