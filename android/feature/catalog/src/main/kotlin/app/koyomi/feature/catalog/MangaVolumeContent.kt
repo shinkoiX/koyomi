@@ -32,6 +32,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -133,7 +135,11 @@ private fun MangaVolumeCoverCard(
             )
             volume.pageCount?.let { pageCount ->
                 Text(
-                    text = pageCountLabel(pageCount),
+                    text = pluralStringResource(
+                        R.plurals.catalog_page_count,
+                        pageCount,
+                        pageCount,
+                    ),
                     color = KoyomiColors.FgSecondary,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium,
@@ -176,7 +182,11 @@ internal fun MangaVolumeListRow(
         )
         volume.pageCount?.let { pageCount ->
             Text(
-                text = pageCountLabel(pageCount),
+                text = pluralStringResource(
+                    R.plurals.catalog_page_count,
+                    pageCount,
+                    pageCount,
+                ),
                 color = KoyomiColors.FgSecondary,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Medium,
@@ -214,7 +224,10 @@ private fun VolumeActionMenu(
         ) {
             Icon(
                 imageVector = Icons.Outlined.MoreHoriz,
-                contentDescription = "Volume actions for ${volume.title}",
+                contentDescription = stringResource(
+                    R.string.catalog_volume_actions_for,
+                    volume.title,
+                ),
                 modifier = Modifier.size(16.dp),
                 tint = KoyomiColors.FgSecondary,
             )
@@ -225,9 +238,9 @@ private fun VolumeActionMenu(
         ) {
             VolumeMenuItem(
                 label = if (volume.isCompleted) {
-                    "Mark This Volume as Unread"
+                    stringResource(R.string.catalog_mark_volume_unread)
                 } else {
-                    "Mark This Volume as Read"
+                    stringResource(R.string.catalog_mark_volume_read)
                 },
                 icon = if (volume.isCompleted) {
                     Icons.Outlined.RadioButtonUnchecked
@@ -241,7 +254,7 @@ private fun VolumeActionMenu(
                 },
             )
             VolumeMenuItem(
-                label = "Mark This and Previous Volumes as Read",
+                label = stringResource(R.string.catalog_mark_through_volume_read),
                 icon = Icons.Outlined.DoneAll,
                 enabled = !isMutationPending && throughVolumes.any { !it.isCompleted },
                 onClick = {
@@ -251,7 +264,7 @@ private fun VolumeActionMenu(
             )
             if (throughVolumes.any(CatalogChapter::isCompleted)) {
                 VolumeMenuItem(
-                    label = "Mark This and Previous Volumes as Unread",
+                    label = stringResource(R.string.catalog_mark_through_volume_unread),
                     icon = Icons.Outlined.RadioButtonUnchecked,
                     enabled = !isMutationPending,
                     onClick = {
@@ -290,9 +303,6 @@ private fun VolumeMenuItem(
         },
     )
 }
-
-private fun pageCountLabel(pageCount: Int): String =
-    "$pageCount ${if (pageCount == 1) "page" else "pages"}"
 
 private fun volumeCoverPalette(order: Int): KoyomiCoverPalette {
     val palettes = KoyomiCoverPalette.entries

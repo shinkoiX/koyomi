@@ -21,6 +21,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.koyomi.core.designsystem.KoyomiAppNavigation
 import app.koyomi.core.designsystem.KoyomiAppShell
@@ -65,13 +66,13 @@ fun CatalogShelfGridScreen(
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                            contentDescription = "Back",
+                            contentDescription = stringResource(R.string.catalog_back),
                             modifier = Modifier.clickable(onClick = onBack),
                             tint = KoyomiColors.FgTertiary,
                         )
                         Spacer(Modifier.width(16.dp))
                         Text(
-                            text = "Bookshelf Collections",
+                            text = stringResource(R.string.catalog_bookshelf_collections),
                             color = KoyomiColors.FgPrimary,
                             style = MaterialTheme.typography.headlineMedium,
                         )
@@ -83,8 +84,10 @@ fun CatalogShelfGridScreen(
                         span = { GridItemSpan(maxLineSpan) },
                     ) {
                         CatalogEmptyState(
-                            title = "No bookshelves yet",
-                            description = "Create and synchronize a shelf from the Koyomi Web app.",
+                            title = stringResource(R.string.catalog_no_bookshelves),
+                            description = stringResource(
+                                R.string.catalog_no_bookshelves_description,
+                            ),
                         )
                     }
                 }

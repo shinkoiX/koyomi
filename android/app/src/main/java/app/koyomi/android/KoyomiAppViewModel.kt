@@ -151,7 +151,10 @@ class KoyomiAppViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun browseOffline() {
         updateConnection { copy(stage = ConnectionStage.Ready, isBusy = false, error = null) }
-        showNotice("Offline · showing the latest local catalog", canRetry = true)
+        showNotice(
+            getApplication<Application>().getString(R.string.koyomi_offline_catalog),
+            canRetry = true,
+        )
     }
 
     fun retrySync() = refreshCatalog(reportSuccess = true)
@@ -171,16 +174,28 @@ class KoyomiAppViewModel(application: Application) : AndroidViewModel(applicatio
         ) {
             return
         }
-        if (reportSuccess) showNotice("Refreshing library…")
+        if (reportSuccess) {
+            showNotice(getApplication<Application>().getString(R.string.koyomi_refreshing_library))
+        }
         catalogRefresh = viewModelScope.launch {
             runCatching { services.syncService.synchronize() }
                 .onSuccess {
                     lastCatalogRefreshAtMillis = System.currentTimeMillis()
-                    if (reportSuccess) showNotice("Library is up to date")
+                    if (reportSuccess) {
+                        showNotice(
+                            getApplication<Application>().getString(
+                                R.string.koyomi_library_up_to_date,
+                            ),
+                        )
+                    }
                 }
                 .onFailure { error ->
                     showNotice(
-                        error.userMessage("Could not reach the server."),
+                        error.userMessage(
+                            getApplication<Application>().getString(
+                                R.string.koyomi_could_not_reach_server,
+                            ),
+                        ),
                         canRetry = true,
                     )
                 }
@@ -346,7 +361,9 @@ class KoyomiAppViewModel(application: Application) : AndroidViewModel(applicatio
                         activePanel = SettingsPanel.User,
                         displayName = "",
                         username = "",
-                        connectionStatus = "Configured",
+                        connectionStatus = getApplication<Application>().getString(
+                            R.string.koyomi_configured,
+                        ),
                     ),
                 )
             }
@@ -376,9 +393,9 @@ class KoyomiAppViewModel(application: Application) : AndroidViewModel(applicatio
                         settings = current.settings.copy(
                             serverAddress = profile.baseUrl,
                             connectionStatus = if (current.connection.stage == ConnectionStage.Ready) {
-                                "Connected"
+                                getApplication<Application>().getString(R.string.koyomi_connected)
                             } else {
-                                "Configured"
+                                getApplication<Application>().getString(R.string.koyomi_configured)
                             },
                             lastSynchronizedAt = catalog.synchronizedAt.orEmpty(),
                         ),
@@ -411,7 +428,9 @@ class KoyomiAppViewModel(application: Application) : AndroidViewModel(applicatio
                 notice = result.exceptionOrNull()?.let { error ->
                     AppNoticeUiState(
                         message = error.userMessage(
-                            "Connected · catalog refresh will retry later.",
+                            getApplication<Application>().getString(
+                                R.string.koyomi_connected_refresh_later,
+                            ),
                         ),
                         canRetry = true,
                     )
@@ -419,7 +438,9 @@ class KoyomiAppViewModel(application: Application) : AndroidViewModel(applicatio
                 settings = it.settings.copy(
                     displayName = session.displayName,
                     username = session.username,
-                    connectionStatus = "Connected",
+                    connectionStatus = getApplication<Application>().getString(
+                        R.string.koyomi_connected,
+                    ),
                 ),
             )
         }
@@ -429,7 +450,9 @@ class KoyomiAppViewModel(application: Application) : AndroidViewModel(applicatio
         if (state.value.connection.canBrowseOffline) {
             updateConnection { copy(stage = ConnectionStage.Ready, isBusy = false, error = null) }
             showNotice(
-                error.userMessage("Offline · showing the latest local catalog"),
+                error.userMessage(
+                    getApplication<Application>().getString(R.string.koyomi_offline_catalog),
+                ),
                 canRetry = true,
             )
         } else {
@@ -437,7 +460,11 @@ class KoyomiAppViewModel(application: Application) : AndroidViewModel(applicatio
                 copy(
                     stage = ConnectionStage.Login,
                     isBusy = false,
-                    error = error.userMessage("The server is unavailable."),
+                    error = error.userMessage(
+                        getApplication<Application>().getString(
+                            R.string.koyomi_server_unavailable,
+                        ),
+                    ),
                 )
             }
         }

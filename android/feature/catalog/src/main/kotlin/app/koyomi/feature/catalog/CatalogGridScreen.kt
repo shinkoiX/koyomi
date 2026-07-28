@@ -1,5 +1,11 @@
 package app.koyomi.feature.catalog
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -16,7 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material3.Icon
@@ -25,12 +31,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import app.koyomi.core.designsystem.KoyomiAppNavigation
@@ -49,9 +58,9 @@ fun CatalogGridScreen(
     collections: List<CatalogCollection>,
     navigation: KoyomiAppNavigation,
     onAction: (CatalogAction) -> Unit,
-    emptyDescription: String = "Books will appear here after your catalog synchronizes.",
+    emptyDescription: String? = null,
     emptyActionLabel: String? = null,
-    emptyTitle: String = "No books yet",
+    emptyTitle: String? = null,
     onBack: (() -> Unit)? = null,
     onEmptyAction: () -> Unit = {},
     pendingCompletedBookIds: Set<String> = emptySet(),
@@ -63,6 +72,15 @@ fun CatalogGridScreen(
         mutableStateOf(emptyList<String>())
     }
     val selectedBooks = books.filter { it.id in selectedBookIds }
+    var selectionBarBooks by remember(title, subtitle) {
+        mutableStateOf(emptyList<CatalogBook>())
+    }
+    LaunchedEffect(selectedBooks) {
+        if (selectedBooks.isNotEmpty()) selectionBarBooks = selectedBooks
+    }
+    val resolvedEmptyDescription = emptyDescription
+        ?: stringResource(R.string.catalog_no_books_description)
+    val resolvedEmptyTitle = emptyTitle ?: stringResource(R.string.catalog_no_books)
     KoyomiAppShell(
         navigation = navigation,
         modifier = modifier,
@@ -95,7 +113,7 @@ fun CatalogGridScreen(
                             if (onBack != null) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                                    contentDescription = "Back",
+                                    contentDescription = stringResource(R.string.catalog_back),
                                     modifier = Modifier.clickable(onClick = onBack),
                                     tint = KoyomiColors.FgTertiary,
                                 )
@@ -127,70 +145,87 @@ fun CatalogGridScreen(
                             span = { GridItemSpan(maxLineSpan) },
                         ) {
                             CatalogEmptyState(
-                                title = emptyTitle,
-                                description = emptyDescription,
+                                title = resolvedEmptyTitle,
+                                description = resolvedEmptyDescription,
                                 actionLabel = emptyActionLabel,
                                 onAction = onEmptyAction,
                             )
                         }
                     }
-                    items(
+                    itemsIndexed(
                         items = collections,
-                        key = { collection -> "collection:${collection.shelfId}:${collection.id}" },
-                    ) { collection ->
-                        CatalogCollectionCard(
-                            collection = collection,
-                            onOpen = {
-                                onAction(
-                                    CatalogAction.OpenCollection(
-                                        shelfId = collection.shelfId,
-                                        collectionId = collection.id,
-                                    ),
-                                )
-                            },
-                        )
+                        key = { _, collection ->
+                            "collection:${collection.shelfId}:${collection.id}"
+                        },
+                    ) { index, collection ->
+                        CatalogGridEntrance(index) {
+                            CatalogCollectionCard(
+                                collection = collection,
+                                staggerIndex = index,
+                                onOpen = {
+                                    onAction(
+                                        CatalogAction.OpenCollection(
+                                            shelfId = collection.shelfId,
+                                            collectionId = collection.id,
+                                        ),
+                                    )
+                                },
+                            )
+                        }
                     }
-                    items(
+                    itemsIndexed(
                         items = books,
-                        key = { book -> "book:${book.id}" },
-                    ) { book ->
-                        CatalogBookCard(
-                            book = book,
-                            isCompletedPending = book.id in pendingCompletedBookIds,
-                            isFavoritePending = book.id in pendingFavoriteBookIds,
-                            isSelected = book.id in selectedBookIds,
-                            selectionMode = selectedBookIds.isNotEmpty(),
-                            onOpen = {
-                                if (selectedBookIds.isEmpty()) {
-                                    onAction(CatalogAction.OpenBook(book.id))
-                                } else {
+                        key = { _, book -> "book:${book.id}" },
+                    ) { index, book ->
+                        CatalogGridEntrance(collections.size + index) {
+                            CatalogBookCard(
+                                book = book,
+                                isCompletedPending = book.id in pendingCompletedBookIds,
+                                isFavoritePending = book.id in pendingFavoriteBookIds,
+                                isSelected = book.id in selectedBookIds,
+                                selectionMode = selectedBookIds.isNotEmpty(),
+                                onOpen = {
+                                    if (selectedBookIds.isEmpty()) {
+                                        onAction(CatalogAction.OpenBook(book.id))
+                                    } else {
+                                        selectedBookIds = selectedBookIds.toggle(book.id)
+                                    }
+                                },
+                                onSelect = {
                                     selectedBookIds = selectedBookIds.toggle(book.id)
-                                }
-                            },
-                            onSelect = {
-                                selectedBookIds = selectedBookIds.toggle(book.id)
-                            },
-                            onToggleCompleted = {
-                                onAction(CatalogAction.ToggleCompleted(book.id))
-                            },
-                            onToggleFavorite = {
-                                onAction(CatalogAction.ToggleFavorite(book.id))
-                            },
-                        )
+                                },
+                                onToggleCompleted = {
+                                    onAction(CatalogAction.ToggleCompleted(book.id))
+                                },
+                                onToggleFavorite = {
+                                    onAction(CatalogAction.ToggleFavorite(book.id))
+                                },
+                            )
+                        }
                     }
                 }
-                if (selectedBooks.isNotEmpty()) {
+                AnimatedVisibility(
+                    visible = selectedBooks.isNotEmpty(),
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(16.dp),
+                    enter = fadeIn(tween(180)) +
+                        slideInVertically(tween(180)) { fullHeight -> fullHeight / 3 },
+                    exit = fadeOut(tween(180)) +
+                        slideOutVertically(tween(180)) { fullHeight -> fullHeight / 3 },
+                    label = "Catalog selection bar",
+                ) {
                     CatalogSelectionBar(
-                        books = selectedBooks,
+                        books = selectionBarBooks,
                         allBookIds = books.map(CatalogBook::id),
-                        isPending = selectedBooks.any {
+                        isPending = selectionBarBooks.any {
                             it.id in pendingCompletedBookIds || it.id in pendingFavoriteBookIds
                         },
                         onClear = { selectedBookIds = emptyList() },
                         onSetCompleted = { completed ->
                             onAction(
                                 CatalogAction.SetCompleted(
-                                    bookIds = selectedBooks.map(CatalogBook::id),
+                                    bookIds = selectionBarBooks.map(CatalogBook::id),
                                     completed = completed,
                                 ),
                             )
@@ -198,7 +233,7 @@ fun CatalogGridScreen(
                         onSetFavorite = { favorite ->
                             onAction(
                                 CatalogAction.SetFavorite(
-                                    bookIds = selectedBooks.map(CatalogBook::id),
+                                    bookIds = selectionBarBooks.map(CatalogBook::id),
                                     favorite = favorite,
                                 ),
                             )
@@ -210,9 +245,6 @@ fun CatalogGridScreen(
                                 books.map(CatalogBook::id)
                             }
                         },
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .padding(16.dp),
                     )
                 }
             }
@@ -254,7 +286,7 @@ internal fun CatalogEmptyState(
             if (actionLabel != null) {
                 Spacer(Modifier.height(20.dp))
                 Button(onClick = onAction) {
-                    Text(actionLabel)
+                    Text(actionLabel, color = KoyomiColors.Surface)
                 }
             }
         }

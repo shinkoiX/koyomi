@@ -25,6 +25,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -39,10 +40,10 @@ internal fun ThemeSettingsPanel(
     onSelectTheme: (String) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(32.dp)) {
-        SettingsPanelTitle("Theme Settings")
+        SettingsPanelTitle(stringResource(R.string.settings_theme_settings))
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Text(
-                text = "Appearance",
+                text = stringResource(R.string.settings_appearance),
                 color = KoyomiColors.FgSecondary,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Medium,
@@ -72,7 +73,7 @@ internal fun ThemeSettingsPanel(
         }
         HorizontalDivider(color = KoyomiColors.BorderSubtle)
         Text(
-            text = "Version $appVersion",
+            text = stringResource(R.string.settings_version, appVersion),
             color = KoyomiColors.FgTertiary,
             fontSize = 14.sp,
         )
@@ -101,7 +102,7 @@ private fun ThemeOption(
             contentAlignment = Alignment.Center,
         ) {
             Text(
-                text = option,
+                text = option.localizedThemeName(),
                 color = if (selected) KoyomiColors.Accent else KoyomiColors.FgSecondary,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Medium,
@@ -116,7 +117,7 @@ internal fun UserSettingsPanel(
     onSignOut: () -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(32.dp)) {
-        SettingsPanelTitle("User Profile")
+        SettingsPanelTitle(stringResource(R.string.settings_user_profile))
         Row(
             horizontalArrangement = Arrangement.spacedBy(24.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -139,12 +140,21 @@ internal fun UserSettingsPanel(
                 shape = CircleShape,
                 border = BorderStroke(1.dp, KoyomiColors.BorderSubtle),
             ) {
-                Text("Change Avatar", color = KoyomiColors.FgSecondary)
+                Text(
+                    stringResource(R.string.settings_change_avatar),
+                    color = KoyomiColors.FgSecondary,
+                )
             }
         }
         Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
-            ProfileField(label = "Display Name", value = displayName)
-            ProfileField(label = "Email Address", value = "")
+            ProfileField(
+                label = stringResource(R.string.settings_display_name),
+                value = displayName,
+            )
+            ProfileField(
+                label = stringResource(R.string.settings_email_address),
+                value = "",
+            )
         }
         HorizontalDivider(color = KoyomiColors.BorderSubtle)
         TextButton(onClick = onSignOut, shape = CircleShape) {
@@ -156,7 +166,7 @@ internal fun UserSettingsPanel(
             )
             Spacer(Modifier.size(8.dp))
             Text(
-                text = "Sign out",
+                text = stringResource(R.string.settings_sign_out),
                 color = KoyomiColors.Danger,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Medium,
@@ -197,3 +207,12 @@ internal fun SettingsPanelTitle(title: String) {
 }
 
 private val themeOptions = listOf("Light", "Dark", "System")
+
+@Composable
+private fun String.localizedThemeName(): String = stringResource(
+    when (this) {
+        "Dark" -> R.string.settings_theme_dark
+        "System" -> R.string.settings_theme_system
+        else -> R.string.settings_theme_light
+    },
+)

@@ -1,4 +1,53 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Koyomi</string>
+    <string name="koyomi_checking_session">Checking session...</string>
+    <string name="koyomi_connect_to_server">Connect to your Koyomi server</string>
+    <string name="koyomi_private_network_connection">Private network connection</string>
+    <string name="koyomi_private_network_warning">HTTP and self-signed HTTPS do not provide normal public certificate verification. Continue only if this is your own trusted home server.</string>
+    <string name="koyomi_trust_and_continue">Trust and continue</string>
+    <string name="koyomi_cancel">Cancel</string>
+    <string name="koyomi_server_address">Server address</string>
+    <string name="koyomi_server_address_example">192.168.1.20:3000</string>
+    <string name="koyomi_allow_self_signed">Allow a self-signed HTTPS certificate</string>
+    <string name="koyomi_connect">Connect</string>
+    <string name="koyomi_server_entry_description">Enter the address directly. Koyomi never scans your local network.</string>
+    <string name="koyomi_continue_unified_sign_in">Continue to unified sign-in</string>
+    <string name="koyomi_browse_cached_offline">Browse cached library offline</string>
+    <string name="koyomi_username">Username</string>
+    <string name="koyomi_enter_username">Enter your username</string>
+    <string name="koyomi_password">Password</string>
+    <string name="koyomi_enter_password">Enter your password</string>
+    <string name="koyomi_hide_password">Hide password</string>
+    <string name="koyomi_show_password">Show password</string>
+    <string name="koyomi_signing_in">Signing in...</string>
+    <string name="koyomi_sign_in">Sign in</string>
+    <string name="koyomi_retry">Retry</string>
+    <string name="koyomi_dismiss_message">Dismiss message</string>
+    <string name="koyomi_library">Library</string>
+    <string name="koyomi_favorite">Favorite</string>
+    <string name="koyomi_no_library_books">No books in your library yet</string>
+    <string name="koyomi_no_library_books_description">Synchronize a shelf from the Koyomi Web app to start browsing.</string>
+    <string name="koyomi_no_favorite_books">No favorite books yet</string>
+    <string name="koyomi_no_favorite_books_description">Add books to favorites from your library.</string>
+    <string name="koyomi_browse_library">Browse Library</string>
+    <plurals name="koyomi_book_count_lowercase">
+        <item quantity="one">%1$d book</item>
+        <item quantity="other">%1$d books</item>
+    </plurals>
+    <string name="koyomi_collection_subtitle">%1$s · %2$s</string>
+    <string name="koyomi_no_shelf_books">No books on this shelf yet</string>
+    <string name="koyomi_no_shelf_books_description">This shelf does not currently contain any visible books.</string>
+    <string name="koyomi_no_collection_books">No books in this collection yet</string>
+    <string name="koyomi_no_collection_books_description">This collection does not currently contain any visible books.</string>
+    <string name="koyomi_offline_catalog">Offline · showing the latest local catalog</string>
+    <string name="koyomi_refreshing_library">Refreshing library...</string>
+    <string name="koyomi_library_up_to_date">Library is up to date</string>
+    <string name="koyomi_could_not_reach_server">Could not reach the server.</string>
+    <string name="koyomi_online_reading_required">Online reading requires a connection to the server.</string>
+    <string name="koyomi_manga_page_failed">A manga page could not be loaded.</string>
+    <string name="koyomi_configured">Configured</string>
+    <string name="koyomi_connected">Connected</string>
+    <string name="koyomi_connected_refresh_later">Connected · catalog refresh will retry later.</string>
+    <string name="koyomi_server_unavailable">The server is unavailable.</string>
 </resources>

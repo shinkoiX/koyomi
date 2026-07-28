@@ -1,6 +1,7 @@
 package app.koyomi.android
 
 import app.koyomi.core.designsystem.KoyomiCoverPalette
+import app.koyomi.core.designsystem.defaultBookCoverPalette
 import app.koyomi.feature.catalog.CatalogBook
 import app.koyomi.feature.catalog.CatalogBookType
 import app.koyomi.feature.catalog.CatalogChapter
@@ -140,8 +141,7 @@ internal fun readQueryParameter(uri: String, name: String): String? {
 }
 
 private fun String.toCoverPalette(): KoyomiCoverPalette {
-    val palettes = KoyomiCoverPalette.entries
-    return palettes[hashCode().and(Int.MAX_VALUE) % palettes.size]
+    return defaultBookCoverPalette(this)
 }
 
 private val LocalBook.listCoverUrl: String

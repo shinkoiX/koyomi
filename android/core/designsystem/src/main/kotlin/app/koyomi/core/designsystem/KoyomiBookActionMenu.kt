@@ -1,5 +1,8 @@
 package app.koyomi.core.designsystem
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -26,10 +29,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 
 @Composable
 fun KoyomiBookActionMenu(
@@ -48,39 +55,70 @@ fun KoyomiBookActionMenu(
     openRequest: Int = 0,
 ) {
     if (selectionMode) {
+        val selectionColor by animateColorAsState(
+            targetValue = if (isSelected) {
+                KoyomiColors.FgPrimary
+            } else {
+                KoyomiColors.Surface.copy(alpha = 0.8f)
+            },
+            animationSpec = tween(200),
+            label = "Book selection color",
+        )
+        val selectionScale by animateFloatAsState(
+            targetValue = if (isSelected) 1f else 0.92f,
+            animationSpec = tween(200),
+            label = "Book selection scale",
+        )
+        val checkAlpha by animateFloatAsState(
+            targetValue = if (isSelected) 1f else 0f,
+            animationSpec = tween(200),
+            label = "Book selection check",
+        )
         Box(
             modifier = modifier
                 .padding(12.dp)
                 .size(28.dp)
-                .background(
-                    if (isSelected) KoyomiColors.FgPrimary else {
-                        KoyomiColors.Surface.copy(alpha = 0.8f)
-                    },
-                    CircleShape,
-                )
+                .scale(selectionScale)
+                .background(selectionColor, CircleShape)
                 .border(1.dp, KoyomiColors.BorderSubtle, CircleShape),
         ) {
             Icon(
                 imageVector = Icons.Outlined.Check,
-                contentDescription = if (isSelected) "Selected" else "Not selected",
+                contentDescription = stringResource(
+                    if (isSelected) R.string.koyomi_selected else R.string.koyomi_not_selected,
+                ),
                 modifier = Modifier.padding(6.dp),
-                tint = if (isSelected) {
-                    KoyomiColors.Surface
-                } else {
-                    KoyomiColors.Surface.copy(alpha = 0f)
-                },
+                tint = KoyomiColors.Surface.copy(alpha = checkAlpha),
             )
         }
         return
     }
 
     var expanded by remember { mutableStateOf(false) }
+    var menuMounted by remember { mutableStateOf(false) }
+    val menuProgress by animateFloatAsState(
+        targetValue = if (expanded) 1f else 0f,
+        animationSpec = tween(120),
+        label = "Book action menu",
+    )
     LaunchedEffect(openRequest) {
-        if (openRequest > 0) expanded = true
+        if (openRequest > 0) {
+            menuMounted = true
+            expanded = true
+        }
+    }
+    LaunchedEffect(expanded, menuMounted) {
+        if (!expanded && menuMounted) {
+            delay(120)
+            menuMounted = false
+        }
     }
     Box(modifier = modifier.padding(12.dp)) {
         IconButton(
-            onClick = { expanded = true },
+            onClick = {
+                menuMounted = true
+                expanded = true
+            },
             modifier = Modifier
                 .size(KoyomiSizes.BookAction)
                 .background(KoyomiColors.Surface.copy(alpha = 0.94f), CircleShape)
@@ -88,18 +126,24 @@ fun KoyomiBookActionMenu(
         ) {
             Icon(
                 imageVector = Icons.Outlined.MoreHoriz,
-                contentDescription = "Actions for $title",
+                contentDescription = stringResource(R.string.koyomi_actions_for, title),
                 modifier = Modifier.size(KoyomiSizes.IconSmall),
                 tint = KoyomiColors.FgSecondary,
             )
         }
         DropdownMenu(
-            expanded = expanded,
+            expanded = menuMounted,
             onDismissRequest = { expanded = false },
+            modifier = Modifier.graphicsLayer {
+                alpha = menuProgress
+                scaleX = 0.96f + menuProgress * 0.04f
+                scaleY = 0.96f + menuProgress * 0.04f
+                translationY = 4.dp.toPx() * (1f - menuProgress)
+            },
         ) {
             if (onSelect != null) {
                 BookActionMenuItem(
-                    label = "Select",
+                    label = stringResource(R.string.koyomi_select),
                     icon = Icons.Outlined.CheckBox,
                     onClick = {
                         expanded = false
@@ -108,7 +152,7 @@ fun KoyomiBookActionMenu(
                 )
             }
             BookActionMenuItem(
-                label = "View Details",
+                label = stringResource(R.string.koyomi_view_details),
                 icon = Icons.AutoMirrored.Outlined.MenuBook,
                 onClick = {
                     expanded = false
@@ -116,7 +160,13 @@ fun KoyomiBookActionMenu(
                 },
             )
             BookActionMenuItem(
-                label = if (isCompleted) "Mark as Not Completed" else "Mark as Completed",
+                label = stringResource(
+                    if (isCompleted) {
+                        R.string.koyomi_mark_as_not_completed
+                    } else {
+                        R.string.koyomi_mark_as_completed
+                    },
+                ),
                 icon = if (isCompleted) {
                     Icons.Outlined.RadioButtonUnchecked
                 } else {
@@ -129,7 +179,13 @@ fun KoyomiBookActionMenu(
                 },
             )
             BookActionMenuItem(
-                label = if (isFavorite) "Remove from Favorite" else "Add to Favorite",
+                label = stringResource(
+                    if (isFavorite) {
+                        R.string.koyomi_remove_from_favorite
+                    } else {
+                        R.string.koyomi_add_to_favorite
+                    },
+                ),
                 icon = if (isFavorite) {
                     Icons.Outlined.HeartBroken
                 } else {

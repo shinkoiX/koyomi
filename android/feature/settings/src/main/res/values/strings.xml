@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_title">Settings</string>
+    <string name="settings_this_device">This device</string>
+    <string name="settings_theme">Theme</string>
+    <string name="settings_user_profile">User Profile</string>
+    <string name="settings_notifications">Notifications</string>
+    <string name="settings_connection">Connection</string>
+    <string name="settings_device_settings">Device Settings</string>
+    <string name="settings_theme_settings">Theme Settings</string>
+    <string name="settings_appearance">Appearance</string>
+    <string name="settings_theme_light">Light</string>
+    <string name="settings_theme_dark">Dark</string>
+    <string name="settings_theme_system">System</string>
+    <string name="settings_version">Version %1$s</string>
+    <string name="settings_change_avatar">Change Avatar</string>
+    <string name="settings_display_name">Display Name</string>
+    <string name="settings_email_address">Email Address</string>
+    <string name="settings_sign_out">Sign out</string>
+    <string name="settings_home_server">Home server</string>
+    <string name="settings_server_address">Server address</string>
+    <string name="settings_connect_server_description">Connect to a Koyomi server to synchronize your library.</string>
+    <string name="settings_catalog_snapshot">Catalog snapshot</string>
+    <string name="settings_catalog_snapshot_description">The UI reads this local copy online and offline.</string>
+    <string name="settings_reading_and_sync">Reading and sync</string>
+    <string name="settings_keep_screen_awake">Keep screen awake</string>
+    <string name="settings_keep_screen_awake_description">Prevent sleep while a book is open.</string>
+    <string name="settings_sync_reading_state">Sync reading state</string>
+    <string name="settings_sync_reading_state_description">Progress and favorites follow this reader.</string>
+    <string name="settings_download_wifi_only">Download on Wi-Fi only</string>
+    <string name="settings_download_wifi_only_description">Large offline copies wait for Wi-Fi.</string>
+    <string name="settings_device_storage">Device storage</string>
+    <string name="settings_offline_copies_and_cache">Offline copies and cache</string>
+    <string name="settings_offline_copies_and_cache_description">Manage durable books separately from reclaimable cache.</string>
+    <string name="settings_storage_example">2.4 GB</string>
+    <string name="settings_notifications_description">Review important scan, metadata refresh, and upload results from the last 30 days.</string>
+    <string name="settings_retry">Retry</string>
+    <string name="settings_inbox">Inbox</string>
+    <plurals name="settings_unread_count">
+        <item quantity="one">%1$d unread</item>
+        <item quantity="other">%1$d unread</item>
+    </plurals>
+    <string name="settings_loading_notifications">Loading notifications...</string>
+    <string name="settings_no_notifications">No notifications yet.</string>
+    <string name="settings_new">New</string>
+</resources>

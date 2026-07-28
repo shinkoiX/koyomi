@@ -26,6 +26,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.koyomi.core.designsystem.KoyomiColors
 import app.koyomi.core.designsystem.KoyomiDurations
@@ -82,13 +83,13 @@ internal fun AppStatusNotice(
                 )
                 if (visibleNotice.canRetry) {
                     TextButton(onClick = onRetry) {
-                        Text("Retry")
+                        Text(stringResource(R.string.koyomi_retry))
                     }
                 }
                 IconButton(onClick = onDismiss) {
                     Icon(
                         imageVector = Icons.Outlined.Close,
-                        contentDescription = "Dismiss message",
+                        contentDescription = stringResource(R.string.koyomi_dismiss_message),
                         tint = KoyomiColors.FgSecondary,
                     )
                 }

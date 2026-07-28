@@ -36,6 +36,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -76,7 +78,9 @@ internal fun BookContentSection(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = if (isManga) "All Volumes" else "All Chapters",
+                text = stringResource(
+                    if (isManga) R.string.catalog_all_volumes else R.string.catalog_all_chapters,
+                ),
                 color = KoyomiColors.FgPrimary,
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
@@ -97,7 +101,11 @@ internal fun BookContentSection(
                         shape = CircleShape,
                         border = BorderStroke(1.dp, KoyomiColors.BorderSubtle),
                     ) {
-                        Text("Retry", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            stringResource(R.string.catalog_retry),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
                     }
                 }
             }
@@ -106,10 +114,22 @@ internal fun BookContentSection(
         when {
             error != null -> ContentStateText(error)
             isLoading -> ContentStateText(
-                if (isManga) "Loading volumes..." else "Loading chapters...",
+                stringResource(
+                    if (isManga) {
+                        R.string.catalog_loading_volumes
+                    } else {
+                        R.string.catalog_loading_chapters
+                    },
+                ),
             )
             chapters.isEmpty() -> ContentStateText(
-                if (isManga) "Volumes are unavailable." else "Chapters are unavailable.",
+                stringResource(
+                    if (isManga) {
+                        R.string.catalog_volumes_unavailable
+                    } else {
+                        R.string.catalog_chapters_unavailable
+                    },
+                ),
             )
             isManga && contentView == BookContentView.Covers -> MangaVolumeCoverGrid(
                 volumes = chapters,
@@ -150,14 +170,14 @@ private fun BookContentViewToggle(
     ) {
         ContentViewOption(
             selected = value == BookContentView.Covers,
-            label = "Cover View",
+            label = stringResource(R.string.catalog_cover_view),
             onClick = { onChange(BookContentView.Covers) },
         ) {
             Icon(Icons.Outlined.GridView, contentDescription = null, modifier = Modifier.size(16.dp))
         }
         ContentViewOption(
             selected = value == BookContentView.List,
-            label = "List View",
+            label = stringResource(R.string.catalog_list_view),
             onClick = { onChange(BookContentView.List) },
         ) {
             Icon(
@@ -289,7 +309,11 @@ private fun ChapterGroup(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = "${group.chapters.size} Chapters",
+                    text = pluralStringResource(
+                        R.plurals.catalog_chapter_count,
+                        group.chapters.size,
+                        group.chapters.size,
+                    ),
                     color = KoyomiColors.FgSecondary,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium,
@@ -301,7 +325,9 @@ private fun ChapterGroup(
                 } else {
                     Icons.AutoMirrored.Outlined.KeyboardArrowRight
                 },
-                contentDescription = if (expanded) "Collapse" else "Expand",
+                contentDescription = stringResource(
+                    if (expanded) R.string.catalog_collapse else R.string.catalog_expand,
+                ),
                 modifier = Modifier.size(KoyomiSizes.IconSmall),
                 tint = KoyomiColors.FgTertiary,
             )
@@ -353,7 +379,11 @@ private fun ChapterRow(
         )
         chapter.pageCount?.let { pageCount ->
             Text(
-                text = "$pageCount ${if (pageCount == 1) "page" else "pages"}",
+                text = pluralStringResource(
+                    R.plurals.catalog_page_count,
+                    pageCount,
+                    pageCount,
+                ),
                 color = KoyomiColors.FgSecondary,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Medium,

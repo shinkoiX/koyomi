@@ -3,6 +3,7 @@ package app.koyomi.feature.settings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 
 @Composable
@@ -11,20 +12,20 @@ internal fun ConnectionSettingsPanel(
     onAction: (SettingsAction) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(32.dp)) {
-        SettingsPanelTitle("Connection")
-        SettingsSection("Home server") {
+        SettingsPanelTitle(stringResource(R.string.settings_connection))
+        SettingsSection(stringResource(R.string.settings_home_server)) {
             SettingsValueRow(
-                title = "Server address",
+                title = stringResource(R.string.settings_server_address),
                 description = state.serverAddress.ifBlank {
-                    "Connect to a Koyomi server to synchronize your library."
+                    stringResource(R.string.settings_connect_server_description)
                 },
                 value = state.connectionStatus,
                 onClick = { onAction(SettingsAction.OpenServerConnection) },
             )
             if (state.lastSynchronizedAt.isNotBlank()) {
                 SettingsValueRow(
-                    title = "Catalog snapshot",
-                    description = "The UI reads this local copy online and offline.",
+                    title = stringResource(R.string.settings_catalog_snapshot),
+                    description = stringResource(R.string.settings_catalog_snapshot_description),
                     value = state.lastSynchronizedAt,
                     onClick = {},
                 )
@@ -39,32 +40,34 @@ internal fun DeviceSettingsPanel(
     onAction: (SettingsAction) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(40.dp)) {
-        SettingsPanelTitle("Device Settings")
-        SettingsSection("Reading and sync") {
+        SettingsPanelTitle(stringResource(R.string.settings_device_settings))
+        SettingsSection(stringResource(R.string.settings_reading_and_sync)) {
             SettingsToggleRow(
-                title = "Keep screen awake",
-                description = "Prevent sleep while a book is open.",
+                title = stringResource(R.string.settings_keep_screen_awake),
+                description = stringResource(R.string.settings_keep_screen_awake_description),
                 checked = state.keepScreenAwake,
                 onCheckedChange = { onAction(SettingsAction.ToggleKeepScreenAwake) },
             )
             SettingsToggleRow(
-                title = "Sync reading state",
-                description = "Progress and favorites follow this reader.",
+                title = stringResource(R.string.settings_sync_reading_state),
+                description = stringResource(R.string.settings_sync_reading_state_description),
                 checked = state.syncReadingState,
                 onCheckedChange = { onAction(SettingsAction.ToggleSyncReadingState) },
             )
             SettingsToggleRow(
-                title = "Download on Wi-Fi only",
-                description = "Large offline copies wait for Wi-Fi.",
+                title = stringResource(R.string.settings_download_wifi_only),
+                description = stringResource(R.string.settings_download_wifi_only_description),
                 checked = state.downloadOnWifiOnly,
                 onCheckedChange = { onAction(SettingsAction.ToggleDownloadOnWifiOnly) },
             )
         }
-        SettingsSection("Device storage") {
+        SettingsSection(stringResource(R.string.settings_device_storage)) {
             SettingsValueRow(
-                title = "Offline copies and cache",
-                description = "Manage durable books separately from reclaimable cache.",
-                value = "2.4 GB",
+                title = stringResource(R.string.settings_offline_copies_and_cache),
+                description = stringResource(
+                    R.string.settings_offline_copies_and_cache_description,
+                ),
+                value = stringResource(R.string.settings_storage_example),
                 onClick = { onAction(SettingsAction.OpenStorage) },
             )
         }

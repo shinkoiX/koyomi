@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_bookshelf_collections">Bookshelf Collections</string>
+    <string name="home_view_all">View All</string>
+    <string name="home_no_shelves">You don\'t have any shelves yet.</string>
+    <string name="home_no_shelves_description">Create a shelf in Koyomi Web, then synchronize this reader.</string>
+    <plurals name="home_book_count">
+        <item quantity="one">%1$d book</item>
+        <item quantity="other">%1$d books</item>
+    </plurals>
+    <string name="home_currently_reading">Currently Reading</string>
+    <string name="home_open_actions_for">Open actions for %1$s</string>
+    <string name="home_progress_percent">%1$d%%</string>
+    <string name="home_last_read">Last Read %1$s</string>
+    <string name="home_recently_added">Recently Added</string>
+</resources>

@@ -30,6 +30,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -48,9 +50,9 @@ internal fun NotificationsPanel(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SettingsPanelTitle("Notifications")
+            SettingsPanelTitle(stringResource(R.string.settings_notifications))
             Text(
-                text = "Review important scan, metadata refresh, and upload results from the last 30 days.",
+                text = stringResource(R.string.settings_notifications_description),
                 color = KoyomiColors.FgSecondary,
                 fontSize = 14.sp,
             )
@@ -60,7 +62,7 @@ internal fun NotificationsPanel(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             NotificationActionButton(
-                label = "Retry",
+                label = stringResource(R.string.settings_retry),
                 icon = Icons.Outlined.Refresh,
                 enabled = !state.isLoading,
                 onClick = onRefresh,
@@ -115,14 +117,18 @@ private fun NotificationInbox(
                 )
                 Spacer(Modifier.size(8.dp))
                 Text(
-                    text = "Inbox",
+                    text = stringResource(R.string.settings_inbox),
                     modifier = Modifier.weight(1f),
                     color = KoyomiColors.FgPrimary,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Medium,
                 )
                 Text(
-                    text = "${state.unreadCount} unread",
+                    text = pluralStringResource(
+                        R.plurals.settings_unread_count,
+                        state.unreadCount,
+                        state.unreadCount,
+                    ),
                     modifier = Modifier
                         .background(KoyomiColors.Surface, RoundedCornerShape(999.dp))
                         .padding(horizontal = 12.dp, vertical = 4.dp),
@@ -159,7 +165,11 @@ private fun NotificationLoadingState() {
     ) {
         CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
         Spacer(Modifier.size(12.dp))
-        Text("Loading notifications...", color = KoyomiColors.FgSecondary, fontSize = 14.sp)
+        Text(
+            stringResource(R.string.settings_loading_notifications),
+            color = KoyomiColors.FgSecondary,
+            fontSize = 14.sp,
+        )
     }
 }
 
@@ -167,7 +177,7 @@ private fun NotificationLoadingState() {
 private fun NotificationEmptyState() {
     Box(modifier = Modifier.padding(40.dp), contentAlignment = Alignment.Center) {
         Text(
-            text = "No notifications yet.",
+            text = stringResource(R.string.settings_no_notifications),
             modifier = Modifier
                 .fillMaxWidth()
                 .background(KoyomiColors.SurfaceMuted, RoundedCornerShape(KoyomiRadii.Panel))
@@ -218,7 +228,7 @@ private fun NotificationRow(
                 if (unread) {
                     Spacer(Modifier.size(8.dp))
                     Text(
-                        text = "New",
+                        text = stringResource(R.string.settings_new),
                         modifier = Modifier
                             .background(KoyomiColors.Accent, RoundedCornerShape(999.dp))
                             .padding(horizontal = 8.dp, vertical = 2.dp),
