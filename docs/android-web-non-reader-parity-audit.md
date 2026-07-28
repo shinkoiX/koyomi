@@ -12,12 +12,12 @@ Android 已经复用了 Web 的大部分设计 token，也建立了对应的 Hom
 1. 真实封面、完成状态和独立书籍投影已经进入 Android UI；仍需目标设备截图验收，完成动作的乐观反馈与漫画卷状态仍未闭环。
 2. 书架列表、书架详情与合集详情已经可用并保留返回位置；合集卡的 Web 单封面构图、轮播动画和目标设备视觉验收仍未完成。
 3. Android 书籍详情仍显示硬编码的章节或卷列表，点击也没有行为；Web 使用真实目录、加载/失败/重试、章节分组和漫画卷网格。
-4. Android 搜索只查标题、作者和简介；Web 搜索还包含主题、ISBN、连载 URL 等字段并做排序、最短长度、延迟和数量限制。Android 计划要求的书架/合集搜索也尚未实现。
+4. 离线搜索现已覆盖书名、作者、简介、主题、ISBN、连载 URL、书架与合集，并对齐排名、最短长度、延迟和数量限制；Header 浮层与手机覆盖层仍需目标设备视觉验收。
 5. 响应式行为不一致。尤其在设计合同明确列出的 `800 × 360` 横屏中，Android 会切换为桌面文字导航并隐藏浮动导航，Web 则仍保留移动浮动导航；网格列数也不同。
 6. 除阶段 1 新增的真实封面淡入外，Android 非阅读器代码仍缺少 Web 已有的网格进入、浮动导航隐藏、封面轮播、菜单和选择状态动画。
 7. Android 的 Theme、Profile 和通知入口尚未达到 Web 的共同职责：主题只有无效的一行设置，Profile 与 Settings 指向同一页面，没有登录身份或退出入口，也没有轻量通知收件箱。
 
-下一阶段进入离线一致搜索，再处理真实书籍目录；响应式视觉与其余动画在共同页面结构稳定后统一收敛。
+下一阶段处理真实书籍目录；响应式视觉与其余动画在共同页面结构稳定后统一收敛。
 
 ## 2. 判定方法
 
@@ -156,12 +156,12 @@ Android 专属设置可以保留；本文只比较它们是否挤压或破坏共
 | S04 | P2 | Header 品牌为 `Koyomi` | Header 品牌为小写 `koyomi` | 品牌大小写不一致。`coreMessages.ts`、`KoyomiAppShell.kt:120-128` |
 | S05 | P3 · 合同 | Header 下边框 1px | Android 使用 0.5dp | 合同把 CSS px 与 Android dp 按 1:1 比较，因此边界线厚度差 0.5。`AppHeader.tsx`、`KoyomiAppShell.kt:113-118` |
 | S06 | P3 | Logo 到导航约 32，导航项间距 24 | Android 分别约 40 和 28 | 桌面 Header 横向节奏更松。`AppHeader.tsx`、`KoyomiAppShell.kt:130-136` |
-| S07 | P2 · 合同 | 内联搜索宽 256，768 起可见 | Android 内联搜索宽 240，只有桌面导航模式才可见 | 768–1023 竖屏 Web 有内联搜索，Android 只有搜索图标。`DesktopBookSearch.tsx`、`KoyomiAppShell.kt:159-180` |
+| S07 | P2 · 合同 · 🟨 已实现，待视觉验收 | 内联搜索宽 256，768 起可见 | Android 已在 768dp 起渲染 256dp 的真实内联搜索 | 断点、宽度和交互代码已对齐，仍需 768/1024 截图确认 Header 剩余空间。`KoyomiAppShell.kt`、`CatalogSearchScreen.kt` |
 | S08 | P3 | 导航文案为单数 `Favorite` | Android 使用复数 `Favorites` | 顶部和浮动导航文案不同。`coreMessages.ts`、`KoyomiAppShell.kt:43-47,240` |
 | S09 | P1 | 浮动导航向下滚动超过 8px 隐藏，向上超过 4px 或接近顶部显示，使用 300ms 位移/透明度动画 | Android 浮动导航一直显示 | 会遮挡内容，且滚动时行为与 Web 明显不同。`MobileFloatingNav.tsx:20-60`、`KoyomiAppShell.kt:93-101` |
 | S10 | P3 | 浮动导航有半透明背景、backdrop blur 和 Web 阴影 | Android 有 0.96 背景和 12dp elevation，但没有同等模糊，阴影轮廓不同 | 轮廓和下方内容透视感不同。系统阴影像素无需完全一致，但透明/模糊层级应对齐。 |
 | S11 | P1 · 合同 | 页面通常使用 48 上下留白；浮动导航由 fixed 层覆盖 | Android 多个列表无条件使用 132dp 底部 content padding | 桌面模式或短内容末尾会多出大块空白。`HomeScreen.kt`、`CatalogGridScreen.kt`、`CatalogSearchScreen.kt`、`BookDetailScreen.kt`、`SettingsScreen.kt` |
-| S12 | P2 | 搜索是当前页面之上的 transient surface，底层导航仍保持选中 | Android Search 是独立目的地，顶级导航没有选中项 | 打开搜索后位置上下文消失。`MobileBookSearchOverlay.tsx`、`KoyomiApp.kt:202-218` |
+| S12 | P2 · ✅ 阶段 3 完成 | 搜索是当前页面之上的 transient surface，底层导航仍保持选中 | Android 搜索已改为覆盖当前目的地的 transient state，不再进入独立 destination | 关闭或打开结果后保留正确的来源页面与返回栈。`CatalogSearchCoordinator.kt`、`KoyomiApp.kt` |
 | S13 | P1 | Header 的齿轮进入 Theme；头像进入 User | Android 两个图标都进入同一个 Settings 页面 | 两个可见入口无法区分职责。`AppHeader.tsx:93-110`、`KoyomiApp.kt:215-218` |
 | S14 | P3 | Web Header icon button 约 40×40 | Android Header action 42×42 | 点击区域和视觉圆形略大。`AppHeader.tsx`、`KoyomiAppShell.kt` |
 | S15 | P3 | Web brand 使用 20px Bold 和 `tracking-tighter` | Android 使用约 20sp `titleLarge`、ExtraBold 和约 -0.8sp 字距 | 字号接近，但字距和字形重量组合仍不同，需截图校准。`AppHeader.tsx`、`KoyomiAppShell.kt:120-128` |
@@ -243,26 +243,26 @@ Android 专属设置可以保留；本文只比较它们是否挤压或破坏共
 
 | ID | 等级 | Web | Android | 差异与证据 |
 | --- | --- | --- | --- | --- |
-| Q01 | P1 | 桌面/平板是 Header 内联搜索和浮层结果 | Android 所有宽度都进入完整 Search 页面；横屏桌面模式也只是一个假搜索 pill | 桌面信息架构不同。`DesktopBookSearch.tsx`、`KoyomiAppShell.kt`、`CatalogSearchScreen.kt` |
-| Q02 | P1 | 手机使用覆盖当前页面的全屏搜索层 | Android 使用带完整 App Shell 的普通目的地 | 背景、Header 和返回上下文不同。`MobileBookSearchOverlay.tsx`、`KoyomiApp.kt` |
-| Q03 | P1 | 手机覆盖层有明确关闭 X | Android Search 内容区没有关闭或返回控件 | 只能依靠系统返回或底部导航离开。 |
-| Q04 | P1 | 打开移动搜索后自动聚焦并弹出键盘 | Android 没有 focus requester | 多一次点按，打开后的状态不同。`MobileBookSearchOverlay.tsx`、`CatalogSearchScreen.kt` |
-| Q05 | P2 | 关闭搜索会清空 query/results | Android query 存在 `AppUiState` 中，离开再进入会保留 | 重开搜索的初始状态不同。`DesktopBookSearch.tsx`、`MobileBookSearchOverlay.tsx`、`AppUiState.kt` |
-| Q06 | P1 | 少于 2 个字符时不发起搜索，也不列出全部书 | 空 query 时 Android 查询/观察全部书，并显示 `Browse the library` | 打开搜索立刻出现完整目录。`useBookSearch.ts`、`KoyomiAppViewModel.kt:367-375`、`CatalogSearchScreen.kt:87-98` |
-| Q07 | P2 | 输入 250ms 后才搜索 | Android 每次字符变化立即启动查询，只取消上一 job | 快速输入时数据库行为和结果闪动不同。 |
-| Q08 | P1 | 默认只显示最多 8 项 | Android 不限制结果数量 | 浮层/页面长度与选择范围不同。`useBookSearch.ts`、`Catalog.sq` |
-| Q09 | P0 | Web 索引/匹配标题、作者、简介、主题、ISBN、连载 URL 等元数据 | Android SQL 只匹配标题、作者、简介 | 很多 Web 可找到的书在 Android 找不到。`server/books/catalogBookRepository.ts:106-183`、`Catalog.sq:63-71` |
-| Q10 | P0 | 产品计划要求书籍、作者、书架、合集和元数据离线一致搜索 | Android 本地 model/SQL 没有书架名、合集名、主题、ISBN 等搜索字段 | 未达到 ADR 0032；EPUB 正文和 OCR 仍明确排除。 |
-| Q11 | P1 | Web 根据标题前缀、标题命中、作者和其他字段排序 | Android 只按 `sort_order` 返回 | 相同 query 的首项与顺序可能不同。 |
-| Q12 | P1 | Web 有 loading、empty、error 状态 | Android 只显示结果数量/列表，没有查询 loading/error | 查询或同步失败时没有反馈。`BookSearchResults.tsx`、`CatalogSearchScreen.kt` |
-| Q13 | P2 · 合同 | 桌面结果封面约 40×56，移动结果约 56×80 | Android 约 56×84 | 宽高和比例细节不同。 |
-| Q14 | P2 | Web 结果主要显示书名和作者 | Android 额外显示章节名或 EPUB/Manga subtitle | 行高和信息密度不同。`BookSearchResults.tsx`、`CatalogSearchScreen.kt:103-142` |
-| Q15 | P2 | Web 对书名/作者做 1–2 行截断 | Android结果文本没有等价的 `maxLines`/ellipsis | 长标题会撑高行并改变后续结果位置。 |
-| Q16 | P2 | placeholder 为 `Search novels...` | Android 为 `Title or author` | 文案范围也暗示了不同搜索能力。 |
-| Q17 | P2 | Web 浮层没有独立 `Search` 页面大标题和结果计数 | Android 显示大标题与 `N results` / `Browse the library` | 页面层级和首个结果起始位置不同。 |
+| Q01 | P1 · 🟨 已实现，待视觉验收 | 桌面/平板是 Header 内联搜索和浮层结果 | Android 已在 768dp 起使用 Header 内联输入与结果菜单 | 结构与断点已对齐，等待截图确认浮层锚点和阴影。`KoyomiAppShell.kt`、`CatalogSearchScreen.kt` |
+| Q02 | P1 · 🟨 已实现，待视觉验收 | 手机使用覆盖当前页面的全屏搜索层 | Android 小于 768dp 时也覆盖底层页面且不重建其目的地 | 状态和层级已对齐，等待手机截图。`CatalogMobileSearchOverlay` |
+| Q03 | P1 · ✅ 阶段 3 完成 | 手机覆盖层有明确关闭 X | Android 已有 44dp 关闭按钮，系统返回也优先关闭搜索 | 两条离开路径都会清空 transient 搜索状态。`KoyomiApp.kt`、`CatalogSearchScreen.kt` |
+| Q04 | P1 · 🟨 已实现，待视觉验收 | 打开移动搜索后自动聚焦并弹出键盘 | Android 使用 `FocusRequester` 在覆盖层出现后请求焦点 | 代码已完成，软键盘弹出仍需真机确认。`CatalogSearchScreen.kt` |
+| Q05 | P2 · ✅ 阶段 3 完成 | 关闭搜索会清空 query/results | Android 关闭、清除桌面搜索或打开结果时都重置搜索 state | 重开搜索从空 query 开始。`CatalogSearchCoordinator.kt` |
+| Q06 | P1 · ✅ 阶段 3 完成 | 少于 2 个字符时不发起搜索，也不列出全部书 | Android 少于 2 个字符时保持空结果且不查询数据库 | coordinator 与 repository 两层测试覆盖门槛。`CatalogSearchCoordinatorTest.kt`、`CatalogRepositoryTest.kt` |
+| Q07 | P2 · ✅ 阶段 3 完成 | 输入 250ms 后才搜索 | Android 也使用 250ms debounce，并取消/隔离过期请求 | 单元测试覆盖快速连续输入只执行最后一次查询。`CatalogSearchCoordinatorTest.kt` |
+| Q08 | P1 · ✅ 阶段 3 完成 | 默认只显示最多 8 项 | Android 本地 SQL 默认限制 8 项，边界上限为 20 | repository 测试覆盖 10 个匹配项只返回 8 项。`CatalogRepository.kt`、`CatalogRepositoryTest.kt` |
+| Q09 | P0 · ✅ 阶段 3 完成 | Web 索引/匹配标题、作者、简介、主题、ISBN、连载 URL 等元数据 | Android 已同步、持久化并查询同类字段 | 主题与 ISBN 查询已由契约/repository 测试覆盖。`ApiDtos.kt`、`Catalog.sq`、`4.sqm` |
+| Q10 | P0 · ✅ 阶段 3 完成 | 产品计划要求书籍、作者、书架、合集和元数据离线一致搜索 | Android 将书架名和每本书所属合集名加入本地索引 | 搜索书架/合集名会返回其书籍；EPUB 正文和 OCR 仍按排除范围不实现。`CatalogRepository.kt`、ADR 0032 |
+| Q11 | P1 · ✅ 阶段 3 完成 | Web 根据标题前缀、标题命中、作者和其他字段排序 | Android SQL 使用同一优先级，再按小写标题和 ID 排序 | 单元测试覆盖标题前缀、标题包含和作者命中的前三顺序。`Catalog.sq`、`CatalogRepositoryTest.kt` |
+| Q12 | P1 · 🟨 已实现，待视觉验收 | Web 有 loading、empty、error 状态 | Android 手机覆盖层和桌面浮层均呈现 loading、empty、error | 状态流已完成，等待视觉确认。`CatalogSearchCoordinator.kt`、`CatalogSearchScreen.kt` |
+| Q13 | P2 · 合同 · 🟨 已实现，待视觉验收 | 桌面结果封面约 40×56，移动结果约 56×80 | Android 已分别使用 40×56 与 56×80 | 等待截图确认边框和圆角。`CatalogSearchScreen.kt` |
+| Q14 | P2 · ✅ 阶段 3 完成 | Web 结果主要显示书名和作者 | Android 已移除章节/类型 subtitle，只显示书名和作者 | 结果行信息密度已对齐。`CatalogSearchScreen.kt` |
+| Q15 | P2 · ✅ 阶段 3 完成 | Web 对书名/作者做 1–2 行截断 | Android 桌面书名 1 行、手机 2 行，作者 1 行，均使用 ellipsis | 长标题不会继续撑高结果行。`CatalogSearchScreen.kt` |
+| Q16 | P2 · ✅ 阶段 3 完成 | placeholder 为 `Search novels...` | Android 内联与移动输入均使用同一文案 | 文案已对齐。`CatalogSearchScreen.kt` |
+| Q17 | P2 · ✅ 阶段 3 完成 | Web 浮层没有独立 `Search` 页面大标题和结果计数 | Android 已移除 Search destination、大标题和结果计数 | 搜索现在只呈现在 Header 浮层或手机覆盖层。`AppDestination.kt`、`KoyomiApp.kt` |
 | Q18 | P1 · 🟨 已实现，待视觉验收 | 结果使用真实封面 | Android 搜索结果已优先加载缩略图 | 与 X01 同一实现。 |
-| Q19 | P2 | 关闭移动搜索恢复此前页面和选中导航 | Android Search 期间无选中导航，离开路径取决于系统返回或另选 tab | 与 S12 相同。 |
-| Q20 | P3 | Web 输入框是自定义灰底圆角搜索样式 | Android 内容区为 Material OutlinedTextField | 即使改为全屏结构，边框、label、图标内距仍不同。 |
+| Q19 | P2 · ✅ 阶段 3 完成 | 关闭移动搜索恢复此前页面和选中导航 | Android 搜索不再改变目的地，关闭后直接露出原页面和原导航选中态 | 与 S12 同一修复。 |
+| Q20 | P3 · 🟨 已实现，待视觉验收 | Web 输入框是自定义灰底圆角搜索样式 | Android 已改为自定义 `BasicTextField` pill、搜索图标、清除按钮和 accent 焦点边框 | 结构已对齐，等待截图微调内距与焦点环。`CatalogSearchScreen.kt` |
 
 ## 11. 书籍详情（不含阅读器）
 
@@ -379,7 +379,7 @@ Android 已生成 200/250/300/500ms duration token，但在非阅读器功能中
 4. 对齐合集/书架的真实内容、自然排序和空态；Favorites 空态可返回 Library。
 5. 使用堆栈式返回和按实体分区的可保存状态保留页面层级与列表位置。
 
-### 阶段 3：搜索
+### 阶段 3：搜索（代码完成，待视觉验收）
 
 1. 同步完整可搜索元数据，并加入书架/合集索引。
 2. 对齐最短长度、debounce、结果上限与排名。
@@ -497,6 +497,7 @@ Android 已生成 200/250/300/500ms duration token，但在非阅读器功能中
 - `android/app/src/main/java/app/koyomi/android/KoyomiApp.kt`
 - `android/app/src/main/java/app/koyomi/android/KoyomiAppViewModel.kt`
 - `android/app/src/main/java/app/koyomi/android/AppNavigationState.kt`
+- `android/app/src/main/java/app/koyomi/android/CatalogSearchCoordinator.kt`
 - `android/app/src/main/java/app/koyomi/android/AppModelMappers.kt`
 - `android/app/src/main/java/app/koyomi/android/ConnectionScreen.kt`
 - `android/core/designsystem/src/main/kotlin/app/koyomi/core/designsystem/KoyomiAppShell.kt`

@@ -1,0 +1,9 @@
+ALTER TABLE catalog_book ADD COLUMN publisher TEXT NOT NULL DEFAULT '';
+ALTER TABLE catalog_book ADD COLUMN language TEXT NOT NULL DEFAULT '';
+ALTER TABLE catalog_book ADD COLUMN published_at TEXT NOT NULL DEFAULT '';
+ALTER TABLE catalog_book ADD COLUMN isbn TEXT NOT NULL DEFAULT '';
+ALTER TABLE catalog_book ADD COLUMN serial_url TEXT NOT NULL DEFAULT '';
+ALTER TABLE catalog_book ADD COLUMN serial_started_at TEXT NOT NULL DEFAULT '';
+ALTER TABLE catalog_book ADD COLUMN serial_updated_at TEXT NOT NULL DEFAULT '';
+ALTER TABLE catalog_book ADD COLUMN subjects_json TEXT NOT NULL DEFAULT '[]';
+ALTER TABLE catalog_book ADD COLUMN collection_names TEXT NOT NULL DEFAULT '[]';

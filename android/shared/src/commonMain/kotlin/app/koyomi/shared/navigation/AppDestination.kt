@@ -7,7 +7,6 @@ enum class AppDestination {
     Shelves,
     ShelfDetail,
     CollectionDetail,
-    Search,
     BookDetail,
     Settings,
     EpubReader,

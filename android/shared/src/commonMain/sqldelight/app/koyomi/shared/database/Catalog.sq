@@ -16,6 +16,15 @@ CREATE TABLE catalog_book (
   title TEXT NOT NULL,
   author TEXT NOT NULL,
   description TEXT NOT NULL,
+  publisher TEXT NOT NULL,
+  language TEXT NOT NULL,
+  published_at TEXT NOT NULL,
+  isbn TEXT NOT NULL,
+  serial_url TEXT NOT NULL,
+  serial_started_at TEXT NOT NULL,
+  serial_updated_at TEXT NOT NULL,
+  subjects_json TEXT NOT NULL,
+  collection_names TEXT NOT NULL,
   cover_url TEXT NOT NULL,
   cover_thumbnail_url TEXT NOT NULL,
   is_favorite INTEGER NOT NULL,
@@ -65,14 +74,36 @@ SELECT * FROM catalog_book
 WHERE server_id = ? AND id = ?;
 
 searchBooks:
-SELECT * FROM catalog_book
-WHERE server_id = ?
+SELECT b.* FROM catalog_book b
+JOIN catalog_shelf s
+  ON s.server_id = b.server_id
+  AND s.id = b.shelf_id
+WHERE b.server_id = :server_id
   AND (
-    lower(title) LIKE '%' || lower(?) || '%'
-    OR lower(author) LIKE '%' || lower(?) || '%'
-    OR lower(description) LIKE '%' || lower(?) || '%'
+    lower(b.title) LIKE '%' || lower(:query) || '%' ESCAPE '\'
+    OR lower(b.author) LIKE '%' || lower(:query) || '%' ESCAPE '\'
+    OR lower(b.description) LIKE '%' || lower(:query) || '%' ESCAPE '\'
+    OR lower(b.publisher) LIKE '%' || lower(:query) || '%' ESCAPE '\'
+    OR lower(b.language) LIKE '%' || lower(:query) || '%' ESCAPE '\'
+    OR lower(b.published_at) LIKE '%' || lower(:query) || '%' ESCAPE '\'
+    OR lower(b.isbn) LIKE '%' || lower(:query) || '%' ESCAPE '\'
+    OR lower(b.serial_url) LIKE '%' || lower(:query) || '%' ESCAPE '\'
+    OR lower(b.serial_started_at) LIKE '%' || lower(:query) || '%' ESCAPE '\'
+    OR lower(b.serial_updated_at) LIKE '%' || lower(:query) || '%' ESCAPE '\'
+    OR lower(b.subjects_json) LIKE '%' || lower(:query) || '%' ESCAPE '\'
+    OR lower(s.name) LIKE '%' || lower(:query) || '%' ESCAPE '\'
+    OR lower(b.collection_names) LIKE '%' || lower(:query) || '%' ESCAPE '\'
   )
-ORDER BY sort_order;
+ORDER BY
+  CASE
+    WHEN lower(b.title) LIKE lower(:query) || '%' ESCAPE '\' THEN 0
+    WHEN lower(b.title) LIKE '%' || lower(:query) || '%' ESCAPE '\' THEN 1
+    WHEN lower(b.author) LIKE '%' || lower(:query) || '%' ESCAPE '\' THEN 2
+    ELSE 3
+  END,
+  lower(b.title),
+  b.id
+LIMIT :result_limit;
 
 selectCollections:
 SELECT * FROM catalog_collection
@@ -102,10 +133,12 @@ INSERT INTO catalog_shelf (
 
 insertBook:
 INSERT INTO catalog_book (
-  server_id, id, shelf_id, book_type, title, author, description, cover_url, cover_thumbnail_url,
+  server_id, id, shelf_id, book_type, title, author, description, publisher, language,
+  published_at, isbn, serial_url, serial_started_at, serial_updated_at, subjects_json,
+  collection_names, cover_url, cover_thumbnail_url,
   is_favorite, is_completed, is_standalone, progress, chapter, last_read, added,
   is_currently_reading, recent_reading_order, recently_added_order, sort_order
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 insertCollection:
 INSERT INTO catalog_collection (

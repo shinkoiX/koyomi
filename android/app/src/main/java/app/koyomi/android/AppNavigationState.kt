@@ -14,7 +14,7 @@ internal fun AppUiState.navigateToTransient(destination: AppDestination): AppUiS
 
 internal fun AppUiState.navigateToBook(bookId: String): AppUiState = copy(
     destination = AppDestination.BookDetail,
-    backStack = if (destination == AppDestination.Search) backStack else backStack + destination,
+    backStack = backStack + destination,
     selectedBookId = bookId,
 )
 

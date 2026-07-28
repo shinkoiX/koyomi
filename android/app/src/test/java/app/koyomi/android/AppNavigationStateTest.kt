@@ -29,9 +29,8 @@ class AppNavigationStateTest {
 
     @Test
     fun searchResultReturnsToTheUnderlyingRoute() {
-        val search = AppUiState(destination = AppDestination.Library)
-            .navigateToTransient(AppDestination.Search)
-        val book = search.navigateToBook("book-1")
+        val book = AppUiState(destination = AppDestination.Library)
+            .navigateToBook("book-1")
 
         assertEquals(listOf(AppDestination.Library), book.backStack)
         assertEquals(AppDestination.Library, book.navigateBack().destination)

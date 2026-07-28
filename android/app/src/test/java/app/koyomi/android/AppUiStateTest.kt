@@ -10,7 +10,7 @@ class AppUiStateTest {
         val state = AppUiState()
 
         assertTrue(state.catalog.books.isEmpty())
-        assertTrue(state.searchResults.isEmpty())
+        assertTrue(state.search.results.isEmpty())
         assertEquals(ConnectionStage.Loading, state.connection.stage)
     }
 }

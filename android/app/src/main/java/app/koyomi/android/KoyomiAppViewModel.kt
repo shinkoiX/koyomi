@@ -33,7 +33,16 @@ class KoyomiAppViewModel(application: Application) : AndroidViewModel(applicatio
     internal val coverImageLoader = ConnectedCoverImageLoader { connectedServices?.apiClient }
     private var catalogObservation: Job? = null
     private var pendingProfile: ServerProfile? = null
-    private var searchJob: Job? = null
+    private val searchCoordinator = CatalogSearchCoordinator(
+        scope = viewModelScope,
+        searchBooks = { query ->
+            val profile = checkNotNull(connectedServices).profile
+            container.catalogRepository.search(profile.id, query).map(LocalBook::toCatalogBook)
+        },
+        onStateChange = { search ->
+            mutableState.update { it.copy(search = search) }
+        },
+    )
 
     init {
         bootstrap()
@@ -228,18 +237,16 @@ class KoyomiAppViewModel(application: Application) : AndroidViewModel(applicatio
         mutableState.update(AppUiState::navigateBack)
     }
 
+    fun openSearch() {
+        searchCoordinator.open()
+    }
+
+    fun closeSearch() {
+        searchCoordinator.close()
+    }
+
     fun updateSearchQuery(query: String) {
-        mutableState.update { it.copy(searchQuery = query) }
-        val profile = connectedServices?.profile ?: return
-        searchJob?.cancel()
-        searchJob = viewModelScope.launch {
-            val localBooks = if (query.isBlank()) {
-                state.value.catalog.books
-            } else {
-                container.catalogRepository.search(profile.id, query).map(LocalBook::toCatalogBook)
-            }
-            mutableState.update { it.copy(searchResults = localBooks) }
-        }
+        searchCoordinator.updateQuery(query)
     }
 
     fun toggleFavorite(bookId: String) {
@@ -367,11 +374,6 @@ class KoyomiAppViewModel(application: Application) : AndroidViewModel(applicatio
                     current.copy(
                         catalog = uiCatalog,
                         home = catalog.toHomeUiState(),
-                        searchResults = if (current.searchQuery.isBlank()) {
-                            uiCatalog.books
-                        } else {
-                            current.searchResults
-                        },
                         selectedBookId = current.selectedBookId
                             ?.takeIf { selected -> uiCatalog.books.any { it.id == selected } }
                             ?: uiCatalog.books.firstOrNull()?.id,
