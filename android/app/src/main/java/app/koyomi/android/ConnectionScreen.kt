@@ -23,8 +23,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.koyomi.core.designsystem.KoyomiColors
 import app.koyomi.core.designsystem.KoyomiSpacing
 
@@ -46,6 +46,21 @@ fun ConnectionScreen(
     modifier: Modifier = Modifier,
 ) {
     Surface(modifier = modifier.fillMaxSize(), color = KoyomiColors.Surface) {
+        if (state.stage == ConnectionStage.Loading) {
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Text(
+                    text = "Checking session...",
+                    color = KoyomiColors.FgSecondary,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+            return@Surface
+        }
+
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -53,29 +68,36 @@ fun ConnectionScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            Column(modifier = Modifier.fillMaxWidth().widthIn(max = 480.dp)) {
+            val isLogin = state.stage == ConnectionStage.Login
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = if (isLogin) 384.dp else 480.dp),
+                horizontalAlignment = if (isLogin) Alignment.CenterHorizontally else Alignment.Start,
+            ) {
                 Text(
                     text = "Koyomi",
                     color = KoyomiColors.FgPrimary,
-                    style = MaterialTheme.typography.displaySmall,
+                    fontSize = if (isLogin) 48.sp else MaterialTheme.typography.displaySmall.fontSize,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                    letterSpacing = (-1).sp,
                 )
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = when (state.stage) {
-                        ConnectionStage.Loading -> "Opening your library"
+                if (!isLogin) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = when (state.stage) {
                         ConnectionStage.ServerSetup,
                         ConnectionStage.SecurityWarning,
                         -> "Connect to your Koyomi server"
-                        ConnectionStage.Login -> "Sign in to ${state.serverAddress}"
-                        ConnectionStage.Ready -> ""
-                    },
-                    color = KoyomiColors.FgSecondary,
-                    style = MaterialTheme.typography.bodyLarge,
-                )
-                Spacer(Modifier.height(32.dp))
+                            else -> ""
+                        },
+                        color = KoyomiColors.FgSecondary,
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                }
+                Spacer(Modifier.height(if (isLogin) 48.dp else 32.dp))
 
                 when (state.stage) {
-                    ConnectionStage.Loading -> CircularProgressIndicator()
                     ConnectionStage.ServerSetup,
                     ConnectionStage.SecurityWarning,
                     -> ServerSetupForm(
@@ -94,10 +116,12 @@ fun ConnectionScreen(
                         onOpenOidc = onOpenOidc,
                         onBrowseOffline = onBrowseOffline,
                     )
-                    ConnectionStage.Ready -> Unit
+                    ConnectionStage.Loading,
+                    ConnectionStage.Ready,
+                    -> Unit
                 }
 
-                state.error?.let {
+                if (!isLogin) state.error?.let {
                     Spacer(Modifier.height(20.dp))
                     Text(it, color = KoyomiColors.Danger, style = MaterialTheme.typography.bodyMedium)
                 }
@@ -183,75 +207,7 @@ private fun ServerSetupForm(
 }
 
 @Composable
-private fun LoginForm(
-    state: ConnectionUiState,
-    username: String,
-    password: String,
-    onUsernameChange: (String) -> Unit,
-    onPasswordChange: (String) -> Unit,
-    onLogin: () -> Unit,
-    onOpenOidc: () -> Unit,
-    onBrowseOffline: () -> Unit,
-) {
-    if (state.authMode == "oidc") {
-        Button(
-            onClick = onOpenOidc,
-            modifier = Modifier.fillMaxWidth(),
-            enabled = !state.isBusy,
-            colors = connectionButtonColors(),
-        ) {
-            Text(
-                "Continue in browser",
-                color = if (state.isBusy) KoyomiColors.FgTertiary else KoyomiColors.Surface,
-            )
-        }
-    } else {
-        OutlinedTextField(
-            value = username,
-            onValueChange = onUsernameChange,
-            modifier = Modifier.fillMaxWidth(),
-            label = { Text("Username") },
-            singleLine = true,
-        )
-        Spacer(Modifier.height(12.dp))
-        OutlinedTextField(
-            value = password,
-            onValueChange = onPasswordChange,
-            modifier = Modifier.fillMaxWidth(),
-            label = { Text("Password") },
-            singleLine = true,
-            visualTransformation = PasswordVisualTransformation(),
-        )
-        Spacer(Modifier.height(20.dp))
-        Button(
-            onClick = onLogin,
-            modifier = Modifier.fillMaxWidth(),
-            enabled = username.isNotBlank() && password.isNotEmpty() && !state.isBusy,
-            colors = connectionButtonColors(),
-        ) {
-            Text(
-                if (state.isBusy) "Signing in…" else "Sign in",
-                color = if (
-                    username.isNotBlank() && password.isNotEmpty() && !state.isBusy
-                ) {
-                    KoyomiColors.Surface
-                } else {
-                    KoyomiColors.FgTertiary
-                },
-            )
-        }
-    }
-
-    if (state.canBrowseOffline) {
-        Spacer(Modifier.height(12.dp))
-        OutlinedButton(onClick = onBrowseOffline, modifier = Modifier.fillMaxWidth()) {
-            Text("Browse cached library offline")
-        }
-    }
-}
-
-@Composable
-private fun connectionButtonColors(): ButtonColors = ButtonDefaults.buttonColors(
+internal fun connectionButtonColors(): ButtonColors = ButtonDefaults.buttonColors(
     containerColor = KoyomiColors.FgPrimary,
     contentColor = KoyomiColors.Surface,
     disabledContainerColor = KoyomiColors.SurfaceMuted,

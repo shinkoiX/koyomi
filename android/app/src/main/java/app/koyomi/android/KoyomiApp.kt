@@ -36,6 +36,7 @@ import app.koyomi.feature.reader.epub.EpubPublication
 import app.koyomi.feature.reader.manga.MangaReaderRoute
 import app.koyomi.feature.reader.manga.MangaPublication
 import app.koyomi.feature.settings.SettingsScreen
+import app.koyomi.feature.settings.SettingsPanel
 import app.koyomi.shared.navigation.AppDestination
 
 @Composable
@@ -57,11 +58,21 @@ fun KoyomiApp(
         }
     }
 
+    LaunchedEffect(state.connection.externalAuthUrl) {
+        state.connection.externalAuthUrl?.let { url ->
+            context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)))
+            viewModel.consumeExternalAuthUrl()
+        }
+    }
+
     LifecycleResumeEffect(state.connection.stage) {
         if (state.connection.stage == ConnectionStage.Ready) {
             viewModel.refreshCatalog()
+            viewModel.startForegroundUpdates()
         }
-        onPauseOrDispose {}
+        onPauseOrDispose {
+            viewModel.stopForegroundUpdates()
+        }
     }
 
     if (state.connection.stage != ConnectionStage.Ready) {
@@ -377,8 +388,8 @@ private fun appNavigation(
     onLibrary = { viewModel.navigate(AppDestination.Library) },
     onFavorites = { viewModel.navigate(AppDestination.Favorites) },
     onSearch = viewModel::openSearch,
-    onSettings = { viewModel.openTransient(AppDestination.Settings) },
-    onProfile = { viewModel.openTransient(AppDestination.Settings) },
+    onSettings = { viewModel.openSettings(SettingsPanel.Theme) },
+    onProfile = { viewModel.openSettings(SettingsPanel.User) },
     desktopSearch = desktopSearch,
 )
 
@@ -392,9 +403,8 @@ private fun handleHomeAction(
         HomeAction.OpenLibrary -> viewModel.navigate(AppDestination.Library)
         HomeAction.ViewAllShelves -> viewModel.openShelves()
         is HomeAction.OpenShelf -> viewModel.openShelf(action.shelfId)
-        HomeAction.OpenProfile,
-        HomeAction.OpenSettings,
-        -> viewModel.openTransient(AppDestination.Settings)
+        HomeAction.OpenProfile -> viewModel.openSettings(SettingsPanel.User)
+        HomeAction.OpenSettings -> viewModel.openSettings(SettingsPanel.Theme)
         HomeAction.OpenSearch -> viewModel.openSearch()
         is HomeAction.ContinueReading -> viewModel.continueReading(action.bookId)
         is HomeAction.OpenBook -> viewModel.openBook(action.bookId)

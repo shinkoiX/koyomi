@@ -32,6 +32,29 @@ data class AuthSessionEnvelopeDto(
 )
 
 @Serializable
+data class LogoutDto(
+    val redirectTo: String,
+)
+
+@Serializable
+data class NotificationDto(
+    val id: String,
+    val type: String,
+    val severity: String,
+    val title: String,
+    val message: String,
+    val readAt: String,
+    val createdAt: String,
+    val expiresAt: String,
+)
+
+@Serializable
+data class NotificationsDto(
+    val notifications: List<NotificationDto>,
+    val unreadCount: Int,
+)
+
+@Serializable
 data class ErrorDto(val error: String)
 
 @Serializable

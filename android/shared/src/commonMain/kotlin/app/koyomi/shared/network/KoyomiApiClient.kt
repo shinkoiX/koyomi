@@ -2,6 +2,7 @@ package app.koyomi.shared.network
 
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
+import io.ktor.client.plugins.sse.sse
 import io.ktor.client.request.bearerAuth
 import io.ktor.client.request.delete
 import io.ktor.client.request.get
@@ -15,6 +16,7 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
 import io.ktor.http.encodeURLParameter
 import kotlinx.serialization.Serializable
+import kotlinx.coroutines.flow.collect
 
 class KoyomiApiException(
     val statusCode: Int,
@@ -46,8 +48,26 @@ class KoyomiApiClient(
     suspend fun getSession(): AuthSessionEnvelopeDto =
         authorizedGet("/api/auth/session").checkedBody()
 
-    suspend fun logout() {
-        authorizedDelete("/api/auth/session").requireSuccess()
+    suspend fun logout(): LogoutDto? {
+        val response = authorizedDelete("/api/auth/session")
+        response.requireSuccess()
+        return if (response.status == HttpStatusCode.NoContent) null else response.body()
+    }
+
+    suspend fun getNotifications(): NotificationsDto =
+        authorizedGet("/api/notifications").checkedBody()
+
+    suspend fun observeNotificationChanges(onChanged: suspend () -> Unit) {
+        httpClient.sse(
+            urlString = url("/api/notifications/events"),
+            request = {
+                accessToken()?.let(::bearerAuth)
+            },
+        ) {
+            incoming.collect { event ->
+                if (event.event == "notifications-changed") onChanged()
+            }
+        }
     }
 
     suspend fun getCatalog(): LibraryCatalogDto =

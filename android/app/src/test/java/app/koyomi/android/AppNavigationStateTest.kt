@@ -1,5 +1,6 @@
 package app.koyomi.android
 
+import app.koyomi.feature.settings.SettingsPanel
 import app.koyomi.shared.navigation.AppDestination
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -45,5 +46,16 @@ class AppNavigationStateTest {
         assertEquals(AppDestination.Favorites, state.destination)
         assertEquals(emptyList<AppDestination>(), state.backStack)
         assertEquals(AppDestination.Home, state.navigateBack().destination)
+    }
+
+    @Test
+    fun profileAndThemeUseSeparateSettingsPanelsWithoutDuplicatingHistory() {
+        val theme = AppUiState(destination = AppDestination.Library)
+            .navigateToSettings(SettingsPanel.Theme)
+        val profile = theme.navigateToSettings(SettingsPanel.User)
+
+        assertEquals(AppDestination.Settings, profile.destination)
+        assertEquals(SettingsPanel.User, profile.settings.activePanel)
+        assertEquals(listOf(AppDestination.Library), profile.backStack)
     }
 }

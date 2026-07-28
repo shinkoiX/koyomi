@@ -9,10 +9,10 @@ import app.koyomi.android.data.ConnectedCoverImageLoader
 import app.koyomi.android.data.ServerProfile
 import app.koyomi.feature.catalog.CatalogBookType
 import app.koyomi.feature.settings.SettingsAction
+import app.koyomi.feature.settings.SettingsPanel
 import app.koyomi.shared.catalog.LocalBook
 import app.koyomi.shared.navigation.AppDestination
-import app.koyomi.shared.network.KoyomiApiException
-import app.koyomi.shared.network.normalizeServerUrl
+import app.koyomi.shared.network.AuthSessionDto
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -21,20 +21,35 @@ import kotlinx.coroutines.launch
 
 class KoyomiAppViewModel(application: Application) : AndroidViewModel(application) {
     private val container = (application as KoyomiApplication).container
-    private val mutableState = MutableStateFlow(AppUiState())
+    private val mutableState = MutableStateFlow(
+        AppUiState().let { state ->
+            val appVersion = application.packageManager
+                .getPackageInfo(application.packageName, 0)
+                .versionName
+                .orEmpty()
+            state.copy(settings = state.settings.copy(appVersion = appVersion))
+        },
+    )
     val state = mutableState.asStateFlow()
 
-    private val mutableUsername = MutableStateFlow("")
-    val username = mutableUsername.asStateFlow()
-    private val mutablePassword = MutableStateFlow("")
-    val password = mutablePassword.asStateFlow()
-
-    private var connectedServices: ConnectedServices? = null
+    private val connectionCoordinator = AppConnectionCoordinator(
+        scope = viewModelScope,
+        container = container,
+        connectionState = { state.value.connection },
+        updateConnection = ::updateConnection,
+        observeCatalog = ::observeCatalog,
+        onAuthenticated = ::synchronizeAndOpen,
+        onConnectionFailure = ::browseOfflineIfAvailable,
+    )
+    val username = connectionCoordinator.username
+    val password = connectionCoordinator.password
+    private val connectedServices: ConnectedServices?
+        get() = connectionCoordinator.services
     internal val coverImageLoader = ConnectedCoverImageLoader { connectedServices?.apiClient }
     private var catalogObservation: Job? = null
     private var catalogRefresh: Job? = null
+    private var signOutJob: Job? = null
     private var lastCatalogRefreshAtMillis = 0L
-    private var pendingProfile: ServerProfile? = null
     private val searchCoordinator = CatalogSearchCoordinator(
         scope = viewModelScope,
         searchBooks = { query ->
@@ -94,86 +109,45 @@ class KoyomiAppViewModel(application: Application) : AndroidViewModel(applicatio
             mutableState.update { it.copy(bookMutations = bookMutations) }
         },
     )
+    private val notificationCoordinator = NotificationCoordinator(
+        scope = viewModelScope,
+        loadNotifications = {
+            checkNotNull(connectedServices).apiClient.getNotifications()
+        },
+        observeNotificationChanges = { onChanged ->
+            checkNotNull(connectedServices).apiClient.observeNotificationChanges(onChanged)
+        },
+        onStateChange = { notifications ->
+            mutableState.update {
+                it.copy(settings = it.settings.copy(notifications = notifications))
+            }
+        },
+    )
 
     init {
-        bootstrap()
+        connectionCoordinator.bootstrap()
     }
 
-    fun updateServerAddress(value: String) = updateConnection {
-        copy(serverAddress = value, error = null)
-    }
+    fun updateServerAddress(value: String) = connectionCoordinator.updateServerAddress(value)
 
-    fun updateAllowSelfSigned(value: Boolean) = updateConnection {
-        copy(allowSelfSigned = value, error = null)
-    }
+    fun updateAllowSelfSigned(value: Boolean) =
+        connectionCoordinator.updateAllowSelfSigned(value)
 
-    fun updateUsername(value: String) = mutableUsername.run { this.value = value }
+    fun updateUsername(value: String) = connectionCoordinator.updateUsername(value)
 
-    fun updatePassword(value: String) = mutablePassword.run { this.value = value }
+    fun updatePassword(value: String) = connectionCoordinator.updatePassword(value)
 
-    fun connect() {
-        val connection = state.value.connection
-        val profile = ServerProfile(
-            id = "",
-            baseUrl = normalizeServerUrl(connection.serverAddress),
-            allowSelfSigned = connection.allowSelfSigned,
-        )
-        pendingProfile = profile
-        if (connection.usesInsecureTransport) {
-            updateConnection { copy(stage = ConnectionStage.SecurityWarning, error = null) }
-        } else {
-            connectToPendingProfile()
-        }
-    }
+    fun connect() = connectionCoordinator.connect()
 
-    fun confirmSecurityWarning() = connectToPendingProfile()
+    fun confirmSecurityWarning() = connectionCoordinator.confirmSecurityWarning()
 
-    fun dismissSecurityWarning() {
-        pendingProfile = null
-        updateConnection { copy(stage = ConnectionStage.ServerSetup) }
-    }
+    fun dismissSecurityWarning() = connectionCoordinator.dismissSecurityWarning()
 
-    fun login() {
-        val services = connectedServices ?: return
-        viewModelScope.launch {
-            updateConnection { copy(isBusy = true, error = null) }
-            runCatching {
-                services.apiClient.login(mutableUsername.value, mutablePassword.value)
-            }.onSuccess { auth ->
-                container.sessions.saveToken(services.profile.id, auth.accessToken)
-                mutablePassword.value = ""
-                synchronizeAndOpen(auth.session.displayName)
-            }.onFailure { error ->
-                updateConnection {
-                    copy(isBusy = false, error = error.userMessage("Sign-in failed."))
-                }
-            }
-        }
-    }
+    fun login() = connectionCoordinator.login()
 
-    fun oidcLoginUrl(): String? = connectedServices?.apiClient?.oidcLoginUrl()
+    fun oidcLoginUrl(): String? = connectionCoordinator.oidcLoginUrl()
 
-    fun handleOidcCallback(uri: String) {
-        val code = readQueryParameter(uri, "code")
-        if (code.isNullOrBlank()) {
-            updateConnection { copy(error = "Browser sign-in did not complete.") }
-            return
-        }
-        val services = connectedServices ?: return
-        viewModelScope.launch {
-            updateConnection { copy(isBusy = true, error = null) }
-            runCatching { services.apiClient.exchangeOidcCode(code) }
-                .onSuccess { auth ->
-                    container.sessions.saveToken(services.profile.id, auth.accessToken)
-                    synchronizeAndOpen(auth.session.displayName)
-                }
-                .onFailure { error ->
-                    updateConnection {
-                        copy(isBusy = false, error = error.userMessage("Browser sign-in failed."))
-                    }
-                }
-        }
-    }
+    fun handleOidcCallback(uri: String) = connectionCoordinator.handleOidcCallback(uri)
 
     fun browseOffline() {
         updateConnection { copy(stage = ConnectionStage.Ready, isBusy = false, error = null) }
@@ -182,8 +156,15 @@ class KoyomiAppViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun retrySync() = refreshCatalog(reportSuccess = true)
 
+    fun startForegroundUpdates() = notificationCoordinator.startObserving()
+
+    fun stopForegroundUpdates() = notificationCoordinator.stopObserving()
+
     fun refreshCatalog(reportSuccess: Boolean = false) {
         val services = connectedServices ?: return
+        if (state.value.connection.stage == ConnectionStage.Ready) {
+            notificationCoordinator.load(silent = true)
+        }
         if (state.value.connection.stage != ConnectionStage.Ready ||
             catalogRefresh?.isActive == true ||
             (!reportSuccess && System.currentTimeMillis() - lastCatalogRefreshAtMillis < 30_000L)
@@ -208,6 +189,8 @@ class KoyomiAppViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun dismissNotice() = mutableState.update { it.copy(notice = null) }
 
+    fun consumeExternalAuthUrl() = updateConnection { copy(externalAuthUrl = null) }
+
     fun navigate(destination: AppDestination) =
         mutableState.update { it.navigateToPrimary(destination) }
 
@@ -220,6 +203,11 @@ class KoyomiAppViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun openShelves() = openTransient(AppDestination.Shelves)
+
+    fun openSettings(panel: SettingsPanel) {
+        mutableState.update { it.navigateToSettings(panel) }
+        if (panel == SettingsPanel.Notifications) notificationCoordinator.load()
+    }
 
     fun openShelf(shelfId: String) = mutableState.update { it.navigateToShelf(shelfId) }
 
@@ -325,73 +313,47 @@ class KoyomiAppViewModel(application: Application) : AndroidViewModel(applicatio
         bookContentCoordinator.updateVolumeCompletion(volumeId, completed, through)
     }
 
-    fun updateSettings(action: SettingsAction) =
-        mutableState.update { it.updateSettings(action) }
-
-    private fun bootstrap() {
-        val profile = container.profiles.read()
-        if (profile == null) {
-            updateConnection { copy(stage = ConnectionStage.ServerSetup) }
-            return
-        }
-
-        connectedServices = container.services(profile)
-        observeCatalog(profile)
-        updateConnection {
-            copy(
-                stage = ConnectionStage.Loading,
-                serverAddress = profile.baseUrl,
-                allowSelfSigned = profile.allowSelfSigned,
-                authMode = profile.authMode,
-            )
-        }
-        viewModelScope.launch {
-            val token = container.sessions.readToken(profile.id)
-            if (token == null) {
-                showLogin(profile.authMode)
-                return@launch
-            }
-
-            runCatching { connectedServices?.apiClient?.getSession() }
-                .onSuccess { session -> synchronizeAndOpen(session?.session?.displayName.orEmpty()) }
-                .onFailure { error ->
-                    if (error is KoyomiApiException && error.statusCode == 401) {
-                        container.sessions.clearToken(profile.id)
-                        showLogin(profile.authMode)
-                    } else {
-                        browseOfflineIfAvailable(error)
-                    }
-                }
+    fun updateSettings(action: SettingsAction) {
+        when (action) {
+            is SettingsAction.OpenPanel -> openSettings(action.panel)
+            SettingsAction.LoadNotifications -> notificationCoordinator.load()
+            SettingsAction.SignOut -> signOut()
+            else -> mutableState.update { it.updateSettings(action) }
         }
     }
 
-    private fun connectToPendingProfile() {
-        val draft = pendingProfile ?: return
-        viewModelScope.launch {
-            updateConnection { copy(stage = ConnectionStage.ServerSetup, isBusy = true, error = null) }
-            val temporaryProfile = draft.copy(id = profileId(draft.baseUrl))
-            val services = container.services(temporaryProfile)
-            runCatching { services.syncService.negotiate() }
-                .onSuccess { compatibility ->
-                    val profile = container.profiles.save(
-                        baseUrl = draft.baseUrl,
-                        allowSelfSigned = draft.allowSelfSigned,
-                        authMode = compatibility.authMode,
-                    )
-                    connectedServices = container.services(profile)
-                    observeCatalog(profile)
-                    pendingProfile = null
-                    showLogin(compatibility.authMode)
+    fun signOut() {
+        val services = connectedServices ?: return
+        if (signOutJob?.isActive == true) return
+        signOutJob = viewModelScope.launch {
+            val externalAuthUrl = runCatching { services.apiClient.logout() }
+                .getOrNull()
+                ?.redirectTo
+                ?.takeIf {
+                    it.startsWith("https://", ignoreCase = true) ||
+                        it.startsWith("http://", ignoreCase = true)
                 }
-                .onFailure { error ->
-                    updateConnection {
-                        copy(
-                            stage = ConnectionStage.ServerSetup,
-                            isBusy = false,
-                            error = error.userMessage("Could not connect to this Koyomi server."),
-                        )
-                    }
-                }
+            container.sessions.clearToken(services.profile.id)
+            connectionCoordinator.clearPassword()
+            notificationCoordinator.reset()
+            mutableState.update { current ->
+                current.copy(
+                    destination = AppDestination.Home,
+                    backStack = emptyList(),
+                    selectedBookId = null,
+                    selectedBookSnapshot = null,
+                    settings = current.settings.copy(
+                        activePanel = SettingsPanel.User,
+                        displayName = "",
+                        username = "",
+                        connectionStatus = "Configured",
+                    ),
+                )
+            }
+            connectionCoordinator.showLogin(services.profile.authMode)
+            externalAuthUrl?.let { url ->
+                updateConnection { copy(externalAuthUrl = url) }
+            }
         }
     }
 
@@ -429,7 +391,7 @@ class KoyomiAppViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    private suspend fun synchronizeAndOpen(displayName: String) {
+    private suspend fun synchronizeAndOpen(session: AuthSessionDto) {
         val result = runCatching { connectedServices?.syncService?.synchronize() }
         if (result.isSuccess) lastCatalogRefreshAtMillis = System.currentTimeMillis()
         result.exceptionOrNull()?.let { error ->
@@ -438,7 +400,8 @@ class KoyomiAppViewModel(application: Application) : AndroidViewModel(applicatio
         updateConnection {
             copy(
                 stage = ConnectionStage.Ready,
-                displayName = displayName,
+                displayName = session.displayName,
+                username = session.username,
                 isBusy = false,
                 error = null,
             )
@@ -453,18 +416,11 @@ class KoyomiAppViewModel(application: Application) : AndroidViewModel(applicatio
                         canRetry = true,
                     )
                 },
-                settings = it.settings.copy(connectionStatus = "Connected"),
-            )
-        }
-    }
-
-    private fun showLogin(authMode: String) {
-        updateConnection {
-            copy(
-                stage = ConnectionStage.Login,
-                authMode = authMode,
-                isBusy = false,
-                error = null,
+                settings = it.settings.copy(
+                    displayName = session.displayName,
+                    username = session.username,
+                    connectionStatus = "Connected",
+                ),
             )
         }
     }
