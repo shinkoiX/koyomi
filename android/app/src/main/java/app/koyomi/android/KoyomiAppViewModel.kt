@@ -43,6 +43,31 @@ class KoyomiAppViewModel(application: Application) : AndroidViewModel(applicatio
             mutableState.update { it.copy(search = search) }
         },
     )
+    private val bookContentCoordinator = BookContentCoordinator(
+        scope = viewModelScope,
+        loadChapters = { bookId ->
+            checkNotNull(connectedServices).apiClient.getBookChapters(bookId)
+                .chapters
+                .map { it.toCatalogChapter() }
+        },
+        updateVolumeCompletion = { bookId, volumeId, completed, through ->
+            checkNotNull(connectedServices).apiClient.setMangaVolumeCompleted(
+                bookId = bookId,
+                volumeId = volumeId,
+                completed = completed,
+                through = through,
+            )
+        },
+        refreshCatalog = {
+            checkNotNull(connectedServices).syncService.synchronize()
+        },
+        onMessage = { message ->
+            mutableState.update { it.copy(syncMessage = message) }
+        },
+        onStateChange = { bookContent ->
+            mutableState.update { it.copy(bookContent = bookContent) }
+        },
+    )
 
     init {
         bootstrap()
@@ -154,7 +179,12 @@ class KoyomiAppViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun openBook(bookId: String) {
-        mutableState.update { it.navigateToBook(bookId) }
+        mutableState.update { current ->
+            current.navigateToBook(bookId).copy(
+                selectedBookSnapshot = current.catalog.books.first { it.id == bookId },
+            )
+        }
+        bookContentCoordinator.load(bookId)
     }
 
     fun openShelves() {
@@ -169,9 +199,15 @@ class KoyomiAppViewModel(application: Application) : AndroidViewModel(applicatio
         mutableState.update { it.navigateToCollection(shelfId, collectionId) }
     }
 
-    fun openReader() {
+    fun retryBookContent() {
+        bookContentCoordinator.retry()
+    }
+
+    fun openReader(chapterId: String? = null) {
         val selectedId = state.value.selectedBookId ?: return
-        val selectedBook = state.value.catalog.books.firstOrNull { it.id == selectedId } ?: return
+        val selectedBook = state.value.catalog.books.firstOrNull { it.id == selectedId }
+            ?: state.value.selectedBookSnapshot
+            ?: return
         mutableState.update { current ->
             current.navigateToReader(readerDestination(selectedBook.type)).copy(
                 epubReader = null,
@@ -185,14 +221,14 @@ class KoyomiAppViewModel(application: Application) : AndroidViewModel(applicatio
         viewModelScope.launch {
             val result = when (selectedBook.type) {
                 CatalogBookType.Epub -> runCatching {
-                    services.apiClient.getEpubReader(selectedId)
+                    services.apiClient.getEpubReader(selectedId, chapterId)
                 }.onSuccess { reader ->
                     mutableState.update {
                         it.copy(epubReader = reader, readerLoading = false)
                     }
                 }
                 CatalogBookType.Manga -> runCatching {
-                    services.apiClient.getMangaReader(selectedId)
+                    services.apiClient.getMangaReader(selectedId, chapterId)
                 }.onSuccess { reader ->
                     mutableState.update {
                         it.copy(mangaReader = reader, readerLoading = false)
@@ -277,6 +313,14 @@ class KoyomiAppViewModel(application: Application) : AndroidViewModel(applicatio
                 }
             }
         }
+    }
+
+    fun updateMangaVolumeCompletion(
+        volumeId: String,
+        completed: Boolean,
+        through: Boolean,
+    ) {
+        bookContentCoordinator.updateVolumeCompletion(volumeId, completed, through)
     }
 
     fun updateSettings(action: SettingsAction) {
@@ -376,7 +420,11 @@ class KoyomiAppViewModel(application: Application) : AndroidViewModel(applicatio
                         home = catalog.toHomeUiState(),
                         selectedBookId = current.selectedBookId
                             ?.takeIf { selected -> uiCatalog.books.any { it.id == selected } }
-                            ?: uiCatalog.books.firstOrNull()?.id,
+                            ?: current.selectedBookId,
+                        selectedBookSnapshot = uiCatalog.books
+                            .firstOrNull { it.id == current.selectedBookId }
+                            ?: current.selectedBookSnapshot
+                                ?.takeIf { it.id == current.selectedBookId },
                         settings = current.settings.copy(
                             serverAddress = profile.baseUrl,
                             connectionStatus = if (current.connection.stage == ConnectionStage.Ready) {

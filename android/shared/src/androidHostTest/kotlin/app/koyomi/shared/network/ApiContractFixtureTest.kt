@@ -13,6 +13,7 @@ class ApiContractFixtureTest {
         val compatibility = json.decodeFromString<CompatibilityDto>(fixture("compatibility.json"))
         val catalog = json.decodeFromString<LibraryCatalogDto>(fixture("catalog.json"))
         val reader = json.decodeFromString<EpubReaderDto>(fixture("epub-reader.json"))
+        val bookChapters = json.decodeFromString<BookChaptersDto>(fixture("book-chapters.json"))
         val catalogBook = catalog.shelfBooksByShelfId.getValue("shelf-1").single()
 
         assertEquals(2, compatibility.protocolVersion)
@@ -30,6 +31,9 @@ class ApiContractFixtureTest {
         )
         assertEquals("revision-2", reader.contentRevision)
         assertTrue(reader.chapterParagraphs.single().contains("<ruby>"))
+        assertEquals("Part One", bookChapters.chapters.first().majorTitle)
+        assertEquals(184, bookChapters.chapters.last().pageCount)
+        assertTrue(bookChapters.chapters.last().isCompleted)
     }
 
     @Test

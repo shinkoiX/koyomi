@@ -4,6 +4,7 @@ import app.koyomi.shared.catalog.LocalBook
 import app.koyomi.shared.catalog.LocalCatalog
 import app.koyomi.shared.catalog.LocalCollection
 import app.koyomi.shared.catalog.LocalShelf
+import app.koyomi.shared.network.ReaderChapterDto
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -20,6 +21,7 @@ class AppModelMappersTest {
 
         assertEquals("/api/assets/covers/book.webp", book.coverUrl)
         assertEquals("/api/assets/covers/book.thumb.webp", book.coverThumbnailUrl)
+        assertEquals("Recently", book.lastRead)
         assertTrue(book.isCompleted)
         assertFalse(book.isStandalone)
         assertTrue(catalogUiState.libraryBooks.isEmpty())
@@ -29,6 +31,32 @@ class AppModelMappersTest {
         assertEquals(listOf("/api/assets/covers/book.thumb.webp"), collection.coverUrls)
         assertEquals("Library", catalogUiState.shelves.single().title)
         assertEquals(listOf(book), catalogUiState.booksForCollection("shelf-1", "collection-1"))
+    }
+
+    @Test
+    fun mapsRealBookContentFieldsForTheDetailViews() {
+        val chapter = ReaderChapterDto(
+            id = "volume-2",
+            title = "Volume 2",
+            majorTitle = "Collected Edition",
+            order = 1,
+            pageCount = 184,
+            coverThumbnail = "/api/assets/covers/volume-2.thumb.webp",
+            isCompleted = true,
+        ).toCatalogChapter()
+
+        assertEquals("volume-2", chapter.id)
+        assertEquals("Collected Edition", chapter.majorTitle)
+        assertEquals(184, chapter.pageCount)
+        assertEquals("/api/assets/covers/volume-2.thumb.webp", chapter.coverThumbnailUrl)
+        assertTrue(chapter.isCompleted)
+    }
+
+    @Test
+    fun usesTheWebDescriptionFallbackCopy() {
+        val book = localCatalog().books.single().copy(description = "").toCatalogBook()
+
+        assertEquals("No description available.", book.description)
     }
 
     @Test

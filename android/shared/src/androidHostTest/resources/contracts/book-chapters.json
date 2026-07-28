@@ -1,0 +1,19 @@
+{
+  "bookId": "book-1",
+  "chapters": [
+    {
+      "id": "chapter-1",
+      "title": "Chapter One",
+      "majorTitle": "Part One",
+      "order": 0
+    },
+    {
+      "id": "volume-2",
+      "title": "Volume 2",
+      "order": 1,
+      "pageCount": 184,
+      "coverThumbnail": "/api/assets/covers/volume-2.thumb.webp",
+      "isCompleted": true
+    }
+  ]
+}

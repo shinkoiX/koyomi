@@ -3,6 +3,7 @@ package app.koyomi.android
 import app.koyomi.core.designsystem.KoyomiCoverPalette
 import app.koyomi.feature.catalog.CatalogBook
 import app.koyomi.feature.catalog.CatalogBookType
+import app.koyomi.feature.catalog.CatalogChapter
 import app.koyomi.feature.catalog.CatalogCollection
 import app.koyomi.feature.catalog.CatalogShelf
 import app.koyomi.feature.catalog.CatalogUiState
@@ -13,6 +14,7 @@ import app.koyomi.feature.home.HomeUiState
 import app.koyomi.shared.catalog.LocalBook
 import app.koyomi.shared.catalog.LocalCatalog
 import app.koyomi.shared.network.KoyomiApiException
+import app.koyomi.shared.network.ReaderChapterDto
 import java.net.URLDecoder
 import java.security.MessageDigest
 
@@ -97,7 +99,7 @@ internal fun LocalBook.toCatalogBook() = CatalogBook(
     subtitle = chapter.ifBlank {
         if (bookType == "Manga") "Manga" else "EPUB"
     },
-    description = description.ifBlank { "No description provided." },
+    description = description.ifBlank { "No description available." },
     type = if (bookType == "Manga") CatalogBookType.Manga else CatalogBookType.Epub,
     coverUrl = coverUrl,
     coverThumbnailUrl = coverThumbnailUrl,
@@ -106,6 +108,17 @@ internal fun LocalBook.toCatalogBook() = CatalogBook(
     isFavorite = isFavorite,
     isStandalone = isStandalone,
     progress = progress,
+    lastRead = lastRead,
+)
+
+internal fun ReaderChapterDto.toCatalogChapter() = CatalogChapter(
+    id = id,
+    title = title,
+    majorTitle = majorTitle,
+    order = order,
+    pageCount = pageCount,
+    coverThumbnailUrl = coverThumbnail.orEmpty(),
+    isCompleted = isCompleted,
 )
 
 internal fun Throwable.userMessage(fallback: String): String =

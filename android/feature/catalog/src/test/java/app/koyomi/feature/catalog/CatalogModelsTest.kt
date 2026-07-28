@@ -5,6 +5,15 @@ import org.junit.Test
 
 class CatalogModelsTest {
     @Test
+    fun treatsZeroProgressAsNotStarted() {
+        val book = CatalogFixtures.populated.books.first()
+
+        assertEquals(false, book.copy(progress = null).hasReadingProgress)
+        assertEquals(false, book.copy(progress = 0).hasReadingProgress)
+        assertEquals(true, book.copy(progress = 1).hasReadingProgress)
+    }
+
+    @Test
     fun sortsTopLevelCatalogItemsLikeTheWebCatalog() {
         val referenceBook = CatalogFixtures.populated.books.first()
         val referenceCollection = CatalogFixtures.populated.collections.first()
@@ -56,4 +65,37 @@ class CatalogModelsTest {
             state.booksForCollection("shelf", "collection").map(CatalogBook::shelfId),
         )
     }
+
+    @Test
+    fun groupsOnlyAdjacentChaptersWithTheSameMajorTitle() {
+        val chapters = listOf(
+            chapter("chapter-1", "Part One", 0),
+            chapter("chapter-2", "Part One", 1),
+            chapter("interlude", null, 2),
+            chapter("chapter-3", "Part One", 3),
+        )
+
+        val items = groupCatalogChapters(chapters)
+
+        assertEquals(3, items.size)
+        assertEquals(
+            listOf("chapter-1", "chapter-2"),
+            (items[0] as CatalogChapterDirectoryItem.Group).chapters.map(CatalogChapter::id),
+        )
+        assertEquals("interlude", (items[1] as CatalogChapterDirectoryItem.Chapter).chapter.id)
+        assertEquals(
+            listOf("chapter-3"),
+            (items[2] as CatalogChapterDirectoryItem.Group).chapters.map(CatalogChapter::id),
+        )
+    }
+
+    private fun chapter(id: String, majorTitle: String?, order: Int) = CatalogChapter(
+        id = id,
+        title = id,
+        majorTitle = majorTitle,
+        order = order,
+        pageCount = null,
+        coverThumbnailUrl = "",
+        isCompleted = false,
+    )
 }
