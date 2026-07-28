@@ -4,6 +4,7 @@ CREATE TABLE catalog_shelf (
   name TEXT NOT NULL,
   book_type TEXT NOT NULL,
   book_count INTEGER NOT NULL,
+  cover_urls TEXT NOT NULL,
   sort_order INTEGER NOT NULL,
   PRIMARY KEY (server_id, id)
 );
@@ -128,8 +129,8 @@ DELETE FROM catalog_sync_state WHERE server_id = ?;
 
 insertShelf:
 INSERT INTO catalog_shelf (
-  server_id, id, name, book_type, book_count, sort_order
-) VALUES (?, ?, ?, ?, ?, ?);
+  server_id, id, name, book_type, book_count, cover_urls, sort_order
+) VALUES (?, ?, ?, ?, ?, ?, ?);
 
 insertBook:
 INSERT INTO catalog_book (

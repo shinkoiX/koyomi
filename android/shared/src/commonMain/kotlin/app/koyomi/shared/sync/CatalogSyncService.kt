@@ -19,7 +19,7 @@ class CatalogSyncService(
         ) {
             throw IncompatibleServerException("This server is not compatible with this app version.")
         }
-        if ("catalog-snapshot-v2" !in compatibility.capabilities) {
+        if ("catalog-snapshot-v3" !in compatibility.capabilities) {
             throw IncompatibleServerException("The server does not support mobile catalog sync.")
         }
         return compatibility
@@ -35,6 +35,6 @@ class CatalogSyncService(
     }
 
     private companion object {
-        const val clientProtocolVersion = 2
+        const val clientProtocolVersion = 3
     }
 }

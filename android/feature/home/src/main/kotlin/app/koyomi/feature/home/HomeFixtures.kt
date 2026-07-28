@@ -65,6 +65,8 @@ object HomeFixtures {
                 coverUrl = "",
                 coverPalette = KoyomiCoverPalette.Indigo,
                 isCompleted = false,
+                isFavorite = true,
+                isManga = false,
             ),
             HomeReadingBook(
                 id = "quiet-alchemist",
@@ -76,6 +78,8 @@ object HomeFixtures {
                 coverUrl = "",
                 coverPalette = KoyomiCoverPalette.Forest,
                 isCompleted = false,
+                isFavorite = true,
+                isManga = false,
             ),
             HomeReadingBook(
                 id = "garden-after-rain",
@@ -87,6 +91,8 @@ object HomeFixtures {
                 coverUrl = "",
                 coverPalette = KoyomiCoverPalette.Rose,
                 isCompleted = false,
+                isFavorite = false,
+                isManga = false,
             ),
         ),
         recentlyAdded = listOf(

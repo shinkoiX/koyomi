@@ -1,5 +1,11 @@
 package app.koyomi.core.designsystem
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -32,10 +38,19 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -43,7 +58,7 @@ import androidx.compose.ui.unit.sp
 enum class KoyomiTopLevelDestination(val label: String) {
     Home("Home"),
     Library("Library"),
-    Favorites("Favorites"),
+    Favorites("Favorite"),
 }
 
 data class KoyomiAppNavigation(
@@ -61,6 +76,7 @@ data class KoyomiAppNavigation(
 fun KoyomiAppShell(
     navigation: KoyomiAppNavigation,
     modifier: Modifier = Modifier,
+    hideFloatingNavigation: Boolean = false,
     content: @Composable (isWide: Boolean) -> Unit,
 ) {
     BoxWithConstraints(
@@ -68,9 +84,27 @@ fun KoyomiAppShell(
             .fillMaxSize()
             .background(KoyomiColors.Surface),
     ) {
-        val showDesktopNavigation = maxWidth >= KoyomiBreakpoints.Large ||
-            (maxWidth >= KoyomiBreakpoints.Medium && maxHeight < KoyomiBreakpoints.Small)
+        val showDesktopNavigation = maxWidth >= KoyomiBreakpoints.Large
         val isWide = maxWidth >= KoyomiBreakpoints.Medium
+        var isFloatingNavigationVisible by remember { mutableStateOf(true) }
+        var scrollDelta by remember { mutableFloatStateOf(0f) }
+        val scrollConnection = remember {
+            object : NestedScrollConnection {
+                override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                    val verticalDelta = available.y
+                    if (verticalDelta < 0f) {
+                        if (scrollDelta > 0f) scrollDelta = 0f
+                        scrollDelta += verticalDelta
+                        if (scrollDelta < -8f) isFloatingNavigationVisible = false
+                    } else if (verticalDelta > 0f) {
+                        if (scrollDelta < 0f) scrollDelta = 0f
+                        scrollDelta += verticalDelta
+                        if (scrollDelta > 4f) isFloatingNavigationVisible = true
+                    }
+                    return Offset.Zero
+                }
+            }
+        }
 
         Column(
             modifier = Modifier
@@ -85,6 +119,7 @@ fun KoyomiAppShell(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
+                    .nestedScroll(scrollConnection)
                     .background(KoyomiColors.Surface),
                 contentAlignment = Alignment.TopCenter,
             ) {
@@ -93,13 +128,19 @@ fun KoyomiAppShell(
         }
 
         if (!showDesktopNavigation) {
-            KoyomiFloatingNavigation(
-                navigation = navigation,
+            AnimatedVisibility(
+                visible = isFloatingNavigationVisible && !hideFloatingNavigation,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .navigationBarsPadding()
                     .padding(bottom = KoyomiSpacing.MobileNavigationBottom),
-            )
+                enter = fadeIn(tween(KoyomiDurations.Page.toInt())) +
+                    slideInVertically(tween(KoyomiDurations.Page.toInt())) { it / 2 },
+                exit = fadeOut(tween(KoyomiDurations.Page.toInt())) +
+                    slideOutVertically(tween(KoyomiDurations.Page.toInt())) { it / 2 },
+            ) {
+                KoyomiFloatingNavigation(navigation = navigation)
+            }
         }
     }
 }
@@ -114,7 +155,7 @@ private fun KoyomiAppHeader(
         modifier = Modifier
             .fillMaxWidth()
             .background(KoyomiColors.Surface)
-            .border(width = 0.5.dp, color = KoyomiColors.BorderSubtle)
+            .border(width = 1.dp, color = KoyomiColors.BorderSubtle)
             .padding(
                 horizontal = KoyomiSpacing.HeaderHorizontal,
                 vertical = KoyomiSpacing.HeaderVertical,
@@ -122,18 +163,18 @@ private fun KoyomiAppHeader(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            text = "koyomi",
+            text = "Koyomi",
             modifier = Modifier.clickable(onClick = navigation.onHome),
             color = KoyomiColors.FgPrimary,
             fontSize = MaterialTheme.typography.titleLarge.fontSize,
-            fontWeight = FontWeight.ExtraBold,
-            letterSpacing = (-0.8).sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = (-1).sp,
         )
 
         if (showDesktopNavigation) {
-            Spacer(Modifier.width(40.dp))
+            Spacer(Modifier.width(32.dp))
             Row(
-                horizontalArrangement = Arrangement.spacedBy(28.dp),
+                horizontalArrangement = Arrangement.spacedBy(24.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 KoyomiTopLevelDestination.entries.forEach { destination ->
@@ -200,7 +241,7 @@ private fun HeaderAction(
 ) {
     IconButton(
         onClick = onClick,
-        modifier = Modifier.size(42.dp),
+        modifier = Modifier.size(40.dp),
     ) {
         Icon(
             imageVector = icon,
@@ -219,7 +260,7 @@ private fun KoyomiFloatingNavigation(
         modifier = modifier
             .shadow(12.dp, CircleShape)
             .border(1.dp, KoyomiColors.BorderSubtle, CircleShape),
-        color = KoyomiColors.Surface.copy(alpha = 0.96f),
+        color = KoyomiColors.Surface.copy(alpha = 0.95f),
         shape = CircleShape,
     ) {
         Row(
@@ -240,7 +281,7 @@ private fun KoyomiFloatingNavigation(
             )
             FloatingNavigationItem(
                 icon = Icons.Outlined.FavoriteBorder,
-                label = "Favorites",
+                label = "Favorite",
                 selected = navigation.selected == KoyomiTopLevelDestination.Favorites,
                 onClick = navigation.onFavorites,
             )

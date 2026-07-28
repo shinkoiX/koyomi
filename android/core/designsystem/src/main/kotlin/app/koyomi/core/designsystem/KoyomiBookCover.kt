@@ -30,6 +30,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
 
 enum class KoyomiCoverPalette {
@@ -57,10 +58,11 @@ fun KoyomiBookCover(
     modifier: Modifier = Modifier,
     coverUrl: String = "",
     showTitle: Boolean = true,
+    cornerRadius: Dp = KoyomiRadii.Cover,
     overlay: @Composable BoxScope.() -> Unit = {},
 ) {
     val colors = palette.colors()
-    val shape = RoundedCornerShape(KoyomiRadii.Cover)
+    val shape = RoundedCornerShape(cornerRadius)
     val imageLoader = LocalKoyomiCoverImageLoader.current
     val coverImage by produceState<ImageBitmap?>(
         initialValue = null,

@@ -32,6 +32,8 @@ class KoyomiAppViewModel(application: Application) : AndroidViewModel(applicatio
     private var connectedServices: ConnectedServices? = null
     internal val coverImageLoader = ConnectedCoverImageLoader { connectedServices?.apiClient }
     private var catalogObservation: Job? = null
+    private var catalogRefresh: Job? = null
+    private var lastCatalogRefreshAtMillis = 0L
     private var pendingProfile: ServerProfile? = null
     private val searchCoordinator = CatalogSearchCoordinator(
         scope = viewModelScope,
@@ -62,10 +64,34 @@ class KoyomiAppViewModel(application: Application) : AndroidViewModel(applicatio
             checkNotNull(connectedServices).syncService.synchronize()
         },
         onMessage = { message ->
-            mutableState.update { it.copy(syncMessage = message) }
+            showNotice(message)
         },
         onStateChange = { bookContent ->
             mutableState.update { it.copy(bookContent = bookContent) }
+        },
+    )
+    private val bookMutationCoordinator = BookMutationCoordinator(
+        scope = viewModelScope,
+        readBook = { bookId ->
+            state.value.catalog.books.first { it.id == bookId }
+        },
+        updateBook = { bookId, transform ->
+            mutableState.update { it.updateBook(bookId, transform) }
+        },
+        updateFavorite = { bookId, favorite ->
+            checkNotNull(connectedServices).apiClient.setFavorite(bookId, favorite)
+        },
+        updateCompleted = { bookId, completed ->
+            checkNotNull(connectedServices).apiClient.setCompleted(bookId, completed)
+        },
+        refreshCatalog = {
+            checkNotNull(connectedServices).syncService.synchronize()
+        },
+        onMessage = { message ->
+            showNotice(message)
+        },
+        onStateChange = { bookMutations ->
+            mutableState.update { it.copy(bookMutations = bookMutations) }
         },
     )
 
@@ -81,13 +107,9 @@ class KoyomiAppViewModel(application: Application) : AndroidViewModel(applicatio
         copy(allowSelfSigned = value, error = null)
     }
 
-    fun updateUsername(value: String) {
-        mutableUsername.value = value
-    }
+    fun updateUsername(value: String) = mutableUsername.run { this.value = value }
 
-    fun updatePassword(value: String) {
-        mutablePassword.value = value
-    }
+    fun updatePassword(value: String) = mutablePassword.run { this.value = value }
 
     fun connect() {
         val connection = state.value.connection
@@ -155,53 +177,61 @@ class KoyomiAppViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun browseOffline() {
         updateConnection { copy(stage = ConnectionStage.Ready, isBusy = false, error = null) }
-        mutableState.update { it.copy(syncMessage = "Offline · showing the latest local catalog") }
+        showNotice("Offline · showing the latest local catalog", canRetry = true)
     }
 
-    fun retrySync() {
-        viewModelScope.launch {
-            runCatching { connectedServices?.syncService?.synchronize() }
-                .onSuccess { mutableState.update { it.copy(syncMessage = "Library is up to date") } }
+    fun retrySync() = refreshCatalog(reportSuccess = true)
+
+    fun refreshCatalog(reportSuccess: Boolean = false) {
+        val services = connectedServices ?: return
+        if (state.value.connection.stage != ConnectionStage.Ready ||
+            catalogRefresh?.isActive == true ||
+            (!reportSuccess && System.currentTimeMillis() - lastCatalogRefreshAtMillis < 30_000L)
+        ) {
+            return
+        }
+        if (reportSuccess) showNotice("Refreshing library…")
+        catalogRefresh = viewModelScope.launch {
+            runCatching { services.syncService.synchronize() }
+                .onSuccess {
+                    lastCatalogRefreshAtMillis = System.currentTimeMillis()
+                    if (reportSuccess) showNotice("Library is up to date")
+                }
                 .onFailure { error ->
-                    mutableState.update {
-                        it.copy(syncMessage = error.userMessage("Could not reach the server."))
-                    }
+                    showNotice(
+                        error.userMessage("Could not reach the server."),
+                        canRetry = true,
+                    )
                 }
         }
     }
 
-    fun navigate(destination: AppDestination) {
-        mutableState.update { it.navigateToPrimary(destination) }
-    }
+    fun dismissNotice() = mutableState.update { it.copy(notice = null) }
 
-    fun openTransient(destination: AppDestination) {
+    fun navigate(destination: AppDestination) =
+        mutableState.update { it.navigateToPrimary(destination) }
+
+    fun openTransient(destination: AppDestination) =
         mutableState.update { it.navigateToTransient(destination) }
-    }
 
     fun openBook(bookId: String) {
-        mutableState.update { current ->
-            current.navigateToBook(bookId).copy(
-                selectedBookSnapshot = current.catalog.books.first { it.id == bookId },
-            )
-        }
+        mutableState.update { it.selectBook(bookId).navigateToBook(bookId) }
         bookContentCoordinator.load(bookId)
     }
 
-    fun openShelves() {
-        openTransient(AppDestination.Shelves)
-    }
+    fun openShelves() = openTransient(AppDestination.Shelves)
 
-    fun openShelf(shelfId: String) {
-        mutableState.update { it.navigateToShelf(shelfId) }
-    }
+    fun openShelf(shelfId: String) = mutableState.update { it.navigateToShelf(shelfId) }
 
-    fun openCollection(shelfId: String, collectionId: String) {
+    fun openCollection(shelfId: String, collectionId: String) =
         mutableState.update { it.navigateToCollection(shelfId, collectionId) }
+
+    fun continueReading(bookId: String) {
+        mutableState.update { it.selectBook(bookId) }
+        openReader()
     }
 
-    fun retryBookContent() {
-        bookContentCoordinator.retry()
-    }
+    fun retryBookContent() = bookContentCoordinator.retry()
 
     fun openReader(chapterId: String? = null) {
         val selectedId = state.value.selectedBookId ?: return
@@ -269,51 +299,23 @@ class KoyomiAppViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    fun goBack() {
-        mutableState.update(AppUiState::navigateBack)
-    }
+    fun goBack() = mutableState.update(AppUiState::navigateBack)
 
-    fun openSearch() {
-        searchCoordinator.open()
-    }
+    fun openSearch() = searchCoordinator.open()
 
-    fun closeSearch() {
-        searchCoordinator.close()
-    }
+    fun closeSearch() = searchCoordinator.close()
 
-    fun updateSearchQuery(query: String) {
-        searchCoordinator.updateQuery(query)
-    }
+    fun updateSearchQuery(query: String) = searchCoordinator.updateQuery(query)
 
-    fun toggleFavorite(bookId: String) {
-        val services = connectedServices ?: return
-        val book = state.value.catalog.books.firstOrNull { it.id == bookId } ?: return
-        viewModelScope.launch {
-            runCatching {
-                services.apiClient.setFavorite(bookId, !book.isFavorite)
-                services.syncService.synchronize()
-            }.onFailure { error ->
-                mutableState.update {
-                    it.copy(syncMessage = error.userMessage("Favorite could not be changed."))
-                }
-            }
-        }
-    }
+    fun toggleFavorite(bookId: String) = bookMutationCoordinator.toggleFavorite(bookId)
 
-    fun toggleCompleted(bookId: String) {
-        val services = connectedServices ?: return
-        val book = state.value.catalog.books.firstOrNull { it.id == bookId } ?: return
-        viewModelScope.launch {
-            runCatching {
-                services.apiClient.setCompleted(bookId, !book.isCompleted)
-                services.syncService.synchronize()
-            }.onFailure { error ->
-                mutableState.update {
-                    it.copy(syncMessage = error.userMessage("Completion could not be changed."))
-                }
-            }
-        }
-    }
+    fun toggleCompleted(bookId: String) = bookMutationCoordinator.toggleCompleted(bookId)
+
+    fun setFavorite(bookIds: List<String>, favorite: Boolean) =
+        bookMutationCoordinator.setFavorite(bookIds, favorite)
+
+    fun setCompleted(bookIds: List<String>, completed: Boolean) =
+        bookMutationCoordinator.setCompleted(bookIds, completed)
 
     fun updateMangaVolumeCompletion(
         volumeId: String,
@@ -323,24 +325,8 @@ class KoyomiAppViewModel(application: Application) : AndroidViewModel(applicatio
         bookContentCoordinator.updateVolumeCompletion(volumeId, completed, through)
     }
 
-    fun updateSettings(action: SettingsAction) {
-        mutableState.update { current ->
-            current.copy(
-                settings = when (action) {
-                    SettingsAction.ToggleDownloadOnWifiOnly -> current.settings.copy(
-                        downloadOnWifiOnly = !current.settings.downloadOnWifiOnly,
-                    )
-                    SettingsAction.ToggleKeepScreenAwake -> current.settings.copy(
-                        keepScreenAwake = !current.settings.keepScreenAwake,
-                    )
-                    SettingsAction.ToggleSyncReadingState -> current.settings.copy(
-                        syncReadingState = !current.settings.syncReadingState,
-                    )
-                    else -> current.settings
-                },
-            )
-        }
-    }
+    fun updateSettings(action: SettingsAction) =
+        mutableState.update { it.updateSettings(action) }
 
     private fun bootstrap() {
         val profile = container.profiles.read()
@@ -445,6 +431,7 @@ class KoyomiAppViewModel(application: Application) : AndroidViewModel(applicatio
 
     private suspend fun synchronizeAndOpen(displayName: String) {
         val result = runCatching { connectedServices?.syncService?.synchronize() }
+        if (result.isSuccess) lastCatalogRefreshAtMillis = System.currentTimeMillis()
         result.exceptionOrNull()?.let { error ->
             Log.e("KoyomiSync", "Catalog synchronization failed", error)
         }
@@ -458,9 +445,14 @@ class KoyomiAppViewModel(application: Application) : AndroidViewModel(applicatio
         }
         mutableState.update {
             it.copy(
-                syncMessage = result.exceptionOrNull()?.userMessage(
-                    "Connected · catalog refresh will retry later.",
-                ),
+                notice = result.exceptionOrNull()?.let { error ->
+                    AppNoticeUiState(
+                        message = error.userMessage(
+                            "Connected · catalog refresh will retry later.",
+                        ),
+                        canRetry = true,
+                    )
+                },
                 settings = it.settings.copy(connectionStatus = "Connected"),
             )
         }
@@ -480,9 +472,10 @@ class KoyomiAppViewModel(application: Application) : AndroidViewModel(applicatio
     private fun browseOfflineIfAvailable(error: Throwable) {
         if (state.value.connection.canBrowseOffline) {
             updateConnection { copy(stage = ConnectionStage.Ready, isBusy = false, error = null) }
-            mutableState.update {
-                it.copy(syncMessage = error.userMessage("Offline · showing the latest local catalog"))
-            }
+            showNotice(
+                error.userMessage("Offline · showing the latest local catalog"),
+                canRetry = true,
+            )
         } else {
             updateConnection {
                 copy(
@@ -496,5 +489,11 @@ class KoyomiAppViewModel(application: Application) : AndroidViewModel(applicatio
 
     private fun updateConnection(transform: ConnectionUiState.() -> ConnectionUiState) {
         mutableState.update { current -> current.copy(connection = transform(current.connection)) }
+    }
+
+    private fun showNotice(message: String, canRetry: Boolean = false) {
+        mutableState.update {
+            it.copy(notice = AppNoticeUiState(message = message, canRetry = canRetry))
+        }
     }
 }

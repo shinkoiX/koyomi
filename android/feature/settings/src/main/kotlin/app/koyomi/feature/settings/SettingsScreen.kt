@@ -30,13 +30,13 @@ fun SettingsScreen(
     ) {
         LazyColumn(
             modifier = Modifier
-                .fillMaxSize()
-                .widthIn(max = 820.dp),
+                .widthIn(max = 820.dp)
+                .fillMaxSize(),
             contentPadding = PaddingValues(
                 start = KoyomiSpacing.PageHorizontal,
                 top = KoyomiSpacing.PageVertical,
                 end = KoyomiSpacing.PageHorizontal,
-                bottom = 132.dp,
+                bottom = KoyomiSpacing.PageVertical,
             ),
             verticalArrangement = Arrangement.spacedBy(40.dp),
         ) {

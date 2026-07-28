@@ -2,6 +2,7 @@ package app.koyomi.feature.catalog
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -39,60 +40,63 @@ fun CatalogShelfGridScreen(
         navigation = navigation,
         modifier = modifier,
     ) {
-        LazyVerticalGrid(
-            columns = GridCells.Adaptive(minSize = 136.dp),
-            modifier = Modifier
-                .fillMaxSize()
-                .widthIn(max = KoyomiSizes.PageMaxWidth),
-            contentPadding = PaddingValues(
-                start = KoyomiSpacing.PageHorizontal,
-                top = KoyomiSpacing.PageVertical,
-                end = KoyomiSpacing.PageHorizontal,
-                bottom = 132.dp,
-            ),
-            horizontalArrangement = Arrangement.spacedBy(KoyomiSpacing.CatalogGrid),
-            verticalArrangement = Arrangement.spacedBy(32.dp),
-        ) {
-            item(
-                key = "title",
-                span = { GridItemSpan(maxLineSpan) },
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            val columnCount = catalogGridColumnCount(maxWidth)
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(columnCount),
+                modifier = Modifier
+                    .widthIn(max = KoyomiSizes.PageMaxWidth)
+                    .fillMaxSize(),
+                contentPadding = PaddingValues(
+                    start = KoyomiSpacing.PageHorizontal,
+                    top = KoyomiSpacing.PageVertical,
+                    end = KoyomiSpacing.PageHorizontal,
+                    bottom = KoyomiSpacing.PageVertical,
+                ),
+                horizontalArrangement = Arrangement.spacedBy(KoyomiSpacing.CatalogGrid),
+                verticalArrangement = Arrangement.spacedBy(KoyomiSpacing.CatalogGrid),
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                        contentDescription = "Back",
-                        modifier = Modifier.clickable(onClick = onBack),
-                        tint = KoyomiColors.FgTertiary,
-                    )
-                    Spacer(Modifier.width(16.dp))
-                    Text(
-                        text = "Bookshelf Collections",
-                        color = KoyomiColors.FgPrimary,
-                        style = MaterialTheme.typography.headlineMedium,
-                    )
-                }
-            }
-            if (shelves.isEmpty()) {
                 item(
-                    key = "empty",
+                    key = "title",
                     span = { GridItemSpan(maxLineSpan) },
                 ) {
-                    CatalogEmptyState(
-                        title = "No bookshelves yet",
-                        description = "Create and synchronize a shelf from the Koyomi Web app.",
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                            contentDescription = "Back",
+                            modifier = Modifier.clickable(onClick = onBack),
+                            tint = KoyomiColors.FgTertiary,
+                        )
+                        Spacer(Modifier.width(16.dp))
+                        Text(
+                            text = "Bookshelf Collections",
+                            color = KoyomiColors.FgPrimary,
+                            style = MaterialTheme.typography.headlineMedium,
+                        )
+                    }
+                }
+                if (shelves.isEmpty()) {
+                    item(
+                        key = "empty",
+                        span = { GridItemSpan(maxLineSpan) },
+                    ) {
+                        CatalogEmptyState(
+                            title = "No bookshelves yet",
+                            description = "Create and synchronize a shelf from the Koyomi Web app.",
+                        )
+                    }
+                }
+                items(
+                    items = shelves,
+                    key = CatalogShelf::id,
+                ) { shelf ->
+                    CatalogShelfCard(
+                        shelf = shelf,
+                        onOpen = { onOpenShelf(shelf.id) },
                     )
                 }
-            }
-            items(
-                items = shelves,
-                key = CatalogShelf::id,
-            ) { shelf ->
-                CatalogShelfCard(
-                    shelf = shelf,
-                    onOpen = { onOpenShelf(shelf.id) },
-                )
             }
         }
     }

@@ -21,37 +21,41 @@ fun HomeScreen(
     state: HomeUiState,
     navigation: KoyomiAppNavigation,
     onAction: (HomeAction) -> Unit,
+    pendingCompletedBookIds: Set<String> = emptySet(),
+    pendingFavoriteBookIds: Set<String> = emptySet(),
     modifier: Modifier = Modifier,
 ) {
     KoyomiAppShell(
         navigation = navigation,
         modifier = modifier,
-    ) { wideContent ->
+    ) {
         LazyColumn(
             modifier = Modifier
-                .fillMaxWidth()
-                .widthIn(max = KoyomiSizes.PageMaxWidth),
+                .widthIn(max = KoyomiSizes.PageMaxWidth)
+                .fillMaxWidth(),
             contentPadding = PaddingValues(
                 start = KoyomiSpacing.PageHorizontal,
                 top = KoyomiSpacing.PageVertical,
                 end = KoyomiSpacing.PageHorizontal,
-                bottom = 132.dp,
+                bottom = KoyomiSpacing.PageVertical,
             ),
-            verticalArrangement = Arrangement.spacedBy(76.dp),
+            verticalArrangement = Arrangement.spacedBy(80.dp),
         ) {
             item(key = "shelves") {
                 BookshelfSection(
                     shelves = state.shelves,
-                    wideLayout = wideContent,
                     onAction = onAction,
                 )
             }
-            item(key = "reading") {
+            if (state.readingBooks.isNotEmpty()) {
+                item(key = "reading") {
                 ReadingSection(
                     books = state.readingBooks,
-                    wideLayout = wideContent,
                     onAction = onAction,
+                    pendingCompletedBookIds = pendingCompletedBookIds,
+                    pendingFavoriteBookIds = pendingFavoriteBookIds,
                 )
+                }
             }
             item(key = "recent") {
                 RecentlyAddedSection(

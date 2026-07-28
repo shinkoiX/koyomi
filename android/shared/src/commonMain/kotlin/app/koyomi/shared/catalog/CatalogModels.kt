@@ -5,6 +5,7 @@ data class LocalShelf(
     val name: String,
     val bookType: String,
     val bookCount: Int,
+    val coverUrls: List<String>,
 )
 
 data class LocalBook(

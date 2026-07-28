@@ -34,20 +34,18 @@ internal fun LocalCatalog.toCatalogUiState() = CatalogUiState(
         )
     },
     shelves = shelves.map { shelf ->
-        val shelfBooks = books.filter { it.shelfId == shelf.id }
         CatalogShelf(
             id = shelf.id,
             title = shelf.name,
             bookType = shelf.bookType,
             bookCount = shelf.bookCount,
-            coverUrls = shelfBooks.take(4).map(LocalBook::listCoverUrl),
-            palettes = shelfBooks.take(4).map { it.title.toCoverPalette() },
+            coverUrls = shelf.coverUrls,
+            palettes = shelf.coverUrls.map(String::toCoverPalette),
         )
     },
 )
 
 internal fun LocalCatalog.toHomeUiState(): HomeUiState {
-    val booksByShelf = books.groupBy(LocalBook::shelfId)
     val reading = buildList {
         currentlyReading?.let(::add)
         addAll(recentlyReading)
@@ -59,10 +57,8 @@ internal fun LocalCatalog.toHomeUiState(): HomeUiState {
                 id = shelf.id,
                 name = shelf.name,
                 bookCount = shelf.bookCount,
-                coverUrls = booksByShelf[shelf.id].orEmpty().take(4).map(LocalBook::listCoverUrl),
-                covers = booksByShelf[shelf.id].orEmpty().take(4).map {
-                    it.title.toCoverPalette()
-                },
+                coverUrls = shelf.coverUrls,
+                covers = shelf.coverUrls.map(String::toCoverPalette),
             )
         },
         readingBooks = reading.map { book ->
@@ -76,6 +72,8 @@ internal fun LocalCatalog.toHomeUiState(): HomeUiState {
                 coverUrl = book.listCoverUrl,
                 coverPalette = book.title.toCoverPalette(),
                 isCompleted = book.isCompleted,
+                isFavorite = book.isFavorite,
+                isManga = book.bookType == "Manga",
             )
         },
         recentlyAdded = recentlyAdded.map { book ->

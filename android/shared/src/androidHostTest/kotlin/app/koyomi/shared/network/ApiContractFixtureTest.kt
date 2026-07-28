@@ -16,11 +16,12 @@ class ApiContractFixtureTest {
         val bookChapters = json.decodeFromString<BookChaptersDto>(fixture("book-chapters.json"))
         val catalogBook = catalog.shelfBooksByShelfId.getValue("shelf-1").single()
 
-        assertEquals(2, compatibility.protocolVersion)
+        assertEquals(3, compatibility.protocolVersion)
         assertEquals("Contract Book", catalogBook.title)
         assertEquals("9780000000001", catalogBook.isbn)
         assertEquals(listOf("Fantasy", "Archive"), catalogBook.subjects)
         assertTrue(catalog.shelfStandaloneBooksByShelfId.getValue("shelf-1").isEmpty())
+        assertEquals(5, catalog.shelfCards.single().covers.size)
         assertEquals(
             "upload",
             catalog.shelfCollectionsByShelfId.getValue("shelf-1").single().sourceType,

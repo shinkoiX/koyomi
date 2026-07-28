@@ -9,6 +9,11 @@ import app.koyomi.shared.navigation.AppDestination
 import app.koyomi.shared.network.EpubReaderDto
 import app.koyomi.shared.network.MangaReaderDto
 
+data class AppNoticeUiState(
+    val message: String,
+    val canRetry: Boolean = false,
+)
+
 data class AppUiState(
     val connection: ConnectionUiState = ConnectionUiState(),
     val destination: AppDestination = AppDestination.Home,
@@ -19,10 +24,11 @@ data class AppUiState(
     val selectedCollectionId: String? = null,
     val search: CatalogSearchUiState = CatalogSearchUiState(),
     val bookContent: BookContentUiState = BookContentUiState(),
+    val bookMutations: BookMutationUiState = BookMutationUiState(),
     val catalog: CatalogUiState = CatalogUiState(emptyList(), emptyList()),
     val home: HomeUiState = HomeUiState(emptyList(), emptyList(), emptyList()),
     val settings: SettingsUiState = SettingsFixtures.default,
-    val syncMessage: String? = null,
+    val notice: AppNoticeUiState? = null,
     val epubReader: EpubReaderDto? = null,
     val mangaReader: MangaReaderDto? = null,
     val mangaPageImages: Map<Int, ByteArray> = emptyMap(),

@@ -79,6 +79,7 @@ class AppModelMappersTest {
                 name = "Library",
                 bookType = "NovelPublished",
                 bookCount = 1,
+                coverUrls = listOf("/api/assets/covers/book.thumb.webp"),
             ),
         ),
         books = listOf(

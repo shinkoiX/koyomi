@@ -3,9 +3,13 @@ package app.koyomi.feature.home
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -18,6 +22,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
@@ -28,17 +34,26 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.koyomi.core.designsystem.KoyomiColors
+import app.koyomi.core.designsystem.KoyomiBookActionMenu
 import app.koyomi.core.designsystem.KoyomiBookCover
 import app.koyomi.core.designsystem.KoyomiCoverPalette
 import app.koyomi.core.designsystem.KoyomiCompletionBadge
@@ -48,27 +63,60 @@ import app.koyomi.core.designsystem.KoyomiSpacing
 @Composable
 internal fun BookshelfSection(
     shelves: List<HomeShelf>,
-    wideLayout: Boolean,
     onAction: (HomeAction) -> Unit,
 ) {
     Column {
         SectionHeader(
-            title = "Bookshelf collections",
-            actionLabel = "View all",
+            title = "Bookshelf Collections",
+            actionLabel = "View All",
             onAction = { onAction(HomeAction.ViewAllShelves) },
         )
         Spacer(Modifier.height(24.dp))
-        LazyRow(
-            horizontalArrangement = Arrangement.spacedBy(KoyomiSpacing.CatalogGrid),
-        ) {
-            items(shelves, key = HomeShelf::id) { shelf ->
-                ShelfCard(
-                    shelf = shelf,
-                    width = if (wideLayout) 176.dp else 132.dp,
-                    onClick = { onAction(HomeAction.OpenShelf(shelf.id)) },
-                )
+        if (shelves.isEmpty()) {
+            EmptyShelfCard()
+        } else {
+            BoxWithConstraints {
+                val listState = rememberLazyListState()
+                LazyRow(
+                    state = listState,
+                    contentPadding = PaddingValues(bottom = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(KoyomiSpacing.CatalogGrid),
+                    flingBehavior = rememberSnapFlingBehavior(listState),
+                ) {
+                    items(shelves, key = HomeShelf::id) { shelf ->
+                        ShelfCard(
+                            shelf = shelf,
+                            width = homeShelfCardWidth(maxWidth),
+                            onClick = { onAction(HomeAction.OpenShelf(shelf.id)) },
+                        )
+                    }
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun EmptyShelfCard() {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .dashedBorder()
+            .padding(horizontal = 24.dp, vertical = 32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            text = "You don't have any shelves yet.",
+            color = KoyomiColors.FgPrimary,
+            fontWeight = FontWeight.SemiBold,
+            style = MaterialTheme.typography.bodyLarge,
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = "Create a shelf in Koyomi Web, then synchronize this reader.",
+            color = KoyomiColors.FgSecondary,
+            style = MaterialTheme.typography.bodyMedium,
+        )
     }
 }
 
@@ -155,36 +203,53 @@ private fun ShelfCoverCollage(
 @Composable
 internal fun ReadingSection(
     books: List<HomeReadingBook>,
-    wideLayout: Boolean,
     onAction: (HomeAction) -> Unit,
+    pendingCompletedBookIds: Set<String>,
+    pendingFavoriteBookIds: Set<String>,
 ) {
     Column {
-        SectionHeader(title = "Currently reading")
+        SectionHeader(title = "Currently Reading")
         Spacer(Modifier.height(24.dp))
-        LazyRow(
-            horizontalArrangement = Arrangement.spacedBy(KoyomiSpacing.CatalogGrid),
-        ) {
-            items(books, key = HomeReadingBook::id) { book ->
-                ReadingBookCard(
-                    book = book,
-                    width = if (wideLayout) 176.dp else 144.dp,
-                    onClick = { onAction(HomeAction.OpenBook(book.id)) },
-                )
+        BoxWithConstraints {
+            val listState = rememberLazyListState()
+            LazyRow(
+                state = listState,
+                contentPadding = PaddingValues(bottom = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(KoyomiSpacing.CatalogGrid),
+                flingBehavior = rememberSnapFlingBehavior(listState),
+            ) {
+                items(books, key = HomeReadingBook::id) { book ->
+                    ReadingBookCard(
+                        book = book,
+                        width = homeReadingCardWidth(maxWidth),
+                        onOpen = { onAction(HomeAction.OpenBook(book.id)) },
+                        onContinue = { onAction(HomeAction.ContinueReading(book.id)) },
+                        onToggleCompleted = { onAction(HomeAction.ToggleCompleted(book.id)) },
+                        onToggleFavorite = { onAction(HomeAction.ToggleFavorite(book.id)) },
+                        isCompletedPending = book.id in pendingCompletedBookIds,
+                        isFavoritePending = book.id in pendingFavoriteBookIds,
+                    )
+                }
             }
         }
     }
 }
 
 @Composable
+@OptIn(ExperimentalFoundationApi::class)
 private fun ReadingBookCard(
     book: HomeReadingBook,
     width: Dp,
-    onClick: () -> Unit,
+    onOpen: () -> Unit,
+    onContinue: () -> Unit,
+    onToggleCompleted: () -> Unit,
+    onToggleFavorite: () -> Unit,
+    isCompletedPending: Boolean,
+    isFavoritePending: Boolean,
 ) {
+    var menuOpenRequest by remember { mutableIntStateOf(0) }
     Column(
-        modifier = Modifier
-            .width(width)
-            .clickable(onClick = onClick),
+        modifier = Modifier.width(width),
     ) {
         KoyomiBookCover(
             title = book.title,
@@ -193,6 +258,11 @@ private fun ReadingBookCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(2f / 3f)
+                .combinedClickable(
+                    onClick = onContinue,
+                    onLongClick = { menuOpenRequest += 1 },
+                    onLongClickLabel = "Open actions for ${book.title}",
+                )
                 .shadow(2.dp, RoundedCornerShape(KoyomiRadii.Cover)),
         ) {
             Box(
@@ -201,10 +271,10 @@ private fun ReadingBookCard(
                     .fillMaxWidth()
                     .background(
                         Brush.verticalGradient(
-                            colors = listOf(Color.Transparent, KoyomiColors.Overlay.copy(alpha = 0.78f)),
+                            colors = listOf(Color.Transparent, KoyomiColors.Overlay.copy(alpha = 0.70f)),
                         ),
                     )
-                    .padding(start = 12.dp, top = 34.dp, end = 12.dp, bottom = 12.dp),
+                    .padding(start = 12.dp, top = 32.dp, end = 48.dp, bottom = 12.dp),
             ) {
                 Column {
                     Text(
@@ -212,7 +282,8 @@ private fun ReadingBookCard(
                         color = KoyomiColors.Surface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        style = MaterialTheme.typography.labelSmall,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
                     )
                     Spacer(Modifier.height(7.dp))
                     Row(
@@ -231,7 +302,8 @@ private fun ReadingBookCard(
                         Text(
                             text = "${book.progress}%",
                             color = KoyomiColors.Surface,
-                            style = MaterialTheme.typography.labelSmall,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.SemiBold,
                         )
                     }
                 }
@@ -243,24 +315,42 @@ private fun ReadingBookCard(
                         .padding(12.dp),
                 )
             }
+            KoyomiBookActionMenu(
+                title = book.title,
+                isCompleted = book.isCompleted,
+                isFavorite = book.isFavorite,
+                isCompletedPending = isCompletedPending,
+                isFavoritePending = isFavoritePending,
+                onOpen = onOpen,
+                onToggleCompleted = onToggleCompleted,
+                onToggleFavorite = onToggleFavorite,
+                openRequest = menuOpenRequest,
+                modifier = Modifier.align(Alignment.BottomEnd),
+            )
         }
-        Spacer(Modifier.height(KoyomiSpacing.CardContentGap))
-        Text(
-            text = book.title,
-            color = KoyomiColors.FgPrimary,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            style = MaterialTheme.typography.bodyMedium,
-        )
-        Spacer(Modifier.height(4.dp))
-        Text(
-            text = "Last read ${book.lastRead}",
-            color = KoyomiColors.FgTertiary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            style = MaterialTheme.typography.labelSmall,
-        )
+        Column(
+            modifier = Modifier
+                .clickable(onClick = onOpen)
+                .padding(top = KoyomiSpacing.CardContentGap, start = 4.dp, end = 4.dp),
+        ) {
+            Text(
+                text = book.title,
+                color = KoyomiColors.FgPrimary,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = "Last Read ${book.lastRead}",
+                color = KoyomiColors.FgTertiary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Medium,
+            )
+        }
     }
 }
 
@@ -270,15 +360,15 @@ internal fun RecentlyAddedSection(
     onAction: (HomeAction) -> Unit,
 ) {
     Column {
-        SectionHeader(title = "Recently added")
-        Spacer(Modifier.height(10.dp))
+        SectionHeader(title = "Recently Added")
+        Spacer(Modifier.height(8.dp))
         books.forEach { book ->
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(KoyomiRadii.Control))
                     .clickable { onAction(HomeAction.OpenBook(book.id)) }
-                    .padding(vertical = 14.dp),
+                    .padding(vertical = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 KoyomiBookCover(
@@ -288,6 +378,7 @@ internal fun RecentlyAddedSection(
                     modifier = Modifier
                         .size(width = 48.dp, height = 72.dp)
                         .shadow(1.dp, RoundedCornerShape(4.dp)),
+                    cornerRadius = 4.dp,
                 )
                 Spacer(Modifier.width(16.dp))
                 Column(
@@ -329,6 +420,22 @@ internal fun RecentlyAddedSection(
             )
         }
     }
+}
+
+private fun Modifier.dashedBorder(): Modifier = drawBehind {
+    drawRoundRect(
+        color = KoyomiColors.BorderStrong,
+        cornerRadius = androidx.compose.ui.geometry.CornerRadius(
+            KoyomiRadii.Panel.toPx(),
+            KoyomiRadii.Panel.toPx(),
+        ),
+        style = Stroke(
+            width = 1.dp.toPx(),
+            pathEffect = PathEffect.dashPathEffect(
+                intervals = floatArrayOf(8.dp.toPx(), 6.dp.toPx()),
+            ),
+        ),
+    )
 }
 
 @Composable

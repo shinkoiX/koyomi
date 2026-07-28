@@ -26,7 +26,13 @@ class CatalogRepository(
         ) { shelves, books, collections, syncStates ->
             LocalCatalog(
                 shelves = shelves.map {
-                    LocalShelf(it.id, it.name, it.book_type, it.book_count.toInt())
+                    LocalShelf(
+                        id = it.id,
+                        name = it.name,
+                        bookType = it.book_type,
+                        bookCount = it.book_count.toInt(),
+                        coverUrls = Json.decodeFromString(it.cover_urls),
+                    )
                 },
                 books = books.map(Catalog_book::toLocalBook),
                 collections = collections.map {
@@ -57,6 +63,7 @@ class CatalogRepository(
         val standaloneBookIds = payload.shelfStandaloneBooksByShelfId.values
             .flatten()
             .mapTo(mutableSetOf()) { it.id }
+        val shelfCardsById = payload.shelfCards.associateBy { it.id }
 
         database.transaction {
             queries.deleteCollections(serverId)
@@ -81,6 +88,9 @@ class CatalogRepository(
                     name = shelf.name,
                     book_type = shelf.bookType,
                     book_count = shelfBooks.size.toLong(),
+                    cover_urls = Json.encodeToString(
+                        shelfCardsById[shelf.id]?.covers.orEmpty(),
+                    ),
                     sort_order = shelfIndex.toLong(),
                 )
 
