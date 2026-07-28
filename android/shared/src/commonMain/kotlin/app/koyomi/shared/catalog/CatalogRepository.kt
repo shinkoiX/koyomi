@@ -36,8 +36,10 @@ class CatalogRepository(
                         author = it.author,
                         description = it.description,
                         coverUrl = it.cover_url,
+                        coverThumbnailUrl = it.cover_thumbnail_url,
                         isFavorite = it.is_favorite == 1L,
                         isCompleted = it.is_completed == 1L,
+                        isStandalone = it.is_standalone == 1L,
                         progress = it.progress?.toInt(),
                         chapter = it.chapter,
                         lastRead = it.last_read,
@@ -54,6 +56,7 @@ class CatalogRepository(
                         name = it.name,
                         bookCount = it.book_count.toInt(),
                         coverUrls = Json.decodeFromString(it.cover_urls),
+                        sourceType = it.source_type,
                     )
                 },
                 synchronizedAt = syncStates.singleOrNull()?.synchronized_at,
@@ -70,6 +73,9 @@ class CatalogRepository(
         val recentlyAdded = payload.recentlyAdded
             .mapIndexed { index, book -> book.id to (book.added to index.toLong()) }
             .toMap()
+        val standaloneBookIds = payload.shelfStandaloneBooksByShelfId.values
+            .flatten()
+            .mapTo(mutableSetOf()) { it.id }
 
         database.transaction {
             queries.deleteCollections(serverId)
@@ -97,9 +103,11 @@ class CatalogRepository(
                         title = book.title,
                         author = book.author,
                         description = book.description.orEmpty(),
-                        cover_url = book.coverThumbnail ?: book.cover,
+                        cover_url = book.cover,
+                        cover_thumbnail_url = book.coverThumbnail.orEmpty(),
                         is_favorite = book.isFavorite.toSqlLong(),
                         is_completed = book.isCompleted.toSqlLong(),
+                        is_standalone = (book.id in standaloneBookIds).toSqlLong(),
                         progress = book.progress?.let { progress ->
                             if (progress <= 1.0) (progress * 100).toLong() else progress.toLong()
                         },
@@ -122,6 +130,7 @@ class CatalogRepository(
                             name = collection.name,
                             book_count = collection.bookCount.toLong(),
                             cover_urls = Json.encodeToString(collection.covers),
+                            source_type = collection.sourceType,
                             sort_order = shelfIndex * 10_000L + collectionIndex,
                         )
                     }
@@ -144,8 +153,10 @@ class CatalogRepository(
                     author = it.author,
                     description = it.description,
                     coverUrl = it.cover_url,
+                    coverThumbnailUrl = it.cover_thumbnail_url,
                     isFavorite = it.is_favorite == 1L,
                     isCompleted = it.is_completed == 1L,
+                    isStandalone = it.is_standalone == 1L,
                     progress = it.progress?.toInt(),
                     chapter = it.chapter,
                     lastRead = it.last_read,

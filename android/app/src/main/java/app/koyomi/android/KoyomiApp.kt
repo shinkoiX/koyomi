@@ -3,6 +3,7 @@ package app.koyomi.android
 import android.content.Intent
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.koyomi.core.designsystem.KoyomiAppNavigation
+import app.koyomi.core.designsystem.LocalKoyomiCoverImageLoader
 import app.koyomi.core.designsystem.KoyomiTopLevelDestination
 import app.koyomi.feature.catalog.BookDetailScreen
 import app.koyomi.feature.catalog.CatalogAction
@@ -76,101 +78,104 @@ fun KoyomiApp(
 
     val navigation = appNavigation(state.destination, viewModel)
 
-    when (state.destination) {
-        AppDestination.Home -> HomeScreen(
-            state = state.home,
-            navigation = navigation,
-            onAction = { action -> handleHomeAction(action, viewModel) },
-            modifier = modifier,
-        )
-        AppDestination.Library -> CatalogGridScreen(
-            title = "Library",
-            books = state.catalog.books,
-            collections = state.catalog.collections,
-            navigation = navigation,
-            onAction = { action -> handleCatalogAction(action, viewModel) },
-            modifier = modifier,
-        )
-        AppDestination.Favorites -> CatalogGridScreen(
-            title = "Favorites",
-            books = state.catalog.favoriteBooks,
-            collections = emptyList(),
-            navigation = navigation,
-            onAction = { action -> handleCatalogAction(action, viewModel) },
-            modifier = modifier,
-        )
-        AppDestination.Search -> CatalogSearchScreen(
-            query = state.searchQuery,
-            results = state.searchResults,
-            navigation = navigation,
-            onQueryChange = viewModel::updateSearchQuery,
-            onOpenBook = viewModel::openBook,
-            modifier = modifier,
-        )
-        AppDestination.BookDetail -> {
-            val book = state.catalog.books.firstOrNull { book -> book.id == state.selectedBookId }
-            if (book != null) {
-                BookDetailScreen(
-                    book = book,
-                    navigation = navigation,
-                    onBack = viewModel::goBack,
-                    onToggleFavorite = { viewModel.toggleFavorite(book.id) },
-                    onStartReading = viewModel::openReader,
-                    modifier = modifier,
-                )
-            } else {
-                CatalogGridScreen(
-                    title = "Library",
-                    books = state.catalog.books,
-                    collections = state.catalog.collections,
-                    navigation = navigation,
-                    onAction = { action -> handleCatalogAction(action, viewModel) },
-                    modifier = modifier,
-                )
+    CompositionLocalProvider(LocalKoyomiCoverImageLoader provides viewModel.coverImageLoader) {
+        when (state.destination) {
+            AppDestination.Home -> HomeScreen(
+                state = state.home,
+                navigation = navigation,
+                onAction = { action -> handleHomeAction(action, viewModel) },
+                modifier = modifier,
+            )
+            AppDestination.Library -> CatalogGridScreen(
+                title = "Library",
+                books = state.catalog.libraryBooks,
+                collections = state.catalog.collections,
+                navigation = navigation,
+                onAction = { action -> handleCatalogAction(action, viewModel) },
+                modifier = modifier,
+            )
+            AppDestination.Favorites -> CatalogGridScreen(
+                title = "Favorites",
+                books = state.catalog.favoriteBooks,
+                collections = emptyList(),
+                navigation = navigation,
+                onAction = { action -> handleCatalogAction(action, viewModel) },
+                modifier = modifier,
+            )
+            AppDestination.Search -> CatalogSearchScreen(
+                query = state.searchQuery,
+                results = state.searchResults,
+                navigation = navigation,
+                onQueryChange = viewModel::updateSearchQuery,
+                onOpenBook = viewModel::openBook,
+                modifier = modifier,
+            )
+            AppDestination.BookDetail -> {
+                val book = state.catalog.books.firstOrNull { book -> book.id == state.selectedBookId }
+                if (book != null) {
+                    BookDetailScreen(
+                        book = book,
+                        navigation = navigation,
+                        onBack = viewModel::goBack,
+                        onToggleCompleted = { viewModel.toggleCompleted(book.id) },
+                        onToggleFavorite = { viewModel.toggleFavorite(book.id) },
+                        onStartReading = viewModel::openReader,
+                        modifier = modifier,
+                    )
+                } else {
+                    CatalogGridScreen(
+                        title = "Library",
+                        books = state.catalog.libraryBooks,
+                        collections = state.catalog.collections,
+                        navigation = navigation,
+                        onAction = { action -> handleCatalogAction(action, viewModel) },
+                        modifier = modifier,
+                    )
+                }
             }
-        }
-        AppDestination.EpubReader -> {
-            val reader = state.epubReader
-            if (reader != null) {
-                EpubReaderRoute(
-                    onBack = viewModel::goBack,
-                    publication = EpubPublication(
-                        title = reader.title,
-                        author = reader.author,
-                        chapterTitle = reader.selectedChapterTitle,
-                        contentRevision = reader.contentRevision,
-                        paragraphs = reader.chapterParagraphs,
-                    ),
-                    modifier = modifier,
-                )
-            } else {
-                ReaderLoadingState(state.readerLoading, state.readerError, viewModel::goBack, modifier)
+            AppDestination.EpubReader -> {
+                val reader = state.epubReader
+                if (reader != null) {
+                    EpubReaderRoute(
+                        onBack = viewModel::goBack,
+                        publication = EpubPublication(
+                            title = reader.title,
+                            author = reader.author,
+                            chapterTitle = reader.selectedChapterTitle,
+                            contentRevision = reader.contentRevision,
+                            paragraphs = reader.chapterParagraphs,
+                        ),
+                        modifier = modifier,
+                    )
+                } else {
+                    ReaderLoadingState(state.readerLoading, state.readerError, viewModel::goBack, modifier)
+                }
             }
-        }
-        AppDestination.MangaReader -> {
-            val reader = state.mangaReader
-            if (reader != null) {
-                MangaReaderRoute(
-                    onBack = viewModel::goBack,
-                    publication = MangaPublication(
-                        title = reader.title,
-                        contentRevision = reader.contentRevision,
-                        pageCount = reader.pages.size,
-                    ),
-                    pageImages = state.mangaPageImages,
-                    onRequestPage = viewModel::loadMangaPage,
-                    modifier = modifier,
-                )
-            } else {
-                ReaderLoadingState(state.readerLoading, state.readerError, viewModel::goBack, modifier)
+            AppDestination.MangaReader -> {
+                val reader = state.mangaReader
+                if (reader != null) {
+                    MangaReaderRoute(
+                        onBack = viewModel::goBack,
+                        publication = MangaPublication(
+                            title = reader.title,
+                            contentRevision = reader.contentRevision,
+                            pageCount = reader.pages.size,
+                        ),
+                        pageImages = state.mangaPageImages,
+                        onRequestPage = viewModel::loadMangaPage,
+                        modifier = modifier,
+                    )
+                } else {
+                    ReaderLoadingState(state.readerLoading, state.readerError, viewModel::goBack, modifier)
+                }
             }
+            AppDestination.Settings -> SettingsScreen(
+                state = state.settings,
+                navigation = navigation,
+                onAction = viewModel::updateSettings,
+                modifier = modifier,
+            )
         }
-        AppDestination.Settings -> SettingsScreen(
-            state = state.settings,
-            navigation = navigation,
-            onAction = viewModel::updateSettings,
-            modifier = modifier,
-        )
     }
 }
 

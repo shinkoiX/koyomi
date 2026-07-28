@@ -15,8 +15,10 @@ data class LocalBook(
     val author: String,
     val description: String,
     val coverUrl: String,
+    val coverThumbnailUrl: String,
     val isFavorite: Boolean,
     val isCompleted: Boolean,
+    val isStandalone: Boolean,
     val progress: Int?,
     val chapter: String,
     val lastRead: String,
@@ -32,6 +34,7 @@ data class LocalCollection(
     val name: String,
     val bookCount: Int,
     val coverUrls: List<String>,
+    val sourceType: String,
 )
 
 data class LocalCatalog(

@@ -21,10 +21,13 @@ internal fun LocalCatalog.toCatalogUiState() = CatalogUiState(
     collections = collections.map { collection ->
         CatalogCollection(
             id = collection.id,
+            shelfId = collection.shelfId,
             title = collection.name,
             bookCount = collection.bookCount,
+            coverUrls = collection.coverUrls,
             palettes = collection.coverUrls.ifEmpty { listOf(collection.id) }
                 .map(String::toCoverPalette),
+            sourceType = collection.sourceType,
         )
     },
 )
@@ -42,8 +45,10 @@ internal fun LocalCatalog.toHomeUiState(): HomeUiState {
                 id = shelf.id,
                 name = shelf.name,
                 bookCount = shelf.bookCount,
-                covers = booksByShelf[shelf.id].orEmpty().take(4)
-                    .map { it.id.toCoverPalette() },
+                coverUrls = booksByShelf[shelf.id].orEmpty().take(4).map(LocalBook::listCoverUrl),
+                covers = booksByShelf[shelf.id].orEmpty().take(4).map {
+                    it.title.toCoverPalette()
+                },
             )
         },
         readingBooks = reading.map { book ->
@@ -54,7 +59,9 @@ internal fun LocalCatalog.toHomeUiState(): HomeUiState {
                 chapter = book.chapter.ifBlank { "Continue reading" },
                 lastRead = book.lastRead.ifBlank { "Recently" },
                 progress = book.progress ?: 0,
-                coverPalette = book.id.toCoverPalette(),
+                coverUrl = book.listCoverUrl,
+                coverPalette = book.title.toCoverPalette(),
+                isCompleted = book.isCompleted,
             )
         },
         recentlyAdded = recentlyAdded.map { book ->
@@ -63,7 +70,8 @@ internal fun LocalCatalog.toHomeUiState(): HomeUiState {
                 title = book.title,
                 author = book.author,
                 added = book.added.ifBlank { "Recently" },
-                coverPalette = book.id.toCoverPalette(),
+                coverUrl = book.listCoverUrl,
+                coverPalette = book.title.toCoverPalette(),
             )
         },
     )
@@ -78,8 +86,12 @@ internal fun LocalBook.toCatalogBook() = CatalogBook(
     },
     description = description.ifBlank { "No description provided." },
     type = if (bookType == "Manga") CatalogBookType.Manga else CatalogBookType.Epub,
-    coverPalette = id.toCoverPalette(),
+    coverUrl = coverUrl,
+    coverThumbnailUrl = coverThumbnailUrl,
+    coverPalette = title.toCoverPalette(),
+    isCompleted = isCompleted,
     isFavorite = isFavorite,
+    isStandalone = isStandalone,
     progress = progress,
 )
 
@@ -114,3 +126,6 @@ private fun String.toCoverPalette(): KoyomiCoverPalette {
     val palettes = KoyomiCoverPalette.entries
     return palettes[hashCode().and(Int.MAX_VALUE) % palettes.size]
 }
+
+private val LocalBook.listCoverUrl: String
+    get() = coverThumbnailUrl.ifBlank { coverUrl }

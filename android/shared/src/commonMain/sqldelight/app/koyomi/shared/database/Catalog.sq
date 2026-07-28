@@ -17,8 +17,10 @@ CREATE TABLE catalog_book (
   author TEXT NOT NULL,
   description TEXT NOT NULL,
   cover_url TEXT NOT NULL,
+  cover_thumbnail_url TEXT NOT NULL,
   is_favorite INTEGER NOT NULL,
   is_completed INTEGER NOT NULL,
+  is_standalone INTEGER NOT NULL,
   progress INTEGER,
   chapter TEXT NOT NULL,
   last_read TEXT NOT NULL,
@@ -37,6 +39,7 @@ CREATE TABLE catalog_collection (
   name TEXT NOT NULL,
   book_count INTEGER NOT NULL,
   cover_urls TEXT NOT NULL,
+  source_type TEXT NOT NULL,
   sort_order INTEGER NOT NULL,
   PRIMARY KEY (server_id, shelf_id, id)
 );
@@ -98,15 +101,15 @@ INSERT INTO catalog_shelf (
 
 insertBook:
 INSERT INTO catalog_book (
-  server_id, id, shelf_id, book_type, title, author, description, cover_url,
-  is_favorite, is_completed, progress, chapter, last_read, added,
+  server_id, id, shelf_id, book_type, title, author, description, cover_url, cover_thumbnail_url,
+  is_favorite, is_completed, is_standalone, progress, chapter, last_read, added,
   is_currently_reading, recent_reading_order, recently_added_order, sort_order
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 insertCollection:
 INSERT INTO catalog_collection (
-  server_id, id, shelf_id, name, book_count, cover_urls, sort_order
-) VALUES (?, ?, ?, ?, ?, ?, ?);
+  server_id, id, shelf_id, name, book_count, cover_urls, source_type, sort_order
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?);
 
 upsertSyncState:
 INSERT OR REPLACE INTO catalog_sync_state (server_id, synchronized_at)

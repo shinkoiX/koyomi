@@ -1,0 +1,511 @@
+# Android / Web 非阅读器一致性审计
+
+- 审计日期：2026-07-28
+- 比较基线：当前仓库中的 Web 实现与 Android Connected Alpha 实现
+- 范围：登录后的应用外壳、登录、首页、书库、收藏、合集、搜索、书籍详情、共同设置与通用反馈
+- 明确排除：阅读器页面、阅读器交互、阅读器设置，以及本文“排除范围”中列出的 Web 管理能力和 Android 平台能力
+
+## 1. 结论
+
+Android 已经复用了 Web 的大部分设计 token，也建立了对应的 Home、Library、Favorites、Search、Book Detail 和 Settings 页面骨架，但当前状态还不能视为“几乎一致”。实施按阶段推进；阶段 1 已修复真实封面数据链路、完成状态映射和 Library 顶层投影。当前主要剩余障碍并非抗锯齿或几 dp 的微调，而是以下结构性差异：
+
+1. 真实封面、完成状态和独立书籍投影已经进入 Android UI；仍需目标设备截图验收，完成动作的乐观反馈与漫画卷状态仍未闭环。
+2. Android 的书架与合集入口没有对应详情页面：书架入口回到 Library，合集点击是空操作。
+3. Android 书籍详情仍显示硬编码的章节或卷列表，点击也没有行为；Web 使用真实目录、加载/失败/重试、章节分组和漫画卷网格。
+4. Android 搜索只查标题、作者和简介；Web 搜索还包含主题、ISBN、连载 URL 等字段并做排序、最短长度、延迟和数量限制。Android 计划要求的书架/合集搜索也尚未实现。
+5. 响应式行为不一致。尤其在设计合同明确列出的 `800 × 360` 横屏中，Android 会切换为桌面文字导航并隐藏浮动导航，Web 则仍保留移动浮动导航；网格列数也不同。
+6. 除阶段 1 新增的真实封面淡入外，Android 非阅读器代码仍缺少 Web 已有的网格进入、浮动导航隐藏、封面轮播、菜单和选择状态动画。
+7. Android 的 Theme、Profile 和通知入口尚未达到 Web 的共同职责：主题只有无效的一行设置，Profile 与 Settings 指向同一页面，没有登录身份或退出入口，也没有轻量通知收件箱。
+
+下一阶段应补齐书架/合集导航层级和详情投影，再进入搜索与真实书籍目录；响应式视觉与其余动画在共同页面结构稳定后统一收敛。
+
+## 2. 判定方法
+
+### 2.1 参考来源
+
+- 产品边界以 [`android-app-plan.md`](android-app-plan.md)、[ADR 0001](adr/0001-android-reading-client-complements-web-management.md)、[ADR 0012](adr/0012-preserve-koyomi-design-with-native-platform-behavior.md)、[ADR 0030](adr/0030-separate-reader-device-and-server-settings.md) 和 [ADR 0032](adr/0032-index-library-metadata-for-offline-search.md) 为准。
+- 视觉合同以 [`design/README.md`](../design/README.md)、[`design/tokens.json`](../design/tokens.json) 和 [`design/visual-test-contract.json`](../design/visual-test-contract.json) 为准。
+- 页面事实以当前源码为准，不以 Preview 中的示例数据或早期文档截图代替实际实现。
+- 本轮是源码、状态流和布局合同审计。仓库目前尚未提供已落地的跨端截图 diff 流程，因此“渲染后才能最终确认”的项目会标记为“静态推断”。
+
+### 2.2 优先级
+
+| 等级 | 含义 |
+| --- | --- |
+| P0 | 阻止共同功能或页面结构对齐，后续视觉工作依赖它 |
+| P1 | 用户一眼可见或会明显改变主要操作结果 |
+| P2 | 可见的布局、文案、状态或次要交互差异 |
+| P3 | 细节润色；不阻断主流程，但会影响“几乎一致” |
+
+附加标记：
+
+- `合同`：直接影响设计合同要求的几何、换行、列数、封面比例或指定场景。
+- `M4` / `M5`：产品计划已将实现安排到 Milestone 4 或 5；它是当前差异，但不是遗漏的产品决策。
+- `静态推断`：根据 Compose/CSS 布局规则可以确定，仍应由截图测试复核。
+
+### 2.3 “已延期”不等于“明确不做”
+
+当前 Android 是文档中的 Milestone 3 Connected Alpha。Milestone 4 的离线写入、完整同步和下载，以及 Milestone 5 的轻量通知与原生润色，是尚未完成的目标，不是永久排除项。本文会记录其中影响非阅读器一致性的部分，并用 `M4` 或 `M5` 标记。
+
+### 2.4 实施状态
+
+本文同时作为分阶段实施台账。每个差异的状态写在“等级”列中：
+
+- 未显示状态：`⬜ 待处理`。
+- `🟨 部分完成`：已有可验证进展，但该行描述的全部行为尚未闭环。
+- `🟨 已实现，待视觉验收`：代码与自动化检查已完成，仍需在目标设备截图或录屏验收。
+- `✅ 阶段 N 完成`：该项已有自动化或源码证据证明完成。
+- `排除`：按产品或平台边界不实施。
+
+每阶段必须先更新相关状态并通过该阶段验证，再创建独立 Git 提交。
+
+## 3. 排除范围
+
+以下内容不计为 Android 相对 Web 的缺失，也不应为了视觉一致而强行复制。
+
+### 3.1 Web 管理端职责
+
+- 创建、编辑、删除和扫描书架。
+- 上传、替换、下载到浏览器或删除源文件。
+- 元数据搜索、抓取、匹配、编辑和维护。
+- 插件配置、追踪配置、翻译服务配置和服务端密钥管理。
+- 服务端扫描/上传任务管理和通知管理操作。
+- 批量删除等管理型操作。
+
+说明：Web 多选中的“收藏/完成”属于共同的个人状态，仍可作为一致性目标；其中的“删除”动作不计入。
+
+### 3.2 文档明确不进入首发范围的能力
+
+- Android 完整替代 Web 管理端。
+- 多配置文件/多账号切换 UI。
+- 临时本地 EPUB 导入或本地书库。
+- 局域网自动发现服务器。
+- EPUB 正文全文搜索与漫画 OCR。
+- 第三方分析或自动远程崩溃上报。
+- 离线执行书架管理、元数据、插件或追踪配置变更。
+
+### 3.3 Android 平台专属能力
+
+- 首次连接时的服务器地址、自签名证书确认和明确的信任提示。
+- 系统浏览器 OIDC 回调、App Link/Deep Link、Android Keystore。
+- 系统返回键、状态栏、导航栏、窗口 inset、键盘、触摸涟漪和系统无障碍渲染。
+- App 私有存储、缓存清理、Wi-Fi 下载、保留离线副本、后台 WorkManager 和系统通知渠道。
+- Android 的文件交互和存储配额表现。
+
+Android 专属设置可以保留；本文只比较它们是否挤压或破坏共同的 Theme/Profile 页面结构，不要求 Web 复制这些设置。
+
+### 3.4 本轮阅读器排除
+
+- EPUB 与漫画阅读页面的版式、手势、分页/滚动、工具栏、菜单和动画。
+- 阅读器缓存、字体、行高、栏宽、主题、方向、预读、保持亮屏等阅读设置。
+- 从详情页进入阅读器之后发生的所有行为。
+
+书籍详情上的真实目录、开始/继续按钮文字、完成状态和卷列表仍属于详情页，因此保留在本轮比较中。
+
+### 3.5 不要求逐像素一致的浏览器/系统表现
+
+- 字体栅格化、抗锯齿和系统控件的底层绘制。
+- 仅鼠标存在时才成立的 hover、鼠标指针和桌面悬停箭头。
+- 浏览器 URL、历史栈实现与 Android 系统返回栈的内部差异。
+- Android 原生惯性滚动、涟漪和系统转场本身。
+
+共同的信息层级、组件尺寸、断点、状态、操作结果和产品动画仍应一致。
+
+## 4. 已经一致或接近一致的基础
+
+这些部分不应在修复差异时被无意破坏：
+
+| 项目 | 当前情况 | 证据 |
+| --- | --- | --- |
+| 语义颜色 | Android 生成 token 与 Web `design/tokens.json` 同源，浅色主题主要色值一致 | `android/core/designsystem/.../GeneratedDesignTokens.kt`；`src/theme/generatedTokens.ts` |
+| 页面最大宽度 | 两端主内容最大宽度均为 1024 | `KoyomiSizes.PageMaxWidth`；Web `--koyomi-size-page-max` |
+| 页面基础留白 | 两端通常使用水平 24、顶部 48 | `KoyomiSpacing.PageHorizontal/PageVertical`；Web page token |
+| Header 基础留白 | 两端均以水平 24、垂直 16 为基线 | `KoyomiAppShell.kt`；`AppHeader.tsx` |
+| 封面基准 | 普通书籍封面都以 2:3 和约 8 的封面圆角为设计基线 | `KoyomiBookCover.kt`；`CoverImage.tsx` |
+| 手机书库列数 | 360、393、412 宽度下两端通常都是 2 列 | `CatalogGridScreen.kt`；`LibraryView.tsx` |
+| 顶级共同页面 | Home、Library、Favorite(s) 均有对应入口 | `AppDestination.kt`；`AppRoutes.tsx` |
+| 登录方式 | 密码登录与 OIDC 都有对应流程 | `ConnectionScreen.kt`；`AuthView.tsx` |
+| 当前实际主题 | 两端当前都只真正渲染浅色主题 | `KoyomiTheme.kt`；`src/index.css` |
+
+## 5. 跨页面数据、状态与架构差异
+
+| ID | 等级 | Web | Android | 差异与证据 |
+| --- | --- | --- | --- | --- |
+| X01 | P0 · 合同 · 🟨 已实现，待视觉验收 | 真实封面优先，缺失或加载失败时才显示默认封面 | UI model 保留原图与缩略图 URL；共同封面组件通过当前认证客户端加载、缓存并淡入，失败时保留默认封面 | 阶段 1 已覆盖 Home、Library、Favorites、Search、Detail 和拼贴封面；仍需真机截图确认裁切与清晰度。`KoyomiCoverImageLoader.kt`、`ConnectedCoverImageLoader.kt`、`KoyomiBookCover.kt` |
+| X02 | P1 · 合同 | 默认封面根据书名选色；标题竖排靠右，有右侧渐变书脊和左下装饰线 | 默认封面根据书籍 ID/URL 的 Kotlin `hashCode` 选色；标题水平居中，左侧实体书脊，顶部装饰线 | 即使两端都进入 fallback，也会得到不同颜色和完全不同构图。`defaultBookCoverPresentation.ts:163-174`、`DefaultBookCover.tsx`、`AppModelMappers.kt:113-116`、`KoyomiBookCover.kt` |
+| X03 | P0 · 🟨 部分完成 | Web model、卡片、详情和卷列表都呈现完成状态并允许切换 | 阶段 1 已保留完成状态，在网格/首页显示徽标，并在详情封面提供服务端切换 | 真实漫画卷列表及其完成状态仍依赖详情阶段；动作菜单与乐观 pending 仍待后续阶段。`KoyomiCompletionBadge.kt`、`CatalogCards.kt`、`BookDetailScreen.kt`、`KoyomiApiClient.setCompleted` |
+| X04 | P0 · ✅ 阶段 1 完成 | Library 顶层由“合集 + 不属于合集的独立书籍”组成 | Android 同步并持久化 `shelfStandaloneBooksByShelfId`，Library 只渲染 `libraryBooks`，Favorites/Search 仍使用完整目录 | 已由 repository 与 mapper 测试验证合集成员不会再次出现在 Library 顶层。`CatalogRepository.kt`、`CatalogModels.kt`、`KoyomiApp.kt`、`CatalogRepositoryTest.kt` |
+| X05 | P0 | 书架、合集、书籍详情都有明确路由 | `OpenCollection` 是空操作；`OpenShelf` 和 `ViewAllShelves` 都只导航回 Library | 用户无法进入书架或合集。`AppRoutes.tsx:97-108`、`KoyomiApp.kt:220-247`、`AppDestination.kt` |
+| X06 | P1 · ✅ 阶段 1 完成 | 合集路由携带 `shelfId`，可区分不同书架中相同的合集 ID | Android UI `CatalogCollection` 已保留 `shelfId`，并同时持久化 `sourceType` | 阶段 2 可直接使用稳定的 `(shelfId, collectionId)` 构造路由。`CatalogModels.kt`、`AppModelMappersTest.kt` |
+| X07 | P1 · M4 | Web 的收藏/完成切换先乐观更新，失败时回滚并显示错误 | Android 请求成功后重新同步整份目录；请求期间 UI 不锁定，也不乐观更新 | 点按反馈慢，连续点按可基于陈旧状态重复提交。`LibraryBookCard.tsx:117-136`、`FavoriteView.tsx:34-62`、`KoyomiAppViewModel.kt:261-273` |
+| X08 | P1 · M4 | 页面或全局加载失败有可见错误与 Retry | Android 登录后的同步/收藏错误写入 `syncMessage`，但没有任何屏幕读取它；`retrySync` 也没有入口 | 已登录状态下网络失败可完全静默。`App.tsx:184-220`、`AppUiState.kt`、`KoyomiAppViewModel.kt:125-135` |
+| X09 | P2 | Web 区分全局加载、加载失败和真正空目录 | Android 连接完成后主要页面只接收当前投影；空投影可同时表示“空书库”或“同步未得到数据” | 用户无法判断状态。`App.tsx`、`KoyomiApp.kt` |
+| X10 | P2 · M4 | Web 可通过页面数据刷新与已有请求机制较快反映目录变化 | Android 当前主要在启动、连接和少数 mutation 后同步；没有可见手动刷新、前台恢复提示或 SSE 失效反馈 | 两端可能长期显示不同目录。对应目标见 ADR 0025；当前入口见 `KoyomiAppViewModel.kt` |
+| X11 | P2 · 静态推断 | Web 使用 `useRouteScrollRestoration` 保存路由滚动位置 | Android 各页面在目的地切换时重新创建内部 Lazy 状态，没有按目的地保存 | 从详情返回列表时更可能回到顶部。`App.tsx:152-182`；各 Android `Lazy*` Screen |
+| X12 | P2 | Web 文案集中在 message catalog，可统一大小写和翻译 | Android 除 app name 外，大部分用户文案硬编码在 Kotlin | 当前已有大小写/措辞差异，后续也难以保持同步和 i18n。`src/i18n/messages/*`；`android/**/Screen.kt` |
+| X13 | P2 · 合同 | Web 控件大多显式使用 Koyomi 尺寸、圆角和字体 token | Android 页面混用 Koyomi token 与 Material 3 默认 Button、OutlinedTextField、Switch、`displaySmall` 等 | 色彩接近，但控件高度、内边距、字体和状态层不稳定地偏离 Web。`KoyomiTheme.kt`、`ConnectionScreen.kt`、`SettingsScreen.kt` |
+| X14 | P3 | 不存在的书籍路由有独立加载/错误/未找到表现 | Android 找不到当前选中书籍时静默显示 Library | 链接失效或同步删除后的反馈不同。`BookDetailView.tsx`、`KoyomiApp.kt:110-130` |
+
+## 6. 应用外壳与响应式布局
+
+| ID | 等级 | Web | Android | 差异与证据 |
+| --- | --- | --- | --- | --- |
+| S01 | P0 · 合同 | 顶部文字导航只在 `lg`（1024）出现；768 起只增加内联搜索 | 1024 起出现文字导航；宽度至少 768 且高度小于 640 时也出现 | `800 × 360` 合同场景中两端导航模式不同。`AppHeader.tsx:49`、`DesktopBookSearch.tsx:60`、`KoyomiAppShell.kt:68-94` |
+| S02 | P0 · 合同 · 静态推断 | Library 固定为 2 / 3 / 5 列（小于 768 / 768 起 / 1024 起） | `GridCells.Adaptive(minSize = 136.dp)` 自动分列 | 约 504–767 宽时 Android 可为 3 列而 Web 为 2 列；800 宽约为 4 对 3；1024 内容宽约为 6 对 5。`LibraryView.tsx:84`、`CatalogGridScreen.kt:38-50` |
+| S03 | P1 · 合同 | 网格水平、垂直间距都为 24 | Android 水平 24、垂直 32 | 连续行的垂直节奏不同。`LibraryView.tsx:84`、`CatalogGridScreen.kt:49-50` |
+| S04 | P2 | Header 品牌为 `Koyomi` | Header 品牌为小写 `koyomi` | 品牌大小写不一致。`coreMessages.ts`、`KoyomiAppShell.kt:120-128` |
+| S05 | P3 · 合同 | Header 下边框 1px | Android 使用 0.5dp | 合同把 CSS px 与 Android dp 按 1:1 比较，因此边界线厚度差 0.5。`AppHeader.tsx`、`KoyomiAppShell.kt:113-118` |
+| S06 | P3 | Logo 到导航约 32，导航项间距 24 | Android 分别约 40 和 28 | 桌面 Header 横向节奏更松。`AppHeader.tsx`、`KoyomiAppShell.kt:130-136` |
+| S07 | P2 · 合同 | 内联搜索宽 256，768 起可见 | Android 内联搜索宽 240，只有桌面导航模式才可见 | 768–1023 竖屏 Web 有内联搜索，Android 只有搜索图标。`DesktopBookSearch.tsx`、`KoyomiAppShell.kt:159-180` |
+| S08 | P3 | 导航文案为单数 `Favorite` | Android 使用复数 `Favorites` | 顶部和浮动导航文案不同。`coreMessages.ts`、`KoyomiAppShell.kt:43-47,240` |
+| S09 | P1 | 浮动导航向下滚动超过 8px 隐藏，向上超过 4px 或接近顶部显示，使用 300ms 位移/透明度动画 | Android 浮动导航一直显示 | 会遮挡内容，且滚动时行为与 Web 明显不同。`MobileFloatingNav.tsx:20-60`、`KoyomiAppShell.kt:93-101` |
+| S10 | P3 | 浮动导航有半透明背景、backdrop blur 和 Web 阴影 | Android 有 0.96 背景和 12dp elevation，但没有同等模糊，阴影轮廓不同 | 轮廓和下方内容透视感不同。系统阴影像素无需完全一致，但透明/模糊层级应对齐。 |
+| S11 | P1 · 合同 | 页面通常使用 48 上下留白；浮动导航由 fixed 层覆盖 | Android 多个列表无条件使用 132dp 底部 content padding | 桌面模式或短内容末尾会多出大块空白。`HomeScreen.kt`、`CatalogGridScreen.kt`、`CatalogSearchScreen.kt`、`BookDetailScreen.kt`、`SettingsScreen.kt` |
+| S12 | P2 | 搜索是当前页面之上的 transient surface，底层导航仍保持选中 | Android Search 是独立目的地，顶级导航没有选中项 | 打开搜索后位置上下文消失。`MobileBookSearchOverlay.tsx`、`KoyomiApp.kt:202-218` |
+| S13 | P1 | Header 的齿轮进入 Theme；头像进入 User | Android 两个图标都进入同一个 Settings 页面 | 两个可见入口无法区分职责。`AppHeader.tsx:93-110`、`KoyomiApp.kt:215-218` |
+| S14 | P3 | Web Header icon button 约 40×40 | Android Header action 42×42 | 点击区域和视觉圆形略大。`AppHeader.tsx`、`KoyomiAppShell.kt` |
+| S15 | P3 | Web brand 使用 20px Bold 和 `tracking-tighter` | Android 使用约 20sp `titleLarge`、ExtraBold 和约 -0.8sp 字距 | 字号接近，但字距和字形重量组合仍不同，需截图校准。`AppHeader.tsx`、`KoyomiAppShell.kt:120-128` |
+
+## 7. 登录与共同认证界面
+
+服务器地址、自签名证书和系统浏览器回调属于 Android 平台连接流程，不在此比较。以下只比较双方共同的 Password/OIDC 登录阶段。
+
+| ID | 等级 | Web | Android | 差异与证据 |
+| --- | --- | --- | --- | --- |
+| A01 | P2 · 合同 | 登录表单最大宽度 384 | Android 整体连接/登录表单最大宽度 480 | 平板或横屏下表单明显更宽。`AuthView.tsx`、`ConnectionScreen.kt` |
+| A02 | P2 | 品牌字约 48px，下面直接进入表单 | Android 使用 Material `displaySmall`，并显示 `Sign in to <server>` 副标题 | Logo 尺寸和首屏纵向结构不同。服务器地址本身是 Android 专属，但共同登录阶段仍因此下移。 |
+| A03 | P1 · 合同 | 灰底、约 48 高、12 圆角、上方独立 label | Material `OutlinedTextField`，浮动 label 和默认描边 | 输入区是最显眼的视觉差异。`AuthView.tsx`、`ConnectionScreen.kt:209-225` |
+| A04 | P2 | 用户名和密码字段分别有 user/lock 图标 | Android 没有前置图标 | 信息密度与文本起始位置不同。 |
+| A05 | P1 | 密码字段有显示/隐藏按钮 | Android 没有可见性切换 | 共同登录行为缺失。 |
+| A06 | P2 | 字段提供 username/password placeholder | Android 仅依靠浮动 label | 空态和聚焦后的信息布局不同。 |
+| A07 | P2 | 字段间距约 24，按钮前约 20 | Android字段间距约 12，整体更紧 | 表单垂直节奏不同。 |
+| A08 | P1 | 空值也可提交；提交后在相应字段显示 `required` 错误 | 两字段非空之前按钮被禁用 | 相同操作得到不同反馈；Android 用户无法通过提交获知具体要求。`AuthViewModel`、`ConnectionScreen.kt:227-241` |
+| A09 | P1 | 用户名与密码错误可以分别显示在字段附近 | Android 只有表单下方聚合错误 | 错误归属和页面高度变化不同。 |
+| A10 | P2 | 提交前 trim 用户名 | Android 发送原始字符串 | 前后空格时结果不同。`useAuthViewModel`、`KoyomiAppViewModel.kt` |
+| A11 | P2 | HTML form 支持 Enter 提交 | Android 字段没有配置 `ImeAction`/`KeyboardActions` | 软键盘完成键不能完成同一动作。 |
+| A12 | P2 | 设置 `autocomplete=username/current-password` | Android 未设置对应 autofill/content type | 密码管理器与自动填充体验不同。 |
+| A13 | P2 | OIDC 按钮带 Shield 图标，文案为 `Continue to unified sign-in` | 无图标，文案为 `Continue in browser` | 共同认证选择的外观和措辞不同。 |
+| A14 | P3 | 加载文案使用三个句点 `Signing in...` | Android 使用省略号字符 `Signing in…` | 细微文案差异。 |
+| A15 | P2 | 初始化阶段在应用外壳内显示 `Checking session...` | Android 全屏显示 spinner 和 `Opening your library` | 登录恢复时的视觉与措辞不同；系统连接检查内部实现不要求一致。 |
+
+## 8. 首页
+
+| ID | 等级 | Web | Android | 差异与证据 |
+| --- | --- | --- | --- | --- |
+| H01 | P3 · 合同 | 三个 section 的纵向间距为 80 | Android 为 76 | 页面越长累计偏差越明显。`HomeView.tsx`、`HomeScreen.kt` |
+| H02 | P3 | `Bookshelf Collections`、`View All`、`Books`、`Currently Reading`、`Recently Added` | `Bookshelf collections`、`View all`、`books`、`Currently reading`、`Recently added` | 多处标题大小写不同。`Home*Section.tsx`、`HomeSections.kt` |
+| H03 | P1 | 没有书架时显示带虚线边框的说明卡 | Android 仍显示 section 标题，但内容为空 | 空态缺少说明、视觉占位和下一步。Web 的“前往书架管理”目标属于管理端，不要求复制；Android 应使用适合客户端的文案/动作。`HomeShelfSection.tsx`、`HomeSections.kt` |
+| H04 | P2 | 没有正在阅读书籍时整个 `Currently Reading` section 不渲染 | Android 无论是否有书都渲染标题 | 空白 section 与 Web 不同。`HomeReadingSection.tsx:22-30`、`HomeScreen.kt` |
+| H05 | P1 · 合同 | 书架卡宽 128 / 160 / 192（默认 / 768 / 1024） | 约 132 / 176（小于 / 大于等于 768） | 所有断点的卡宽都不同，且 Android 1024 后不再增长。`HomeShelfSection.tsx:59`、`HomeSections.kt` |
+| H06 | P2 | 横向列表使用 mandatory snap，并保留底部 16 padding | Android `LazyRow` 没有 snap，也没有同等底部 padding | 停止位置和 section 高度不同；原生滚动物理本身不要求一样。 |
+| H07 | P0 · 🟨 已实现，待视觉验收 | 书架拼贴使用真实封面 | Android 书架 model 和 2×2 拼贴已使用认证加载的真实缩略图 | 轮播仍属于 H08；本项只等待截图确认。 |
+| H08 | P1 | 书架封面拼贴按候选封面轮换，每 12 秒换组并以 1.4 秒淡入 | Android 只显示固定 2×2 色板 | 长时间停留时完全没有同等生命感。`CoverCollage.tsx`、`HomeSections.kt` |
+| H09 | P2 | 服务端为书架挑选平衡的候选封面，并可提供轮换集合 | Android 直接取书架排序中的前 4 本 | 即使真实封面补齐，两端展示的封面内容也可能不同。`shelfCoverSelection`、`AppModelMappers.kt` |
+| H10 | P0 | `View All` 进入书架列表，书架卡进入具体书架 | 两者都只进入 Library | 页面层级和返回路径不同。`HomeShelfSection.tsx`、`KoyomiApp.kt:220-236` |
+| H11 | P2 · 合同 | 阅读卡宽 144 / 160 / 176 / 192（默认 / 640 / 768 / 1280） | 144 / 176（小于 / 大于等于 768） | 640–767 与 1280 以上不同。`HomeReadingSection.tsx:44`、`HomeSections.kt` |
+| H12 | P1 | 点击封面直接继续阅读；点击书名进入详情 | Android 整张卡只进入详情 | 主要点击行为不同。进入阅读器后的行为仍不在本轮范围。`HomeReadingSection.tsx`、`HomeSections.kt` |
+| H13 | P1 | 阅读卡保留完成徽标和动作菜单 | Android 没有完成状态或动作菜单 | 无法从首页快速收藏/完成/进入详情菜单。删除、下载等管理动作不计。 |
+| H14 | P2 | 阅读进度遮罩最大透明度约 0.70，内容内边距和底部位置按 Web 设计 | Android 使用约 0.78 遮罩，右侧和顶部留白不同 | 封面底部明显更黑，文字位置不同。`HomeReadingSection.tsx`、`HomeSections.kt:185-231` |
+| H15 | P3 | 章节约 11px、百分比约 10px | Android 两者主要使用 12sp `labelSmall` | 遮罩文字更大，换行风险不同。 |
+| H16 | P2 | Recently Added 行纵向 padding 16，封面 48×72、圆角约 4 | Android纵向约 14，封面尺寸接近但实际裁切圆角约 8 | 列表密度和封面轮廓不同。`HomeRecentlyAddedSection.tsx`、`HomeSections.kt` |
+| H17 | P3 | 最近添加行在桌面 hover 才出现底色 | Android 使用原生触摸反馈 | 该 hover 差异属于浏览器专属，不要求复制；但默认状态、尺寸和分隔线仍应按 H16 对齐。 |
+| H18 | P2 · 🟨 已实现，待视觉验收 | 阅读卡和最近添加都显示真实封面 | 两种卡型都已使用缩略图 URL，失败时回退默认封面 | 默认封面构图仍由 X02 单独追踪。 |
+| H19 | P2 | 首页 section 的书籍卡拥有与 Library 一致的详情/状态入口 | Android 各 section 采用各自简化点击行为 | 相同书在不同页面可执行动作不同，也与 Web 的复用模式不一致。 |
+
+## 9. Library、Favorites、书架与合集
+
+| ID | 等级 | Web | Android | 差异与证据 |
+| --- | --- | --- | --- | --- |
+| L01 | P0 · ✅ 阶段 1 完成 | Library 只平铺合集和独立书籍 | Android Library 已只传入持久化的独立书籍投影 | 与 X04 同一修复和测试证据。 |
+| L02 | P1 · 合同 | 合集卡是一张完整比例封面，底部渐变内显示标题，顶部有数量 pill/文件夹图标 | Android 是 2×2 封面拼贴，标题和数量放在卡外下方 | 合集卡的信息层级与外形完全不同。`ShelfCollectionCard.tsx`、`CatalogCards.kt:113-170` |
+| L03 | P1 | 合集封面使用真实封面轮播，每 12 秒轮换并淡入 | Android 只显示固定色板拼贴 | 合集卡没有同等动效或内容。`CoverSlideshow.tsx`、`CatalogCards.kt` |
+| L04 | P0 | 点击合集进入合集详情 | Android 点击无操作 | `KoyomiApp.kt:241-247` |
+| L05 | P0 | Web 有书架列表、书架详情和合集详情 | Android 没有对应 destination/screen | 首发范围明确包含 collections，当前导航层级不完整。`AppRoutes.tsx`、`AppDestination.kt` |
+| L06 | P1 | 空 Library 显示说明卡和管理入口 | Android 只剩页面标题 | 说明卡与页面平衡缺失；管理入口本身应替换为 Android 合适动作或省略。`LibraryView.tsx:112-119`、`CatalogGridScreen.kt` |
+| L07 | P1 | 空 Favorites 显示说明卡和返回 Library 动作 | Android 只剩页面标题 | 这是共同浏览行为，不属于管理端排除。`FavoriteView.tsx:117-124`、`CatalogGridScreen.kt` |
+| L08 | P0 · 合同 | 2 / 3 / 5 固定列 | Adaptive 136dp | 与 S02 相同，会改变合同场景的列数和卡宽。 |
+| L09 | P1 · 合同 | 行列间距均 24 | 行间 32、列间 24 | 与 S03 相同。 |
+| L10 | P2 | 书名 14px、单行省略；网格卡默认不显示作者 | Android 书名 16sp、至少/最多 2 行，并显示 14sp 作者 | 卡片高度、换行和每行基线均不同。`LibraryBookCard.tsx:230-240`、`CatalogCards.kt:70-86` |
+| L11 | P2 | Library 卡不显示阅读进度条 | Android 有 progress 时在卡下显示进度条和百分比 | Android 多出一行，导致同一行卡底不齐。`CatalogCards.kt:88-109` |
+| L12 | P1 | 卡片右下有省略号动作入口；触屏长按也可打开动作菜单 | Android 封面右上常驻心形按钮，没有菜单 | 收藏入口位置和操作模型不同，详情/完成/选择入口缺失。`LibraryBookCard.tsx`、`useBookActionMenu.ts`、`CatalogCards.kt` |
+| L13 | P1 · 🟨 部分完成 | 收藏与完成状态可乐观切换，完成有封面徽标 | Android 网格已有完成徽标，详情已有完成切换；收藏/完成仍不是乐观更新，也没有共同动作菜单 | 徽标部分由阶段 1 完成；pending、回滚和菜单留待共同操作阶段。 |
+| L14 | P2 | Web 有选择模式和批量操作栏 | Android 没有多选 | 仅把批量收藏/完成视为共同差异；批量删除排除。`LibraryBookCard.tsx`、`BookSelectionBar.tsx` |
+| L15 | P2 | 第一批最多 12 张卡使用 220ms 进入动画和 18ms stagger | Android 卡片直接出现 | `CatalogGridItem.tsx`、`catalogGridPresentation.ts` |
+| L16 | P1 | Favorites 按书名自然排序 | Android 从总体目录中过滤，保留目录/书架排序 | 同一收藏集合显示顺序不同。`libraryCatalogService.ts:41-48`、`feature/catalog/CatalogModels.kt` |
+| L17 | P2 | Library 合集按 source type、名称排序 | Android UI 丢弃 source type 并沿用服务端 payload 顺序 | 合集顺序可能不同。`libraryCatalogService.ts:24-35`、`feature/catalog/CatalogModels.kt` |
+| L18 | P0 · 🟨 已实现，待视觉验收 | 卡片使用真实封面，失败时才 fallback | Android Library/Favorites 卡片已优先加载缩略图并在失败时保留 fallback | 与 X01 同一实现。 |
+| L19 | P1 | fallback 构图与书名哈希固定 | Android 构图与哈希规则不同 | X02。 |
+| L20 | P1 · M4 | Favorites 页面取消收藏后立即移出，失败回滚 | Android 等网络和整库同步完成后才更新 | 页面反馈时间与失败行为不同。`FavoriteView.tsx:34-62`、`KoyomiAppViewModel.kt:261-273` |
+| L21 | P2 | Web Library/合集详情具有真实分页/加载状态 | Android 只使用本地完整投影，也没有加载更多状态 | 大型目录下内容数量和加载反馈不同；本地完整目录本身是 Android 目标，但视觉状态仍需定义。 |
+| L22 | P3 | Web 页面标题使用 `Favorite` | Android 为 `Favorites` | 与 S08 相同。 |
+
+## 10. 搜索
+
+| ID | 等级 | Web | Android | 差异与证据 |
+| --- | --- | --- | --- | --- |
+| Q01 | P1 | 桌面/平板是 Header 内联搜索和浮层结果 | Android 所有宽度都进入完整 Search 页面；横屏桌面模式也只是一个假搜索 pill | 桌面信息架构不同。`DesktopBookSearch.tsx`、`KoyomiAppShell.kt`、`CatalogSearchScreen.kt` |
+| Q02 | P1 | 手机使用覆盖当前页面的全屏搜索层 | Android 使用带完整 App Shell 的普通目的地 | 背景、Header 和返回上下文不同。`MobileBookSearchOverlay.tsx`、`KoyomiApp.kt` |
+| Q03 | P1 | 手机覆盖层有明确关闭 X | Android Search 内容区没有关闭或返回控件 | 只能依靠系统返回或底部导航离开。 |
+| Q04 | P1 | 打开移动搜索后自动聚焦并弹出键盘 | Android 没有 focus requester | 多一次点按，打开后的状态不同。`MobileBookSearchOverlay.tsx`、`CatalogSearchScreen.kt` |
+| Q05 | P2 | 关闭搜索会清空 query/results | Android query 存在 `AppUiState` 中，离开再进入会保留 | 重开搜索的初始状态不同。`DesktopBookSearch.tsx`、`MobileBookSearchOverlay.tsx`、`AppUiState.kt` |
+| Q06 | P1 | 少于 2 个字符时不发起搜索，也不列出全部书 | 空 query 时 Android 查询/观察全部书，并显示 `Browse the library` | 打开搜索立刻出现完整目录。`useBookSearch.ts`、`KoyomiAppViewModel.kt:367-375`、`CatalogSearchScreen.kt:87-98` |
+| Q07 | P2 | 输入 250ms 后才搜索 | Android 每次字符变化立即启动查询，只取消上一 job | 快速输入时数据库行为和结果闪动不同。 |
+| Q08 | P1 | 默认只显示最多 8 项 | Android 不限制结果数量 | 浮层/页面长度与选择范围不同。`useBookSearch.ts`、`Catalog.sq` |
+| Q09 | P0 | Web 索引/匹配标题、作者、简介、主题、ISBN、连载 URL 等元数据 | Android SQL 只匹配标题、作者、简介 | 很多 Web 可找到的书在 Android 找不到。`server/books/catalogBookRepository.ts:106-183`、`Catalog.sq:63-71` |
+| Q10 | P0 | 产品计划要求书籍、作者、书架、合集和元数据离线一致搜索 | Android 本地 model/SQL 没有书架名、合集名、主题、ISBN 等搜索字段 | 未达到 ADR 0032；EPUB 正文和 OCR 仍明确排除。 |
+| Q11 | P1 | Web 根据标题前缀、标题命中、作者和其他字段排序 | Android 只按 `sort_order` 返回 | 相同 query 的首项与顺序可能不同。 |
+| Q12 | P1 | Web 有 loading、empty、error 状态 | Android 只显示结果数量/列表，没有查询 loading/error | 查询或同步失败时没有反馈。`BookSearchResults.tsx`、`CatalogSearchScreen.kt` |
+| Q13 | P2 · 合同 | 桌面结果封面约 40×56，移动结果约 56×80 | Android 约 56×84 | 宽高和比例细节不同。 |
+| Q14 | P2 | Web 结果主要显示书名和作者 | Android 额外显示章节名或 EPUB/Manga subtitle | 行高和信息密度不同。`BookSearchResults.tsx`、`CatalogSearchScreen.kt:103-142` |
+| Q15 | P2 | Web 对书名/作者做 1–2 行截断 | Android结果文本没有等价的 `maxLines`/ellipsis | 长标题会撑高行并改变后续结果位置。 |
+| Q16 | P2 | placeholder 为 `Search novels...` | Android 为 `Title or author` | 文案范围也暗示了不同搜索能力。 |
+| Q17 | P2 | Web 浮层没有独立 `Search` 页面大标题和结果计数 | Android 显示大标题与 `N results` / `Browse the library` | 页面层级和首个结果起始位置不同。 |
+| Q18 | P1 · 🟨 已实现，待视觉验收 | 结果使用真实封面 | Android 搜索结果已优先加载缩略图 | 与 X01 同一实现。 |
+| Q19 | P2 | 关闭移动搜索恢复此前页面和选中导航 | Android Search 期间无选中导航，离开路径取决于系统返回或另选 tab | 与 S12 相同。 |
+| Q20 | P3 | Web 输入框是自定义灰底圆角搜索样式 | Android 内容区为 Material OutlinedTextField | 即使改为全屏结构，边框、label、图标内距仍不同。 |
+
+## 11. 书籍详情（不含阅读器）
+
+| ID | 等级 | Web | Android | 差异与证据 |
+| --- | --- | --- | --- | --- |
+| B01 | P2 · 合同 | 返回行从页面 48dp 顶部开始，图标约 16 | Android 内容顶部约 32，图标约 24 | 整个详情内容上移约 16，返回控件更大。`BookDetailView.tsx`、`BookDetailScreen.kt:65-90` |
+| B02 | P1 · 合同 | 手机封面宽 160，`md` 起 224；手机左对齐，宽屏横向排列 | Android 封面固定约 196；窄屏居中，宽屏横排 | 手机和宽屏都不匹配。`BookDetailHero.tsx:50-55`、`BookDetailScreen.kt` |
+| B03 | P0 · 🟨 已实现，待视觉验收 | 使用真实大封面 | Android 详情使用原始封面 URL，列表场景继续使用缩略图 | 与 X01 同一实现，等待真机清晰度与裁切验收。 |
+| B04 | P2 | Hero 没有 EPUB/Manga 类型 chip | Android 在标题上方显示类型 pill | Android 多一行内容，标题整体下移。 |
+| B05 | P2 | 标题手机约 30、`md` 起约 36 | Android始终使用约 30 的 `headlineMedium` | 平板/桌面标题偏小。 |
+| B06 | P2 | 作者约 18，并使用 accent 色 | Android约 16，使用 secondary 前景色 | 强调层级不同。 |
+| B07 | P1 | 显示进度、最后阅读章节/时间、章节数等 metadata 行 | Android Hero 没有该行 | 关键阅读状态缺失。`BookDetailHero.tsx`、`BookDetailScreen.kt` |
+| B08 | P0 · 🟨 已实现，待视觉验收 | 封面上显示完成状态并允许切换 | Android详情封面已有 28dp 完成徽标，并调用真实 completion API；已完成漫画按 Web 约束只显示状态 | 自动化已覆盖状态映射，仍需截图和服务端联调确认。 |
+| B09 | P1 | 长简介默认收起到约 4 行，可 `Show more/less` | Android完整显示且不可收起 | 长简介会把目录推到很远。`BookDescription.tsx`、`BookDetailScreen.kt` |
+| B10 | P3 | 缺失简介文案为 `No description available.` | Android 为 `No description provided.` | 细微措辞差异。`BookDescription.tsx`、`AppModelMappers.kt:72-84` |
+| B11 | P2 | 主要按钮为 Koyomi pill，Title Case，并带相应 icon | Android 使用 Material Button，sentence case | 形状、内距、字重和文案大小写不同。 |
+| B12 | P1 | Favorite 是带图标和文字的动作按钮 | Android 是仅图标的 tonal button | 动作含义和按钮宽度不同。 |
+| B13 | P1 | `progress > 0` 才显示 Continue，否则 Start | Android只要 `progress != null` 就显示 Continue | 进度为 0 的书会显示不同主动作。`bookDetailPresentation.ts`、`BookDetailScreen.kt:180-184` |
+| B14 | P0 | 目录从真实 API 加载 | Android EPUB 固定显示 6 个示例章节；漫画固定显示 4 个示例卷 | 当前内容不是用户书籍数据。`BookContentSection.tsx`、`BookDetailScreen.kt:199-250` |
+| B15 | P0 | 点击真实章节/卷进入相应内容 | Android目录行使用空 `onClick` | 详情页核心行为无效；进入阅读器后的呈现仍排除。 |
+| B16 | P1 | 目录有 loading、error、retry 和 unavailable 状态 | Android没有对应状态 | 网络/目录解析失败时无法解释。`BookContentSection.tsx:11-75` |
+| B17 | P2 | 标题为 `All Chapters` / `All Volumes`，约 18 bold | Android为 `Contents` / `Volumes`，约 20 bold | 文案和字号不同。 |
+| B18 | P2 | 目录区顶部有边界线和约 32 padding | Android没有相同 section 顶部分隔 | Hero 与目录的分组感不同。 |
+| B19 | P1 | EPUB 目录可分组/折叠，`md` 起可两列，并显示真实标题和页数 | Android单列、扁平、编号 pill、固定标题 | 目录结构、密度和响应式布局不同。 |
+| B20 | P1 · 合同 | 漫画卷默认是 2 / 3 / 4 / 5 列真实封面网格，并可切换列表 | Android是纯文字单列示例列表 | 漫画详情外观完全不同。 |
+| B21 | P1 | 漫画卷有完成徽标和状态动作 | Android没有 | 个人完成状态缺失。 |
+| B22 | P2 | Web 目录与页面错误状态仍保留当前详情身份 | Android选中书籍消失时直接回退到 Library | X14。 |
+| B23 | 排除 | Web Delete/下载到浏览器文件；Android Keep offline | 二者分别属于 Web 管理/文件操作与 Android 离线能力 | 不作为一致性缺陷，也不要求按钮互相复制。 |
+
+## 12. Settings、Profile 与轻量通知
+
+只比较共同职责：Theme、当前登录身份、退出登录和只读轻量通知。Android 的连接、设备存储、Wi-Fi 下载和阅读设置本身排除。
+
+| ID | 等级 | Web | Android | 差异与证据 |
+| --- | --- | --- | --- | --- |
+| T01 | P1 · 合同 | Settings 使用左侧约 256 的分类导航和右侧 panel；手机按分类呈现 | Android 是最大宽约 820 的单列长页面 | `settings-theme` 合同场景的信息结构完全不同。`SettingsView.tsx`、`SettingsScreen.kt` |
+| T02 | P1 | Header 齿轮直接打开 Theme panel | Android打开长设置页，Theme 位于连接与设备 section 中 | Android 专属项可以保留，但共同 Theme surface 没有独立落点。 |
+| T03 | P2 | Web sidebar 标题和 panel 标题约 24 | Android页标题约 30，section 标题约 20 | 字号与层级不同。 |
+| T04 | P1 | Theme 显示 Light、Dark、System 三张外观卡 | Android只有一行 `Theme — System` | 控件构图、选择反馈和可发现性不同。`ThemeSettingsPanel.tsx`、`SettingsScreen.kt` |
+| T05 | P1 | 当前 Web 明确显示 Light 被选中 | Android显示 System | 即使两端目前都只渲染浅色，显示的当前状态也不一致。 |
+| T06 | P2 | Web 三张卡当前没有接入实际切换 | Android `ChangeTheme` action 也没有改变 state | 行为上都尚未真正切换；修复时应先确定 Web 当前 UI 为视觉基线，再同时补真实行为，不应只改 Android 标签。 |
+| T07 | P1 | Profile icon 打开独立 User panel | Android Profile icon 与 Settings icon 打开同一页面 | 与 S13 相同。 |
+| T08 | P1 | User panel 显示头像、display name 和 email/身份信息 | Android已经保存 profile display name，但不展示 | 用户无法确认当前登录身份。`UserSettingsPanel.tsx`、Android profile/state model |
+| T09 | P0 | Web 有 Sign Out | Android已登录后的 UI 没有退出/移除连接入口 | 无法完成共同的账号会话操作。 |
+| T10 | P1 · M5 | Web 有 Notifications 分类、内容与未读数 | Android首发计划包含轻量通知收件箱，但当前没有 destination/screen | 这是文档已延期到 Milestone 5 的当前差异，不是永久排除。`android-app-plan.md:244-249` |
+| T11 | P2 · M5 | Web Settings 导航可显示 unread badge | Android Header/Settings 没有通知徽标 | 即使后台后续接入，也缺少可见入口。 |
+| T12 | P2 | Web Theme panel 底部显示应用版本 | Android共同设置 UI 中不显示版本 | 次要信息差异。 |
+| T13 | P2 | Web 各分类在独立 panel 中保持较短页面 | Android专属设置与共同设置混排，Theme/Profile 无法形成与 Web 相同的截图场景 | 建议保留专属分类，但让共同分类复用 Web 的信息层级。 |
+
+## 13. 动画与状态过渡
+
+Android 已生成 200/250/300/500ms duration token，但在非阅读器功能中没有使用 Compose `Animated*`、`animate*` 或 transition API。当前 duration token 只在被本轮排除的 reader 代码中被使用。
+
+| ID | 等级 | Web | Android | 差异与证据 |
+| --- | --- | --- | --- | --- |
+| M01 | P1 | Library/Favorites 第一批最多 12 项从 `opacity 0 + y 10` 进入，220ms ease-out，间隔 18ms | 无进入动画 | `CatalogGridItem.tsx`、`catalogGridPresentation.ts` |
+| M02 | P1 | 移动浮动导航滚动隐藏/显示，300ms 位移和淡入淡出 | 始终可见且无过渡 | `MobileFloatingNav.tsx`、`KoyomiAppShell.kt` |
+| M03 | P1 | Home 书架拼贴每 12 秒换封面组，slot 有错峰，图片约 1.4 秒淡入 | 静态拼贴 | `CoverCollage.tsx`、`HomeSections.kt` |
+| M04 | P1 | Library 合集封面每 12 秒轮换，约 1.4 秒交叉淡入 | 静态 2×2 拼贴 | `CoverSlideshow.tsx`、`CatalogCards.kt` |
+| M05 | P2 · 🟨 已实现，待视觉验收 | 真实封面 decode 后以约 200ms 淡入，避免突然跳变 | Android共同封面组件使用 `KoyomiDurations.Fast` 的 fade-in | 代码和构建已验证，等待录屏确认只发生一次且无闪烁。`KoyomiBookCover.kt` |
+| M06 | P2 | 书籍动作菜单以约 120ms 的 opacity/scale/y 过渡打开和关闭 | Android没有动作菜单 | 动画依赖先补齐共同动作 surface。 |
+| M07 | P2 | 选择状态约 200ms 过渡，批量操作栏约 180ms 进入/退出 | Android没有选择状态或批量栏 | 仅涉及收藏/完成的部分计入；删除排除。`src/index.css`、`BookSelectionBar.tsx` |
+| M08 | 已一致 | 两端都没有通用页面 push/pop 动画合同 | Android无需为了“像 Web”新增任意页面转场 | 系统返回或原生系统动画仍按平台处理。 |
+| M09 | 排除 | Web hover lift、标题变色和鼠标箭头 | Android触摸涟漪/按压层 | 这些是各自平台行为，不要求逐项复制。 |
+
+## 14. 细节级文字、几何与反馈清单
+
+下列项目优先级较低，但在前述结构性问题修复后仍会影响截图和手感：
+
+| ID | 等级 | 差异 |
+| --- | --- | --- |
+| D01 | P3 | Web Header 品牌首字母大写，Android 全小写。 |
+| D02 | P3 | Web 使用 `Favorite`，Android 使用 `Favorites`。 |
+| D03 | P3 | Home 多个英文 section 在 Web 使用 Title Case，Android 使用 sentence case。 |
+| D04 | P3 | Web `Signing in...` 使用三个点，Android `Signing in…` 使用单个省略号字符。 |
+| D05 | P3 | Web 无简介文案为 `No description available.`，Android 为 `No description provided.`。 |
+| D06 | P3 | Web `Continue Reading` / `Start Reading` 是 Title Case，Android `Continue` / `Start reading` 为 sentence case 且 Continue 少一个词。 |
+| D07 | P3 | Web详情目录为 `All Chapters`，Android为 `Contents`。 |
+| D08 | P3 | Android书籍详情多一个 EPUB/Manga pill；Web无此元素。 |
+| D09 | P3 | Header 搜索宽 256 对 240。 |
+| D10 | P3 | Header 边框 1 对 0.5。 |
+| D11 | P3 | Header icon target 约 40 对 42。 |
+| D12 | P3 | 桌面 Header Logo→nav 间距约 32 对 40，nav item gap 24 对 28。 |
+| D13 | P3 | Home section gap 80 对 76。 |
+| D14 | P3 | Library row gap 24 对 32。 |
+| D15 | P3 | Library Web 书名 14/单行，Android 16/两行；Android额外显示作者。 |
+| D16 | P3 | Home 阅读遮罩 Web 较浅，Android较深。 |
+| D17 | P3 | Recently Added 封面 Web 圆角约 4，Android约 8。 |
+| D18 | P3 | 搜索 placeholder `Search novels...` 对 `Title or author`。 |
+| D19 | P3 | 搜索结果封面约 40×56/56×80 对 Android 56×84。 |
+| D20 | P3 | 详情返回 icon 约 16 对 24；顶部 48 对 32。 |
+| D21 | P3 | 详情手机封面 160 对 196；宽屏 224 对 196。 |
+| D22 | P3 | 详情作者 Web accent 18，对 Android secondary 16。 |
+| D23 | P3 | Settings Web panel title 24，对 Android页面 title 30。 |
+| D24 | P3 | Android Material 默认字段、按钮和 Switch 的状态层、圆角、内距与 Web 自定义控件不同。 |
+
+## 15. 分阶段实施计划
+
+每个阶段都必须完成代码、自动化验证、本文状态更新和独立 Git 提交。
+
+### 阶段 1：共同数据与封面基础（代码完成，待视觉验收）
+
+1. UI model 保留原始封面、缩略图、完成状态、独立书籍标记和合集身份。
+2. 通过当前认证 Ktor client 加载并缓存真实封面；外部绝对 URL 不携带 Koyomi bearer token。
+3. 列表使用缩略图、详情使用原图，加载失败保留 fallback，并使用 200ms 淡入。
+4. Library 改为“合集 + 独立书籍”投影。
+5. 网格与首页显示完成徽标，详情支持服务端完成状态切换。
+
+### 阶段 2：书架与合集层级
+
+1. 增加书架列表、书架详情和合集详情 destination/state/screen。
+2. 修复 Home `View All`、书架卡和 Library 合集卡入口。
+3. 对齐合集/书架的真实内容、空态、排序和返回位置。
+
+### 阶段 3：搜索
+
+1. 同步完整可搜索元数据，并加入书架/合集索引。
+2. 对齐最短长度、debounce、结果上限与排名。
+3. 对齐桌面内联/移动覆盖层、焦点、关闭、加载、空态和错误。
+
+### 阶段 4：真实书籍详情
+
+1. 用真实目录/卷 API 和本地 model 替换硬编码内容。
+2. 补 loading/error/retry/empty、EPUB 分组目录与漫画卷网格。
+3. 对齐 Hero、长简介、metadata、按钮和完成状态行为。
+
+### 阶段 5：应用外壳与目录页面
+
+1. 对齐 1024 顶部导航断点和 768 搜索增强。
+2. 固定 2 / 3 / 5 网格列数，统一间距、卡片文本、底部 padding 和空态。
+3. 对齐 Home 卡宽、点击区、阅读进度和 Recently Added。
+4. 补收藏/完成 mutation 的 pending、乐观更新、失败回滚和共同动作菜单。
+
+### 阶段 6：登录、共同设置与通知
+
+1. 对齐 Password/OIDC 登录表单、验证、键盘和 autofill。
+2. 增加登录身份与 Sign Out；把 Profile 与 Theme 分成独立共同 surface。
+3. 让 Android 专属设置进入独立分类，不改变 Theme/Profile 对比结构。
+4. 按 Milestone 5 增加轻量通知入口、列表和未读徽标。
+
+### 阶段 7：动画、文案与视觉回归
+
+1. 实现网格 stagger、浮动导航滚动隐藏、书架/合集轮播、菜单和选择动画。
+2. 统一 fallback 封面、英文文案和 Android message resources。
+3. 按验收矩阵完成目标设备截图/录屏和 0.5–4dp 级收敛。
+
+## 16. 验收与截图矩阵
+
+现有合同只覆盖 `auth-default`、`home-populated`、`library-populated`、`library-empty`、`book-detail` 和 `settings-theme`。建议非阅读器阶段至少扩展为：
+
+| 页面 | 必测状态 |
+| --- | --- |
+| Auth | 密码默认、字段错误、提交中、OIDC、服务端错误 |
+| Home | 完整数据、无书架、无正在阅读、长标题、真实封面失败 |
+| Library | 完整数据、空态、仅合集、仅独立书、混合、选择模式 |
+| Favorites | 完整数据、空态、取消收藏 pending/失败 |
+| Shelf/Collection | 空、单本、多本、长标题、返回位置恢复 |
+| Search | 空 query、1 字符、2 字符、无结果、8+ 结果、错误、长标题 |
+| Book Detail | EPUB、Manga、长简介、无简介、目录加载/失败/空、完成状态 |
+| Theme | Light 卡选中、窄屏、横屏；Android 专属分类不得挤入同一对比 surface |
+| Profile | 已登录身份、退出确认/处理中/失败 |
+| Notifications | 无通知、有未读、全部已读、加载失败 |
+
+每个核心场景至少使用现有合同中的：
+
+- `360 × 800`
+- `393 × 873`
+- `412 × 915`
+- `800 × 360`
+
+并为网格和 Header 增加：
+
+- `767 × 900`
+- `768 × 900`
+- `1023 × 900`
+- `1024 × 900`
+
+验收时应自动比较：
+
+- 网格列数、卡片边界、封面 2:3 比例。
+- Header、页面标题和第一行内容的 Y 坐标。
+- 文本换行行数与省略位置。
+- 共同按钮的尺寸、顺序、可用/等待/错误状态。
+- 列表返回后的滚动位置。
+
+动画应单独用行为测试或录屏检查：
+
+- 首批网格项的 duration、位移与 stagger。
+- 浮动导航的滚动阈值、隐藏距离和 duration。
+- 书架/合集轮播周期、淡入 duration 和页面不可见时是否暂停。
+- 图片加载成功/失败时是否只发生一次平滑过渡。
+
+字体抗锯齿、系统阴影边缘和原生滚动物理只做人工合理性检查，不纳入 1dp 几何失败。
+
+## 17. 源码入口索引
+
+### Web
+
+- `src/components/shared/AppHeader.tsx`
+- `src/components/shared/MobileFloatingNav.tsx`
+- `src/components/shared/DesktopBookSearch.tsx`
+- `src/components/shared/MobileBookSearchOverlay.tsx`
+- `src/components/shared/BookSearchResults.tsx`
+- `src/components/shared/CoverImage.tsx`
+- `src/components/shared/DefaultBookCover.tsx`
+- `src/components/shared/CoverCollage.tsx`
+- `src/components/shared/CoverSlideshow.tsx`
+- `src/features/auth/pages/AuthView.tsx`
+- `src/features/auth/hooks/useAuthViewModel.ts`
+- `src/features/library/pages/HomeView.tsx`
+- `src/features/library/pages/LibraryView.tsx`
+- `src/features/library/pages/FavoriteView.tsx`
+- `src/features/library/pages/BookDetailView.tsx`
+- `src/features/library/components/LibraryBookCard.tsx`
+- `src/features/library/components/BookSelectionBar.tsx`
+- `src/features/library/components/HomeShelfSection.tsx`
+- `src/features/library/components/HomeReadingSection.tsx`
+- `src/features/library/components/HomeRecentlyAddedSection.tsx`
+- `src/features/library/components/BookDetailHero.tsx`
+- `src/features/library/components/BookContentSection.tsx`
+- `src/features/settings/pages/SettingsView.tsx`
+- `src/features/settings/components/ThemeSettingsPanel.tsx`
+- `src/features/settings/components/UserSettingsPanel.tsx`
+- `server/catalog/libraryCatalogService.ts`
+- `server/catalog/shelfCoverSelection.ts`
+- `server/books/catalogBookRepository.ts`
+
+### Android
+
+- `android/app/src/main/java/app/koyomi/android/KoyomiApp.kt`
+- `android/app/src/main/java/app/koyomi/android/KoyomiAppViewModel.kt`
+- `android/app/src/main/java/app/koyomi/android/AppModelMappers.kt`
+- `android/app/src/main/java/app/koyomi/android/ConnectionScreen.kt`
+- `android/core/designsystem/src/main/kotlin/app/koyomi/core/designsystem/KoyomiAppShell.kt`
+- `android/core/designsystem/src/main/kotlin/app/koyomi/core/designsystem/KoyomiBookCover.kt`
+- `android/core/designsystem/src/main/kotlin/app/koyomi/core/designsystem/KoyomiTheme.kt`
+- `android/feature/home/src/main/kotlin/app/koyomi/feature/home/HomeScreen.kt`
+- `android/feature/home/src/main/kotlin/app/koyomi/feature/home/HomeSections.kt`
+- `android/feature/catalog/src/main/kotlin/app/koyomi/feature/catalog/CatalogGridScreen.kt`
+- `android/feature/catalog/src/main/kotlin/app/koyomi/feature/catalog/CatalogCards.kt`
+- `android/feature/catalog/src/main/kotlin/app/koyomi/feature/catalog/CatalogSearchScreen.kt`
+- `android/feature/catalog/src/main/kotlin/app/koyomi/feature/catalog/BookDetailScreen.kt`
+- `android/feature/settings/src/main/kotlin/app/koyomi/feature/settings/SettingsScreen.kt`
+- `android/shared/src/commonMain/kotlin/app/koyomi/shared/catalog/CatalogRepository.kt`
+- `android/shared/src/commonMain/kotlin/app/koyomi/shared/catalog/CatalogModels.kt`
+- `android/shared/src/commonMain/sqldelight/app/koyomi/shared/database/Catalog.sq`

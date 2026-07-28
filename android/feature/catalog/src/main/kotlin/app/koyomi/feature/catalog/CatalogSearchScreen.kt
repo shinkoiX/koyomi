@@ -116,6 +116,7 @@ private fun SearchResultRow(
         KoyomiBookCover(
             title = book.title,
             palette = book.coverPalette,
+            coverUrl = book.listCoverUrl,
             modifier = Modifier
                 .size(width = 56.dp, height = 84.dp)
                 .aspectRatio(2f / 3f),

@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import app.koyomi.core.designsystem.KoyomiColors
 import app.koyomi.core.designsystem.KoyomiBookCover
 import app.koyomi.core.designsystem.KoyomiCoverPalette
+import app.koyomi.core.designsystem.KoyomiCompletionBadge
 import app.koyomi.core.designsystem.KoyomiRadii
 import app.koyomi.core.designsystem.KoyomiSpacing
 
@@ -85,6 +86,7 @@ private fun ShelfCard(
     ) {
         ShelfCoverCollage(
             covers = shelf.covers,
+            coverUrls = shelf.coverUrls,
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(2f / 3f)
@@ -110,6 +112,7 @@ private fun ShelfCard(
 @Composable
 private fun ShelfCoverCollage(
     covers: List<KoyomiCoverPalette>,
+    coverUrls: List<String>,
     modifier: Modifier = Modifier,
 ) {
     val displayCovers = List(4) { index ->
@@ -137,6 +140,7 @@ private fun ShelfCoverCollage(
                     KoyomiBookCover(
                         title = "",
                         palette = displayCovers[row * 2 + column],
+                        coverUrl = coverUrls.getOrElse(row * 2 + column) { "" },
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight(),
@@ -185,6 +189,7 @@ private fun ReadingBookCard(
         KoyomiBookCover(
             title = book.title,
             palette = book.coverPalette,
+            coverUrl = book.coverUrl,
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(2f / 3f)
@@ -231,6 +236,13 @@ private fun ReadingBookCard(
                     }
                 }
             }
+            if (book.isCompleted) {
+                KoyomiCompletionBadge(
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(12.dp),
+                )
+            }
         }
         Spacer(Modifier.height(KoyomiSpacing.CardContentGap))
         Text(
@@ -272,6 +284,7 @@ internal fun RecentlyAddedSection(
                 KoyomiBookCover(
                     title = book.title,
                     palette = book.coverPalette,
+                    coverUrl = book.coverUrl,
                     modifier = Modifier
                         .size(width = 48.dp, height = 72.dp)
                         .shadow(1.dp, RoundedCornerShape(4.dp)),

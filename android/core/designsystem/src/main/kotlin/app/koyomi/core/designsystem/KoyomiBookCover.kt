@@ -1,7 +1,11 @@
 package app.koyomi.core.designsystem
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -13,10 +17,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -47,11 +55,23 @@ fun KoyomiBookCover(
     title: String,
     palette: KoyomiCoverPalette,
     modifier: Modifier = Modifier,
+    coverUrl: String = "",
     showTitle: Boolean = true,
     overlay: @Composable BoxScope.() -> Unit = {},
 ) {
     val colors = palette.colors()
     val shape = RoundedCornerShape(KoyomiRadii.Cover)
+    val imageLoader = LocalKoyomiCoverImageLoader.current
+    val coverImage by produceState<ImageBitmap?>(
+        initialValue = null,
+        key1 = coverUrl,
+        key2 = imageLoader,
+    ) {
+        value = null
+        if (coverUrl.isNotBlank()) {
+            value = imageLoader?.load(coverUrl)
+        }
+    }
 
     Box(
         modifier = modifier
@@ -92,6 +112,19 @@ fun KoyomiBookCover(
                     maxLines = 4,
                     overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.Center,
+                )
+            }
+        }
+        AnimatedVisibility(
+            visible = coverImage != null,
+            enter = fadeIn(tween(KoyomiDurations.Fast.toInt())),
+        ) {
+            coverImage?.let { image ->
+                Image(
+                    bitmap = image,
+                    contentDescription = title.ifBlank { null },
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
                 )
             }
         }

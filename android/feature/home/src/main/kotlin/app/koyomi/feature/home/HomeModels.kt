@@ -6,6 +6,7 @@ data class HomeShelf(
     val id: String,
     val name: String,
     val bookCount: Int,
+    val coverUrls: List<String>,
     val covers: List<KoyomiCoverPalette>,
 )
 
@@ -16,7 +17,9 @@ data class HomeReadingBook(
     val chapter: String,
     val lastRead: String,
     val progress: Int,
+    val coverUrl: String,
     val coverPalette: KoyomiCoverPalette,
+    val isCompleted: Boolean,
 )
 
 data class HomeRecentBook(
@@ -24,6 +27,7 @@ data class HomeRecentBook(
     val title: String,
     val author: String,
     val added: String,
+    val coverUrl: String,
     val coverPalette: KoyomiCoverPalette,
 )
 

@@ -62,6 +62,16 @@ class KoyomiApiClient(
         response.requireSuccess()
     }
 
+    suspend fun setCompleted(bookId: String, completed: Boolean) {
+        val path = "/api/books/$bookId/completion"
+        val response = if (completed) {
+            httpClient.put(url(path)) { accessToken()?.let(::bearerAuth) }
+        } else {
+            authorizedDelete(path)
+        }
+        response.requireSuccess()
+    }
+
     suspend fun getEpubReader(bookId: String): EpubReaderDto =
         authorizedGet("/api/books/$bookId/reader").checkedBody()
 
@@ -72,8 +82,11 @@ class KoyomiApiClient(
         ).checkedBody()
 
     suspend fun getBytes(pathOrUrl: String): ByteArray {
-        val response = httpClient.get(resolveUrl(pathOrUrl)) {
-            accessToken()?.let(::bearerAuth)
+        val resolvedUrl = resolveUrl(pathOrUrl)
+        val response = httpClient.get(resolvedUrl) {
+            if (resolvedUrl == baseUrl || resolvedUrl.startsWith("$baseUrl/")) {
+                accessToken()?.let(::bearerAuth)
+            }
         }
         response.requireSuccess()
         return response.bodyAsBytes()

@@ -41,6 +41,7 @@ import app.koyomi.core.designsystem.KoyomiAppNavigation
 import app.koyomi.core.designsystem.KoyomiAppShell
 import app.koyomi.core.designsystem.KoyomiBookCover
 import app.koyomi.core.designsystem.KoyomiColors
+import app.koyomi.core.designsystem.KoyomiCompletionBadge
 import app.koyomi.core.designsystem.KoyomiRadii
 import app.koyomi.core.designsystem.KoyomiSizes
 import app.koyomi.core.designsystem.KoyomiSpacing
@@ -51,6 +52,7 @@ fun BookDetailScreen(
     book: CatalogBook,
     navigation: KoyomiAppNavigation,
     onBack: () -> Unit,
+    onToggleCompleted: () -> Unit,
     onToggleFavorite: () -> Unit,
     onStartReading: () -> Unit,
     modifier: Modifier = Modifier,
@@ -95,7 +97,7 @@ fun BookDetailScreen(
                         horizontalArrangement = Arrangement.spacedBy(48.dp),
                         verticalAlignment = Alignment.Top,
                     ) {
-                        DetailCover(book)
+                        DetailCover(book, onToggleCompleted)
                         DetailSummary(
                             book = book,
                             onToggleFavorite = onToggleFavorite,
@@ -107,7 +109,7 @@ fun BookDetailScreen(
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        DetailCover(book)
+                        DetailCover(book, onToggleCompleted)
                         Spacer(Modifier.height(28.dp))
                         DetailSummary(
                             book = book,
@@ -125,15 +127,29 @@ fun BookDetailScreen(
 }
 
 @Composable
-private fun DetailCover(book: CatalogBook) {
-    KoyomiBookCover(
-        title = book.title,
-        palette = book.coverPalette,
-        modifier = Modifier
-            .width(196.dp)
-            .aspectRatio(2f / 3f)
-            .shadow(8.dp, RoundedCornerShape(KoyomiRadii.Cover)),
-    )
+private fun DetailCover(book: CatalogBook, onToggleCompleted: () -> Unit) {
+    Box {
+        KoyomiBookCover(
+            title = book.title,
+            palette = book.coverPalette,
+            coverUrl = book.coverUrl,
+            modifier = Modifier
+                .width(196.dp)
+                .aspectRatio(2f / 3f)
+                .shadow(8.dp, RoundedCornerShape(KoyomiRadii.Cover)),
+        )
+        KoyomiCompletionBadge(
+            isCompleted = book.isCompleted,
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .padding(12.dp),
+            onClick = if (book.type == CatalogBookType.Manga && book.isCompleted) {
+                null
+            } else {
+                onToggleCompleted
+            },
+        )
+    }
 }
 
 @Composable
@@ -257,6 +273,7 @@ private fun BookPhonePreview() {
             book = CatalogFixtures.populated.books.first(),
             navigation = previewDetailNavigation(),
             onBack = {},
+            onToggleCompleted = {},
             onToggleFavorite = {},
             onStartReading = {},
         )
@@ -271,6 +288,7 @@ private fun BookTabletPreview() {
             book = CatalogFixtures.populated.books.first(),
             navigation = previewDetailNavigation(),
             onBack = {},
+            onToggleCompleted = {},
             onToggleFavorite = {},
             onStartReading = {},
         )

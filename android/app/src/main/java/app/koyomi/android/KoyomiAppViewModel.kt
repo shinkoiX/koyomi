@@ -5,6 +5,7 @@ import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.koyomi.android.data.ConnectedServices
+import app.koyomi.android.data.ConnectedCoverImageLoader
 import app.koyomi.android.data.ServerProfile
 import app.koyomi.feature.catalog.CatalogBookType
 import app.koyomi.feature.settings.SettingsAction
@@ -29,6 +30,7 @@ class KoyomiAppViewModel(application: Application) : AndroidViewModel(applicatio
     val password = mutablePassword.asStateFlow()
 
     private var connectedServices: ConnectedServices? = null
+    internal val coverImageLoader = ConnectedCoverImageLoader { connectedServices?.apiClient }
     private var catalogObservation: Job? = null
     private var pendingProfile: ServerProfile? = null
     private var searchJob: Job? = null
@@ -268,6 +270,21 @@ class KoyomiAppViewModel(application: Application) : AndroidViewModel(applicatio
             }.onFailure { error ->
                 mutableState.update {
                     it.copy(syncMessage = error.userMessage("Favorite could not be changed."))
+                }
+            }
+        }
+    }
+
+    fun toggleCompleted(bookId: String) {
+        val services = connectedServices ?: return
+        val book = state.value.catalog.books.firstOrNull { it.id == bookId } ?: return
+        viewModelScope.launch {
+            runCatching {
+                services.apiClient.setCompleted(bookId, !book.isCompleted)
+                services.syncService.synchronize()
+            }.onFailure { error ->
+                mutableState.update {
+                    it.copy(syncMessage = error.userMessage("Completion could not be changed."))
                 }
             }
         }

@@ -8,7 +8,7 @@ coverage/
 !.env.example
 data/*.sqlite
 data/*.sqlite-*
-data/
+/data/
 /library/
 /android/.gradle/
 /android/local.properties
