@@ -7,17 +7,17 @@
 
 ## 1. 结论
 
-Android 已经复用了 Web 的大部分设计 token，也建立了对应的 Home、Library、Favorites、Search、Book Detail 和 Settings 页面骨架，但当前状态还不能视为“几乎一致”。实施按阶段推进；阶段 1 已修复真实封面数据链路、完成状态映射和 Library 顶层投影。当前主要剩余障碍并非抗锯齿或几 dp 的微调，而是以下结构性差异：
+Android 已经复用了 Web 的大部分设计 token，也建立了对应的 Home、Library、Favorites、Search、Book Detail 和 Settings 页面骨架，但当前状态还不能视为“几乎一致”。实施按阶段推进；阶段 1 已修复真实封面数据链路、完成状态映射和 Library 顶层投影，阶段 2 已补齐书架/合集层级、缓存投影、自然排序和返回链。当前主要剩余障碍并非抗锯齿或几 dp 的微调，而是以下结构性差异：
 
 1. 真实封面、完成状态和独立书籍投影已经进入 Android UI；仍需目标设备截图验收，完成动作的乐观反馈与漫画卷状态仍未闭环。
-2. Android 的书架与合集入口没有对应详情页面：书架入口回到 Library，合集点击是空操作。
+2. 书架列表、书架详情与合集详情已经可用并保留返回位置；合集卡的 Web 单封面构图、轮播动画和目标设备视觉验收仍未完成。
 3. Android 书籍详情仍显示硬编码的章节或卷列表，点击也没有行为；Web 使用真实目录、加载/失败/重试、章节分组和漫画卷网格。
 4. Android 搜索只查标题、作者和简介；Web 搜索还包含主题、ISBN、连载 URL 等字段并做排序、最短长度、延迟和数量限制。Android 计划要求的书架/合集搜索也尚未实现。
 5. 响应式行为不一致。尤其在设计合同明确列出的 `800 × 360` 横屏中，Android 会切换为桌面文字导航并隐藏浮动导航，Web 则仍保留移动浮动导航；网格列数也不同。
 6. 除阶段 1 新增的真实封面淡入外，Android 非阅读器代码仍缺少 Web 已有的网格进入、浮动导航隐藏、封面轮播、菜单和选择状态动画。
 7. Android 的 Theme、Profile 和通知入口尚未达到 Web 的共同职责：主题只有无效的一行设置，Profile 与 Settings 指向同一页面，没有登录身份或退出入口，也没有轻量通知收件箱。
 
-下一阶段应补齐书架/合集导航层级和详情投影，再进入搜索与真实书籍目录；响应式视觉与其余动画在共同页面结构稳定后统一收敛。
+下一阶段进入离线一致搜索，再处理真实书籍目录；响应式视觉与其余动画在共同页面结构稳定后统一收敛。
 
 ## 2. 判定方法
 
@@ -135,13 +135,13 @@ Android 专属设置可以保留；本文只比较它们是否挤压或破坏共
 | X02 | P1 · 合同 | 默认封面根据书名选色；标题竖排靠右，有右侧渐变书脊和左下装饰线 | 默认封面根据书籍 ID/URL 的 Kotlin `hashCode` 选色；标题水平居中，左侧实体书脊，顶部装饰线 | 即使两端都进入 fallback，也会得到不同颜色和完全不同构图。`defaultBookCoverPresentation.ts:163-174`、`DefaultBookCover.tsx`、`AppModelMappers.kt:113-116`、`KoyomiBookCover.kt` |
 | X03 | P0 · 🟨 部分完成 | Web model、卡片、详情和卷列表都呈现完成状态并允许切换 | 阶段 1 已保留完成状态，在网格/首页显示徽标，并在详情封面提供服务端切换 | 真实漫画卷列表及其完成状态仍依赖详情阶段；动作菜单与乐观 pending 仍待后续阶段。`KoyomiCompletionBadge.kt`、`CatalogCards.kt`、`BookDetailScreen.kt`、`KoyomiApiClient.setCompleted` |
 | X04 | P0 · ✅ 阶段 1 完成 | Library 顶层由“合集 + 不属于合集的独立书籍”组成 | Android 同步并持久化 `shelfStandaloneBooksByShelfId`，Library 只渲染 `libraryBooks`，Favorites/Search 仍使用完整目录 | 已由 repository 与 mapper 测试验证合集成员不会再次出现在 Library 顶层。`CatalogRepository.kt`、`CatalogModels.kt`、`KoyomiApp.kt`、`CatalogRepositoryTest.kt` |
-| X05 | P0 | 书架、合集、书籍详情都有明确路由 | `OpenCollection` 是空操作；`OpenShelf` 和 `ViewAllShelves` 都只导航回 Library | 用户无法进入书架或合集。`AppRoutes.tsx:97-108`、`KoyomiApp.kt:220-247`、`AppDestination.kt` |
-| X06 | P1 · ✅ 阶段 1 完成 | 合集路由携带 `shelfId`，可区分不同书架中相同的合集 ID | Android UI `CatalogCollection` 已保留 `shelfId`，并同时持久化 `sourceType` | 阶段 2 可直接使用稳定的 `(shelfId, collectionId)` 构造路由。`CatalogModels.kt`、`AppModelMappersTest.kt` |
+| X05 | P0 · ✅ 阶段 2 完成 | 书架、合集、书籍详情都有明确路由 | Android 已增加书架列表、书架详情、合集详情和堆栈式返回目的地 | Home、Library 与合集入口均进入稳定的目标页面，路由链有独立单元测试。`AppDestination.kt`、`AppNavigationState.kt`、`KoyomiApp.kt` |
+| X06 | P1 · ✅ 阶段 1 完成 | 合集路由携带 `shelfId`，可区分不同书架中相同的合集 ID | Android UI `CatalogCollection` 已保留 `shelfId`，并同时持久化 `sourceType` | 阶段 2 已使用稳定的 `(shelfId, collectionId)` 构造路由。`CatalogModels.kt`、`AppModelMappersTest.kt` |
 | X07 | P1 · M4 | Web 的收藏/完成切换先乐观更新，失败时回滚并显示错误 | Android 请求成功后重新同步整份目录；请求期间 UI 不锁定，也不乐观更新 | 点按反馈慢，连续点按可基于陈旧状态重复提交。`LibraryBookCard.tsx:117-136`、`FavoriteView.tsx:34-62`、`KoyomiAppViewModel.kt:261-273` |
 | X08 | P1 · M4 | 页面或全局加载失败有可见错误与 Retry | Android 登录后的同步/收藏错误写入 `syncMessage`，但没有任何屏幕读取它；`retrySync` 也没有入口 | 已登录状态下网络失败可完全静默。`App.tsx:184-220`、`AppUiState.kt`、`KoyomiAppViewModel.kt:125-135` |
 | X09 | P2 | Web 区分全局加载、加载失败和真正空目录 | Android 连接完成后主要页面只接收当前投影；空投影可同时表示“空书库”或“同步未得到数据” | 用户无法判断状态。`App.tsx`、`KoyomiApp.kt` |
 | X10 | P2 · M4 | Web 可通过页面数据刷新与已有请求机制较快反映目录变化 | Android 当前主要在启动、连接和少数 mutation 后同步；没有可见手动刷新、前台恢复提示或 SSE 失效反馈 | 两端可能长期显示不同目录。对应目标见 ADR 0025；当前入口见 `KoyomiAppViewModel.kt` |
-| X11 | P2 · 静态推断 | Web 使用 `useRouteScrollRestoration` 保存路由滚动位置 | Android 各页面在目的地切换时重新创建内部 Lazy 状态，没有按目的地保存 | 从详情返回列表时更可能回到顶部。`App.tsx:152-182`；各 Android `Lazy*` Screen |
+| X11 | P2 · 🟨 已实现，待视觉验收 | Web 使用 `useRouteScrollRestoration` 保存路由滚动位置 | Android 通过按书架、合集和书籍身份分区的 `SaveableStateHolder` 保留各目的地 Lazy 状态 | 代码已覆盖详情往返，仍需长列表真机操作确认。`KoyomiApp.kt` |
 | X12 | P2 | Web 文案集中在 message catalog，可统一大小写和翻译 | Android 除 app name 外，大部分用户文案硬编码在 Kotlin | 当前已有大小写/措辞差异，后续也难以保持同步和 i18n。`src/i18n/messages/*`；`android/**/Screen.kt` |
 | X13 | P2 · 合同 | Web 控件大多显式使用 Koyomi 尺寸、圆角和字体 token | Android 页面混用 Koyomi token 与 Material 3 默认 Button、OutlinedTextField、Switch、`displaySmall` 等 | 色彩接近，但控件高度、内边距、字体和状态层不稳定地偏离 Web。`KoyomiTheme.kt`、`ConnectionScreen.kt`、`SettingsScreen.kt` |
 | X14 | P3 | 不存在的书籍路由有独立加载/错误/未找到表现 | Android 找不到当前选中书籍时静默显示 Library | 链接失效或同步删除后的反馈不同。`BookDetailView.tsx`、`KoyomiApp.kt:110-130` |
@@ -201,7 +201,7 @@ Android 专属设置可以保留；本文只比较它们是否挤压或破坏共
 | H07 | P0 · 🟨 已实现，待视觉验收 | 书架拼贴使用真实封面 | Android 书架 model 和 2×2 拼贴已使用认证加载的真实缩略图 | 轮播仍属于 H08；本项只等待截图确认。 |
 | H08 | P1 | 书架封面拼贴按候选封面轮换，每 12 秒换组并以 1.4 秒淡入 | Android 只显示固定 2×2 色板 | 长时间停留时完全没有同等生命感。`CoverCollage.tsx`、`HomeSections.kt` |
 | H09 | P2 | 服务端为书架挑选平衡的候选封面，并可提供轮换集合 | Android 直接取书架排序中的前 4 本 | 即使真实封面补齐，两端展示的封面内容也可能不同。`shelfCoverSelection`、`AppModelMappers.kt` |
-| H10 | P0 | `View All` 进入书架列表，书架卡进入具体书架 | 两者都只进入 Library | 页面层级和返回路径不同。`HomeShelfSection.tsx`、`KoyomiApp.kt:220-236` |
+| H10 | P0 · ✅ 阶段 2 完成 | `View All` 进入书架列表，书架卡进入具体书架 | Android 已分别进入 `Shelves` 与带 `shelfId` 的 `ShelfDetail` | 返回链会恢复来源页面和其列表位置。`KoyomiApp.kt`、`KoyomiAppViewModel.kt` |
 | H11 | P2 · 合同 | 阅读卡宽 144 / 160 / 176 / 192（默认 / 640 / 768 / 1280） | 144 / 176（小于 / 大于等于 768） | 640–767 与 1280 以上不同。`HomeReadingSection.tsx:44`、`HomeSections.kt` |
 | H12 | P1 | 点击封面直接继续阅读；点击书名进入详情 | Android 整张卡只进入详情 | 主要点击行为不同。进入阅读器后的行为仍不在本轮范围。`HomeReadingSection.tsx`、`HomeSections.kt` |
 | H13 | P1 | 阅读卡保留完成徽标和动作菜单 | Android 没有完成状态或动作菜单 | 无法从首页快速收藏/完成/进入详情菜单。删除、下载等管理动作不计。 |
@@ -219,10 +219,10 @@ Android 专属设置可以保留；本文只比较它们是否挤压或破坏共
 | L01 | P0 · ✅ 阶段 1 完成 | Library 只平铺合集和独立书籍 | Android Library 已只传入持久化的独立书籍投影 | 与 X04 同一修复和测试证据。 |
 | L02 | P1 · 合同 | 合集卡是一张完整比例封面，底部渐变内显示标题，顶部有数量 pill/文件夹图标 | Android 是 2×2 封面拼贴，标题和数量放在卡外下方 | 合集卡的信息层级与外形完全不同。`ShelfCollectionCard.tsx`、`CatalogCards.kt:113-170` |
 | L03 | P1 | 合集封面使用真实封面轮播，每 12 秒轮换并淡入 | Android 只显示固定色板拼贴 | 合集卡没有同等动效或内容。`CoverSlideshow.tsx`、`CatalogCards.kt` |
-| L04 | P0 | 点击合集进入合集详情 | Android 点击无操作 | `KoyomiApp.kt:241-247` |
-| L05 | P0 | Web 有书架列表、书架详情和合集详情 | Android 没有对应 destination/screen | 首发范围明确包含 collections，当前导航层级不完整。`AppRoutes.tsx`、`AppDestination.kt` |
-| L06 | P1 | 空 Library 显示说明卡和管理入口 | Android 只剩页面标题 | 说明卡与页面平衡缺失；管理入口本身应替换为 Android 合适动作或省略。`LibraryView.tsx:112-119`、`CatalogGridScreen.kt` |
-| L07 | P1 | 空 Favorites 显示说明卡和返回 Library 动作 | Android 只剩页面标题 | 这是共同浏览行为，不属于管理端排除。`FavoriteView.tsx:117-124`、`CatalogGridScreen.kt` |
+| L04 | P0 · ✅ 阶段 2 完成 | 点击合集进入合集详情 | Android 使用 `(shelfId, collectionId)` 打开对应合集 | 同名或同 ID 合集不会跨书架串页。`CatalogGridScreen.kt`、`KoyomiAppViewModel.kt` |
+| L05 | P0 · ✅ 阶段 2 完成 | Web 有书架列表、书架详情和合集详情 | Android 已增加三个对应 destination/screen，并从离线目录投影真实内容 | 合集成员关系随目录快照协议 v2 同步和持久化。`CatalogShelfGridScreen.kt`、`CatalogRepository.kt`、`3.sqm` |
+| L06 | P1 · ✅ 阶段 2 完成 | 空 Library 显示说明卡和管理入口 | Android 显示客户端语境的空态说明卡 | Web 管理入口按排除范围不复制；Android 指示用户在 Web 同步书架。`CatalogGridScreen.kt`、`KoyomiApp.kt` |
+| L07 | P1 · ✅ 阶段 2 完成 | 空 Favorites 显示说明卡和返回 Library 动作 | Android 显示说明卡和 `Browse Library` 动作 | 空态行为已经闭环。`CatalogGridScreen.kt`、`KoyomiApp.kt` |
 | L08 | P0 · 合同 | 2 / 3 / 5 固定列 | Adaptive 136dp | 与 S02 相同，会改变合同场景的列数和卡宽。 |
 | L09 | P1 · 合同 | 行列间距均 24 | 行间 32、列间 24 | 与 S03 相同。 |
 | L10 | P2 | 书名 14px、单行省略；网格卡默认不显示作者 | Android 书名 16sp、至少/最多 2 行，并显示 14sp 作者 | 卡片高度、换行和每行基线均不同。`LibraryBookCard.tsx:230-240`、`CatalogCards.kt:70-86` |
@@ -231,8 +231,8 @@ Android 专属设置可以保留；本文只比较它们是否挤压或破坏共
 | L13 | P1 · 🟨 部分完成 | 收藏与完成状态可乐观切换，完成有封面徽标 | Android 网格已有完成徽标，详情已有完成切换；收藏/完成仍不是乐观更新，也没有共同动作菜单 | 徽标部分由阶段 1 完成；pending、回滚和菜单留待共同操作阶段。 |
 | L14 | P2 | Web 有选择模式和批量操作栏 | Android 没有多选 | 仅把批量收藏/完成视为共同差异；批量删除排除。`LibraryBookCard.tsx`、`BookSelectionBar.tsx` |
 | L15 | P2 | 第一批最多 12 张卡使用 220ms 进入动画和 18ms stagger | Android 卡片直接出现 | `CatalogGridItem.tsx`、`catalogGridPresentation.ts` |
-| L16 | P1 | Favorites 按书名自然排序 | Android 从总体目录中过滤，保留目录/书架排序 | 同一收藏集合显示顺序不同。`libraryCatalogService.ts:41-48`、`feature/catalog/CatalogModels.kt` |
-| L17 | P2 | Library 合集按 source type、名称排序 | Android UI 丢弃 source type 并沿用服务端 payload 顺序 | 合集顺序可能不同。`libraryCatalogService.ts:24-35`、`feature/catalog/CatalogModels.kt` |
+| L16 | P1 · ✅ 阶段 2 完成 | Favorites 按书名自然排序 | Android Favorites 也按不区分大小写的数字感知书名顺序排序 | 已覆盖 `Book 2` 先于 `Book 10` 的单元测试。`CatalogSorting.kt`、`CatalogModelsTest.kt` |
+| L17 | P2 · ✅ 阶段 2 完成 | Library 合集按 source type、名称排序 | Android 保留 `sourceType`，并按 source type、名称自然排序 | 排序规则已由单元测试覆盖。`CatalogSorting.kt`、`CatalogModelsTest.kt` |
 | L18 | P0 · 🟨 已实现，待视觉验收 | 卡片使用真实封面，失败时才 fallback | Android Library/Favorites 卡片已优先加载缩略图并在失败时保留 fallback | 与 X01 同一实现。 |
 | L19 | P1 | fallback 构图与书名哈希固定 | Android 构图与哈希规则不同 | X02。 |
 | L20 | P1 · M4 | Favorites 页面取消收藏后立即移出，失败回滚 | Android 等网络和整库同步完成后才更新 | 页面反馈时间与失败行为不同。`FavoriteView.tsx:34-62`、`KoyomiAppViewModel.kt:261-273` |
@@ -371,11 +371,13 @@ Android 已生成 200/250/300/500ms duration token，但在非阅读器功能中
 4. Library 改为“合集 + 独立书籍”投影。
 5. 网格与首页显示完成徽标，详情支持服务端完成状态切换。
 
-### 阶段 2：书架与合集层级
+### 阶段 2：书架与合集层级（代码完成，待视觉验收）
 
 1. 增加书架列表、书架详情和合集详情 destination/state/screen。
 2. 修复 Home `View All`、书架卡和 Library 合集卡入口。
-3. 对齐合集/书架的真实内容、空态、排序和返回位置。
+3. 目录快照协议升级为 v2，同步并持久化每个书架内的合集成员关系。
+4. 对齐合集/书架的真实内容、自然排序和空态；Favorites 空态可返回 Library。
+5. 使用堆栈式返回和按实体分区的可保存状态保留页面层级与列表位置。
 
 ### 阶段 3：搜索
 
@@ -494,6 +496,7 @@ Android 已生成 200/250/300/500ms duration token，但在非阅读器功能中
 
 - `android/app/src/main/java/app/koyomi/android/KoyomiApp.kt`
 - `android/app/src/main/java/app/koyomi/android/KoyomiAppViewModel.kt`
+- `android/app/src/main/java/app/koyomi/android/AppNavigationState.kt`
 - `android/app/src/main/java/app/koyomi/android/AppModelMappers.kt`
 - `android/app/src/main/java/app/koyomi/android/ConnectionScreen.kt`
 - `android/core/designsystem/src/main/kotlin/app/koyomi/core/designsystem/KoyomiAppShell.kt`
@@ -502,7 +505,9 @@ Android 已生成 200/250/300/500ms duration token，但在非阅读器功能中
 - `android/feature/home/src/main/kotlin/app/koyomi/feature/home/HomeScreen.kt`
 - `android/feature/home/src/main/kotlin/app/koyomi/feature/home/HomeSections.kt`
 - `android/feature/catalog/src/main/kotlin/app/koyomi/feature/catalog/CatalogGridScreen.kt`
+- `android/feature/catalog/src/main/kotlin/app/koyomi/feature/catalog/CatalogShelfGridScreen.kt`
 - `android/feature/catalog/src/main/kotlin/app/koyomi/feature/catalog/CatalogCards.kt`
+- `android/feature/catalog/src/main/kotlin/app/koyomi/feature/catalog/CatalogSorting.kt`
 - `android/feature/catalog/src/main/kotlin/app/koyomi/feature/catalog/CatalogSearchScreen.kt`
 - `android/feature/catalog/src/main/kotlin/app/koyomi/feature/catalog/BookDetailScreen.kt`
 - `android/feature/settings/src/main/kotlin/app/koyomi/feature/settings/SettingsScreen.kt`

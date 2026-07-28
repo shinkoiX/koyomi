@@ -30,7 +30,7 @@ import {getAuthSessionCookieToken} from '../authCookies.js';
 import {getLoginAttemptKeys} from './authRoutes.js';
 
 const mobileCallbackUrl = 'koyomi://auth';
-const supportedProtocolVersion = 1;
+const supportedProtocolVersion = 2;
 
 export function registerMobileRoutes(app: Express) {
   app.get('/api/mobile/compatibility', (_request, response) => {
@@ -38,7 +38,7 @@ export function registerMobileRoutes(app: Express) {
     response.json({
       authMode,
       capabilities: [
-        'catalog-snapshot-v1',
+        'catalog-snapshot-v2',
         'epub-online-v1',
         'manga-online-v1',
         'mobile-bearer-session-v1',

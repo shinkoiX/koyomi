@@ -7,16 +7,8 @@ import org.junit.Test
 
 class ReaderNavigationTest {
     @Test
-    fun epubBookOpensEpubReaderAndReturnsThroughBookDetail() {
+    fun epubBookOpensEpubReader() {
         assertEquals(AppDestination.EpubReader, readerDestination(CatalogBookType.Epub))
-        assertEquals(
-            AppDestination.BookDetail,
-            destinationAfterBack(AppDestination.EpubReader, AppDestination.Library),
-        )
-        assertEquals(
-            AppDestination.Library,
-            destinationAfterBack(AppDestination.BookDetail, AppDestination.Library),
-        )
     }
 
     @Test

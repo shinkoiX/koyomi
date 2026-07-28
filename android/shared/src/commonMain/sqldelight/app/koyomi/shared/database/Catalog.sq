@@ -38,6 +38,7 @@ CREATE TABLE catalog_collection (
   shelf_id TEXT NOT NULL,
   name TEXT NOT NULL,
   book_count INTEGER NOT NULL,
+  book_ids TEXT NOT NULL,
   cover_urls TEXT NOT NULL,
   source_type TEXT NOT NULL,
   sort_order INTEGER NOT NULL,
@@ -108,8 +109,8 @@ INSERT INTO catalog_book (
 
 insertCollection:
 INSERT INTO catalog_collection (
-  server_id, id, shelf_id, name, book_count, cover_urls, source_type, sort_order
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?);
+  server_id, id, shelf_id, name, book_count, book_ids, cover_urls, source_type, sort_order
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 upsertSyncState:
 INSERT OR REPLACE INTO catalog_sync_state (server_id, synchronized_at)

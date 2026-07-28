@@ -129,39 +129,14 @@ internal fun CatalogCollectionCard(
         modifier = modifier.clickable(onClick = onOpen),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        val displayPalettes = List(4) { index ->
-            collection.palettes.getOrElse(index) { KoyomiCoverPalette.Slate }
-        }
-        Column(
+        CatalogCoverCollage(
+            coverUrls = collection.coverUrls,
+            palettes = collection.palettes,
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(2f / 3f)
-                .shadow(2.dp, RoundedCornerShape(KoyomiRadii.Cover))
-                .clip(RoundedCornerShape(KoyomiRadii.Cover))
-                .background(KoyomiColors.SurfaceMuted)
-                .border(1.dp, KoyomiColors.BorderSubtle, RoundedCornerShape(KoyomiRadii.Cover))
-                .padding(2.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            repeat(2) { row ->
-                Row(
-                    modifier = Modifier.weight(1f),
-                    horizontalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    repeat(2) { column ->
-                        KoyomiBookCover(
-                            title = "",
-                            palette = displayPalettes[row * 2 + column],
-                            coverUrl = collection.coverUrls.getOrElse(row * 2 + column) { "" },
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight(),
-                            showTitle = false,
-                        )
-                    }
-                }
-            }
-        }
+                .shadow(2.dp, RoundedCornerShape(KoyomiRadii.Cover)),
+        )
         Spacer(Modifier.height(KoyomiSpacing.CardContentGap))
         Text(
             text = collection.title,
@@ -177,5 +152,81 @@ internal fun CatalogCollectionCard(
             color = KoyomiColors.FgTertiary,
             style = MaterialTheme.typography.labelSmall,
         )
+    }
+}
+
+@Composable
+internal fun CatalogShelfCard(
+    shelf: CatalogShelf,
+    onOpen: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier.clickable(onClick = onOpen),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        CatalogCoverCollage(
+            coverUrls = shelf.coverUrls,
+            palettes = shelf.palettes,
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(2f / 3f)
+                .shadow(2.dp, RoundedCornerShape(KoyomiRadii.Cover)),
+        )
+        Spacer(Modifier.height(KoyomiSpacing.CardContentGap))
+        Text(
+            text = shelf.title,
+            color = KoyomiColors.FgPrimary,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            style = MaterialTheme.typography.bodyLarge,
+        )
+        Spacer(Modifier.height(3.dp))
+        Text(
+            text = "${shelf.bookCount} books",
+            color = KoyomiColors.FgTertiary,
+            style = MaterialTheme.typography.labelSmall,
+        )
+    }
+}
+
+@Composable
+private fun CatalogCoverCollage(
+    coverUrls: List<String>,
+    palettes: List<KoyomiCoverPalette>,
+    modifier: Modifier = Modifier,
+) {
+    val displayPalettes = List(4) { index ->
+        palettes.getOrElse(index) { KoyomiCoverPalette.Slate }
+    }
+
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(KoyomiRadii.Cover))
+            .background(KoyomiColors.SurfaceMuted)
+            .border(1.dp, KoyomiColors.BorderSubtle, RoundedCornerShape(KoyomiRadii.Cover))
+            .padding(2.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        repeat(2) { row ->
+            Row(
+                modifier = Modifier.weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                repeat(2) { column ->
+                    val coverIndex = row * 2 + column
+                    KoyomiBookCover(
+                        title = "",
+                        palette = displayPalettes[coverIndex],
+                        coverUrl = coverUrls.getOrElse(coverIndex) { "" },
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight(),
+                        showTitle = false,
+                    )
+                }
+            }
+        }
     }
 }

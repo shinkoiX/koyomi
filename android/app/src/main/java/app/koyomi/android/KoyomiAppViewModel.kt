@@ -137,45 +137,34 @@ class KoyomiAppViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun navigate(destination: AppDestination) {
-        mutableState.update { current ->
-            current.copy(
-                destination = destination,
-                returnDestination = if (destination.isTransient()) {
-                    current.returnDestination
-                } else {
-                    destination
-                },
-            )
-        }
+        mutableState.update { it.navigateToPrimary(destination) }
     }
 
     fun openTransient(destination: AppDestination) {
-        mutableState.update { current ->
-            current.copy(
-                destination = destination,
-                returnDestination = current.destination.takeUnless(AppDestination::isTransient)
-                    ?: current.returnDestination,
-            )
-        }
+        mutableState.update { it.navigateToTransient(destination) }
     }
 
     fun openBook(bookId: String) {
-        mutableState.update { current ->
-            current.copy(
-                destination = AppDestination.BookDetail,
-                returnDestination = current.destination.takeUnless(AppDestination::isTransient)
-                    ?: current.returnDestination,
-                selectedBookId = bookId,
-            )
-        }
+        mutableState.update { it.navigateToBook(bookId) }
+    }
+
+    fun openShelves() {
+        openTransient(AppDestination.Shelves)
+    }
+
+    fun openShelf(shelfId: String) {
+        mutableState.update { it.navigateToShelf(shelfId) }
+    }
+
+    fun openCollection(shelfId: String, collectionId: String) {
+        mutableState.update { it.navigateToCollection(shelfId, collectionId) }
     }
 
     fun openReader() {
         val selectedId = state.value.selectedBookId ?: return
         val selectedBook = state.value.catalog.books.firstOrNull { it.id == selectedId } ?: return
         mutableState.update { current ->
-            current.copy(
-                destination = readerDestination(selectedBook.type),
+            current.navigateToReader(readerDestination(selectedBook.type)).copy(
                 epubReader = null,
                 mangaReader = null,
                 mangaPageImages = emptyMap(),
@@ -236,14 +225,7 @@ class KoyomiAppViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun goBack() {
-        mutableState.update { current ->
-            current.copy(
-                destination = destinationAfterBack(
-                    current.destination,
-                    current.returnDestination,
-                ),
-            )
-        }
+        mutableState.update(AppUiState::navigateBack)
     }
 
     fun updateSearchQuery(query: String) {
