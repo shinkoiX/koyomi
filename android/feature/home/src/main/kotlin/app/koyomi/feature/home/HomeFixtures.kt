@@ -1,5 +1,7 @@
 package app.koyomi.feature.home
 
+import app.koyomi.core.designsystem.KoyomiCoverPalette
+
 object HomeFixtures {
     val populated = HomeUiState(
         shelves = listOf(
@@ -8,10 +10,10 @@ object HomeFixtures {
                 name = "Light Novels",
                 bookCount = 48,
                 covers = listOf(
-                    CoverPalette.Indigo,
-                    CoverPalette.Rose,
-                    CoverPalette.Ink,
-                    CoverPalette.Ochre,
+                    KoyomiCoverPalette.Indigo,
+                    KoyomiCoverPalette.Rose,
+                    KoyomiCoverPalette.Ink,
+                    KoyomiCoverPalette.Ochre,
                 ),
             ),
             HomeShelf(
@@ -19,10 +21,10 @@ object HomeFixtures {
                 name = "Manga",
                 bookCount = 126,
                 covers = listOf(
-                    CoverPalette.Clay,
-                    CoverPalette.Slate,
-                    CoverPalette.Forest,
-                    CoverPalette.Walnut,
+                    KoyomiCoverPalette.Clay,
+                    KoyomiCoverPalette.Slate,
+                    KoyomiCoverPalette.Forest,
+                    KoyomiCoverPalette.Walnut,
                 ),
             ),
             HomeShelf(
@@ -30,10 +32,10 @@ object HomeFixtures {
                 name = "Literature",
                 bookCount = 32,
                 covers = listOf(
-                    CoverPalette.Walnut,
-                    CoverPalette.Ink,
-                    CoverPalette.Rose,
-                    CoverPalette.Forest,
+                    KoyomiCoverPalette.Walnut,
+                    KoyomiCoverPalette.Ink,
+                    KoyomiCoverPalette.Rose,
+                    KoyomiCoverPalette.Forest,
                 ),
             ),
             HomeShelf(
@@ -41,10 +43,10 @@ object HomeFixtures {
                 name = "Reference",
                 bookCount = 19,
                 covers = listOf(
-                    CoverPalette.Forest,
-                    CoverPalette.Ochre,
-                    CoverPalette.Indigo,
-                    CoverPalette.Slate,
+                    KoyomiCoverPalette.Forest,
+                    KoyomiCoverPalette.Ochre,
+                    KoyomiCoverPalette.Indigo,
+                    KoyomiCoverPalette.Slate,
                 ),
             ),
         ),
@@ -56,7 +58,7 @@ object HomeFixtures {
                 chapter = "Chapter 18 · The West Wing",
                 lastRead = "12 minutes ago",
                 progress = 64,
-                coverPalette = CoverPalette.Indigo,
+                coverPalette = KoyomiCoverPalette.Indigo,
             ),
             HomeReadingBook(
                 id = "quiet-alchemist",
@@ -65,7 +67,7 @@ object HomeFixtures {
                 chapter = "Volume 3 · Chapter 7",
                 lastRead = "Yesterday",
                 progress = 37,
-                coverPalette = CoverPalette.Forest,
+                coverPalette = KoyomiCoverPalette.Forest,
             ),
             HomeReadingBook(
                 id = "garden-after-rain",
@@ -74,7 +76,7 @@ object HomeFixtures {
                 chapter = "Chapter 9 · Green Glass",
                 lastRead = "3 days ago",
                 progress = 82,
-                coverPalette = CoverPalette.Rose,
+                coverPalette = KoyomiCoverPalette.Rose,
             ),
         ),
         recentlyAdded = listOf(
@@ -83,28 +85,28 @@ object HomeFixtures {
                 title = "Paper Constellations",
                 author = "Haruto Seki",
                 added = "Today",
-                coverPalette = CoverPalette.Ink,
+                coverPalette = KoyomiCoverPalette.Ink,
             ),
             HomeRecentBook(
                 id = "tea-house",
                 title = "The Tea House at the Edge of Summer",
                 author = "Noa Fujimoto",
                 added = "Yesterday",
-                coverPalette = CoverPalette.Ochre,
+                coverPalette = KoyomiCoverPalette.Ochre,
             ),
             HomeRecentBook(
                 id = "glass-harbor",
                 title = "Glass Harbor",
                 author = "Emi Watanabe",
                 added = "2 days ago",
-                coverPalette = CoverPalette.Slate,
+                coverPalette = KoyomiCoverPalette.Slate,
             ),
             HomeRecentBook(
                 id = "small-mysteries",
                 title = "A Catalogue of Small Mysteries",
                 author = "Leo Takahashi",
                 added = "4 days ago",
-                coverPalette = CoverPalette.Clay,
+                coverPalette = KoyomiCoverPalette.Clay,
             ),
         ),
     )

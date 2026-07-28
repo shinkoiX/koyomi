@@ -177,13 +177,21 @@ The shared core must not depend on Android `Context`, `Uri`, WorkManager, WebVie
 
 ## Implementation Order
 
-### Milestone 1: UI Baseline
+### Milestone 1: UI Baseline — Complete
 
 - Establish the Android/KMP build structure.
 - Wrap generated Koyomi design tokens in the Compose design system.
 - Build reusable primitives and main-screen static previews.
 - Validate phone, landscape, and tablet layout behavior.
 - Produce the first signed internal APK.
+
+Completed on July 28, 2026. The baseline includes navigable static Home, Library,
+Favorites, Search, Book Detail, and Settings screens; shared application chrome,
+cover artwork, catalog cards, settings rows, and responsive navigation; an
+Android-targeted KMP shared module ready for later platform targets; and an
+internally signed `0.1.0-internal` APK. Phone portrait, short-height landscape,
+and large tablet windows were exercised on an Android 36 emulator. Backend,
+persistence, downloads, and reader engines remain outside this milestone.
 
 ### Milestone 2: Reader Risk Validation
 

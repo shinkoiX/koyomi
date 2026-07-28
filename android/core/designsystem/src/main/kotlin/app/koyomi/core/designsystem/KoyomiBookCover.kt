@@ -1,4 +1,4 @@
-package app.koyomi.feature.home
+package app.koyomi.core.designsystem
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -23,8 +23,17 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import app.koyomi.core.designsystem.KoyomiColors
-import app.koyomi.core.designsystem.KoyomiRadii
+
+enum class KoyomiCoverPalette {
+    Walnut,
+    Forest,
+    Ink,
+    Rose,
+    Ochre,
+    Slate,
+    Clay,
+    Indigo,
+}
 
 private data class CoverColors(
     val background: Color,
@@ -34,9 +43,9 @@ private data class CoverColors(
 )
 
 @Composable
-internal fun BookCoverArtwork(
+fun KoyomiBookCover(
     title: String,
-    palette: CoverPalette,
+    palette: KoyomiCoverPalette,
     modifier: Modifier = Modifier,
     showTitle: Boolean = true,
     overlay: @Composable BoxScope.() -> Unit = {},
@@ -67,7 +76,7 @@ internal fun BookCoverArtwork(
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
                     .height(1.dp)
-                    .background(colors.rule)
+                    .background(colors.rule),
             )
             if (showTitle) {
                 Text(
@@ -90,50 +99,50 @@ internal fun BookCoverArtwork(
     }
 }
 
-private fun CoverPalette.colors() = when (this) {
-    CoverPalette.Walnut -> CoverColors(
+private fun KoyomiCoverPalette.colors() = when (this) {
+    KoyomiCoverPalette.Walnut -> CoverColors(
         KoyomiColors.DefaultCoverWalnutBackground,
         KoyomiColors.DefaultCoverWalnutForeground,
         KoyomiColors.DefaultCoverWalnutRule,
         KoyomiColors.DefaultCoverWalnutSpine,
     )
-    CoverPalette.Forest -> CoverColors(
+    KoyomiCoverPalette.Forest -> CoverColors(
         KoyomiColors.DefaultCoverForestBackground,
         KoyomiColors.DefaultCoverForestForeground,
         KoyomiColors.DefaultCoverForestRule,
         KoyomiColors.DefaultCoverForestSpine,
     )
-    CoverPalette.Ink -> CoverColors(
+    KoyomiCoverPalette.Ink -> CoverColors(
         KoyomiColors.DefaultCoverInkBackground,
         KoyomiColors.DefaultCoverInkForeground,
         KoyomiColors.DefaultCoverInkRule,
         KoyomiColors.DefaultCoverInkSpine,
     )
-    CoverPalette.Rose -> CoverColors(
+    KoyomiCoverPalette.Rose -> CoverColors(
         KoyomiColors.DefaultCoverRoseBackground,
         KoyomiColors.DefaultCoverRoseForeground,
         KoyomiColors.DefaultCoverRoseRule,
         KoyomiColors.DefaultCoverRoseSpine,
     )
-    CoverPalette.Ochre -> CoverColors(
+    KoyomiCoverPalette.Ochre -> CoverColors(
         KoyomiColors.DefaultCoverOchreBackground,
         KoyomiColors.DefaultCoverOchreForeground,
         KoyomiColors.DefaultCoverOchreRule,
         KoyomiColors.DefaultCoverOchreSpine,
     )
-    CoverPalette.Slate -> CoverColors(
+    KoyomiCoverPalette.Slate -> CoverColors(
         KoyomiColors.DefaultCoverSlateBackground,
         KoyomiColors.DefaultCoverSlateForeground,
         KoyomiColors.DefaultCoverSlateRule,
         KoyomiColors.DefaultCoverSlateSpine,
     )
-    CoverPalette.Clay -> CoverColors(
+    KoyomiCoverPalette.Clay -> CoverColors(
         KoyomiColors.DefaultCoverClayBackground,
         KoyomiColors.DefaultCoverClayForeground,
         KoyomiColors.DefaultCoverClayRule,
         KoyomiColors.DefaultCoverClaySpine,
     )
-    CoverPalette.Indigo -> CoverColors(
+    KoyomiCoverPalette.Indigo -> CoverColors(
         KoyomiColors.DefaultCoverIndigoBackground,
         KoyomiColors.DefaultCoverIndigoForeground,
         KoyomiColors.DefaultCoverIndigoRule,
