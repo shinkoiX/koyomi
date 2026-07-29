@@ -13,8 +13,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -37,6 +35,7 @@ import app.koyomi.core.designsystem.KoyomiReaderTextTheme
 import app.koyomi.feature.reader.R
 import app.koyomi.feature.reader.ReaderBoundaryToast
 import app.koyomi.feature.reader.ReaderContentDrawer
+import app.koyomi.feature.reader.ReaderIcons
 import app.koyomi.feature.reader.ReaderProgressPill
 import app.koyomi.feature.reader.ReaderResponsiveChrome
 import app.koyomi.feature.reader.ReaderSelectionMenuMotionDurationMs
@@ -265,7 +264,7 @@ private fun EpubReaderScreen(
             tablet = tablet,
             title = state.title,
             contentTitle = state.chapterTitle,
-            contentsIcon = Icons.AutoMirrored.Outlined.MenuBook,
+            contentsIcon = ReaderIcons.List,
             contentsDescription = stringResource(R.string.reader_contents),
             onBack = onBack,
             onOpenContents = onOpenContents,

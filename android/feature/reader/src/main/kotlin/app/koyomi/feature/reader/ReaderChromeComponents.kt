@@ -21,9 +21,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
@@ -43,6 +40,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.koyomi.core.designsystem.KoyomiColors
@@ -193,9 +191,10 @@ private fun ReaderMobileTopBar(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             ReaderChromeButton(
-                icon = Icons.AutoMirrored.Outlined.ArrowBack,
+                icon = ReaderIcons.ArrowLeft,
                 description = stringResource(R.string.reader_back),
                 onClick = onBack,
+                iconSize = 20.dp,
             )
             Column(
                 modifier = Modifier
@@ -228,11 +227,13 @@ private fun ReaderMobileTopBar(
                 icon = contentsIcon,
                 description = contentsDescription,
                 onClick = onOpenContents,
+                iconSize = 20.dp,
             )
             ReaderChromeButton(
-                icon = Icons.Outlined.Settings,
+                icon = ReaderIcons.Settings,
                 description = stringResource(R.string.reader_reading_settings),
                 onClick = onOpenSettings,
+                iconSize = 20.dp,
             )
         }
     }
@@ -248,12 +249,12 @@ private fun ReaderActionRail(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         ReaderRailButton(
-            icon = Icons.AutoMirrored.Outlined.ArrowBack,
+            icon = ReaderIcons.ArrowLeft,
             description = stringResource(R.string.reader_back),
             onClick = onBack,
         )
         ReaderRailButton(
-            icon = Icons.Outlined.Settings,
+            icon = ReaderIcons.Settings,
             description = stringResource(R.string.reader_reading_settings),
             onClick = onOpenSettings,
         )
@@ -270,12 +271,14 @@ private fun ReaderChromeButton(
     icon: ImageVector,
     description: String,
     onClick: () -> Unit,
+    iconSize: Dp,
 ) {
     IconButton(onClick = onClick) {
         Icon(
             imageVector = icon,
             contentDescription = description,
             tint = KoyomiColors.FgSecondary,
+            modifier = Modifier.size(iconSize),
         )
     }
 }
@@ -292,7 +295,7 @@ private fun ReaderRailButton(
         shape = RoundedCornerShape(16.dp),
         shadowElevation = 8.dp,
     ) {
-        ReaderChromeButton(icon, description, onClick)
+        ReaderChromeButton(icon, description, onClick, iconSize = 24.dp)
     }
 }
 

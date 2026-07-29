@@ -1,7 +1,5 @@
 package app.koyomi.feature.reader.manga
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CollectionsBookmark
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -11,6 +9,7 @@ import androidx.compose.ui.res.stringResource
 import app.koyomi.feature.reader.R
 import app.koyomi.feature.reader.ReaderProgressPill
 import app.koyomi.feature.reader.ReaderResponsiveChrome
+import app.koyomi.feature.reader.ReaderIcons
 import app.koyomi.shared.reader.MangaReadingDirection
 
 @Composable
@@ -30,7 +29,7 @@ internal fun MangaReaderChrome(
             tablet = tablet,
             title = state.title,
             contentTitle = state.selectedVolumeTitle,
-            contentsIcon = Icons.Outlined.CollectionsBookmark,
+            contentsIcon = ReaderIcons.List,
             contentsDescription = stringResource(R.string.reader_volumes),
             onBack = onBack,
             onOpenContents = onOpenVolumes,

@@ -4,8 +4,12 @@
   const chapterTitle = document.getElementById("chapter-title");
   const chapterBody = document.getElementById("chapter-body");
   const emptyChapter = document.getElementById("empty-chapter");
+  const pageTrack = document.getElementById("page-track");
+  const pageFrame = document.getElementById("page-frame");
+  const pageMeasure = document.getElementById("page-measure");
   let currentPage = 0;
   let pageCount = 1;
+  let pages = [[]];
   let paragraphCount = 0;
   let publicationKey = "";
   let currentChapterId = "";
@@ -19,7 +23,8 @@
   let isPageTransitionActive = false;
   let pointerState = null;
   let lastReaderOffset = 0;
-  let scrollAnimationFrame = 0;
+  let pageTransitionTimer = 0;
+  let selectionController = null;
 
   const PAGE_SLIDE_DURATION_MS = 360;
   const PAGE_DRAG_ACTIVATION_PX = 8;
@@ -41,6 +46,7 @@
     restorePosition,
     targetFragment
   ) {
+    selectionController?.clear();
     publicationKey = key;
     currentChapterId = selectedChapterId;
     chapterTitle.textContent = title;
@@ -58,6 +64,7 @@
     currentPage = 0;
     pendingFragment = typeof targetFragment === "string" ? targetFragment : null;
     pendingRestore = normalizePosition(restorePosition);
+    resetPageTrack();
     beginLayout();
   }
 
@@ -168,12 +175,17 @@
   }
 
   function scrollToPage(pageIndex, behavior) {
+    if (isPageTurn()) {
+      currentPage = Math.min(pageCount - 1, Math.max(0, pageIndex));
+      mountPageTrack(currentPage);
+      return;
+    }
     const extent = pageExtent();
     viewport.scrollTo({
       left: isVerticalFlow()
         ? maximumHorizontalOffset() - pageIndex * extent
-        : isPageTurn() ? pageIndex * extent : 0,
-      top: isVerticalFlow() || isPageTurn() ? 0 : pageIndex * extent,
+        : 0,
+      top: isVerticalFlow() ? 0 : pageIndex * extent,
       behavior
     });
   }
@@ -189,20 +201,47 @@
       scheduleMeasure();
       return;
     }
-    const extent = pageExtent();
-    const contentExtent = isVerticalFlow() || isPageTurn()
-      ? publication.scrollWidth
-      : publication.scrollHeight;
-    pageCount = Math.max(1, Math.ceil(contentExtent / extent));
+    if (isPageTurn()) {
+      const pageWidth = Math.max(pageFrame.clientWidth, 1);
+      const pageHeight = Math.max(pageFrame.clientHeight, 1);
+      const flow = isVerticalFlow() ? "vertical" : "horizontal";
+      pageMeasure.className =
+        `reader-content reader-page-content reader-${flow}-page-content`;
+      pageMeasure.style.width = `${pageWidth}px`;
+      pageMeasure.style.height = `${pageHeight}px`;
+      pages = window.KoyomiReaderPagination.paginate(
+        publicationPageNodes(),
+        pageMeasure,
+        pageWidth,
+        pageHeight,
+        flow
+      );
+      pageCount = pages.length;
+      pageTrack.dataset.pageCount = String(pageCount);
+    } else {
+      const extent = pageExtent();
+      const contentExtent = isVerticalFlow()
+        ? publication.scrollWidth
+        : publication.scrollHeight;
+      pageCount = Math.max(1, Math.ceil(contentExtent / extent));
+      pages = [[]];
+      resetPageTrack();
+    }
     currentPage = Math.min(currentPage, pageCount - 1);
     restorePositionAfterLayout();
     if (isLayoutPending) {
       layoutDuration = Math.max(1, Math.round(performance.now() - layoutStartedAt));
       isLayoutPending = false;
     }
+    const renderedWidth = isPageTurn()
+      ? pageCount * viewport.clientWidth
+      : publication.scrollWidth;
+    const renderedHeight = isPageTurn()
+      ? viewport.clientHeight
+      : publication.scrollHeight;
     send(
       `ready|${pageCount}|${layoutDuration}|${paragraphCount}|` +
-      `${viewport.clientWidth}|${viewport.clientHeight}|${publication.scrollWidth}|${publication.scrollHeight}`
+      `${viewport.clientWidth}|${viewport.clientHeight}|${renderedWidth}|${renderedHeight}`
     );
     publishProgress();
   }
@@ -229,9 +268,12 @@
   }
 
   function applyConfig(direction, mode, appearance, restorePosition) {
+    selectionController?.clear();
     const preservedPosition =
       pendingRestore ||
-      (publicationKey ? capturePosition() : normalizePosition(restorePosition));
+      (publicationKey && !isLayoutPending
+        ? capturePosition()
+        : normalizePosition(restorePosition));
     document.body.dataset.direction = direction;
     document.body.dataset.mode = mode;
     applyAppearance(appearance);
@@ -255,11 +297,31 @@
     style.setProperty("--reader-margin-right", `${appearance.marginRight}rem`);
     style.setProperty("--reader-margin-bottom", `${appearance.marginBottom}rem`);
     style.setProperty("--reader-margin-left", `${appearance.marginLeft}rem`);
+    style.setProperty(
+      "--reader-heading-font-size",
+      `${Math.max(appearance.fontSize + 8, 24)}px`
+    );
+    style.setProperty(
+      "--reader-heading-spacing",
+      `${Math.max(appearance.paragraphSpacing + 1, 2)}rem`
+    );
+    style.setProperty(
+      "--reader-section-heading-spacing",
+      `${Math.max(appearance.paragraphSpacing, 1.5)}rem`
+    );
     style.colorScheme = appearance.backgroundColor === "#1a1a1a" ? "dark" : "light";
     publication.style.paddingTop = `${appearance.marginTop}rem`;
     publication.style.paddingRight = `${appearance.marginRight}rem`;
     publication.style.paddingBottom = `${appearance.marginBottom}rem`;
     publication.style.paddingLeft = `${appearance.marginLeft}rem`;
+  }
+
+  function publicationPageNodes() {
+    return [
+      ...(chapterTitle.hidden ? [] : [chapterTitle]),
+      ...chapterBody.children,
+      ...(emptyChapter.hidden ? [] : [emptyChapter])
+    ];
   }
 
   function normalizePosition(position) {
@@ -281,7 +343,8 @@
   function capturePosition() {
     const viewportRect = viewport.getBoundingClientRect();
     const fragments = Array.from(
-      chapterBody.querySelectorAll("[data-reader-paragraph-index]")
+      (isPageTurn() ? activePageSurface() : chapterBody)
+        ?.querySelectorAll("[data-reader-paragraph-index]") || []
     );
     const isVertical = isVerticalFlow();
     const isPaged = isPageTurn();
@@ -315,14 +378,15 @@
       });
     });
 
-    const maxOffset = isVertical
-      ? maximumHorizontalOffset()
-      : isPaged
-        ? Math.max(0, viewport.scrollWidth - viewport.clientWidth)
+    const maxOffset = isPaged
+      ? pageCount - 1
+      : isVertical
+        ? maximumHorizontalOffset()
         : Math.max(0, viewport.scrollHeight - viewport.clientHeight);
+    const currentOffset = isPaged ? currentPage : forwardOffset();
     const chapterProgress = maxOffset <= 0
       ? 0
-      : Math.min(Math.max(forwardOffset() / maxOffset, 0), 1);
+      : Math.min(Math.max(currentOffset / maxOffset, 0), 1);
 
     return {
       paragraphIndex: current
@@ -374,6 +438,11 @@
   }
 
   function scrollTargetIntoView(target, offset) {
+    if (isPageTurn()) {
+      currentPage = findTargetPage(target);
+      mountPageTrack(currentPage);
+      return;
+    }
     const viewportRect = viewport.getBoundingClientRect();
     const targetRect = target.getBoundingClientRect();
     if (isVerticalFlow()) {
@@ -383,16 +452,30 @@
         pageCount - 1,
         Math.max(0, Math.round(forwardOffset() / pageExtent()))
       );
-    } else if (isPageTurn()) {
-      const absoluteOffset = viewport.scrollLeft + targetRect.left - viewportRect.left;
-      currentPage = Math.min(
-        pageCount - 1,
-        Math.max(0, Math.floor(absoluteOffset / pageExtent()))
-      );
-      scrollToPage(currentPage, "auto");
     } else {
       viewport.scrollTop += targetRect.top - viewportRect.top - offset;
     }
+  }
+
+  function findTargetPage(target) {
+    const targetId = target.id;
+    const paragraphIndex = target.dataset?.readerParagraphIndex;
+    const pageIndex = pages.findIndex((pageNodes) => pageNodes.some((node) => {
+      if (targetId && elementOrDescendantMatches(node, `#${CSS.escape(targetId)}`)) {
+        return true;
+      }
+      return paragraphIndex !== undefined &&
+        elementOrDescendantMatches(
+          node,
+          `[data-reader-paragraph-index="${paragraphIndex}"]`
+        );
+    }));
+    return pageIndex >= 0 ? pageIndex : 0;
+  }
+
+  function elementOrDescendantMatches(node, selector) {
+    return node.nodeType === Node.ELEMENT_NODE &&
+      (node.matches(selector) || node.querySelector(selector) !== null);
   }
 
   function navigateToFragment(fragment) {
@@ -405,6 +488,10 @@
   }
 
   function goRelative(delta) {
+    if (isPageTurn()) {
+      requestPageTurn(delta < 0 ? -1 : 1);
+      return;
+    }
     const nextPage = Math.min(pageCount - 1, Math.max(0, currentPage + delta));
     currentPage = nextPage;
     scrollToPage(nextPage, "auto");
@@ -414,35 +501,80 @@
   }
 
   function goToPage(pageIndex) {
-    currentPage = Math.min(pageCount - 1, Math.max(0, pageIndex));
-    scrollToPage(currentPage, "auto");
+    const targetPage = Math.min(pageCount - 1, Math.max(0, pageIndex));
+    if (isPageTurn() && targetPage !== currentPage) {
+      animatePageTurn(targetPage, targetPage > currentPage ? 1 : -1);
+      return;
+    }
+    currentPage = targetPage;
+    scrollToPage(targetPage, "auto");
     publishProgress();
   }
 
-  function selectionPage(rect, edge) {
+  function selectionPage(rect, edge, selectionNode) {
+    if (isPageTurn()) {
+      const selectionElement = selectionNode?.nodeType === Node.ELEMENT_NODE
+        ? selectionNode
+        : selectionNode?.parentElement;
+      const surface = selectionElement?.closest(".reader-page-surface");
+      return surface ? Number(surface.dataset.pageIndex) : currentPage;
+    }
     const offset = isVerticalFlow()
       ? publication.scrollWidth - (rect[edge] + viewport.scrollLeft)
-      : isPageTurn()
-        ? rect[edge] + viewport.scrollLeft
-        : rect[edge] + viewport.scrollTop;
+      : rect[edge] + viewport.scrollTop;
     return Math.min(pageCount - 1, Math.max(0, Math.floor(offset / pageExtent())));
   }
 
-  function publishSelection() {
+  function publishNativeSelection() {
+    if (selectionController?.isCustomActive()) {
+      return;
+    }
     const selection = window.getSelection();
     const text = selection ? selection.toString().trim() : "";
 
     if (!selection || selection.rangeCount === 0 || !text) {
-      if (lastSelectionMessage !== "selection-cleared") {
-        lastSelectionMessage = "selection-cleared";
-        send(lastSelectionMessage);
-      }
+      publishSelectionCleared();
       return;
     }
 
     const rect = selection.getRangeAt(0).getBoundingClientRect();
-    const startPage = selectionPage(rect, isVerticalFlow() ? "right" : isPageTurn() ? "left" : "top");
-    const endPage = selectionPage(rect, isVerticalFlow() ? "left" : isPageTurn() ? "right" : "bottom");
+    publishSelectionRange(
+      selection.getRangeAt(0),
+      selection.anchorNode,
+      selection.focusNode,
+      rect
+    );
+  }
+
+  function publishCustomSelection(selection) {
+    if (!selection) {
+      publishSelectionCleared();
+      return;
+    }
+    publishSelectionRange(
+      selection.range,
+      selection.anchor.node,
+      selection.focus.node,
+      selection.focusRect
+    );
+  }
+
+  function publishSelectionRange(range, anchorNode, focusNode, rect) {
+    const text = range.toString().trim();
+    if (!text) {
+      publishSelectionCleared();
+      return;
+    }
+    const startPage = selectionPage(
+      rect,
+      isVerticalFlow() ? "right" : "top",
+      anchorNode
+    );
+    const endPage = selectionPage(
+      rect,
+      isVerticalFlow() ? "left" : "bottom",
+      focusNode
+    );
     const message = `selection|${Math.min(startPage, endPage)}|${Math.max(
       startPage,
       endPage
@@ -454,9 +586,19 @@
     }
   }
 
+  function publishSelectionCleared() {
+    if (lastSelectionMessage !== "selection-cleared") {
+      lastSelectionMessage = "selection-cleared";
+      send(lastSelectionMessage);
+    }
+  }
+
   function hasSelection() {
     const selection = window.getSelection();
-    return Boolean(selection && selection.rangeCount > 0 && selection.toString().trim());
+    return Boolean(
+      selectionController?.hasSelection() ||
+      (selection && selection.rangeCount > 0 && selection.toString().trim())
+    );
   }
 
   function pageTurnFlowSign() {
@@ -491,52 +633,136 @@
       send("next-page");
       return;
     }
-    animateForwardOffset(targetPage * pageExtent(), targetPage, PAGE_SLIDE_DURATION_MS);
+    animatePageTurn(targetPage, direction);
   }
 
-  function animateForwardOffset(targetOffset, settlePage, duration) {
-    cancelAnimationFrame(scrollAnimationFrame);
-    const startOffset = forwardOffset();
-    const offsetDelta = targetOffset - startOffset;
-    const startedAt = performance.now();
+  function animatePageTurn(targetPage, direction) {
+    mountPageTrack(currentPage, targetPage, direction);
+    pageTrack.style.transition = "none";
+    pageTrack.style.transform = "translate3d(0, 0, 0)";
+    pageTrack.getBoundingClientRect();
     isPageTransitionActive = true;
+    requestAnimationFrame(() => {
+      settlePageTrack(targetPage, direction, true);
+    });
+  }
 
-    function step(now) {
-      const progress = Math.min((now - startedAt) / duration, 1);
-      setForwardOffset(startOffset + offsetDelta * readerPageEase(progress));
-      if (progress < 1) {
-        scrollAnimationFrame = requestAnimationFrame(step);
-        return;
+  function settlePageTrack(targetPage, direction, shouldCommit) {
+    clearTimeout(pageTransitionTimer);
+    pageTrack.style.transition =
+      `transform ${PAGE_SLIDE_DURATION_MS}ms cubic-bezier(0.22, 1, 0.36, 1)`;
+    pageTrack.style.transform = shouldCommit
+      ? `translate3d(${pageSettleOffset(direction)}px, 0, 0)`
+      : "translate3d(0, 0, 0)";
+    isPageTransitionActive = true;
+    pageTransitionTimer = setTimeout(() => {
+      if (shouldCommit) {
+        currentPage = targetPage;
       }
-      currentPage = settlePage;
       isPageTransitionActive = false;
+      mountPageTrack(currentPage);
       publishProgress();
+    }, PAGE_SLIDE_DURATION_MS);
+  }
+
+  function pageSettleOffset(direction) {
+    return direction * pageTurnFlowSign() * Math.max(viewport.clientWidth, 1);
+  }
+
+  function mountPageTrack(basePage, targetPage = null, direction = 0) {
+    clearTimeout(pageTransitionTimer);
+    clearSelectionTrackStyles();
+    pageTrack.style.transition = "none";
+    pageTrack.style.transform = "translate3d(0, 0, 0)";
+    pageTrack.replaceChildren(createPageSurface(basePage, 0));
+    if (targetPage !== null && targetPage !== basePage) {
+      pageTrack.appendChild(
+        createPageSurface(
+          targetPage,
+          pageTurnFlowSign() * direction === 1 ? -100 : 100
+        )
+      );
     }
-    scrollAnimationFrame = requestAnimationFrame(step);
+    pageTrack.setAttribute("aria-hidden", "false");
   }
 
-  function readerPageEase(progress) {
-    return cubicBezierYForX(progress, 0.22, 1, 0.36, 1);
+  function createPageSurface(pageIndex, offsetPercent) {
+    const surface = document.createElement("section");
+    surface.className = "reader-page-surface";
+    surface.dataset.pageIndex = String(pageIndex);
+    surface.style.transform = `translate3d(${offsetPercent}%, 0, 0)`;
+    const content = document.createElement("div");
+    content.className =
+      `reader-content reader-page-content ` +
+      `reader-${isVerticalFlow() ? "vertical" : "horizontal"}-page-content`;
+    content.append(
+      ...pages[pageIndex].map((node) => node.cloneNode(true))
+    );
+    surface.appendChild(content);
+    return surface;
   }
 
-  function cubicBezierYForX(x, x1, y1, x2, y2) {
-    let lower = 0;
-    let upper = 1;
-    let t = x;
-    for (let index = 0; index < 10; index += 1) {
-      t = (lower + upper) / 2;
-      const estimate = cubicBezierCoordinate(t, x1, x2);
-      if (estimate < x) lower = t;
-      else upper = t;
+  function activePageSurface() {
+    return pageTrack.querySelector(
+      `.reader-page-surface[data-page-index="${currentPage}"]`
+    );
+  }
+
+  function resetPageTrack() {
+    clearTimeout(pageTransitionTimer);
+    isPageTransitionActive = false;
+    clearSelectionTrackStyles();
+    pageTrack.style.transition = "none";
+    pageTrack.style.transform = "translate3d(0, 0, 0)";
+    pageTrack.replaceChildren();
+    delete pageTrack.dataset.pageCount;
+    pageTrack.setAttribute("aria-hidden", "true");
+  }
+
+  function mountSelectionPages(originPage, mountedThroughPage) {
+    clearTimeout(pageTransitionTimer);
+    isPageTransitionActive = false;
+    pageTrack.style.transition = "none";
+    pageTrack.style.transform = "translate3d(0, 0, 0)";
+    pageTrack.classList.add(
+      "reader-selection-track",
+      isVerticalFlow()
+        ? "reader-selection-vertical"
+        : "reader-selection-horizontal"
+    );
+    for (let pageIndex = originPage; pageIndex <= mountedThroughPage; pageIndex += 1) {
+      if (!pageTrack.querySelector(`[data-page-index="${pageIndex}"]`)) {
+        pageTrack.appendChild(createPageSurface(pageIndex, 0));
+      }
     }
-    return cubicBezierCoordinate(t, y1, y2);
+    pageTrack.setAttribute("aria-hidden", "false");
   }
 
-  function cubicBezierCoordinate(t, first, second) {
-    const inverse = 1 - t;
-    return 3 * inverse * inverse * t * first +
-      3 * inverse * t * t * second +
-      t * t * t;
+  function clearSelectionTrackStyles() {
+    pageTrack.classList.remove(
+      "reader-selection-track",
+      "reader-selection-horizontal",
+      "reader-selection-vertical"
+    );
+    pageTrack.scrollLeft = 0;
+    pageTrack.scrollTop = 0;
+  }
+
+  function selectionPointPage(point) {
+    const element = point?.node?.nodeType === Node.ELEMENT_NODE
+      ? point.node
+      : point?.node?.parentElement;
+    const surface = element?.closest(".reader-page-surface");
+    return surface ? Number(surface.dataset.pageIndex) : null;
+  }
+
+  function clearReaderPointerForSelection() {
+    const pointer = pointerState;
+    pointerState = null;
+    if (pointer && viewport.hasPointerCapture(pointer.id)) {
+      viewport.releasePointerCapture(pointer.id);
+    }
+    resetPullSurface(false);
   }
 
   function isInteractiveTarget(target) {
@@ -600,19 +826,32 @@
       const targetPage = currentPage + direction;
       if (targetPage < 0 || targetPage >= pageCount) {
         pointer.boundaryDirection = direction;
+        pointer.targetPage = null;
+        pointer.direction = direction;
         event.preventDefault();
         const resisted = Math.min(
           Math.abs(deltaX) * EDGE_PULL_RESISTANCE,
           EDGE_PULL_TRIGGER_PX
         );
-        publication.style.transition = "none";
-        publication.style.transform = `translateX(${Math.sign(deltaX) * resisted}px)`;
+        mountPageTrack(currentPage);
+        pageTrack.style.transform =
+          `translate3d(${Math.sign(deltaX) * resisted}px, 0, 0)`;
         return;
       }
       pointer.boundaryDirection = null;
+      if (pointer.targetPage !== targetPage) {
+        pointer.targetPage = targetPage;
+        pointer.direction = direction;
+        mountPageTrack(currentPage, targetPage, direction);
+      }
       event.preventDefault();
       viewport.setPointerCapture(event.pointerId);
-      setForwardOffset(pointer.baseOffset + deltaX * pageTurnFlowSign());
+      const clampedOffset = Math.max(
+        -viewport.clientWidth,
+        Math.min(viewport.clientWidth, deltaX)
+      );
+      pageTrack.style.transition = "none";
+      pageTrack.style.transform = `translate3d(${clampedOffset}px, 0, 0)`;
       return;
     }
 
@@ -676,13 +915,9 @@
         }
         return;
       }
-      const direction = pageDirectionFromDelta(deltaX);
-      const settlePage = shouldCommit ? currentPage + direction : currentPage;
-      animateForwardOffset(
-        settlePage * pageExtent(),
-        settlePage,
-        PAGE_SLIDE_DURATION_MS
-      );
+      const direction = pointer.direction ?? pageDirectionFromDelta(deltaX);
+      const targetPage = pointer.targetPage ?? currentPage + direction;
+      settlePageTrack(targetPage, direction, shouldCommit);
       return;
     }
 
@@ -701,10 +936,11 @@
   }
 
   function resetPullSurface(animate) {
-    publication.style.transition = animate
+    const surface = isPageTurn() ? pageTrack : publication;
+    surface.style.transition = animate
       ? "transform 160ms cubic-bezier(0.22, 1, 0.36, 1)"
       : "none";
-    publication.style.transform = "translate(0, 0)";
+    surface.style.transform = "translate3d(0, 0, 0)";
   }
 
   function onReaderScroll() {
@@ -725,24 +961,63 @@
     send("reader-activity");
   }
 
+  selectionController = window.KoyomiReaderSelection.create({
+    viewport,
+    pageTrack,
+    canStartSelection: () => !isLayoutPending && !isPageTransitionActive,
+    getCurrentPage: () => currentPage,
+    getPageCount: () => pageCount,
+    getPageSurface: (pageIndex) => pageTrack.querySelector(
+      `.reader-page-surface[data-page-index="${pageIndex}"]`
+    ),
+    getPointPage: selectionPointPage,
+    isPageTurn,
+    isVerticalFlow,
+    mountSelectionPages,
+    onActivity: () => send("reader-activity"),
+    onSelectionChange: publishCustomSelection,
+    onSelectionInteractionStarted: clearReaderPointerForSelection,
+    onSelectionPageCommitted: (pageIndex) => {
+      currentPage = pageIndex;
+      publishProgress();
+    },
+    onSelectionPagesCleared: () => {
+      if (isPageTurn()) {
+        mountPageTrack(currentPage);
+        publishProgress();
+      }
+    }
+  });
+
   viewport.addEventListener("scroll", onReaderScroll, {passive: true});
   viewport.addEventListener("pointerdown", onPointerDown);
   viewport.addEventListener("pointermove", onPointerMove, {passive: false});
   viewport.addEventListener("pointerup", onPointerEnd);
   viewport.addEventListener("pointercancel", (event) => {
+    const pointer = pointerState;
     pointerState = null;
-    resetPullSurface(true);
+    if (
+      isPageTurn() &&
+      pointer?.dragging &&
+      pointer.targetPage !== null &&
+      pointer.targetPage !== undefined
+    ) {
+      settlePageTrack(pointer.targetPage, pointer.direction, false);
+    } else {
+      resetPullSurface(true);
+    }
     send("reader-activity");
   });
   new ResizeObserver(() => {
     if (!isLayoutPending && publicationKey) {
+      selectionController.clear();
       pendingRestore = capturePosition();
       beginLayout();
       return;
     }
     scheduleMeasure();
   }).observe(viewport);
-  document.addEventListener("selectionchange", publishSelection);
+  document.addEventListener("selectionchange", publishNativeSelection);
   document.addEventListener("click", (event) => {
     const link = event.target.closest("a");
     if (!link) {

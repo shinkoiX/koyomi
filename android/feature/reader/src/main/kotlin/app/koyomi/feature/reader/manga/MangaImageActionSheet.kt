@@ -9,11 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.OpenInNew
-import androidx.compose.material.icons.outlined.AutoAwesome
-import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.Language
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -25,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import app.koyomi.feature.reader.R
 import app.koyomi.feature.reader.ReaderAnimatedBottomSheet
+import app.koyomi.feature.reader.ReaderIcons
 import app.koyomi.feature.reader.ReaderSheetMotion
 import app.koyomi.feature.reader.isTranslationConfigured
 import app.koyomi.shared.reader.ReaderSelectionActionId
@@ -64,7 +61,11 @@ internal fun MangaImageActionSheet(
                 label = stringResource(R.string.reader_copy),
                 enabled = imageBytes != null,
                 icon = {
-                    Icon(Icons.Outlined.ContentCopy, contentDescription = null)
+                    Icon(
+                        ReaderIcons.Copy,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp),
+                    )
                 },
                 onClick = {
                     context.copyMangaImage(checkNotNull(imageBytes))
@@ -76,7 +77,11 @@ internal fun MangaImageActionSheet(
                 label = stringResource(R.string.reader_open_image),
                 enabled = imageBytes != null,
                 icon = {
-                    Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = null)
+                    Icon(
+                        ReaderIcons.ExternalLink,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp),
+                    )
                 },
                 onClick = {
                     context.openMangaImage(checkNotNull(imageBytes))
@@ -89,7 +94,11 @@ internal fun MangaImageActionSheet(
                     label = stringResource(R.string.reader_chatgpt),
                     enabled = imageBytes != null,
                     icon = {
-                        Icon(Icons.Outlined.AutoAwesome, contentDescription = null)
+                        Icon(
+                            ReaderIcons.Bot,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp),
+                        )
                     },
                     onClick = {
                         context.shareMangaImageWithChatGpt(
@@ -106,7 +115,11 @@ internal fun MangaImageActionSheet(
                     label = stringResource(R.string.reader_translate),
                     enabled = imageBytes != null,
                     icon = {
-                        Icon(Icons.Outlined.Language, contentDescription = null)
+                        Icon(
+                            ReaderIcons.Languages,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp),
+                        )
                     },
                     onClick = {
                         onTranslate(pageIndex)

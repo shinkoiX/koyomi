@@ -18,7 +18,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ArrowDropDown
-import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
@@ -66,7 +65,7 @@ internal fun ReaderSettingsHeader(
         )
         IconButton(onClick = onClose) {
             Icon(
-                Icons.Outlined.Close,
+                ReaderIcons.Close,
                 contentDescription = stringResource(R.string.reader_close),
                 tint = KoyomiColors.FgTertiary,
                 modifier = Modifier.size(20.dp),

@@ -11,17 +11,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AutoAwesome
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.IosShare
-import androidx.compose.material.icons.outlined.Language
-import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -99,13 +93,14 @@ fun ReaderSelectionActionMenu(
                 ) {
                     Icon(
                         imageVector = when (action.id) {
-                            ReaderSelectionActionId.Copy -> Icons.Outlined.ContentCopy
-                            ReaderSelectionActionId.Search -> Icons.Outlined.Search
-                            ReaderSelectionActionId.ChatGpt -> Icons.Outlined.AutoAwesome
-                            ReaderSelectionActionId.Share -> Icons.Outlined.IosShare
-                            ReaderSelectionActionId.Translate -> Icons.Outlined.Language
+                            ReaderSelectionActionId.Copy -> ReaderIcons.Copy
+                            ReaderSelectionActionId.Search -> ReaderIcons.Search
+                            ReaderSelectionActionId.ChatGpt -> ReaderIcons.Bot
+                            ReaderSelectionActionId.Share -> ReaderIcons.Share
+                            ReaderSelectionActionId.Translate -> ReaderIcons.Languages
                         },
                         contentDescription = null,
+                        modifier = Modifier.size(16.dp),
                     )
                     Text(
                         text = action.id.localizedName(),
@@ -129,6 +124,7 @@ fun ReaderTranslationDialog(
     onClose: () -> Unit,
 ) {
     var modelMenuOpen by remember { mutableStateOf(false) }
+    val context = LocalContext.current
     val modelOptions = settings
         ?.takeIf { it.provider == "openai" }
         ?.models
@@ -153,10 +149,11 @@ fun ReaderTranslationDialog(
                     Box {
                         IconButton(onClick = { modelMenuOpen = true }) {
                             Icon(
-                                Icons.Outlined.AutoAwesome,
+                                ReaderIcons.Bot,
                                 contentDescription = stringResource(
                                     R.string.reader_translation_model,
                                 ),
+                                modifier = Modifier.size(16.dp),
                             )
                         }
                         DropdownMenu(
@@ -183,10 +180,21 @@ fun ReaderTranslationDialog(
                         }
                     }
                 }
+                IconButton(
+                    onClick = { context.copyText(text) },
+                    enabled = text.isNotEmpty(),
+                ) {
+                    Icon(
+                        ReaderIcons.Copy,
+                        contentDescription = stringResource(R.string.reader_copy),
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
                 IconButton(onClick = onClose) {
                     Icon(
-                        Icons.Outlined.Close,
+                        ReaderIcons.Close,
                         contentDescription = stringResource(R.string.reader_close),
+                        modifier = Modifier.size(16.dp),
                     )
                 }
             }
@@ -209,15 +217,7 @@ fun ReaderTranslationDialog(
                 }
             }
         },
-        confirmButton = {
-            val context = LocalContext.current
-            TextButton(
-                onClick = { context.copyText(text) },
-                enabled = text.isNotEmpty(),
-            ) {
-                Text(stringResource(R.string.reader_copy))
-            }
-        },
+        confirmButton = {},
     )
 }
 
