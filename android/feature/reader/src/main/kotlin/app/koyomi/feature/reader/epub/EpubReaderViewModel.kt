@@ -157,6 +157,11 @@ class EpubReaderViewModel : ViewModel() {
                 is EpubBridgeEvent.InternalNavigation -> current
                 EpubBridgeEvent.TargetFragmentApplied -> current.copy(targetFragment = null)
                 EpubBridgeEvent.FullscreenToggleRequested -> current
+                EpubBridgeEvent.ReaderUiToggleRequested -> current
+                EpubBridgeEvent.ReaderActivity -> current
+                EpubBridgeEvent.ReaderUiHideRequested -> current
+                EpubBridgeEvent.PreviousPageRequested -> current
+                EpubBridgeEvent.NextPageRequested -> current
                 is EpubBridgeEvent.NavigationBlocked -> current.copy(
                     blockedNavigation = event.url,
                     selection = null,

@@ -11,6 +11,10 @@
   --reader-line-height: 1.75;
   --reader-paragraph-spacing: 0rem;
   --reader-content-width: 42rem;
+  --reader-margin-top: 4rem;
+  --reader-margin-right: 1.5rem;
+  --reader-margin-bottom: 4rem;
+  --reader-margin-left: 1.5rem;
   background: var(--reader-bg);
   color: var(--reader-text);
 }
@@ -52,7 +56,7 @@ h2,
 .reader-section-heading {
   color: var(--reader-text);
   font-family: ui-sans-serif, system-ui, sans-serif;
-  line-height: 1.25;
+  line-height: 1.2;
 }
 
 h1,
@@ -152,16 +156,19 @@ body[data-mode="pageTurn"] #viewport {
 
 body[data-mode="pageTurn"] #publication {
   column-fill: auto;
-  column-gap: var(--page-gap);
-  column-width: calc(100vw - 4rem);
+  column-gap: calc(var(--reader-margin-left) + var(--reader-margin-right));
+  column-width: calc(
+    100vw - var(--reader-margin-left) - var(--reader-margin-right)
+  );
   height: 100%;
   max-width: none;
-  padding: var(--page-block) var(--page-inline);
+  padding: var(--reader-margin-top) var(--reader-margin-right)
+    var(--reader-margin-bottom) var(--reader-margin-left);
   width: max-content;
 }
 
 body[data-direction="vertical"][data-mode="pageTurn"] #publication {
-  column-gap: var(--page-gap);
+  column-gap: calc(var(--reader-margin-left) + var(--reader-margin-right));
   column-width: auto;
   min-width: 100%;
   width: max-content;

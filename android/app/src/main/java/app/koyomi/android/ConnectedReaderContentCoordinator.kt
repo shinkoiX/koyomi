@@ -18,8 +18,8 @@ internal fun createConnectedReaderContentCoordinator(
     loadMangaReader = { bookId, volumeId, options ->
         checkNotNull(connectedServices()).apiClient.getMangaReader(bookId, volumeId, options)
     },
-    loadBytes = { pathOrUrl ->
-        checkNotNull(connectedServices()).apiClient.getBytes(pathOrUrl)
+    loadBytes = { pathOrUrl, onProgress ->
+        checkNotNull(connectedServices()).apiClient.getBytes(pathOrUrl, onProgress)
     },
     loadReadingProgress = { bookId ->
         checkNotNull(connectedServices()).apiClient.getReadingProgress(bookId)

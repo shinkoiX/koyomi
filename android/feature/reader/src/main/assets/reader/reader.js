@@ -16,6 +16,16 @@
   let layoutStartedAt = performance.now();
   let layoutDuration = 0;
   let isLayoutPending = true;
+  let isPageTransitionActive = false;
+  let pointerState = null;
+  let lastReaderOffset = 0;
+  let scrollAnimationFrame = 0;
+
+  const PAGE_SLIDE_DURATION_MS = 360;
+  const PAGE_DRAG_ACTIVATION_PX = 8;
+  const PAGE_TURN_SIDE_ZONE_RATIO = 0.35;
+  const EDGE_PULL_TRIGGER_PX = 48;
+  const EDGE_PULL_RESISTANCE = 0.78;
 
   function send(message) {
     if (window.KoyomiBridge && typeof window.KoyomiBridge.postMessage === "function") {
@@ -140,6 +150,23 @@
     return viewport.scrollTop;
   }
 
+  function setForwardOffset(offset) {
+    const clamped = Math.min(Math.max(offset, 0), maximumForwardOffset());
+    if (isVerticalFlow()) {
+      viewport.scrollLeft = maximumHorizontalOffset() - clamped;
+    } else if (isPageTurn()) {
+      viewport.scrollLeft = clamped;
+    } else {
+      viewport.scrollTop = clamped;
+    }
+  }
+
+  function maximumForwardOffset() {
+    return isVerticalFlow() || isPageTurn()
+      ? maximumHorizontalOffset()
+      : Math.max(0, viewport.scrollHeight - viewport.clientHeight);
+  }
+
   function maximumHorizontalOffset() {
     return Math.max(0, viewport.scrollWidth - viewport.clientWidth);
   }
@@ -228,6 +255,10 @@
     style.setProperty("--reader-content-width", `${appearance.contentWidth}rem`);
     style.setProperty("--page-inline", `${appearance.pageInline}rem`);
     style.setProperty("--page-block", `${appearance.pageBlock}rem`);
+    style.setProperty("--reader-margin-top", `${appearance.marginTop}rem`);
+    style.setProperty("--reader-margin-right", `${appearance.marginRight}rem`);
+    style.setProperty("--reader-margin-bottom", `${appearance.marginBottom}rem`);
+    style.setProperty("--reader-margin-left", `${appearance.marginLeft}rem`);
     style.colorScheme = appearance.backgroundColor === "#1a1a1a" ? "dark" : "light";
     publication.style.paddingTop = `${appearance.marginTop}rem`;
     publication.style.paddingRight = `${appearance.marginRight}rem`;
@@ -380,7 +411,7 @@
   function goRelative(delta) {
     const nextPage = Math.min(pageCount - 1, Math.max(0, currentPage + delta));
     currentPage = nextPage;
-    scrollToPage(nextPage, "smooth");
+    scrollToPage(nextPage, "auto");
     if (isPageTurn()) {
       publishProgress();
     }
@@ -419,7 +450,7 @@
     const message = `selection|${Math.min(startPage, endPage)}|${Math.max(
       startPage,
       endPage
-    )}|${encodeURIComponent(text)}`;
+    )}|${encodeURIComponent(text)}|${rect.left}|${rect.top}|${rect.right}|${rect.bottom}`;
 
     if (message !== lastSelectionMessage) {
       lastSelectionMessage = message;
@@ -427,7 +458,286 @@
     }
   }
 
-  viewport.addEventListener("scroll", publishProgress, {passive: true});
+  function hasSelection() {
+    const selection = window.getSelection();
+    return Boolean(selection && selection.rangeCount > 0 && selection.toString().trim());
+  }
+
+  function pageTurnFlowSign() {
+    return isVerticalFlow() ? 1 : -1;
+  }
+
+  function pageDirectionFromDelta(deltaX) {
+    return deltaX * pageTurnFlowSign() > 0 ? 1 : -1;
+  }
+
+  function pageDirectionFromTap(clientX) {
+    const ratio = clientX / Math.max(viewport.clientWidth, 1);
+    if (ratio >= PAGE_TURN_SIDE_ZONE_RATIO && ratio <= 1 - PAGE_TURN_SIDE_ZONE_RATIO) {
+      return 0;
+    }
+    if (isVerticalFlow()) {
+      return ratio < PAGE_TURN_SIDE_ZONE_RATIO ? 1 : -1;
+    }
+    return ratio < PAGE_TURN_SIDE_ZONE_RATIO ? -1 : 1;
+  }
+
+  function requestPageTurn(direction) {
+    if (isPageTransitionActive || hasSelection()) {
+      return;
+    }
+    const targetPage = currentPage + direction;
+    if (targetPage < 0) {
+      send("previous-page");
+      return;
+    }
+    if (targetPage >= pageCount) {
+      send("next-page");
+      return;
+    }
+    animateForwardOffset(targetPage * pageExtent(), targetPage, PAGE_SLIDE_DURATION_MS);
+  }
+
+  function animateForwardOffset(targetOffset, settlePage, duration) {
+    cancelAnimationFrame(scrollAnimationFrame);
+    const startOffset = forwardOffset();
+    const offsetDelta = targetOffset - startOffset;
+    const startedAt = performance.now();
+    isPageTransitionActive = true;
+
+    function step(now) {
+      const progress = Math.min((now - startedAt) / duration, 1);
+      setForwardOffset(startOffset + offsetDelta * readerPageEase(progress));
+      if (progress < 1) {
+        scrollAnimationFrame = requestAnimationFrame(step);
+        return;
+      }
+      currentPage = settlePage;
+      isPageTransitionActive = false;
+      publishProgress();
+    }
+    scrollAnimationFrame = requestAnimationFrame(step);
+  }
+
+  function readerPageEase(progress) {
+    return cubicBezierYForX(progress, 0.22, 1, 0.36, 1);
+  }
+
+  function cubicBezierYForX(x, x1, y1, x2, y2) {
+    let lower = 0;
+    let upper = 1;
+    let t = x;
+    for (let index = 0; index < 10; index += 1) {
+      t = (lower + upper) / 2;
+      const estimate = cubicBezierCoordinate(t, x1, x2);
+      if (estimate < x) lower = t;
+      else upper = t;
+    }
+    return cubicBezierCoordinate(t, y1, y2);
+  }
+
+  function cubicBezierCoordinate(t, first, second) {
+    const inverse = 1 - t;
+    return 3 * inverse * inverse * t * first +
+      3 * inverse * t * t * second +
+      t * t * t;
+  }
+
+  function isInteractiveTarget(target) {
+    return target instanceof Element &&
+      target.closest("a,button,input,[role='button']") !== null;
+  }
+
+  function pointerAxisOffset(event) {
+    return isVerticalFlow() ? event.clientX : event.clientY;
+  }
+
+  function isAtPreviousEdge() {
+    return forwardOffset() <= 2;
+  }
+
+  function isAtNextEdge() {
+    return maximumForwardOffset() - forwardOffset() <= 2;
+  }
+
+  function onPointerDown(event) {
+    send("reader-activity");
+    if (
+      event.pointerType === "mouse" ||
+      isInteractiveTarget(event.target) ||
+      isPageTransitionActive
+    ) {
+      return;
+    }
+    pointerState = {
+      id: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      startedAt: performance.now(),
+      baseOffset: forwardOffset(),
+      dragging: false,
+      boundaryDirection: null,
+      pullDirection: null,
+      pullDistance: 0
+    };
+  }
+
+  function onPointerMove(event) {
+    const pointer = pointerState;
+    if (!pointer || pointer.id !== event.pointerId || hasSelection()) {
+      return;
+    }
+    send("reader-activity");
+    const deltaX = event.clientX - pointer.x;
+    const deltaY = event.clientY - pointer.y;
+
+    if (isPageTurn()) {
+      if (
+        !pointer.dragging &&
+        (Math.abs(deltaX) < PAGE_DRAG_ACTIVATION_PX ||
+          Math.abs(deltaX) < Math.abs(deltaY) * 1.2)
+      ) {
+        return;
+      }
+      pointer.dragging = true;
+      const direction = pageDirectionFromDelta(deltaX);
+      const targetPage = currentPage + direction;
+      if (targetPage < 0 || targetPage >= pageCount) {
+        pointer.boundaryDirection = direction;
+        event.preventDefault();
+        const resisted = Math.min(
+          Math.abs(deltaX) * EDGE_PULL_RESISTANCE,
+          EDGE_PULL_TRIGGER_PX
+        );
+        publication.style.transition = "none";
+        publication.style.transform = `translateX(${Math.sign(deltaX) * resisted}px)`;
+        return;
+      }
+      pointer.boundaryDirection = null;
+      event.preventDefault();
+      viewport.setPointerCapture(event.pointerId);
+      setForwardOffset(pointer.baseOffset + deltaX * pageTurnFlowSign());
+      return;
+    }
+
+    const axisDelta = pointerAxisOffset(event) -
+      (isVerticalFlow() ? pointer.x : pointer.y);
+    const previousPull = isAtPreviousEdge() &&
+      (isVerticalFlow() ? axisDelta < 0 : axisDelta > 0);
+    const nextPull = isAtNextEdge() &&
+      (isVerticalFlow() ? axisDelta > 0 : axisDelta < 0);
+    if (!pointer.pullDirection && !previousPull && !nextPull) {
+      return;
+    }
+    pointer.pullDirection = pointer.pullDirection ||
+      (previousPull ? "previous" : "next");
+    pointer.pullDistance = Math.min(
+      Math.abs(axisDelta) * EDGE_PULL_RESISTANCE,
+      EDGE_PULL_TRIGGER_PX
+    );
+    event.preventDefault();
+    const sign = pointer.pullDirection === "previous" ? 1 : -1;
+    const axis = isVerticalFlow() ? "X" : "Y";
+    publication.style.transition = "none";
+    publication.style.transform = `translate${axis}(${sign * pointer.pullDistance}px)`;
+  }
+
+  function onPointerEnd(event) {
+    const pointer = pointerState;
+    if (!pointer || pointer.id !== event.pointerId) {
+      return;
+    }
+    pointerState = null;
+    if (viewport.hasPointerCapture(event.pointerId)) {
+      viewport.releasePointerCapture(event.pointerId);
+    }
+    send("reader-activity");
+
+    if (pointer.pullDirection) {
+      resetPullSurface(true);
+      if (pointer.pullDistance >= EDGE_PULL_TRIGGER_PX) {
+        send(pointer.pullDirection === "previous" ? "previous-page" : "next-page");
+      }
+      return;
+    }
+
+    const deltaX = event.clientX - pointer.x;
+    const deltaY = event.clientY - pointer.y;
+    if (pointer.dragging) {
+      event.preventDefault();
+      const dragThreshold = Math.min(
+        Math.max(viewport.clientWidth * 0.14, 36),
+        80
+      );
+      const shouldCommit =
+        Math.abs(deltaX) >= dragThreshold ||
+        (Math.abs(deltaX) >= 50 &&
+          Math.abs(deltaX) >= Math.abs(deltaY) * 1.25);
+      if (pointer.boundaryDirection !== null) {
+        resetPullSurface(true);
+        if (shouldCommit) {
+          send(pointer.boundaryDirection < 0 ? "previous-page" : "next-page");
+        }
+        return;
+      }
+      const direction = pageDirectionFromDelta(deltaX);
+      const settlePage = shouldCommit ? currentPage + direction : currentPage;
+      animateForwardOffset(
+        settlePage * pageExtent(),
+        settlePage,
+        PAGE_SLIDE_DURATION_MS
+      );
+      return;
+    }
+
+    const movement = Math.hypot(deltaX, deltaY);
+    const pressDuration = performance.now() - pointer.startedAt;
+    if (movement > 10 || pressDuration >= 450 || hasSelection()) {
+      return;
+    }
+    if (isPageTurn()) {
+      const direction = pageDirectionFromTap(event.clientX);
+      if (direction === 0) send("ui-toggle");
+      else requestPageTurn(direction);
+    } else {
+      send("ui-toggle");
+    }
+  }
+
+  function resetPullSurface(animate) {
+    publication.style.transition = animate
+      ? "transform 160ms cubic-bezier(0.22, 1, 0.36, 1)"
+      : "none";
+    publication.style.transform = "translate(0, 0)";
+  }
+
+  function onReaderScroll() {
+    publishProgress();
+    if (isPageTurn() || isLayoutPending || isPageTransitionActive) {
+      lastReaderOffset = forwardOffset();
+      return;
+    }
+    const nextOffset = forwardOffset();
+    if (nextOffset > lastReaderOffset + 20) {
+      send("ui-hide");
+      lastReaderOffset = nextOffset;
+      return;
+    }
+    if (nextOffset < lastReaderOffset - 20) {
+      lastReaderOffset = nextOffset;
+    }
+    send("reader-activity");
+  }
+
+  viewport.addEventListener("scroll", onReaderScroll, {passive: true});
+  viewport.addEventListener("pointerdown", onPointerDown);
+  viewport.addEventListener("pointermove", onPointerMove, {passive: false});
+  viewport.addEventListener("pointerup", onPointerEnd);
+  viewport.addEventListener("pointercancel", (event) => {
+    pointerState = null;
+    resetPullSurface(true);
+    send("reader-activity");
+  });
   new ResizeObserver(() => {
     if (!isLayoutPending && publicationKey) {
       pendingRestore = capturePosition();
@@ -439,8 +749,8 @@
   document.addEventListener("selectionchange", publishSelection);
   viewport.addEventListener("dblclick", (event) => {
     if (
-      event.clientX >= viewport.clientWidth / 3 &&
-      event.clientX <= viewport.clientWidth * 2 / 3
+      event.clientX >= viewport.clientWidth * PAGE_TURN_SIDE_ZONE_RATIO &&
+      event.clientX <= viewport.clientWidth * (1 - PAGE_TURN_SIDE_ZONE_RATIO)
     ) {
       send("fullscreen-toggle");
     }
@@ -465,6 +775,29 @@
       return;
     }
     send(`blocked|${encodeURIComponent(link.href)}`);
+  });
+  window.addEventListener("keydown", (event) => {
+    if (!isPageTurn() || event.defaultPrevented) return;
+    const target = event.target;
+    if (
+      target instanceof HTMLElement &&
+      (target.tagName === "INPUT" ||
+        target.tagName === "TEXTAREA" ||
+        target.isContentEditable)
+    ) {
+      return;
+    }
+    const next =
+      event.key === "PageDown" ||
+      event.key === " " ||
+      (isVerticalFlow() ? event.key === "ArrowLeft" : event.key === "ArrowRight");
+    const previous =
+      event.key === "PageUp" ||
+      (isVerticalFlow() ? event.key === "ArrowRight" : event.key === "ArrowLeft");
+    if (!next && !previous) return;
+    event.preventDefault();
+    send("reader-activity");
+    requestPageTurn(next ? 1 : -1);
   });
 
   window.koyomiReader = {

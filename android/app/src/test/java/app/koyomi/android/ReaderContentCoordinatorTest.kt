@@ -4,11 +4,13 @@ import app.koyomi.feature.catalog.CatalogBookType
 import app.koyomi.shared.network.EpubReaderDto
 import app.koyomi.shared.network.MangaPageDto
 import app.koyomi.shared.network.MangaReaderDto
-import app.koyomi.shared.reader.ReaderPosition
+import app.koyomi.shared.network.ReaderChapterDto
 import app.koyomi.shared.reader.MangaReaderRequestOptions
 import app.koyomi.shared.reader.MangaReadingDirection
 import app.koyomi.shared.reader.MangaResolvedPageLayout
+import app.koyomi.shared.reader.ReaderPosition
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -74,6 +76,109 @@ class ReaderContentCoordinatorTest {
 
         assertEquals(3, pageAttempts)
         assertArrayEquals(byteArrayOf(1, 2, 3), state.mangaPageImages[7])
+    }
+
+    @Test
+    fun publishesRealMangaTransferProgressUntilTheImageIsReady() {
+        val response = CompletableDeferred<ByteArray>()
+        var state = ReaderContentUiState()
+        val coordinator = coordinator(
+            loadMangaReader = { bookId, _, _ -> mangaReader(bookId) },
+            loadBytesWithProgress = { _, onProgress ->
+                onProgress(50, 100)
+                response.await()
+            },
+            onStateChange = { state = it },
+        )
+
+        coordinator.open("manga-1", CatalogBookType.Manga, "volume-1")
+
+        assertEquals(50L, state.mangaPageProgress[7]?.receivedBytes)
+        assertEquals(100L, state.mangaPageProgress[7]?.totalBytes)
+        assertTrue(7 in state.loadingMangaPageIndexes)
+
+        response.complete(byteArrayOf(1, 2, 3))
+
+        assertArrayEquals(byteArrayOf(1, 2, 3), state.mangaPageImages[7])
+        assertFalse(7 in state.mangaPageProgress)
+    }
+
+    @Test
+    fun reusesPrefetchedAdjacentEpubChapterPayload() {
+        var readerLoads = 0
+        val chapters = listOf("chapter-1", "chapter-2", "chapter-3")
+            .mapIndexed { index, id ->
+                ReaderChapterDto(
+                    id = id,
+                    title = "Chapter ${index + 1}",
+                    order = index,
+                )
+            }
+        val coordinator = coordinator(
+            loadEpubReader = { bookId, chapterId ->
+                readerLoads += 1
+                epubReader(bookId).copy(
+                    chapters = chapters,
+                    selectedChapterId = chapterId ?: "chapter-2",
+                    selectedChapterTitle = chapterId ?: "chapter-2",
+                )
+            },
+            onStateChange = {},
+        )
+
+        coordinator.open("book-1", CatalogBookType.Epub, "chapter-2")
+        assertEquals(3, readerLoads)
+
+        coordinator.open("book-1", CatalogBookType.Epub, "chapter-3")
+        assertEquals(3, readerLoads)
+    }
+
+    @Test
+    fun reusesPrefetchedAdjacentMangaPayloadAndPageImage() {
+        var readerLoads = 0
+        var imageLoads = 0
+        var state = ReaderContentUiState()
+        val volumes = listOf("volume-1", "volume-2").mapIndexed { index, id ->
+            ReaderChapterDto(
+                id = id,
+                title = "Volume ${index + 1}",
+                order = index,
+            )
+        }
+        val coordinator = coordinator(
+            loadMangaReader = { bookId, volumeId, _ ->
+                readerLoads += 1
+                val selected = volumeId ?: "volume-1"
+                mangaReader(bookId).copy(
+                    pages = listOf(
+                        MangaPageDto(
+                            height = 1_600,
+                            imageUrl = "/$selected/page-0",
+                            index = 0,
+                            sourcePageIndexes = listOf(0),
+                            width = 1_100,
+                        ),
+                    ),
+                    selectedVolumeId = selected,
+                    selectedVolumeTitle = selected,
+                    volumes = volumes,
+                )
+            },
+            loadBytes = {
+                imageLoads += 1
+                byteArrayOf(imageLoads.toByte())
+            },
+            onStateChange = { state = it },
+        )
+
+        coordinator.open("manga-1", CatalogBookType.Manga, "volume-1")
+        assertEquals(2, readerLoads)
+        assertEquals(2, imageLoads)
+
+        coordinator.open("manga-1", CatalogBookType.Manga, "volume-2")
+        assertEquals(2, readerLoads)
+        assertEquals(2, imageLoads)
+        assertNotNull(state.mangaPageImages[0])
     }
 
     @Test
@@ -208,6 +313,10 @@ class ReaderContentCoordinatorTest {
             mangaReader(bookId)
         },
         loadBytes: suspend (String) -> ByteArray = { byteArrayOf(1) },
+        loadBytesWithProgress: suspend (
+            String,
+            suspend (Long, Long?) -> Unit,
+        ) -> ByteArray = { path, _ -> loadBytes(path) },
         loadReadingProgress: suspend (String) -> ReaderPosition? = { null },
         saveReadingProgress: suspend (ReaderPosition) -> ReaderPosition = { it },
         onProgressProjectionChanged: suspend () -> Unit = {},
@@ -217,7 +326,7 @@ class ReaderContentCoordinatorTest {
         scope = CoroutineScope(Dispatchers.Unconfined),
         loadEpubReader = loadEpubReader,
         loadMangaReader = loadMangaReader,
-        loadBytes = loadBytes,
+        loadBytes = loadBytesWithProgress,
         loadReadingProgress = loadReadingProgress,
         saveReadingProgress = saveReadingProgress,
         onProgressProjectionChanged = onProgressProjectionChanged,

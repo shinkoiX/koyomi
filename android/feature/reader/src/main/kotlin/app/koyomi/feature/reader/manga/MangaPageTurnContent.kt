@@ -1,50 +1,69 @@
 package app.koyomi.feature.reader.manga
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.rememberTransformableState
-import androidx.compose.foundation.gestures.transformable
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.RotateLeft
+import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import app.koyomi.core.designsystem.KoyomiColors
-import app.koyomi.core.designsystem.KoyomiDurations
 import app.koyomi.core.designsystem.KoyomiRadii
 import app.koyomi.feature.reader.R
+import app.koyomi.feature.reader.ReaderPageSlideDurationMs
+import app.koyomi.feature.reader.ReaderTapZone
+import app.koyomi.feature.reader.ReaderZoomState
+import app.koyomi.feature.reader.readerDragDirection
+import app.koyomi.feature.reader.readerTapZone
+import app.koyomi.feature.reader.shouldCommitReaderPageDrag
+import app.koyomi.feature.reader.shouldStartReaderPageDrag
+import app.koyomi.feature.reader.updateReaderZoom
 import app.koyomi.shared.reader.MangaReadingDirection
+import app.koyomi.shared.reader.MangaPageLoadProgress
 import app.koyomi.shared.reader.MangaSpread
+import kotlinx.coroutines.launch
+
+private val ReaderPageEasing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
 
 @Composable
 internal fun MangaPageTurnContent(
     state: MangaReaderUiState,
     pageImages: Map<Int, ByteArray>,
+    pageProgress: Map<Int, MangaPageLoadProgress>,
     loadingPageIndexes: Set<Int>,
     pageErrors: Map<Int, String>,
     onPrevious: () -> Unit,
@@ -53,198 +72,316 @@ internal fun MangaPageTurnContent(
     onImageLongPress: (Int) -> Unit,
     doubleTapFullscreenEnabled: Boolean,
     onToggleFullscreen: () -> Unit,
+    onToggleReaderUi: () -> Unit,
+    onReaderActivity: () -> Unit,
+    readerUiVisible: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    AnimatedContent(
-        targetState = state.spreadIndex,
-        modifier = modifier,
-        transitionSpec = {
-            fadeIn(tween(KoyomiDurations.Fast.toInt())) togetherWith
-                fadeOut(tween(KoyomiDurations.Fast.toInt()))
-        },
-        label = "Manga spread transition",
-    ) { spreadIndex ->
-        MangaZoomableSpread(
-            spread = state.spreads[spreadIndex],
-            direction = state.readingDirection,
-            pageImages = pageImages,
-            loadingPageIndexes = loadingPageIndexes,
-            pageErrors = pageErrors,
-            onPrevious = onPrevious,
-            onNext = onNext,
-            onRetryPage = onRetryPage,
-            onImageLongPress = onImageLongPress,
-            doubleTapFullscreenEnabled = doubleTapFullscreenEnabled,
-            onToggleFullscreen = onToggleFullscreen,
+    val nextWhenDraggingRight =
+        state.readingDirection == MangaReadingDirection.RightToLeft
+    val flowSign = if (nextWhenDraggingRight) 1 else -1
+    val dragOffset = remember { Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    var viewportSize by remember { mutableStateOf(IntSize.Zero) }
+    var totalDrag by remember { mutableStateOf(Offset.Zero) }
+    var dragDirection by remember { mutableIntStateOf(0) }
+    var transitionActive by remember { mutableStateOf(false) }
+    var zoomState by remember { mutableStateOf(ReaderZoomState()) }
+    var zoomViewport by remember { mutableStateOf(IntSize.Zero) }
+
+    LaunchedEffect(
+        state.spreadIndex,
+        state.pageScale,
+        state.pageLayout,
+        state.readingDirection,
+    ) {
+        zoomState = ReaderZoomState()
+    }
+
+    fun settleDrag(commit: Boolean) {
+        if (dragDirection == 0 || transitionActive) return
+        val direction = dragDirection
+        transitionActive = true
+        scope.launch {
+            dragOffset.animateTo(
+                targetValue = if (commit) {
+                    direction * flowSign * viewportSize.width.toFloat()
+                } else {
+                    0f
+                },
+                animationSpec = tween(
+                    durationMillis = ReaderPageSlideDurationMs,
+                    easing = ReaderPageEasing,
+                ),
+            )
+            if (commit) {
+                zoomState = ReaderZoomState()
+                if (direction > 0) onNext() else onPrevious()
+            }
+            dragOffset.snapTo(0f)
+            totalDrag = Offset.Zero
+            dragDirection = 0
+            transitionActive = false
+        }
+    }
+
+    BoxWithConstraints(
+        modifier = modifier
+            .onSizeChanged { viewportSize = it }
+            .pointerInput(
+                state.spreadIndex,
+                state.readingDirection,
+                zoomState.scale,
+                transitionActive,
+            ) {
+                detectTapGestures(
+                    onDoubleTap = { position ->
+                        if (
+                            doubleTapFullscreenEnabled &&
+                            readerTapZone(position.x, size.width.toFloat()) ==
+                            ReaderTapZone.Center
+                        ) {
+                            onToggleFullscreen()
+                        }
+                    },
+                    onTap = { position ->
+                        onReaderActivity()
+                        if (zoomState.scale > 1f || transitionActive) {
+                            if (zoomState.scale > 1f) onToggleReaderUi()
+                            return@detectTapGestures
+                        }
+                        when (readerTapZone(position.x, size.width.toFloat())) {
+                            ReaderTapZone.Center -> onToggleReaderUi()
+                            ReaderTapZone.PreviousSide -> {
+                                if (state.readingDirection ==
+                                    MangaReadingDirection.RightToLeft
+                                ) {
+                                    onNext()
+                                } else {
+                                    onPrevious()
+                                }
+                            }
+                            ReaderTapZone.NextSide -> {
+                                if (state.readingDirection ==
+                                    MangaReadingDirection.RightToLeft
+                                ) {
+                                    onPrevious()
+                                } else {
+                                    onNext()
+                                }
+                            }
+                        }
+                    },
+                    onLongPress = {
+                        if (zoomState.scale <= 1f && !transitionActive) {
+                            onImageLongPress(
+                                state.spreads[state.spreadIndex].pages.first().index,
+                            )
+                        }
+                    },
+                )
+            }
+            .pointerInput(
+                state.spreadIndex,
+                state.readingDirection,
+                zoomState.scale,
+                transitionActive,
+            ) {
+                detectDragGestures(
+                    onDragStart = {
+                        totalDrag = Offset.Zero
+                        dragDirection = 0
+                        onReaderActivity()
+                    },
+                    onDrag = { change, amount ->
+                        if (zoomState.scale > 1f || transitionActive) return@detectDragGestures
+                        totalDrag += amount
+                        if (
+                            dragDirection == 0 &&
+                            shouldStartReaderPageDrag(totalDrag.x, totalDrag.y)
+                        ) {
+                            dragDirection = readerDragDirection(
+                                deltaX = totalDrag.x,
+                                nextWhenDraggingRight = nextWhenDraggingRight,
+                            )
+                        }
+                        if (dragDirection != 0) {
+                            change.consume()
+                            onReaderActivity()
+                            scope.launch {
+                                dragOffset.snapTo(
+                                    totalDrag.x.coerceIn(
+                                        -viewportSize.width.toFloat(),
+                                        viewportSize.width.toFloat(),
+                                    ),
+                                )
+                            }
+                        }
+                    },
+                    onDragCancel = { settleDrag(false) },
+                    onDragEnd = {
+                        settleDrag(
+                            shouldCommitReaderPageDrag(
+                                deltaX = totalDrag.x,
+                                deltaY = totalDrag.y,
+                                viewportWidth = viewportSize.width.toFloat(),
+                            ),
+                        )
+                    },
+                )
+            }
+            .pointerInput(state.spreadIndex, state.pageScale) {
+                detectTransformGestures { centroid, pan, zoom, _ ->
+                    if (zoom == 1f && zoomState.scale == 1f) {
+                        return@detectTransformGestures
+                    }
+                    onReaderActivity()
+                    zoomState = updateReaderZoom(
+                        state = zoomState,
+                        viewportWidth = zoomViewport.width.toFloat(),
+                        viewportHeight = zoomViewport.height.toFloat(),
+                        centroidX = centroid.x,
+                        centroidY = centroid.y,
+                        zoomChange = zoom,
+                        panX = pan.x,
+                        panY = pan.y,
+                    )
+                }
+            },
+    ) {
+        val tablet = maxWidth >= 768.dp
+        val currentSpread = state.spreads[state.spreadIndex]
+        val targetIndex = state.spreadIndex + dragDirection
+        val targetSpread = state.spreads.getOrNull(targetIndex)
+        val targetSurfaceOffset = when {
+            dragDirection == 0 -> 0f
+            flowSign * dragDirection == 1 -> -viewportSize.width.toFloat()
+            else -> viewportSize.width.toFloat()
+        }
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .graphicsLayer {
-                    val pageScale = state.pageScale / 100f
-                    scaleX = pageScale
-                    scaleY = pageScale
-                }
-                .padding(horizontal = 14.dp, vertical = 72.dp),
+                .graphicsLayer { translationX = dragOffset.value },
+        ) {
+            MangaPageSurface(
+                spread = currentSpread,
+                pageImages = pageImages,
+                pageProgress = pageProgress,
+                loadingPageIndexes = loadingPageIndexes,
+                pageErrors = pageErrors,
+                onRetryPage = onRetryPage,
+                pageScale = state.pageScale,
+                tablet = tablet,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .onSizeChanged { zoomViewport = it }
+                    .graphicsLayer {
+                        transformOrigin = TransformOrigin(0f, 0f)
+                        scaleX = zoomState.scale
+                        scaleY = zoomState.scale
+                        translationX = zoomState.offsetX
+                        translationY = zoomState.offsetY
+                    },
+            )
+            targetSpread?.let {
+                MangaPageSurface(
+                    spread = it,
+                    pageImages = pageImages,
+                    pageProgress = pageProgress,
+                    loadingPageIndexes = loadingPageIndexes,
+                    pageErrors = pageErrors,
+                    onRetryPage = onRetryPage,
+                    pageScale = state.pageScale,
+                    tablet = tablet,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer { translationX = targetSurfaceOffset },
+                )
+            }
+        }
+        ReaderZoomControl(
+            visible = zoomState.scale > 1f,
+            scale = zoomState.scale,
+            raised = readerUiVisible,
+            onReset = {
+                onReaderActivity()
+                zoomState = ReaderZoomState()
+            },
+            modifier = Modifier.align(Alignment.BottomCenter),
         )
     }
 }
 
 @Composable
-private fun MangaZoomableSpread(
+private fun MangaPageSurface(
     spread: MangaSpread,
-    direction: MangaReadingDirection,
     pageImages: Map<Int, ByteArray>,
+    pageProgress: Map<Int, MangaPageLoadProgress>,
     loadingPageIndexes: Set<Int>,
     pageErrors: Map<Int, String>,
-    onPrevious: () -> Unit,
-    onNext: () -> Unit,
     onRetryPage: (Int) -> Unit,
-    onImageLongPress: (Int) -> Unit,
-    doubleTapFullscreenEnabled: Boolean,
-    onToggleFullscreen: () -> Unit,
+    pageScale: Int,
+    tablet: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    var scale by remember(spread) { mutableFloatStateOf(1f) }
-    var translation by remember(spread) { mutableStateOf(Offset.Zero) }
-    var horizontalDrag by remember { mutableFloatStateOf(0f) }
-    val transformState = rememberTransformableState { zoomChange, panChange, _ ->
-        scale = (scale * zoomChange).coerceIn(1f, 4f)
-        translation = if (scale > 1f) translation + panChange else Offset.Zero
-    }
-
     Box(
-        modifier = modifier
-            .pointerInput(direction, scale) {
-                detectTapGestures(
-                    onDoubleTap = { position ->
-                        val isCenter = position.x >= size.width / 3f &&
-                            position.x <= size.width * 2f / 3f
-                        if (doubleTapFullscreenEnabled && isCenter) {
-                            onToggleFullscreen()
-                        }
-                    },
-                    onTap = { position ->
-                        if (scale > 1.01f) return@detectTapGestures
-                        val tapIsLeft = position.x < size.width / 3f
-                        val tapIsRight = position.x > size.width * 2f / 3f
-                        when {
-                            tapIsLeft && direction == MangaReadingDirection.RightToLeft -> onNext()
-                            tapIsLeft -> onPrevious()
-                            tapIsRight && direction == MangaReadingDirection.RightToLeft -> onPrevious()
-                            tapIsRight -> onNext()
-                        }
-                    },
-                    onLongPress = {
-                        if (scale <= 1.01f) {
-                            onImageLongPress(spread.pages.first().index)
-                        }
-                    },
-                )
-            }
-            .transformable(transformState)
-            .then(
-                if (scale <= 1.01f) {
-                    Modifier.pointerInput(direction) {
-                        detectHorizontalDragGestures(
-                            onDragStart = { horizontalDrag = 0f },
-                            onHorizontalDrag = { _, dragAmount ->
-                                horizontalDrag += dragAmount
-                            },
-                            onDragEnd = {
-                                if (kotlin.math.abs(horizontalDrag) > 72.dp.toPx()) {
-                                    val movedRight = horizontalDrag > 0f
-                                    val isNext = if (direction == MangaReadingDirection.RightToLeft) {
-                                        movedRight
-                                    } else {
-                                        !movedRight
-                                    }
-                                    if (isNext) onNext() else onPrevious()
-                                }
-                                horizontalDrag = 0f
-                            },
-                        )
-                    }
-                } else {
-                    Modifier
-                },
-            ),
+        modifier = modifier.padding(horizontal = if (tablet) 24.dp else 0.dp),
         contentAlignment = Alignment.Center,
     ) {
         MangaSpreadArtwork(
             spread = spread,
             pageImages = pageImages,
+            pageProgress = pageProgress,
             loadingPageIndexes = loadingPageIndexes,
             pageErrors = pageErrors,
             onRetryPage = onRetryPage,
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer {
+                    val scale = pageScale / 100f
                     scaleX = scale
                     scaleY = scale
-                    translationX = translation.x
-                    translationY = translation.y
                 },
-        )
-        MangaZoomControls(
-            scale = scale,
-            onScaleChange = {
-                scale = it
-                if (scale == 1f) translation = Offset.Zero
-            },
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(top = 52.dp),
         )
     }
 }
 
 @Composable
-private fun MangaZoomControls(
+private fun ReaderZoomControl(
+    visible: Boolean,
     scale: Float,
-    onScaleChange: (Float) -> Unit,
+    raised: Boolean,
+    onReset: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val zoomOutDescription = stringResource(R.string.reader_zoom_out)
-    val zoomInDescription = stringResource(R.string.reader_zoom_in)
-    Surface(
-        modifier = modifier,
-        color = KoyomiColors.FgPrimary.copy(alpha = 0.82f),
-        shape = RoundedCornerShape(KoyomiRadii.Pill),
+    AnimatedVisibility(
+        visible = visible,
+        modifier = modifier
+            .navigationBarsPadding()
+            .padding(bottom = if (raised) 96.dp else 24.dp),
+        enter = fadeIn(),
+        exit = fadeOut(),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(
-                onClick = { onScaleChange((scale - 0.5f).coerceAtLeast(1f)) },
-                enabled = scale > 1f,
-                modifier = Modifier
-                    .size(36.dp)
-                    .semantics {
-                        contentDescription = zoomOutDescription
-                    },
+        Surface(
+            color = KoyomiColors.Surface.copy(alpha = 0.95f),
+            shape = RoundedCornerShape(KoyomiRadii.Pill),
+            shadowElevation = 8.dp,
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(start = 14.dp),
             ) {
                 Text(
-                    text = "−",
-                    color = KoyomiColors.Surface,
-                    style = MaterialTheme.typography.titleMedium,
+                    text = "${(scale * 100).toInt()}%",
+                    color = KoyomiColors.FgSecondary,
                 )
-            }
-            Text(
-                text = "${(scale * 100).toInt()}%",
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                color = KoyomiColors.Surface,
-                style = MaterialTheme.typography.labelSmall,
-            )
-            IconButton(
-                onClick = { onScaleChange((scale + 0.5f).coerceAtMost(4f)) },
-                modifier = Modifier
-                    .size(36.dp)
-                    .semantics {
-                        contentDescription = zoomInDescription
-                    },
-            ) {
-                Text(
-                    text = "+",
-                    color = KoyomiColors.Surface,
-                    style = MaterialTheme.typography.titleMedium,
-                )
+                IconButton(onClick = onReset) {
+                    Icon(
+                        Icons.AutoMirrored.Outlined.RotateLeft,
+                        contentDescription = stringResource(R.string.reader_reset_zoom),
+                        tint = KoyomiColors.FgSecondary,
+                    )
+                }
             }
         }
     }

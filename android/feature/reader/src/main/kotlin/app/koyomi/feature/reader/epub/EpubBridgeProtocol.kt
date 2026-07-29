@@ -31,6 +31,11 @@ sealed interface EpubBridgeEvent {
     ) : EpubBridgeEvent
     data object TargetFragmentApplied : EpubBridgeEvent
     data object FullscreenToggleRequested : EpubBridgeEvent
+    data object ReaderUiToggleRequested : EpubBridgeEvent
+    data object ReaderActivity : EpubBridgeEvent
+    data object ReaderUiHideRequested : EpubBridgeEvent
+    data object PreviousPageRequested : EpubBridgeEvent
+    data object NextPageRequested : EpubBridgeEvent
     data class NavigationBlocked(val url: String) : EpubBridgeEvent
     data object RendererGone : EpubBridgeEvent
 }
@@ -60,6 +65,10 @@ fun parseEpubBridgeMessage(message: String): EpubBridgeEvent? {
                 startPage = parts.getOrNull(1)?.toIntOrNull() ?: return null,
                 endPage = parts.getOrNull(2)?.toIntOrNull() ?: return null,
                 text = parts.getOrNull(3)?.decodeComponent() ?: return null,
+                leftPx = parts.getOrNull(4)?.toFloatOrNull() ?: 0f,
+                topPx = parts.getOrNull(5)?.toFloatOrNull() ?: 0f,
+                rightPx = parts.getOrNull(6)?.toFloatOrNull() ?: 0f,
+                bottomPx = parts.getOrNull(7)?.toFloatOrNull() ?: 0f,
             ),
         )
         "selection-cleared" -> EpubBridgeEvent.SelectionCleared
@@ -71,6 +80,11 @@ fun parseEpubBridgeMessage(message: String): EpubBridgeEvent? {
         )
         "fragment-applied" -> EpubBridgeEvent.TargetFragmentApplied
         "fullscreen-toggle" -> EpubBridgeEvent.FullscreenToggleRequested
+        "ui-toggle" -> EpubBridgeEvent.ReaderUiToggleRequested
+        "reader-activity" -> EpubBridgeEvent.ReaderActivity
+        "ui-hide" -> EpubBridgeEvent.ReaderUiHideRequested
+        "previous-page" -> EpubBridgeEvent.PreviousPageRequested
+        "next-page" -> EpubBridgeEvent.NextPageRequested
         "blocked" -> EpubBridgeEvent.NavigationBlocked(
             url = parts.getOrNull(1)?.decodeComponent() ?: return null,
         )

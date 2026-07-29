@@ -12,6 +12,8 @@
     <string name="reader_horizontal">Horizontal</string>
     <string name="reader_vertical">Vertical</string>
     <string name="reader_manga_page_loading">Loading page %1$d…</string>
+    <string name="reader_manga_page_loading_progress">%1$d%% · %2$s / %3$s · %4$s/s</string>
+    <string name="reader_manga_page_loading_bytes">%1$s · %2$s/s</string>
     <string name="reader_manga_page_decode_failed">This manga page could not be decoded.</string>
     <string name="reader_manga_page_content_description">Manga page %1$d</string>
     <string name="reader_manga_reading_settings">Manga Reading Settings</string>
@@ -95,4 +97,5 @@
     <string name="reader_double_click_fullscreen">Double-tap fullscreen</string>
     <string name="reader_zoom_out">Zoom out</string>
     <string name="reader_zoom_in">Zoom in</string>
+    <string name="reader_reset_zoom">Reset zoom</string>
 </resources>
