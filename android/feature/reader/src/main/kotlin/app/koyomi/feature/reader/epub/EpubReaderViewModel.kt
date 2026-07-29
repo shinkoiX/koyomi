@@ -11,8 +11,6 @@ import kotlinx.coroutines.flow.update
 enum class EpubReaderCommandType {
     Previous,
     Next,
-    SelectAcrossPages,
-    TestBlockedNavigation,
 }
 
 data class EpubReaderCommand(
@@ -21,17 +19,17 @@ data class EpubReaderCommand(
 )
 
 data class EpubReaderUiState(
-    val title: String = "The Lantern Library",
-    val author: String = "Local renderer fixture",
-    val chapterTitle: String = "EPUB layout laboratory",
-    val contentRevision: String = "local-risk-fixture",
+    val title: String = "",
+    val author: String = "",
+    val chapterTitle: String = "",
+    val contentRevision: String = "",
     val paragraphs: List<String>? = null,
     val direction: EpubReadingDirection = EpubReadingDirection.Horizontal,
     val mode: EpubReadingMode = EpubReadingMode.Scroll,
     val pageIndex: Int = 0,
     val pageCount: Int = 1,
     val layoutDurationMs: Int = 0,
-    val paragraphCount: Int = 72,
+    val paragraphCount: Int = 0,
     val viewportWidth: Int = 0,
     val viewportHeight: Int = 0,
     val contentWidth: Int = 0,
@@ -75,16 +73,6 @@ class EpubReaderViewModel : ViewModel() {
         }
     }
 
-    fun toggleStressPublication() {
-        mutableState.update { current ->
-            current.copy(
-                paragraphCount = if (current.paragraphCount > 72) 72 else 2_000,
-                selection = null,
-                pageIndex = 0,
-            )
-        }
-    }
-
     fun showSettings(show: Boolean) {
         mutableState.update { current -> current.copy(isSettingsOpen = show) }
     }
@@ -92,10 +80,6 @@ class EpubReaderViewModel : ViewModel() {
     fun previousPage() = issue(EpubReaderCommandType.Previous)
 
     fun nextPage() = issue(EpubReaderCommandType.Next)
-
-    fun selectAcrossPages() = issue(EpubReaderCommandType.SelectAcrossPages)
-
-    fun testBlockedNavigation() = issue(EpubReaderCommandType.TestBlockedNavigation)
 
     fun onBridgeEvent(event: EpubBridgeEvent) {
         mutableState.update { current ->

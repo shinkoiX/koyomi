@@ -7,12 +7,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -21,11 +19,8 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.TextFields
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -37,6 +32,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -44,6 +40,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import app.koyomi.core.designsystem.KoyomiColors
 import app.koyomi.core.designsystem.KoyomiRadii
 import app.koyomi.core.designsystem.KoyomiReaderTextTheme
+import app.koyomi.feature.reader.R
 import app.koyomi.shared.reader.EpubReadingDirection
 import app.koyomi.shared.reader.EpubReadingMode
 
@@ -66,10 +63,7 @@ fun EpubReaderRoute(
             onModeChange = viewModel::setMode,
             onNextPage = viewModel::nextPage,
             onPreviousPage = viewModel::previousPage,
-            onSelectAcrossPages = viewModel::selectAcrossPages,
-            onTestBlockedNavigation = viewModel::testBlockedNavigation,
             onSettingsVisibilityChange = viewModel::showSettings,
-            onToggleStressPublication = viewModel::toggleStressPublication,
             modifier = modifier,
         )
     }
@@ -84,10 +78,7 @@ private fun EpubReaderScreen(
     onModeChange: (EpubReadingMode) -> Unit,
     onNextPage: () -> Unit,
     onPreviousPage: () -> Unit,
-    onSelectAcrossPages: () -> Unit,
-    onTestBlockedNavigation: () -> Unit,
     onSettingsVisibilityChange: (Boolean) -> Unit,
-    onToggleStressPublication: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Box(
@@ -99,7 +90,6 @@ private fun EpubReaderScreen(
             config = EpubRendererConfig(
                 direction = state.direction,
                 mode = state.mode,
-                paragraphCount = state.paragraphCount,
                 publication = state.paragraphs?.let {
                     EpubPublication(
                         title = state.title,
@@ -141,7 +131,7 @@ private fun EpubReaderScreen(
                 shadowElevation = 8.dp,
             ) {
                 Text(
-                    text = "External navigation blocked · local reader origin retained",
+                    text = stringResource(R.string.reader_link_unavailable),
                     modifier = Modifier.padding(16.dp),
                     color = KoyomiColors.Surface,
                     style = MaterialTheme.typography.bodyMedium,
@@ -163,9 +153,16 @@ private fun EpubReaderScreen(
                 Column(Modifier.padding(16.dp)) {
                     Text(
                         text = if (selection.spansPages) {
-                            "Cross-page selection · pages ${selection.startPage + 1}–${selection.endPage + 1}"
+                            stringResource(
+                                R.string.reader_cross_page_selection,
+                                selection.startPage + 1,
+                                selection.endPage + 1,
+                            )
                         } else {
-                            "Touch selection · page ${selection.startPage + 1}"
+                            stringResource(
+                                R.string.reader_touch_selection,
+                                selection.startPage + 1,
+                            )
                         },
                         color = KoyomiColors.Accent,
                         style = MaterialTheme.typography.labelMedium,
@@ -188,9 +185,6 @@ private fun EpubReaderScreen(
             onDismiss = { onSettingsVisibilityChange(false) },
             onDirectionChange = onDirectionChange,
             onModeChange = onModeChange,
-            onSelectAcrossPages = onSelectAcrossPages,
-            onTestBlockedNavigation = onTestBlockedNavigation,
-            onToggleStressPublication = onToggleStressPublication,
         )
     }
 }
@@ -214,7 +208,10 @@ private fun ReaderTopBar(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back")
+                Icon(
+                    Icons.AutoMirrored.Outlined.ArrowBack,
+                    contentDescription = stringResource(R.string.reader_back),
+                )
             }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
@@ -224,26 +221,18 @@ private fun ReaderTopBar(
                     style = MaterialTheme.typography.titleSmall,
                 )
                 Text(
-                    text = "${state.direction.name} ${state.mode.name} · " +
-                        "${state.paragraphCount} fragments · " +
-                        "${state.viewportWidth}×${state.viewportHeight}",
+                    text = state.chapterTitle,
                     color = KoyomiColors.FgTertiary,
-                    style = MaterialTheme.typography.labelSmall,
-                )
-            }
-            Surface(
-                color = if (state.isRendererReady) KoyomiColors.SuccessSoft else KoyomiColors.DangerSoft,
-                shape = RoundedCornerShape(KoyomiRadii.Pill),
-            ) {
-                Text(
-                    text = if (state.isRendererReady) "${state.layoutDurationMs} ms" else "Starting",
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                    color = if (state.isRendererReady) KoyomiColors.Success else KoyomiColors.Danger,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     style = MaterialTheme.typography.labelSmall,
                 )
             }
             IconButton(onClick = onOpenSettings) {
-                Icon(Icons.Outlined.Settings, contentDescription = "Reader settings")
+                Icon(
+                    Icons.Outlined.Settings,
+                    contentDescription = stringResource(R.string.reader_reading_settings),
+                )
             }
         }
     }
@@ -272,7 +261,10 @@ private fun ReaderBottomBar(
                 onClick = onPreviousPage,
                 enabled = state.pageIndex > 0,
             ) {
-                Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, contentDescription = "Previous page")
+                Icon(
+                    Icons.AutoMirrored.Outlined.KeyboardArrowLeft,
+                    contentDescription = stringResource(R.string.reader_previous_page),
+                )
             }
             Text(
                 text = "${state.pageIndex + 1} / ${state.pageCount}",
@@ -284,7 +276,10 @@ private fun ReaderBottomBar(
                 onClick = onNextPage,
                 enabled = state.pageIndex + 1 < state.pageCount,
             ) {
-                Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = "Next page")
+                Icon(
+                    Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                    contentDescription = stringResource(R.string.reader_next_page),
+                )
             }
         }
     }
@@ -297,9 +292,6 @@ private fun EpubSettingsSheet(
     onDismiss: () -> Unit,
     onDirectionChange: (EpubReadingDirection) -> Unit,
     onModeChange: (EpubReadingMode) -> Unit,
-    onSelectAcrossPages: () -> Unit,
-    onTestBlockedNavigation: () -> Unit,
-    onToggleStressPublication: () -> Unit,
 ) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -313,58 +305,24 @@ private fun EpubSettingsSheet(
                 .navigationBarsPadding(),
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
-            Text("EPUB risk controls", style = MaterialTheme.typography.titleLarge)
+            Text(
+                stringResource(R.string.reader_reading_settings),
+                style = MaterialTheme.typography.titleLarge,
+            )
             SettingChips(
-                title = "Writing direction",
+                title = stringResource(R.string.reader_writing_direction),
                 values = EpubReadingDirection.entries,
                 selected = state.direction,
+                label = { it.localizedName() },
                 onSelect = onDirectionChange,
             )
             SettingChips(
-                title = "Reading mode",
+                title = stringResource(R.string.reader_reading_mode),
                 values = EpubReadingMode.entries,
                 selected = state.mode,
+                label = { it.localizedName() },
                 onSelect = onModeChange,
             )
-            HorizontalDivider(color = KoyomiColors.BorderSubtle)
-            Button(
-                onClick = {
-                    onSelectAcrossPages()
-                    onDismiss()
-                },
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Icon(Icons.Outlined.TextFields, contentDescription = null)
-                Spacer(Modifier.size(8.dp))
-                Text("Select sample across pages")
-            }
-            Button(
-                onClick = onToggleStressPublication,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(
-                    if (state.paragraphCount > 72) {
-                        "Restore normal publication"
-                    } else {
-                        "Load 2,000-paragraph stress publication"
-                    },
-                )
-            }
-            Button(
-                onClick = {
-                    onTestBlockedNavigation()
-                    onDismiss()
-                },
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text("Test blocked external navigation")
-            }
-            Text(
-                text = "Local asset origin only · file access off · network blocked · typed bridge",
-                color = KoyomiColors.FgTertiary,
-                style = MaterialTheme.typography.labelSmall,
-            )
-            Spacer(Modifier.size(12.dp))
         }
     }
 }
@@ -374,6 +332,7 @@ private fun <T> SettingChips(
     title: String,
     values: List<T>,
     selected: T,
+    label: @Composable (T) -> String,
     onSelect: (T) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -383,9 +342,23 @@ private fun <T> SettingChips(
                 FilterChip(
                     selected = selected == value,
                     onClick = { onSelect(value) },
-                    label = { Text(value.toString()) },
+                    label = { Text(label(value)) },
                 )
             }
         }
     }
 }
+
+@Composable
+private fun EpubReadingDirection.localizedName(): String =
+    when (this) {
+        EpubReadingDirection.Horizontal -> stringResource(R.string.reader_horizontal)
+        EpubReadingDirection.Vertical -> stringResource(R.string.reader_vertical)
+    }
+
+@Composable
+private fun EpubReadingMode.localizedName(): String =
+    when (this) {
+        EpubReadingMode.Scroll -> stringResource(R.string.reader_scroll)
+        EpubReadingMode.PageTurn -> stringResource(R.string.reader_page_turn)
+    }

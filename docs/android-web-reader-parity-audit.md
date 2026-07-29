@@ -45,7 +45,9 @@ Android 已经能够根据书籍类型打开 EPUB 或漫画阅读器，并读取
 - `合同`：ADR 或视觉合同直接要求。
 - `M4` / `M5`：产品计划已安排到后续里程碑；它仍是当前差异，不代表明确不做。
 - `静态推断`：由 Compose、HTML、CSS 或状态流可确定，仍需截图/录屏复核实际观感。
-- 本文记录的是审计结果，不代表已经实施；差异项默认均为 `⬜ 待处理`。
+- 未显示状态的差异项默认为 `⬜ 待处理`。
+- `🟨 阶段 N 部分完成`：该行已有明确改善，但 Web 描述的全部结果尚未闭环。
+- `✅ 阶段 N 完成`：该行描述的差异已有源码和自动化证据证明消除。
 
 ### 2.3 “延期”不等于“排除”
 
@@ -122,15 +124,15 @@ Web 的缓存字节预算、预读数量和 Android 的下载/离线设置不要
 | R05 | P0 · 合同 · M5 | 到边界可进入相邻章节/卷；滚动模式有显式按钮或拉动切换，分页模式直接过渡 | Android 上一/下一按钮只在当前章节或当前卷内部 clamp | 到最后一页没有继续到下一章/卷的路径。 |
 | R06 | P1 · M5 | 初次打开与无活动 2 秒后隐藏 UI；点正文中央切换；文字选择存在时 EPUB 不自动隐藏 | 顶栏、底栏、调试 chip 和漫画缩放 pill 始终可见 | Android 正文长期被 chrome 覆盖/压缩，阅读沉浸感明显不同。 |
 | R07 | P1 · 合同 · 静态推断 | 手机显示顶部轻色栏；`md` 起改为右侧 56×56 操作 rail，正文获得更完整空间 | 手机和平板都使用同一个全宽顶部栏与底部 pill | 响应式信息层级未对齐；Android 平板没有 Web 的侧边控件构图。 |
-| R08 | P1 | 手机顶部居中显示“书名（12px 大写/字距）+ 当前章/卷名（14px 加粗）”，有目录与设置 | EPUB 显示书名 + 模式/fragment/viewport 调试行 + layout timing chip；漫画显示书名 + layout/direction | Android 把开发诊断信息放在主阅读 UI，且缺少当前章/卷标题和目录入口。 |
-| R09 | P1 | 加载和错误都在阅读器 surface 内；错误卡有 Retry | Android 初始请求用独立 `ReaderLoadingState`；失败只可返回，没有 Retry | 短暂断网需要退出重进；两端错误层级、颜色和动作不同。 |
-| R10 | P1 | 内容加载后，单页图片仍有独立 loading/progress/error/retry | Android 漫画 payload 一旦存在就忽略 `readerError`，单页失败只留下替代图 | 后续页面失败没有错误或重试入口。 |
+| R08 | P1 · 🟨 阶段 1 部分完成 | 手机顶部居中显示“书名（12px 大写/字距）+ 当前章/卷名（14px 加粗）”，有目录与设置 | EPUB 已移除 fragment/viewport/timing 调试信息并改为书名 + 章名；漫画仍显示书名 + layout/direction | EPUB 生产信息已正确，漫画卷名、目录入口和最终响应式构图仍待后续阶段。 |
+| R09 | P1 · 🟨 阶段 1 部分完成 | 加载和错误都在阅读器 surface 内；错误卡有 Retry | Android 初始请求失败已可原地 Retry 并保留返回动作 | 重试行为已闭环；错误卡的几何、颜色和 reader chrome 层级仍待视觉阶段。 |
+| R10 | P1 · 🟨 阶段 1 部分完成 | 内容加载后，单页图片仍有独立 loading/progress/error/retry | Android 现在按页保存 loading/error，失败页直接显示错误和 Retry | 单页失败不再写入不可见的全局错误，也不再伪装成正文；逐请求传输 progress 仍由 MI03 追踪。 |
 | R11 | P1 · 合同 · M5 | 支持阅读器内进入/退出全屏，并在关闭 reader 时退出全屏 | 没有沉浸式全屏开关；始终保留系统区域和 reader chrome | 不要求复制双击手势，但全屏结果仍缺失。 |
 | R12 | P1 · M5 | 预读相邻章节/卷，切换时使用缓存 payload 与图片 | Android 只请求当前 EPUB 章节；漫画只在当前 spread 成为 active 后请求其中页面 | 相邻内容切换既不存在，也没有无等待过渡基础。具体缓存预算按第 3 节排除。 |
 | R13 | P2 | 分页模式显示当前/总页、百分比和可拖动进度 slider；RTL 时 slider 方向反转 | 只显示不可拖动的 `current / total` 文本和前后箭头 | 无法快速跳页，也没有百分比；漫画底栏还把 spread 数和原始 page 数混在一行。 |
 | R14 | P2 | 到第一/最后一页继续翻时显示 2.4 秒 toast | Android 仅禁用按钮或静默 clamp | 触摸/按键到边界没有解释性反馈。`useReaderToast.ts` |
 | R15 | P2 · 合同 · M5 | 分页模式支持 PageUp/PageDown、Space 和方向相关箭头键 | Android reader 未处理物理键 | 带键盘的平板/折叠设备行为缺失；这是 ADR 0022 指定能力，不属于系统 UI 排除项。 |
-| R16 | P2 | 阅读器可见文案来自 `readerMessages.ts`，复数和替换文本集中管理 | `feature/reader` 没有 string resources；Kotlin 与 HTML 直接写死英文和 fixture 文案 | 后续中文化和 Web 文案一致性都无法集中维护。 |
+| R16 | P2 · 🟨 阶段 1 部分完成 | 阅读器可见文案来自 `readerMessages.ts`，复数和替换文本集中管理 | Android 已建立 `feature/reader` string resources，并迁移加载、失败、基础设置和 EPUB chrome 文案；漫画 chrome 等仍有硬编码 | i18n 入口已建立，剩余 reader 文案随对应 UI 阶段继续迁移。 |
 | R17 | P3 · 静态推断 | 手机顶部栏为 `bg-surface/95`、1px border、shadow、blur，水平 24 / 垂直 16 | EPUB 为 0.96 白色、2dp elevation、水平 8 / 垂直 6；漫画为 0.72 黑色 overlay、无对应 border/blur | 即使都显示，透明度、留白、高度、边界和前景色也明显不同。 |
 | R18 | P3 · 静态推断 | 底部进度 pill 最大宽 512、水平 16 / 垂直 8、底距 24，包含 slider | Android pill 内容宽自适应、底距 12，只含箭头和文本 | Android 控件更短、更靠底且操作结构不同。 |
 | R19 | P2 · M5 | EPUB Scroll 向前滚动超过 20px 会立即隐藏 chrome；其余活动重置 2 秒计时 | Android滚动不改变 chrome 可见性 | 除定时器缺失外，滚动方向触发的显隐反馈也缺失。`handleReaderScroll` |
@@ -139,8 +141,8 @@ Web 的缓存字节预算、预读数量和 Android 的下载/离线设置不要
 
 | ID | 等级 | Web | Android | 差异 |
 | --- | --- | --- | --- | --- |
-| E01 | P0 | 只渲染服务器选中章节的标题与正文片段 | `reader.html` 固定含 eyebrow、书名、作者、两段 Aiko 样例、`Chapter One`、结尾和测试外链；`setPublication()` 仅替换 `#sample-body` | 真实章节会与实验室虚构正文混排。必须先把风险 fixture 与生产 publication 模板彻底分离。 |
-| E02 | P0 | 空章节显示集中定义的 Empty chapter 文案 | 即使服务器片段为空，固定 fixture 仍显示完整样例内容 | 空章节被表现为一本虚构书，属于错误内容。 |
+| E01 | P0 · ✅ 阶段 1 完成 | 只渲染服务器选中章节的标题与正文片段 | Android production HTML 现在只含章节标题、真实 `chapter-body` 和空态；Aiko/实验室正文、作者、结尾与测试外链均已删除 | 真实章节不再混入任何风险验证 fixture。 |
+| E02 | P0 · ✅ 阶段 1 完成 | 空章节显示集中定义的 Empty chapter 文案 | Android 空片段列表现在显示 `This chapter is empty.`，不再回退到样例书 | 内容正确性已闭环；文案统一可在后续 i18n 阶段继续校准。 |
 | E03 | P0 · 合同 | 章节列表、相邻章 ID 和当前章由 route view model 持有，可直接切换 | Android `EpubPublication` 只含当前章标题和段落；app 打开 reader 时丢弃其余 chapter DTO | 阅读器自身无法实现目录、章切换、预读和按章进度。 |
 | E04 | P1 | 第一段若等于章节标题或带 heading marker，会避免重复标题；后续 heading 使用 section 样式 | 所有 fragment 都作为 `<div class="reader-fragment">` 原样插入，外面另有固定 `h2`；没有标题识别 | 章节标题可能重复，章节内部标题层级与 Web 不同。 |
 | E05 | P1 | 每个正文片段映射为带稳定 paragraph index 的 `<p>` 或 heading，进度和选择能定位到段落 | Android 只给 fragment 外层 `<div>`，没有服务端段落索引映射 | 不能保存/恢复精确段落位置，选择和分页也没有相同锚点。 |
@@ -189,7 +191,7 @@ Web 的缓存字节预算、预读数量和 Android 的下载/离线设置不要
 | ES06 | P1 | `Default` 只重置当前作用域，并同步到正确存储 | Android 没有默认重置；改变模式会无条件回章首 | 状态语义不同。 |
 | ES07 | P2 | 设置修改后在同一阅读锚点重排 | Android mode/direction chip 立即跳到第 1 页 | 设置预览体验不同，并导致进度丢失。 |
 | ES08 | P2 | 浏览器非 standalone 时可显示“双击全屏”设置 | Android 不需要复制这个字面设置 | 本行按平台边界排除；Android 仍需用合适手势/按钮提供 R11 的沉浸式结果。 |
-| ES09 | P2 | 没有风险测试按钮和安全实现说明 | 有 2,000 段压力书、跨页样例选择、拦截外链测试和 security debug 文案 | 四项都应退出生产 reader UI，保留在独立 internal lab 即可。 |
+| ES09 | P2 · ✅ 阶段 1 完成 | 没有风险测试按钮和安全实现说明 | Android production sheet 已移除 2,000 段压力书、样例选择、外链测试和 security debug 文案 | 风险验证控件不再暴露给正式阅读用户。 |
 | ES10 | P3 · 静态推断 | 设置项使用 2 列响应式 grid、12px panel radius、8px 加减按钮和 accent selected state | Android 使用横向 FilterChip，窄屏可能一行挤入全部 enum | 即使只比较现有 direction/mode，控件类型、密度和换行方式也不同。 |
 
 ## 9. 漫画页面语义与布局
@@ -199,7 +201,7 @@ Web 的缓存字节预算、预读数量和 Android 的下载/离线设置不要
 | M01 | P0 | 每次 payload 请求带实际 resolved layout、page-turn direction 和 cover pairing | API client 固定请求 `pageLayout=single&pageTurnDirection=rightToLeft&doublePageIncludesCover=false` | Android UI 中 Original/Double/LTR/Pair cover 的选择没有传给服务器。`KoyomiApiClient.kt` |
 | M02 | P0 | `Original` 保留源图；`Single` 按方向拆开横向跨页图；`Double` 保留跨页图并组合普通双页 | Android 始终先拿服务器 Single 结果，再在本地把显示页配对 | Original 实际可能已被拆页；Double 可能把已拆开的半页重新组合或打乱；LTR 拆页顺序仍是 RTL。 |
 | M03 | P0 | 服务器 payload 具有真实页面顺序、源页 offset、卷 ID/标题和布局结果 | Android 只把 `title + revision + pages.size` 传给 reader，再生成 0.69/1.42 的 synthetic `MangaPage` | 页面宽高、横跨页判断、源页映射和布局恢复都基于假数据。 |
-| M04 | P0 | 失败或尚未加载的页显示加载/错误状态，不伪造正文 | Android 没有 bytes 或 decode 失败时显示 `GLASS HARBOR / CHAPTER 01 / SFX` 合成漫画 | 用户会把假图误认为书籍内容；加载与失败必须使用明确状态，而非 fixture artwork。 |
+| M04 | P0 · ✅ 阶段 1 完成 | 失败或尚未加载的页显示加载/错误状态，不伪造正文 | Android 已删除 `GLASS HARBOR / CHAPTER 01 / SFX` 合成漫画；未加载、请求失败和解码失败分别显示明确状态 | 用户不会再把 fixture 当作真实页面。 |
 | M05 | P0 · 合同 | reader 持有全部卷、当前卷标题与相邻卷 payload，可在 reader 内切换 | Android 丢弃 `volumes` 和 `selectedVolumeTitle`，只保留一本书标题和一个 page count | 没有卷目录、卷名、卷进度或相邻卷。 |
 | M06 | P1 | Adaptive 在 viewport 至少 1024px 时解析为 Double，否则为 Single，并保持 source page | Android 仅以 `maxWidth > maxHeight` 判定 landscape，然后重建 spreads | 例如 800dp 横屏会在 Android 进入 Double、在 Web 保持 Single；旋转还会重置到 spread 0。 |
 | M07 | P1 | Page layout 变化后把当前 source page 映射到新 display page | Android `updateLayout()` 每次都设 `spreadIndex = 0` | 切 Original/Single/Double、方向、封面配对或旋转都会跳回卷首。 |
@@ -218,9 +220,9 @@ Web 的缓存字节预算、预读数量和 Android 的下载/离线设置不要
 
 | ID | 等级 | Web | Android | 差异 |
 | --- | --- | --- | --- | --- |
-| MI01 | P0 | 页图片状态区分 queued/loading/loaded/error，错误页有 Retry | Android只请求 active spread；失败写入全局 `readerError`，但 reader 已打开时不渲染该错误 | 单页失败永久停在假漫画 placeholder，用户无法重试。 |
+| MI01 | P0 · 🟨 阶段 1 部分完成 | 页图片状态区分 queued/loading/loaded/error，错误页有 Retry | Android active spread 的页面现在有独立 loading/error state，错误页可 Retry 并在成功后替换为真实图片 | loading/error/retry 已闭环；queued 与传输 progress 的细分状态仍待图片调度层。 |
 | MI02 | P1 | 默认保持当前页、前方 6 页、后方 2 页，并限制并发与缓存预算；相邻卷也预热 | Android只在 `spreadIndex` 变化后请求当前 spread 的页面 | 翻到下一页后才开始网络请求，连续翻页更容易反复看到 placeholder。具体数值可按设备调整，不要求复制 Web 缓存设置 UI。 |
-| MI03 | P1 | loading card 显示页码、百分比、字节/速度；150ms progress bar；失败按钮明确 | Android没有真实 loading card | 网络慢时 Web 表达“正在加载”，Android 表达成一页虚构漫画。 |
+| MI03 | P1 · 🟨 阶段 1 部分完成 | loading card 显示页码、百分比、字节/速度；150ms progress bar；失败按钮明确 | Android 已显示页码 loading、明确错误和 Retry，但当前 HTTP byte API 尚不提供传输进度 | 已消除虚构正文；百分比、字节/速度和 150ms progress bar 仍待后续网络加载层。 |
 | MI04 | P1 | Page turn 拖动时下一页跟手，松手后 360ms 方向感知 slide | Android页面不跟手，提交后只做 200ms crossfade | 翻页的空间方向和手势反馈完全不同。 |
 | MI05 | P1 | 横向拖动启用阈值 8px；提交阈值 `clamp(14vw,36,80)` 或 50px/1.25× swipe | Android累计水平拖动超过 72dp 后提交 | 不同屏宽、慢拖和斜向拖动的结果不同；Android也没有取消回弹视觉。 |
 | MI06 | P2 | 点击区是左 35% / 中 30% / 右 35% | Android是精确三等分 | 细小但可感知：Android 中央 UI 区约多 3.3%，两侧翻页区各少约 1.7%。 |
@@ -232,8 +234,8 @@ Web 的缓存字节预算、预读数量和 Android 的下载/离线设置不要
 | MI12 | P1 | 打开图片菜单时阻止翻页/缩放冲突，backdrop 160ms 淡入、sheet 200ms 上滑 | Android没有对应状态 | 长按当前只可能落入系统/Compose 默认行为，不能完成 Web 的图片工作流。 |
 | MI13 | P2 | 翻页时 reset zoom；改变 pageScale/layout/direction 时也维护明确的 reset/restore 规则 | Android以 `remember(spread)` 在 spread 变化时 reset，但 layout/rotation 同时直接回卷首 | 两端 zoom reset 的触发集合和阅读位置结果不同。 |
 | MI14 | P2 | Scroll 模式也有可拖动页面进度条，显示当前/总页与百分比 | Android Scroll 仍显示前后 spread 箭头和不可拖动文本 | 滚动模式控件与实际滚动操作不匹配。 |
-| MI15 | P3 | 加载图片成功时自然替换 loading surface，不额外给正文加圆角/边框 | Android placeholder 有 cover radius、border 和内部 panel；真实图无此边框 | 加载前后构图会突然改变，且 placeholder 看起来像真实设计内容。 |
-| MI16 | P1 | 浏览器通过异步图片加载/解码状态更新页面 | Android在 Compose 主线程的 `remember(imageBytes)` 中调用 `BitmapFactory.decodeByteArray` | 高分辨率漫画页可能阻塞 composition，造成翻页或 chrome 动画掉帧。 |
+| MI15 | P3 · ✅ 阶段 1 完成 | 加载图片成功时自然替换 loading surface，不额外给正文加圆角/边框 | Android 已移除 cover radius、border 和内部漫画 panel，改用中性的 transfer surface | loading → image 不再发生“假漫画卡片”到无边框图片的构图突变。 |
+| MI16 | P1 · ✅ 阶段 1 完成 | 浏览器通过异步图片加载/解码状态更新页面 | Android 使用 `produceState + Dispatchers.Default` 在后台解码，再回到 Compose 显示 | 高分辨率 bitmap 不再在 composition 主线程同步解码。 |
 | MI17 | P1 · M4 | Web 当前会话图片 cache 有预算和淘汰规则 | Android把每个已读页面的原始 `ByteArray` 一直累加在 `mangaPageImages`，阅读期间没有淘汰 | 长卷/连续多页阅读时内存持续增长；不要求复制 Web 的具体 MB 设置，但需要有界且不影响阅读稳定性。 |
 | MI18 | P2 | RTL/LTR 同时决定点击区、滑动方向、页面 slide 与 progress slider 方向 | Android触摸区会随方向反转，但常驻底栏仍固定“左键=previous、右键=next” | RTL 时点击正文左侧是 Next，点击底栏左箭头却是 Previous，同一屏的方向语义互相矛盾。 |
 
@@ -246,7 +248,7 @@ Web 的缓存字节预算、预读数量和 Android 的下载/离线设置不要
 | MS03 | P1 | 包含 layout、条件 cover、mode、条件 direction、background、page scale、Default | Android缺 background、page scale、Default；cover/direction 又无条件显示 | 设置项、显隐逻辑和重置行为都不同。 |
 | MS04 | P1 | 设置值会发到正确的 server reader request，并保持 source page | Android设置只重建 synthetic spreads，server payload 不刷新 | UI 看似可选，实际图片语义不随之改变，是高风险“假设置”。 |
 | MS05 | P2 | segmented settings 为 2 列 card；颜色为 28px 圆点；数值以 5% 步进控件显示 | Android全部使用横排 FilterChip 与 Material Switch | 组件形态、密度、选中态和窄屏换行不同。 |
-| MS06 | P2 | 不显示压力测试或手势说明作为主设置 | Android含 500 页压力 publication 与固定 debug hint | 应迁移到 internal reader lab，不进入产品设置。 |
+| MS06 | P2 · ✅ 阶段 1 完成 | 不显示压力测试或手势说明作为主设置 | Android production sheet 已移除 500 页压力 publication 和固定 debug hint | 漫画设置只保留实际阅读选项。 |
 | MS07 | P2 | 修改作用域时若会清除 book/shelf override，先显示确认 | Android无 override，因此无确认 | 实现同步设置后需要补齐，不能仅添加 scope dropdown。 |
 | MS08 | P3 | 背景点击有 0.20 overlay，sheet 以 spring 进入；有显式 X | Android沿用 Material 默认 scrim、drag handle 和 dismiss | 允许保留原生手势，但尺寸、层级与入场节奏仍需视觉校准。 |
 
@@ -291,7 +293,7 @@ Web 的缓存字节预算、预读数量和 Android 的下载/离线设置不要
 | V04 | P1 | M2 验证覆盖 API 36 phone/landscape/tablet 与 synthetic stress fixture | 它验证了 WebView/Compose 技术风险，不验证真实 EPUB、真实漫画或 Web parity。 |
 | V05 | P1 | 没有真实 EPUB 图片/内部链接/空章节、漫画横跨页/破损页/慢网、跨卷等合同 fixture | E06–E09 与 M01–M05 很容易在普通样例中漏测。 |
 | V06 | P2 | 没有 reader 的 TalkBack、字体缩放、物理键、旋转保位和长手势录屏矩阵 | 系统绘制虽排除，但共同操作结果仍未验证。 |
-| V07 | P2 | 当前 Android reader 可见大量 risk/debug 文案 | 截图基线必须先建立 production fixture，否则会把实验室 UI 固化成“正确基线”。 |
+| V07 | P2 · ✅ 阶段 1 完成 | production reader 不应出现 risk/debug 文案 | EPUB timing/viewport、两类 risk controls、stress publication 和安全测试文案已从 production UI 移除 | 后续视觉基线不会再把实验室控件固化为产品构图。 |
 
 建议的最小视觉/行为矩阵：
 
@@ -309,7 +311,7 @@ Web 的缓存字节预算、预读数量和 Android 的下载/离线设置不要
 
 ## 15. 推荐实施顺序
 
-### 阶段 1：移除风险 fixture 对生产阅读的污染
+### 阶段 1：移除风险 fixture 对生产阅读的污染（✅ 已完成）
 
 - 将 EPUB production document 与 layout lab HTML 分离；真实阅读只渲染真实章节。
 - 漫画 unloaded/error 改为明确状态，禁止显示 synthetic manga artwork。

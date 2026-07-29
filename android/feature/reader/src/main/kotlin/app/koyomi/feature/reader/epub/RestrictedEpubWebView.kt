@@ -34,7 +34,6 @@ private const val ReaderUrl = "$TrustedOrigin/assets/reader/reader.html"
 data class EpubRendererConfig(
     val direction: EpubReadingDirection,
     val mode: EpubReadingMode,
-    val paragraphCount: Int,
     val publication: EpubPublication?,
 )
 
@@ -172,18 +171,14 @@ private fun EpubRendererConfig.toJavaScript(): String {
     val publicationScript = publication?.let {
         val paragraphs = JSONArray(it.paragraphs).toString()
         "window.koyomiReader?.setPublication(" +
-            "${JSONObject.quote(it.title)}," +
-            "${JSONObject.quote(it.author)}," +
             "${JSONObject.quote(it.chapterTitle)}," +
             "$paragraphs);"
     }.orEmpty()
     return publicationScript +
-        "window.koyomiReader?.applyConfig('$directionValue','$modeValue',$paragraphCount)"
+        "window.koyomiReader?.applyConfig('$directionValue','$modeValue')"
 }
 
 private fun EpubReaderCommand.toJavaScript(): String = when (type) {
     EpubReaderCommandType.Previous -> "window.koyomiReader?.goRelative(-1)"
     EpubReaderCommandType.Next -> "window.koyomiReader?.goRelative(1)"
-    EpubReaderCommandType.SelectAcrossPages -> "window.koyomiReader?.selectCrossPageSample()"
-    EpubReaderCommandType.TestBlockedNavigation -> "window.koyomiReader?.testBlockedNavigation()"
 }

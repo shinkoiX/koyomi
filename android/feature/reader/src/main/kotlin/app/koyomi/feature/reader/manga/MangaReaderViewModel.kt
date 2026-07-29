@@ -12,32 +12,19 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
-private const val NormalPageCount = 24
-private const val StressPageCount = 500
-
 data class MangaReaderUiState(
-    val title: String = "Glass Harbor",
-    val contentRevision: String = "local-risk-fixture",
-    val onlinePageCount: Int? = null,
+    val title: String = "",
+    val contentRevision: String = "",
+    val pageCount: Int = 0,
     val readingMode: MangaReadingMode = MangaReadingMode.PageTurn,
     val pageLayout: MangaPageLayout = MangaPageLayout.Adaptive,
     val readingDirection: MangaReadingDirection = MangaReadingDirection.RightToLeft,
     val includeCoverInDoublePage: Boolean = false,
     val isLandscape: Boolean = false,
-    val isStressPublication: Boolean = false,
-    val spreads: List<MangaSpread> = buildMangaSpreads(
-        pageCount = NormalPageCount,
-        pageLayout = MangaPageLayout.Adaptive,
-        readingDirection = MangaReadingDirection.RightToLeft,
-        includeCoverInDoublePage = false,
-        isLandscape = false,
-    ),
+    val spreads: List<MangaSpread> = emptyList(),
     val spreadIndex: Int = 0,
     val isSettingsOpen: Boolean = false,
-) {
-    val pageCount: Int
-        get() = onlinePageCount ?: if (isStressPublication) StressPageCount else NormalPageCount
-}
+)
 
 class MangaReaderViewModel : ViewModel() {
     private val mutableState = MutableStateFlow(MangaReaderUiState())
@@ -49,7 +36,7 @@ class MangaReaderViewModel : ViewModel() {
             current.copy(
                 title = publication.title,
                 contentRevision = publication.contentRevision,
-                onlinePageCount = publication.pageCount,
+                pageCount = publication.pageCount,
                 spreads = buildMangaSpreads(
                     pageCount = publication.pageCount,
                     pageLayout = current.pageLayout,
@@ -81,12 +68,6 @@ class MangaReaderViewModel : ViewModel() {
     fun setLandscape(isLandscape: Boolean) {
         if (mutableState.value.isLandscape == isLandscape) return
         updateLayout { current -> current.copy(isLandscape = isLandscape) }
-    }
-
-    fun toggleStressPublication() {
-        updateLayout { current ->
-            current.copy(isStressPublication = !current.isStressPublication)
-        }
     }
 
     fun showSettings(show: Boolean) {
