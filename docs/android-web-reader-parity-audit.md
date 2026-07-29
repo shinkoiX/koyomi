@@ -222,11 +222,11 @@ Web 的缓存字节预算、预读数量和 Android 的下载/离线设置不要
 | MI01 | P0 · 🟨 阶段 5 部分完成 | 页图片状态区分 queued/loading/loaded/error，错误页有 Retry | Android 每页已有 loading、真实传输 progress、loaded、error 和 Retry；预取窗口内待许可请求目前也显示为 loading | 用户可见成功/失败/进度已闭环，但 queued 尚未作为独立文案状态呈现。 |
 | MI02 | P1 · ✅ 阶段 5 完成 | 默认保持当前页、前方 6 页、后方 2 页，并限制并发与缓存预算；相邻卷也预热 | Android 请求当前 display page 前 2、后 6 页，以 4 并发加载、24 页当前卷窗口和 3 项相邻 payload LRU 约束内存；相邻卷预热对应边缘图片 | 连续翻页与跨卷预取都有明确并发和缓存边界；具体缓存设置 UI 按第 3 节排除。 |
 | MI03 | P1 · ✅ 阶段 5 完成 | loading card 显示页码、百分比、字节/速度；150ms progress bar；失败按钮明确 | Android HTTP byte API 上报 received/total，loading card 显示页码、百分比、字节和平均速度；确定总量时 progress bar 以 150ms 更新，失败保留 Retry | 未知 content length 合理保留 spinner，不伪造百分比。 |
-| MI04 | P1 · ✅ 阶段 5 完成 | Page turn 拖动时下一页跟手，松手后 360ms 方向感知 slide | Android 同时渲染当前与相邻 surface，拖动改变整个 track，提交/取消使用 360ms 方向 slide | 不再以 200ms crossfade 替代空间翻页。 |
+| MI04 | P1 · ✅ 手势回归修复 | Page turn 拖动时下一页跟手，松手后 360ms 方向感知 slide；侧边点击走同一轨道 | Android 同时渲染当前与相邻 surface；双指 detector 不再消费单指移动，拖动与侧边点击都进入 360ms 方向 slide | internal 实机场景已用单指 swipe 和侧边 tap 验证 `1/3 → 2/3 → 3/3`。 |
 | MI05 | P1 · ✅ 阶段 5 完成 | 横向拖动启用阈值 8px；提交阈值 `clamp(14vw,36,80)` 或 50px/1.25× swipe | Android 共享 interaction model 使用相同 8px、viewport clamp、50px 和 1.25× 判定 | 慢拖、快速滑动、斜向冲突和取消回弹已使用共同阈值。 |
 | MI06 | P2 · ✅ 阶段 5 完成 | 点击区是左 35% / 中 30% / 右 35% | Android 漫画与 EPUB 共用精确 35/30/35 tap-zone 计算 | 中央 UI 区和两侧翻页区不再按三等分近似。 |
 | MI07 | P1 · ✅ 阶段 4 完成 | 到当前卷边界继续翻会显示 toast 或过渡到相邻卷 | Android 有相邻卷时直接加载前/后卷，无相邻卷时显示 2.4 秒边界 toast | 页内与跨卷均保持当前 layout/direction/cover 请求选项。 |
-| MI08 | P1 · ✅ 阶段 5 完成 | pinch 以手指中心为锚点，平移受图片/viewport 边界约束，图片不能完全拖出屏幕 | Android 以手势 centroid 修正 scale offset，并按缩放后内容与 viewport 尺寸 clamp x/y translation | 放大页不能再被完全拖出屏幕。 |
+| MI08 | P1 · ✅ 手势回归修复 | pinch 以手指中心为锚点，平移受图片/viewport 边界约束，图片不能完全拖出屏幕 | Android 只在至少两指时消费 transform，并以 centroid 修正 scale offset；pinch 开始后持续独占该序列 | 单指保留给翻页，双指缩放仍按 viewport 尺寸 clamp x/y translation。 |
 | MI09 | P2 · ✅ 阶段 5 完成 | zoom 连续变化；大于 1×时才显示底部百分比/Reset 控件 | Android zoom 在 1×–4×连续变化，只在大于 1×时显示底部百分比与 Reset，并在 chrome 显示时上移避让 | 不再固定 0.5× 步进或在 100% 长期显示缩放 pill。 |
 | MI10 | P2 · ✅ 阶段 4 完成 | double click 用于全屏；zoom reset 由明确控件完成 | Android 启用对应偏好时中央 double tap 切换沉浸式全屏；zoom 使用明确 `− / % / +` 控件复位到 100% | 不再用 double tap 隐式重置 zoom，避免与全屏冲突。 |
 | MI11 | P1 · 合同 · M5 · ✅ 阶段 4 完成 | 右键或 450ms 长按图片打开产品 action sheet；Copy、ChatGPT、Translate 等按配置出现 | Android 长按图片打开产品 action sheet，提供 Copy、原生 Open、按配置出现的 ChatGPT 和 Translate | 临时分享文件固定复用单一 cache 文件，避免图片动作导致无界积累。 |
@@ -236,7 +236,7 @@ Web 的缓存字节预算、预读数量和 Android 的下载/离线设置不要
 | MI15 | P3 · ✅ 阶段 1 完成 | 加载图片成功时自然替换 loading surface，不额外给正文加圆角/边框 | Android 已移除 cover radius、border 和内部漫画 panel，改用中性的 transfer surface | loading → image 不再发生“假漫画卡片”到无边框图片的构图突变。 |
 | MI16 | P1 · ✅ 阶段 1 完成 | 浏览器通过异步图片加载/解码状态更新页面 | Android 使用 `produceState + Dispatchers.Default` 在后台解码，再回到 Compose 显示 | 高分辨率 bitmap 不再在 composition 主线程同步解码。 |
 | MI17 | P1 · M4 · ✅ 阶段 4 完成 | Web 当前会话图片 cache 有预算和淘汰规则 | Android `mangaPageImages` 最多保留距最近请求页最近的 24 项；换卷/布局请求会清空旧 payload | 长卷阅读的原始 ByteArray 不再无界增长；具体设备预算按第 3 节排除。 |
-| MI18 | P2 · ✅ 阶段 5 完成 | RTL/LTR 同时决定点击区、滑动方向、页面 slide 与 progress slider 方向 | Android tap、drag direction、相邻 track 位置、360ms slide、方向键和 progress slider 全部读取 RTL/LTR | 底栏已移除固定“左键 previous / 右键 next”结构。 |
+| MI18 | P2 · ✅ 手势回归修复 | RTL/LTR 同时决定点击区、滑动方向、页面 slide 与 progress slider 方向 | Android tap、drag direction、相邻 track 位置、360ms slide、方向键和 progress slider 全部读取 RTL/LTR；tap 不再绕过动画 | 底栏已移除固定“左键 previous / 右键 next”结构。 |
 
 ## 11. 漫画设置 UI
 
@@ -273,7 +273,7 @@ Web 的缓存字节预算、预读数量和 Android 的下载/离线设置不要
 | A03 | P2 · ✅ 阶段 5 完成 | 手机 chrome 以 200ms 从顶部滑入/滑出 | Android mobile top bar 使用显式 200ms vertical slide，状态由共同 chrome timer 驱动 | 显隐状态和动画不再与控件生命周期分离。 |
 | A04 | P3 · ✅ 阶段 5 完成 | 平板/桌面 rail 在 hidden/peek/full 间 300ms ease-out | Android 平板 56×56 action rail 使用 300ms horizontal slide + fade | 鼠标 hover/peek 本身按第 3.4 节排除，触控显隐结果已对齐。 |
 | A05 | P2 · ✅ 阶段 5 完成 | EPUB/漫画设置 sheet 和 TOC 使用 spring `25/200` | Android 设置、TOC 和卷抽屉共用 damping ratio 0.88 / stiffness 200 的近似等效 spring | reader sheet motion 已从 Material 默认动画移入明确合同。 |
-| A06 | P1 · ✅ 阶段 5 完成 | EPUB/漫画 page turn settle 都为 360ms `cubic-bezier(0.22,1,0.36,1)` | EPUB JS 与漫画 Compose 都使用 360ms 和相同 cubic-bezier 控制点驱动方向位移 | 两类 reader 不再各用 WebView smooth scroll / 200ms fade。 |
+| A06 | P1 · ✅ 手势回归修复 | EPUB/漫画 page turn settle 都为 360ms `cubic-bezier(0.22,1,0.36,1)` | EPUB page-turn 禁止系统接管 pointer 序列；漫画单指 drag 与侧边 tap 都进入 360ms、相同 cubic-bezier 的方向位移 | 双指 pinch 与单指 page turn 已分流，两类 reader 不再绕过产品动画。 |
 | A07 | P2 · 🟨 阶段 5 部分完成 | 章节/卷切换沿阅读方向使用 360ms transition | 漫画跨卷保留方向出场，EPUB 章边界保留 edge-pull 方向，并在切换期间复用缓存；新 payload 仍以目的地内容替换进入 | 冲突输入和方向已明确，但相邻内容完整双 surface 入场轨道仍未闭环。 |
 | A08 | P2 · ✅ 阶段 5 完成 | Scroll 边缘拉动取消为 160ms 回位 | Android EPUB Scroll edge pull 取消使用 160ms `cubic-bezier(0.22,1,0.36,1)` 回位 | 阈值反馈和取消动画已存在。 |
 | A09 | P2 · ✅ 阶段 5 完成 | 文本选择 menu 100ms 线性淡入 | Android selection menu 使用显式 100ms linear fade，并按 range 选择上下锚点 | 菜单状态、位置和时序已对齐。 |
