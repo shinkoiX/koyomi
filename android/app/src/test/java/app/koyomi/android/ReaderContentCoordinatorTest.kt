@@ -14,6 +14,7 @@ import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ReaderContentCoordinatorTest {
@@ -164,6 +165,35 @@ class ReaderContentCoordinatorTest {
 
         assertEquals(options, requestedOptions.last())
         assertEquals(position, state.restoredPosition)
+    }
+
+    @Test
+    fun boundsDecodedMangaPagesAroundTheLatestRequest() {
+        var state = ReaderContentUiState()
+        val coordinator = coordinator(
+            loadMangaReader = { bookId, _, _ ->
+                mangaReader(bookId).copy(
+                    pages = List(40) { index ->
+                        MangaPageDto(
+                            height = 1_600,
+                            imageUrl = "/page-$index",
+                            index = index,
+                            sourcePageIndexes = listOf(index),
+                            width = 1_100,
+                        )
+                    },
+                )
+            },
+            loadBytes = { byteArrayOf(1) },
+            onStateChange = { state = it },
+        )
+
+        coordinator.open("manga-1", CatalogBookType.Manga, "volume-1")
+        repeat(40, coordinator::loadMangaPage)
+
+        assertEquals(24, state.mangaPageImages.size)
+        assertTrue(39 in state.mangaPageImages)
+        assertFalse(0 in state.mangaPageImages)
     }
 
     private fun coordinator(

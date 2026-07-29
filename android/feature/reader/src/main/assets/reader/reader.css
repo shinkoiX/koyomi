@@ -1,11 +1,16 @@
 :root {
   color-scheme: light;
-  font-family: Georgia, "Noto Serif", serif;
+  font-family: var(--reader-font-family, ui-serif, Georgia, Cambria, "Times New Roman", serif);
   --page-inline: 2rem;
   --page-block: 2.5rem;
   --page-gap: 4rem;
   --reader-bg: #fafafa;
   --reader-text: #1f2937;
+  --reader-font-size: 18px;
+  --reader-letter-spacing: 0em;
+  --reader-line-height: 1.75;
+  --reader-paragraph-spacing: 0rem;
+  --reader-content-width: 42rem;
   background: var(--reader-bg);
   color: var(--reader-text);
 }
@@ -33,11 +38,11 @@ body {
 }
 
 #publication {
-  font-size: 1.08rem;
-  letter-spacing: 0.01em;
-  line-height: 1.85;
+  font-size: var(--reader-font-size);
+  letter-spacing: var(--reader-letter-spacing);
+  line-height: var(--reader-line-height);
   margin: 0 auto;
-  max-width: 44rem;
+  max-width: var(--reader-content-width);
   padding: var(--page-block) var(--page-inline) 6rem;
 }
 
@@ -45,7 +50,8 @@ h1,
 h2,
 .reader-chapter-heading,
 .reader-section-heading {
-  color: #111827;
+  color: var(--reader-text);
+  font-family: ui-sans-serif, system-ui, sans-serif;
   line-height: 1.25;
 }
 
@@ -62,7 +68,7 @@ h1,
 }
 
 .reader-paragraph {
-  margin: 0 0 1.15em;
+  margin: 0 0 var(--reader-paragraph-spacing);
 }
 
 a.reader-link {
@@ -118,11 +124,12 @@ body[data-direction="vertical"] #publication {
   max-width: none;
   min-width: max-content;
   padding: var(--page-inline) var(--page-block);
+  text-orientation: mixed;
   writing-mode: vertical-rl;
 }
 
 body[data-direction="vertical"] .reader-paragraph {
-  margin: 0 0 0 1.15em;
+  margin: 0 0 0 var(--reader-paragraph-spacing);
 }
 
 body[data-direction="vertical"] .reader-chapter-heading {

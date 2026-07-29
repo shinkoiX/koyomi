@@ -4,6 +4,9 @@ import app.koyomi.shared.reader.MangaPageLayout
 import app.koyomi.shared.reader.MangaReadingDirection
 import app.koyomi.shared.reader.MangaPage
 import app.koyomi.shared.reader.MangaResolvedPageLayout
+import app.koyomi.shared.reader.MangaBackgroundColor
+import app.koyomi.shared.reader.MangaReadingMode
+import app.koyomi.shared.reader.mangaReaderAppearanceDefaults
 import app.koyomi.shared.reader.ReaderContentItem
 import app.koyomi.shared.reader.ReaderPosition
 import org.junit.Assert.assertEquals
@@ -108,6 +111,31 @@ class MangaReaderViewModelTest {
         assertEquals(1, completed?.anchorIndex)
         assertEquals(1f, completed?.contentProgress ?: 0f, 0.001f)
         assertEquals(1f, completed?.bookProgress ?: 0f, 0.001f)
+    }
+
+    @Test
+    fun appliesTheCompleteAppearanceAndReturnsResolvedServerOptions() {
+        val viewModel = MangaReaderViewModel()
+        viewModel.setViewportWidth(1_200f)
+        val appearance = mangaReaderAppearanceDefaults.copy(
+            backgroundColor = MangaBackgroundColor.White,
+            doubleClickFullscreenMode = false,
+            doublePageIncludesCover = true,
+            pageLayoutMode = MangaPageLayout.Adaptive,
+            pageScale = 135,
+            pageTurnDirection = MangaReadingDirection.LeftToRight,
+            readingMode = MangaReadingMode.Scroll,
+        )
+
+        val options = viewModel.setAppearance(appearance)
+
+        assertEquals(MangaBackgroundColor.White, viewModel.state.value.backgroundColor)
+        assertFalse(viewModel.state.value.doubleClickFullscreenMode)
+        assertEquals(135, viewModel.state.value.pageScale)
+        assertEquals(MangaReadingMode.Scroll, viewModel.state.value.readingMode)
+        assertEquals(MangaResolvedPageLayout.Double, options.pageLayout)
+        assertEquals(MangaReadingDirection.LeftToRight, options.readingDirection)
+        assertTrue(options.includeCoverInDoublePage)
     }
 }
 

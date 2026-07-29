@@ -26,7 +26,11 @@ import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import app.koyomi.shared.reader.EpubReadingDirection
 import app.koyomi.shared.reader.EpubReadingMode
+import app.koyomi.shared.reader.EpubReaderAppearanceSettings
+import app.koyomi.shared.reader.ReaderBackgroundColor
+import app.koyomi.shared.reader.ReaderFontFamily
 import app.koyomi.shared.reader.ReaderPosition
+import app.koyomi.shared.reader.ReaderTextColor
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayInputStream
@@ -36,8 +40,7 @@ private const val TrustedOrigin = "https://appassets.androidplatform.net"
 private const val ReaderUrl = "$TrustedOrigin/assets/reader/reader.html"
 
 data class EpubRendererConfig(
-    val direction: EpubReadingDirection,
-    val mode: EpubReadingMode,
+    val appearance: EpubReaderAppearanceSettings,
     val publication: EpubPublication?,
     val restorePosition: ReaderPosition?,
 )
@@ -70,7 +73,7 @@ internal fun RestrictedEpubWebView(
                 appliedWhileReady = false
             }
             val publicationKey = config.publication?.rendererKey()
-            val layoutKey = "${config.direction}:${config.mode}"
+            val layoutKey = config.appearance.toString()
             if (rendererReady && (!appliedWhileReady || appliedPublicationKey != publicationKey)) {
                 appliedPublicationKey = publicationKey
                 appliedLayoutKey = layoutKey
@@ -231,14 +234,19 @@ private fun EpubRendererConfig.toPublicationJavaScript(): String {
 }
 
 private fun EpubRendererConfig.toLayoutJavaScript(): String {
-    val directionValue = if (direction == EpubReadingDirection.Horizontal) {
+    val directionValue = if (appearance.readingDirection == EpubReadingDirection.Horizontal) {
         "horizontal"
     } else {
         "vertical"
     }
-    val modeValue = if (mode == EpubReadingMode.Scroll) "scroll" else "pageTurn"
+    val modeValue = if (appearance.readingMode == EpubReadingMode.Scroll) {
+        "scroll"
+    } else {
+        "pageTurn"
+    }
     return "window.koyomiReader?.applyConfig(" +
-        "'$directionValue','$modeValue',${restorePosition.toJavaScript()})"
+        "'$directionValue','$modeValue',${appearance.toJavaScript()}," +
+        "${restorePosition.toJavaScript()})"
 }
 
 private fun EpubPublication.rendererKey() = "$bookId:$contentRevision:$selectedChapterId"
@@ -257,4 +265,73 @@ private fun String?.toJavaScriptString(): String =
 private fun EpubReaderCommand.toJavaScript(): String = when (type) {
     EpubReaderCommandType.Previous -> "window.koyomiReader?.goRelative(-1)"
     EpubReaderCommandType.Next -> "window.koyomiReader?.goRelative(1)"
+    EpubReaderCommandType.GoToPage ->
+        "window.koyomiReader?.goToPage(${checkNotNull(pageIndex)})"
+}
+
+private fun EpubReaderAppearanceSettings.toJavaScript(): String {
+    val margins = when {
+        readingDirection == EpubReadingDirection.Horizontal &&
+            readingMode == EpubReadingMode.Scroll -> ReaderPhysicalMargins(
+            top = 4f,
+            right = horizontalScrollMargins.right,
+            bottom = 4f,
+            left = horizontalScrollMargins.left,
+        )
+        readingDirection == EpubReadingDirection.Vertical &&
+            readingMode == EpubReadingMode.Scroll -> ReaderPhysicalMargins(
+            top = verticalScrollMargins.top,
+            right = 1.5f,
+            bottom = verticalScrollMargins.bottom,
+            left = 1.5f,
+        )
+        readingDirection == EpubReadingDirection.Horizontal -> horizontalPageTurnMargins
+            .let { ReaderPhysicalMargins(it.top, it.right, it.bottom, it.left) }
+        else -> verticalPageTurnMargins
+            .let { ReaderPhysicalMargins(it.top, it.right, it.bottom, it.left) }
+    }
+    return JSONObject()
+        .put("backgroundColor", backgroundColor.cssColor())
+        .put("textColor", textColor.cssColor())
+        .put("fontFamily", fontFamily.cssValue())
+        .put("fontSize", fontSize)
+        .put("letterSpacing", letterSpacing)
+        .put("lineHeight", lineHeight)
+        .put("paragraphSpacing", paragraphSpacing)
+        .put("contentWidth", contentWidth)
+        .put("pageInline", 1.5)
+        .put("pageBlock", 4)
+        .put("marginTop", margins.top)
+        .put("marginRight", margins.right)
+        .put("marginBottom", margins.bottom)
+        .put("marginLeft", margins.left)
+        .toString()
+}
+
+private data class ReaderPhysicalMargins(
+    val top: Float,
+    val right: Float,
+    val bottom: Float,
+    val left: Float,
+)
+
+private fun ReaderBackgroundColor.cssColor(): String = when (this) {
+    ReaderBackgroundColor.Light -> "#fafafa"
+    ReaderBackgroundColor.Warm -> "#f4ecd8"
+    ReaderBackgroundColor.Dark -> "#1a1a1a"
+}
+
+private fun ReaderTextColor.cssColor(): String = when (this) {
+    ReaderTextColor.Primary -> "#1f2937"
+    ReaderTextColor.Secondary -> "#6b7280"
+    ReaderTextColor.Tertiary -> "#9ca3af"
+    ReaderTextColor.White -> "#ffffff"
+}
+
+private fun ReaderFontFamily.cssValue(): String = when (this) {
+    ReaderFontFamily.Serif ->
+        "ui-serif, Georgia, Cambria, \"Times New Roman\", Times, serif"
+    ReaderFontFamily.Sans -> "ui-sans-serif, system-ui, sans-serif"
+    ReaderFontFamily.Mono ->
+        "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace"
 }

@@ -3,9 +3,11 @@ package app.koyomi.feature.reader.epub
 import androidx.lifecycle.ViewModel
 import app.koyomi.shared.reader.EpubReadingDirection
 import app.koyomi.shared.reader.EpubReadingMode
+import app.koyomi.shared.reader.EpubReaderAppearanceSettings
 import app.koyomi.shared.reader.EpubSelection
 import app.koyomi.shared.reader.ReaderContentItem
 import app.koyomi.shared.reader.ReaderPosition
+import app.koyomi.shared.reader.epubReaderAppearanceDefaults
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -13,11 +15,13 @@ import kotlinx.coroutines.flow.update
 enum class EpubReaderCommandType {
     Previous,
     Next,
+    GoToPage,
 }
 
 data class EpubReaderCommand(
     val sequence: Int,
     val type: EpubReaderCommandType,
+    val pageIndex: Int? = null,
 )
 
 data class EpubReaderUiState(
@@ -31,8 +35,7 @@ data class EpubReaderUiState(
     val chapterTitle: String = "",
     val contentRevision: String = "",
     val paragraphs: List<String>? = null,
-    val direction: EpubReadingDirection = EpubReadingDirection.Horizontal,
-    val mode: EpubReadingMode = EpubReadingMode.Scroll,
+    val appearance: EpubReaderAppearanceSettings = epubReaderAppearanceDefaults,
     val pageIndex: Int = 0,
     val pageCount: Int = 1,
     val layoutDurationMs: Int = 0,
@@ -46,9 +49,16 @@ data class EpubReaderUiState(
     val position: ReaderPosition? = null,
     val targetFragment: String? = null,
     val isRendererReady: Boolean = false,
+    val isContentsOpen: Boolean = false,
     val isSettingsOpen: Boolean = false,
     val command: EpubReaderCommand? = null,
-)
+) {
+    val direction: EpubReadingDirection
+        get() = appearance.readingDirection
+
+    val mode: EpubReadingMode
+        get() = appearance.readingMode
+}
 
 class EpubReaderViewModel : ViewModel() {
     private val mutableState = MutableStateFlow(EpubReaderUiState())
@@ -87,15 +97,9 @@ class EpubReaderViewModel : ViewModel() {
         }
     }
 
-    fun setDirection(direction: EpubReadingDirection) {
+    fun setAppearance(appearance: EpubReaderAppearanceSettings) {
         mutableState.update { current ->
-            current.copy(direction = direction, selection = null)
-        }
-    }
-
-    fun setMode(mode: EpubReadingMode) {
-        mutableState.update { current ->
-            current.copy(mode = mode, selection = null)
+            current.copy(appearance = appearance, selection = null)
         }
     }
 
@@ -103,9 +107,25 @@ class EpubReaderViewModel : ViewModel() {
         mutableState.update { current -> current.copy(isSettingsOpen = show) }
     }
 
+    fun showContents(show: Boolean) {
+        mutableState.update { current -> current.copy(isContentsOpen = show) }
+    }
+
     fun previousPage() = issue(EpubReaderCommandType.Previous)
 
     fun nextPage() = issue(EpubReaderCommandType.Next)
+
+    fun goToPage(pageIndex: Int) {
+        mutableState.update { current ->
+            current.copy(
+                command = EpubReaderCommand(
+                    sequence = (current.command?.sequence ?: 0) + 1,
+                    type = EpubReaderCommandType.GoToPage,
+                    pageIndex = pageIndex.coerceIn(0, current.pageCount - 1),
+                ),
+            )
+        }
+    }
 
     fun onBridgeEvent(event: EpubBridgeEvent): ReaderPosition? {
         var nextPosition: ReaderPosition? = null
@@ -136,6 +156,7 @@ class EpubReaderViewModel : ViewModel() {
                 EpubBridgeEvent.SelectionCleared -> current.copy(selection = null)
                 is EpubBridgeEvent.InternalNavigation -> current
                 EpubBridgeEvent.TargetFragmentApplied -> current.copy(targetFragment = null)
+                EpubBridgeEvent.FullscreenToggleRequested -> current
                 is EpubBridgeEvent.NavigationBlocked -> current.copy(
                     blockedNavigation = event.url,
                     selection = null,

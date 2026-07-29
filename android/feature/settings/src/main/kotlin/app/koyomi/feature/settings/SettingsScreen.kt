@@ -105,6 +105,14 @@ private fun SettingsPanelContent(
                 showCardsInRow = showThemeCardsInRow,
                 onSelectTheme = { onAction(SettingsAction.ChangeTheme) },
             )
+            SettingsPanel.Reading -> ReadingSettingsPanel(
+                state = state.reading,
+                onAction = onAction,
+            )
+            SettingsPanel.Menu -> MenuSettingsPanel(
+                state = state.menu,
+                onAction = onAction,
+            )
             SettingsPanel.User -> UserSettingsPanel(
                 displayName = state.displayName,
                 onSignOut = { onAction(SettingsAction.SignOut) },

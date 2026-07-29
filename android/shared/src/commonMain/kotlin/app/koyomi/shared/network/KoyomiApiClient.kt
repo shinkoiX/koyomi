@@ -20,6 +20,14 @@ import kotlinx.coroutines.flow.collect
 import app.koyomi.shared.reader.MangaReaderRequestOptions
 import app.koyomi.shared.reader.MangaReadingDirection
 import app.koyomi.shared.reader.MangaResolvedPageLayout
+import app.koyomi.shared.reader.EpubReaderAppearanceSettings
+import app.koyomi.shared.reader.MangaReaderAppearanceSettings
+import app.koyomi.shared.reader.ReaderSelectionMenuSettings
+import app.koyomi.shared.reader.ReaderTranslationEvent
+import app.koyomi.shared.reader.ReaderTranslationRequest
+import app.koyomi.shared.reader.TranslationSettingsStatus
+import io.ktor.http.HttpMethod
+import kotlinx.serialization.json.Json
 
 class KoyomiApiException(
     val statusCode: Int,
@@ -160,6 +168,113 @@ class KoyomiApiClient(
             setBody(request)
         }.checkedBody()
 
+    suspend fun getReaderAppearanceSettings(): EpubReaderAppearanceSettings =
+        authorizedGet("/api/settings/reader-appearance").checkedBody()
+
+    suspend fun getShelfReaderAppearanceSettings(
+        shelfId: String,
+    ): EpubReaderAppearanceSettings? =
+        authorizedGet(
+            "/api/settings/reader-appearance/shelves/${shelfId.encodeURLParameter()}",
+        ).checkedBody()
+
+    suspend fun updateReaderAppearanceSettings(
+        settings: EpubReaderAppearanceSettings,
+    ): EpubReaderAppearanceSettings =
+        authorizedPut("/api/settings/reader-appearance", settings).checkedBody()
+
+    suspend fun updateShelfReaderAppearanceSettings(
+        shelfId: String,
+        settings: EpubReaderAppearanceSettings,
+    ): EpubReaderAppearanceSettings =
+        authorizedPut(
+            "/api/settings/reader-appearance/shelves/${shelfId.encodeURLParameter()}",
+            settings,
+        ).checkedBody()
+
+    suspend fun deleteShelfReaderAppearanceSettings(shelfId: String) {
+        authorizedDelete(
+            "/api/settings/reader-appearance/shelves/${shelfId.encodeURLParameter()}",
+        ).requireSuccess()
+    }
+
+    suspend fun getMangaReaderAppearanceSettings(): MangaReaderAppearanceSettings =
+        authorizedGet("/api/settings/manga-reader-appearance").checkedBody()
+
+    suspend fun getShelfMangaReaderAppearanceSettings(
+        shelfId: String,
+    ): MangaReaderAppearanceSettings? =
+        authorizedGet(
+            "/api/settings/manga-reader-appearance/shelves/${shelfId.encodeURLParameter()}",
+        ).checkedBody()
+
+    suspend fun updateMangaReaderAppearanceSettings(
+        settings: MangaReaderAppearanceSettings,
+    ): MangaReaderAppearanceSettings =
+        authorizedPut("/api/settings/manga-reader-appearance", settings).checkedBody()
+
+    suspend fun updateShelfMangaReaderAppearanceSettings(
+        shelfId: String,
+        settings: MangaReaderAppearanceSettings,
+    ): MangaReaderAppearanceSettings =
+        authorizedPut(
+            "/api/settings/manga-reader-appearance/shelves/${shelfId.encodeURLParameter()}",
+            settings,
+        ).checkedBody()
+
+    suspend fun deleteShelfMangaReaderAppearanceSettings(shelfId: String) {
+        authorizedDelete(
+            "/api/settings/manga-reader-appearance/shelves/${shelfId.encodeURLParameter()}",
+        ).requireSuccess()
+    }
+
+    suspend fun getReaderSelectionMenuSettings(): ReaderSelectionMenuSettings =
+        authorizedGet("/api/settings/reader-selection-menu").checkedBody()
+
+    suspend fun updateReaderSelectionMenuSettings(
+        settings: ReaderSelectionMenuSettings,
+    ): ReaderSelectionMenuSettings =
+        authorizedPut("/api/settings/reader-selection-menu", settings).checkedBody()
+
+    suspend fun getTranslationSettingsStatus(): TranslationSettingsStatus =
+        authorizedGet("/api/settings/translation").checkedBody()
+
+    suspend fun translateReaderSelection(
+        request: ReaderTranslationRequest,
+        onEvent: suspend (ReaderTranslationEvent) -> Unit,
+    ) {
+        httpClient.sse(
+            urlString = url("/api/reader/translate"),
+            request = {
+                method = HttpMethod.Post
+                accessToken()?.let(::bearerAuth)
+                contentType(ContentType.Application.Json)
+                setBody(request)
+            },
+        ) {
+            incoming.collect { event ->
+                val data = event.data ?: return@collect
+                when (event.event) {
+                    "delta" -> onEvent(
+                        ReaderTranslationEvent.Text(
+                            Json.decodeFromString<TranslationDeltaDto>(data).text,
+                        ),
+                    )
+                    "done" -> onEvent(
+                        ReaderTranslationEvent.Done(
+                            Json.decodeFromString<TranslationDoneDto>(data).cacheHit,
+                        ),
+                    )
+                    "error" -> onEvent(
+                        ReaderTranslationEvent.Error(
+                            Json.decodeFromString<TranslationErrorDto>(data).message,
+                        ),
+                    )
+                }
+            }
+        }
+    }
+
     suspend fun getBytes(pathOrUrl: String): ByteArray {
         val resolvedUrl = resolveUrl(pathOrUrl)
         val response = httpClient.get(resolvedUrl) {
@@ -190,6 +305,13 @@ class KoyomiApiClient(
     private suspend fun authorizedDelete(path: String) = httpClient.delete(url(path)) {
         accessToken()?.let(::bearerAuth)
     }
+
+    private suspend inline fun <reified T> authorizedPut(path: String, body: T) =
+        httpClient.put(url(path)) {
+            accessToken()?.let(::bearerAuth)
+            contentType(ContentType.Application.Json)
+            setBody(body)
+        }
 
     private fun url(path: String) = "$baseUrl${if (path.startsWith('/')) path else "/$path"}"
 }
@@ -222,6 +344,15 @@ private data class OidcExchangeRequest(val code: String)
 
 @Serializable
 private data class MangaVolumeCompletionRequest(val scope: String)
+
+@Serializable
+private data class TranslationDeltaDto(val text: String)
+
+@Serializable
+private data class TranslationDoneDto(val cacheHit: Boolean = false)
+
+@Serializable
+private data class TranslationErrorDto(val message: String)
 
 private fun MangaResolvedPageLayout.apiValue(): String = name.lowercase()
 

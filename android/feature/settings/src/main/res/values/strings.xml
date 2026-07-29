@@ -3,6 +3,8 @@
     <string name="settings_title">Settings</string>
     <string name="settings_this_device">This device</string>
     <string name="settings_theme">Theme</string>
+    <string name="settings_reading">Reading</string>
+    <string name="settings_menu">Menu</string>
     <string name="settings_user_profile">User Profile</string>
     <string name="settings_notifications">Notifications</string>
     <string name="settings_connection">Connection</string>
@@ -43,4 +45,20 @@
     <string name="settings_loading_notifications">Loading notifications...</string>
     <string name="settings_no_notifications">No notifications yet.</string>
     <string name="settings_new">New</string>
+    <string name="settings_reading_settings">Reading Settings</string>
+    <string name="settings_reading_settings_description">Use the same EPUB and manga preferences in the reader and across connected devices.</string>
+    <string name="settings_global_reader_defaults">Global defaults</string>
+    <string name="settings_edit_epub_reader">Edit EPUB settings</string>
+    <string name="settings_edit_manga_reader">Edit manga settings</string>
+    <string name="settings_reader_menu">Reader Menu</string>
+    <string name="settings_reader_menu_description">Choose the actions and order shown for text selections and manga images.</string>
+    <string name="settings_chatgpt_prompt">ChatGPT prompt</string>
+    <string name="settings_translation_unavailable">Configure translation on the Web server to enable this action.</string>
+    <string name="settings_move_earlier">Move earlier</string>
+    <string name="settings_move_later">Move later</string>
+    <string name="settings_action_copy">Copy</string>
+    <string name="settings_action_search">Search</string>
+    <string name="settings_action_chatgpt">ChatGPT</string>
+    <string name="settings_action_share">Share</string>
+    <string name="settings_action_translate">Translate</string>
 </resources>

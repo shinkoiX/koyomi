@@ -1,0 +1,270 @@
+package app.koyomi.android
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import app.koyomi.core.designsystem.KoyomiAppNavigation
+import app.koyomi.feature.catalog.CatalogBookType
+import app.koyomi.feature.reader.epub.EpubPublication
+import app.koyomi.feature.reader.epub.EpubReaderRoute
+import app.koyomi.feature.reader.manga.MangaPublication
+import app.koyomi.feature.reader.manga.MangaReaderRoute
+import app.koyomi.feature.settings.MenuSettingsUiState
+import app.koyomi.feature.settings.ReaderShelfOption
+import app.koyomi.feature.settings.ReadingSettingsUiState
+import app.koyomi.feature.settings.SettingsScreen
+import app.koyomi.shared.reader.MangaPage
+import app.koyomi.shared.reader.MangaTranslationTarget
+import app.koyomi.shared.reader.ReaderTranslationRequest
+import app.koyomi.shared.reader.TranslationSettingsStatus
+
+@Composable
+internal fun EpubReaderDestination(
+    state: AppUiState,
+    viewModel: KoyomiAppViewModel,
+    isFullscreen: Boolean,
+    onToggleFullscreen: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val reader = state.reader.epubReader
+    if (reader == null) {
+        ReaderLoadingState(
+            loading = state.reader.isLoading,
+            error = state.reader.error,
+            onRetry = viewModel.readerActions::retry,
+            onBack = viewModel::goBack,
+            modifier = modifier,
+        )
+        return
+    }
+
+    EpubReaderRoute(
+        onBack = viewModel::goBack,
+        publication = EpubPublication(
+            bookId = reader.bookId,
+            title = reader.title,
+            author = reader.author,
+            chapters = reader.chapters.map { it.toReaderContentItem() },
+            selectedChapterId = reader.selectedChapterId,
+            chapterTitle = reader.selectedChapterTitle,
+            contentRevision = reader.contentRevision,
+            paragraphs = reader.chapterParagraphs,
+            restoredPosition = state.reader.restoredPosition,
+            targetFragment = state.reader.request?.fragment,
+        ),
+        appearance = state.readerPreferences.epub.effectiveSettings,
+        editorAppearance = state.readerPreferences.epub.editorSettings,
+        settingsScope = state.readerPreferences.epub.scope,
+        shelfSettingsAvailable = state.readerPreferences.shelfId != null,
+        scopeChangePending =
+            state.readerPreferences.pendingScopeChange?.bookType == CatalogBookType.Epub,
+        onAppearanceChange = viewModel.readerActions::updateEpubSettings,
+        onSettingsScopeChange = { scope ->
+            viewModel.readerActions.requestSettingsScope(CatalogBookType.Epub, scope)
+        },
+        onConfirmSettingsScopeChange = viewModel.readerActions::confirmSettingsScope,
+        onCancelSettingsScopeChange = viewModel.readerActions::cancelSettingsScope,
+        onResetSettings = viewModel.readerActions::resetEpubSettings,
+        selectionMenu = state.readerPreferences.selectionMenu,
+        translationSettings = state.readerPreferences.translationSettings,
+        translationText = state.readerPreferences.translation.text,
+        translationError = state.readerPreferences.translation.error,
+        isTranslationOpen = state.readerPreferences.translation.isOpen,
+        isTranslationStreaming = state.readerPreferences.translation.isStreaming,
+        translationSelectedModel = state.readerPreferences.translation.selectedModel,
+        onTranslationModelChange = viewModel.readerActions::changeTranslationModel,
+        onTranslate = { selectedText ->
+            viewModel.readerActions.translate(
+                ReaderTranslationRequest(
+                    bookId = reader.bookId,
+                    selectedText = selectedText,
+                ),
+            )
+        },
+        onCloseTranslation = viewModel.readerActions::closeTranslation,
+        isFullscreen = isFullscreen,
+        onToggleFullscreen = onToggleFullscreen,
+        onPositionChanged = viewModel.readerActions::updateProgress,
+        onNavigateToChapter = viewModel.readerActions::navigateToChapter,
+        onTargetFragmentConsumed = viewModel.readerActions::consumeTargetFragment,
+        loadResource = viewModel.readerActions::loadResource,
+        modifier = modifier,
+    )
+}
+
+@Composable
+internal fun MangaReaderDestination(
+    state: AppUiState,
+    viewModel: KoyomiAppViewModel,
+    isFullscreen: Boolean,
+    onToggleFullscreen: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val reader = state.reader.mangaReader
+    if (reader == null) {
+        ReaderLoadingState(
+            loading = state.reader.isLoading,
+            error = state.reader.error,
+            onRetry = viewModel.readerActions::retry,
+            onBack = viewModel::goBack,
+            modifier = modifier,
+        )
+        return
+    }
+
+    MangaReaderRoute(
+        onBack = viewModel::goBack,
+        publication = MangaPublication(
+            bookId = reader.bookId,
+            title = reader.title,
+            author = reader.author,
+            contentRevision = reader.contentRevision,
+            pages = reader.pages.map { page ->
+                MangaPage(
+                    index = page.index,
+                    label = "${reader.selectedVolumeTitle} · ${page.index + 1}",
+                    aspectRatio = page.width.toFloat() / page.height,
+                    sourcePageIndexes = page.sourcePageIndexes,
+                    pixelWidth = page.width,
+                    pixelHeight = page.height,
+                )
+            },
+            volumes = reader.volumes.map { it.toReaderContentItem() },
+            selectedVolumeId = reader.selectedVolumeId,
+            selectedVolumeTitle = reader.selectedVolumeTitle,
+            restoredPosition = state.reader.restoredPosition,
+        ),
+        appearance = state.readerPreferences.manga.effectiveSettings,
+        editorAppearance = state.readerPreferences.manga.editorSettings,
+        settingsScope = state.readerPreferences.manga.scope,
+        shelfSettingsAvailable = state.readerPreferences.shelfId != null,
+        scopeChangePending =
+            state.readerPreferences.pendingScopeChange?.bookType == CatalogBookType.Manga,
+        onAppearanceChange = viewModel.readerActions::updateMangaSettings,
+        onSettingsScopeChange = { scope ->
+            viewModel.readerActions.requestSettingsScope(CatalogBookType.Manga, scope)
+        },
+        onConfirmSettingsScopeChange = viewModel.readerActions::confirmSettingsScope,
+        onCancelSettingsScopeChange = viewModel.readerActions::cancelSettingsScope,
+        onResetSettings = viewModel.readerActions::resetMangaSettings,
+        onNavigateToVolume = viewModel.readerActions::navigateToVolume,
+        selectionMenu = state.readerPreferences.selectionMenu,
+        translationSettings = state.readerPreferences.translationSettings,
+        translationText = state.readerPreferences.translation.text,
+        translationError = state.readerPreferences.translation.error,
+        isTranslationOpen = state.readerPreferences.translation.isOpen,
+        isTranslationStreaming = state.readerPreferences.translation.isStreaming,
+        translationSelectedModel = state.readerPreferences.translation.selectedModel,
+        onTranslationModelChange = viewModel.readerActions::changeTranslationModel,
+        onTranslateImage = { pageIndex ->
+            val options = checkNotNull(state.reader.request?.mangaOptions)
+            viewModel.readerActions.translate(
+                ReaderTranslationRequest(
+                    bookId = reader.bookId,
+                    mangaImage = MangaTranslationTarget(
+                        doublePageIncludesCover = options.includeCoverInDoublePage,
+                        pageIndex = pageIndex,
+                        pageLayout = options.pageLayout,
+                        pageTurnDirection = options.readingDirection,
+                        volumeId = reader.selectedVolumeId,
+                    ),
+                    selectedText = "",
+                ),
+            )
+        },
+        onCloseTranslation = viewModel.readerActions::closeTranslation,
+        isFullscreen = isFullscreen,
+        onToggleFullscreen = onToggleFullscreen,
+        pageImages = state.reader.mangaPageImages,
+        loadingPageIndexes = state.reader.loadingMangaPageIndexes,
+        pageErrors = state.reader.mangaPageErrors,
+        onRequestPage = viewModel.readerActions::loadMangaPage,
+        onRetryPage = viewModel.readerActions::retryMangaPage,
+        onPositionChanged = viewModel.readerActions::updateProgress,
+        onReaderOptionsChanged = viewModel.readerActions::updateMangaOptions,
+        modifier = modifier,
+    )
+}
+
+@Composable
+internal fun SettingsDestination(
+    state: AppUiState,
+    navigation: KoyomiAppNavigation,
+    viewModel: KoyomiAppViewModel,
+    modifier: Modifier = Modifier,
+) {
+    SettingsScreen(
+        state = state.settings.copy(
+            reading = ReadingSettingsUiState(
+                epubSettings = state.readerPreferences.epub.editorSettings,
+                mangaSettings = state.readerPreferences.manga.editorSettings,
+                epubScope = state.readerPreferences.epub.scope,
+                mangaScope = state.readerPreferences.manga.scope,
+                shelves = state.catalog.shelves.map {
+                    ReaderShelfOption(it.id, it.title)
+                },
+                selectedShelfId = state.readerPreferences.shelfId,
+                epubScopeChangePending =
+                    state.readerPreferences.pendingScopeChange?.bookType == CatalogBookType.Epub,
+                mangaScopeChangePending =
+                    state.readerPreferences.pendingScopeChange?.bookType == CatalogBookType.Manga,
+            ),
+            menu = MenuSettingsUiState(
+                settings = state.readerPreferences.selectionMenu,
+                translationAvailable =
+                    state.readerPreferences.translationSettings.isConfiguredForReader(),
+            ),
+        ),
+        navigation = navigation,
+        onAction = viewModel::updateSettings,
+        modifier = modifier,
+    )
+}
+
+private fun TranslationSettingsStatus?.isConfiguredForReader(): Boolean =
+    this != null &&
+        isAvailable &&
+        apiKeyConfigured &&
+        baseUrl.isNotBlank() &&
+        when (provider) {
+            "openai" -> models.isNotEmpty()
+            "deeplx" -> targetLang.isNotBlank()
+            else -> false
+        }
+
+@Composable
+private fun ReaderLoadingState(
+    loading: Boolean,
+    error: String?,
+    onRetry: () -> Unit,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            if (loading) {
+                CircularProgressIndicator()
+                Text(stringResource(R.string.koyomi_opening_latest_revision))
+            } else {
+                Text(error ?: stringResource(R.string.koyomi_publication_open_failed))
+                androidx.compose.material3.Button(onClick = onRetry) {
+                    Text(stringResource(R.string.koyomi_retry))
+                }
+                androidx.compose.material3.OutlinedButton(onClick = onBack) {
+                    Text(stringResource(R.string.koyomi_back_to_book))
+                }
+            }
+        }
+    }
+}

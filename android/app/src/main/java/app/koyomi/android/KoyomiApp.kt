@@ -1,27 +1,29 @@
 package app.koyomi.android
 
+import android.app.Activity
 import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Text
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Arrangement
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import app.koyomi.core.designsystem.KoyomiAppNavigation
 import app.koyomi.core.designsystem.LocalKoyomiCoverImageLoader
 import app.koyomi.core.designsystem.KoyomiTopLevelDestination
@@ -33,14 +35,8 @@ import app.koyomi.feature.catalog.CatalogMobileSearchOverlay
 import app.koyomi.feature.catalog.CatalogShelfGridScreen
 import app.koyomi.feature.home.HomeAction
 import app.koyomi.feature.home.HomeScreen
-import app.koyomi.feature.reader.epub.EpubReaderRoute
-import app.koyomi.feature.reader.epub.EpubPublication
-import app.koyomi.feature.reader.manga.MangaReaderRoute
-import app.koyomi.feature.reader.manga.MangaPublication
-import app.koyomi.feature.settings.SettingsScreen
 import app.koyomi.feature.settings.SettingsPanel
 import app.koyomi.shared.navigation.AppDestination
-import app.koyomi.shared.reader.MangaPage
 
 @Composable
 fun KoyomiApp(
@@ -53,6 +49,9 @@ fun KoyomiApp(
     val username by viewModel.username.collectAsStateWithLifecycle()
     val password by viewModel.password.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    var readerFullscreen by rememberSaveable { mutableStateOf(false) }
+    val isReaderDestination = state.destination == AppDestination.EpubReader ||
+        state.destination == AppDestination.MangaReader
 
     LaunchedEffect(authCallbackUri) {
         authCallbackUri?.let {
@@ -68,13 +67,29 @@ fun KoyomiApp(
         }
     }
 
+    LaunchedEffect(isReaderDestination, readerFullscreen) {
+        val window = (context as Activity).window
+        val controller = WindowCompat.getInsetsController(
+            window,
+            window.decorView,
+        )
+        controller.systemBarsBehavior =
+            WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        if (isReaderDestination && readerFullscreen) {
+            controller.hide(WindowInsetsCompat.Type.systemBars())
+        } else {
+            controller.show(WindowInsetsCompat.Type.systemBars())
+        }
+        if (!isReaderDestination) readerFullscreen = false
+    }
+
     LifecycleResumeEffect(state.connection.stage) {
         if (state.connection.stage == ConnectionStage.Ready) {
             viewModel.refreshCatalog()
             viewModel.startForegroundUpdates()
         }
         onPauseOrDispose {
-            viewModel.flushReaderProgress()
+            viewModel.readerActions.flushProgress()
             viewModel.stopForegroundUpdates()
         }
     }
@@ -127,8 +142,11 @@ fun KoyomiApp(
     BackHandler(enabled = state.search.isOpen) {
         viewModel.closeSearch()
     }
+    BackHandler(enabled = !state.search.isOpen && readerFullscreen) {
+        readerFullscreen = false
+    }
     BackHandler(
-        enabled = !state.search.isOpen && state.backStack.isNotEmpty(),
+        enabled = !state.search.isOpen && !readerFullscreen && state.backStack.isNotEmpty(),
     ) {
         viewModel.goBack()
     }
@@ -298,91 +316,28 @@ fun KoyomiApp(
                             )
                         }
                     }
-                    AppDestination.EpubReader -> {
-                        val reader = state.reader.epubReader
-                        if (reader != null) {
-                            EpubReaderRoute(
-                                onBack = viewModel::goBack,
-                                publication = EpubPublication(
-                                    bookId = reader.bookId,
-                                    title = reader.title,
-                                    author = reader.author,
-                                    chapters = reader.chapters.map { it.toReaderContentItem() },
-                                    selectedChapterId = reader.selectedChapterId,
-                                    chapterTitle = reader.selectedChapterTitle,
-                                    contentRevision = reader.contentRevision,
-                                    paragraphs = reader.chapterParagraphs,
-                                    restoredPosition = state.reader.restoredPosition,
-                                    targetFragment = state.reader.request?.fragment,
-                                ),
-                                onPositionChanged = viewModel::updateReaderProgress,
-                                onNavigateToChapter = viewModel::navigateToReaderChapter,
-                                onTargetFragmentConsumed = viewModel::consumeReaderTargetFragment,
-                                loadResource = viewModel::loadReaderResource,
-                                modifier = modifier,
-                            )
-                        } else {
-                            ReaderLoadingState(
-                                loading = state.reader.isLoading,
-                                error = state.reader.error,
-                                onRetry = viewModel::retryReader,
-                                onBack = viewModel::goBack,
-                                modifier = modifier,
-                            )
-                        }
-                    }
-                    AppDestination.MangaReader -> {
-                        val reader = state.reader.mangaReader
-                        if (reader != null) {
-                            MangaReaderRoute(
-                                onBack = viewModel::goBack,
-                                publication = MangaPublication(
-                                    bookId = reader.bookId,
-                                    title = reader.title,
-                                    author = reader.author,
-                                    contentRevision = reader.contentRevision,
-                                    pages = reader.pages.map { page ->
-                                        MangaPage(
-                                            index = page.index,
-                                            label = if (page.index == 0) {
-                                                reader.selectedVolumeTitle
-                                            } else {
-                                                "${reader.selectedVolumeTitle} · ${page.index + 1}"
-                                            },
-                                            aspectRatio = page.width.toFloat() / page.height,
-                                            sourcePageIndexes = page.sourcePageIndexes,
-                                            pixelWidth = page.width,
-                                            pixelHeight = page.height,
-                                        )
-                                    },
-                                    volumes = reader.volumes.map { it.toReaderContentItem() },
-                                    selectedVolumeId = reader.selectedVolumeId,
-                                    selectedVolumeTitle = reader.selectedVolumeTitle,
-                                    restoredPosition = state.reader.restoredPosition,
-                                ),
-                                pageImages = state.reader.mangaPageImages,
-                                loadingPageIndexes = state.reader.loadingMangaPageIndexes,
-                                pageErrors = state.reader.mangaPageErrors,
-                                onRequestPage = viewModel::loadMangaPage,
-                                onRetryPage = viewModel::retryMangaPage,
-                                onPositionChanged = viewModel::updateReaderProgress,
-                                onReaderOptionsChanged = viewModel::updateMangaReaderOptions,
-                                modifier = modifier,
-                            )
-                        } else {
-                            ReaderLoadingState(
-                                loading = state.reader.isLoading,
-                                error = state.reader.error,
-                                onRetry = viewModel::retryReader,
-                                onBack = viewModel::goBack,
-                                modifier = modifier,
-                            )
-                        }
-                    }
-                    AppDestination.Settings -> SettingsScreen(
-                        state = state.settings,
+                    AppDestination.EpubReader -> EpubReaderDestination(
+                        state = state,
+                        viewModel = viewModel,
+                        isFullscreen = readerFullscreen,
+                        onToggleFullscreen = {
+                            readerFullscreen = !readerFullscreen
+                        },
+                        modifier = modifier,
+                    )
+                    AppDestination.MangaReader -> MangaReaderDestination(
+                        state = state,
+                        viewModel = viewModel,
+                        isFullscreen = readerFullscreen,
+                        onToggleFullscreen = {
+                            readerFullscreen = !readerFullscreen
+                        },
+                        modifier = modifier,
+                    )
+                    AppDestination.Settings -> SettingsDestination(
+                        state = state,
                         navigation = navigation,
-                        onAction = viewModel::updateSettings,
+                        viewModel = viewModel,
                         modifier = modifier,
                     )
                 }
@@ -417,35 +372,6 @@ private fun AppUiState.destinationStateKey(): String = when (destination) {
     AppDestination.MangaReader,
     -> "$destination:$selectedBookId"
     else -> destination.name
-}
-
-@Composable
-private fun ReaderLoadingState(
-    loading: Boolean,
-    error: String?,
-    onRetry: () -> Unit,
-    onBack: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            if (loading) {
-                CircularProgressIndicator()
-                Text(stringResource(R.string.koyomi_opening_latest_revision))
-            } else {
-                Text(error ?: stringResource(R.string.koyomi_publication_open_failed))
-                androidx.compose.material3.Button(onClick = onRetry) {
-                    Text(stringResource(R.string.koyomi_retry))
-                }
-                androidx.compose.material3.OutlinedButton(onClick = onBack) {
-                    Text(stringResource(R.string.koyomi_back_to_book))
-                }
-            }
-        }
-    }
 }
 
 private fun appNavigation(

@@ -205,14 +205,34 @@
     );
   }
 
-  function applyConfig(direction, mode, restorePosition) {
+  function applyConfig(direction, mode, appearance, restorePosition) {
     const preservedPosition =
       pendingRestore ||
       (publicationKey ? capturePosition() : normalizePosition(restorePosition));
     document.body.dataset.direction = direction;
     document.body.dataset.mode = mode;
+    applyAppearance(appearance);
     pendingRestore = preservedPosition;
     beginLayout();
+  }
+
+  function applyAppearance(appearance) {
+    const style = document.documentElement.style;
+    style.setProperty("--reader-bg", appearance.backgroundColor);
+    style.setProperty("--reader-text", appearance.textColor);
+    style.setProperty("--reader-font-family", appearance.fontFamily);
+    style.setProperty("--reader-font-size", `${appearance.fontSize}px`);
+    style.setProperty("--reader-letter-spacing", `${appearance.letterSpacing}em`);
+    style.setProperty("--reader-line-height", String(appearance.lineHeight));
+    style.setProperty("--reader-paragraph-spacing", `${appearance.paragraphSpacing}rem`);
+    style.setProperty("--reader-content-width", `${appearance.contentWidth}rem`);
+    style.setProperty("--page-inline", `${appearance.pageInline}rem`);
+    style.setProperty("--page-block", `${appearance.pageBlock}rem`);
+    style.colorScheme = appearance.backgroundColor === "#1a1a1a" ? "dark" : "light";
+    publication.style.paddingTop = `${appearance.marginTop}rem`;
+    publication.style.paddingRight = `${appearance.marginRight}rem`;
+    publication.style.paddingBottom = `${appearance.marginBottom}rem`;
+    publication.style.paddingLeft = `${appearance.marginLeft}rem`;
   }
 
   function normalizePosition(position) {
@@ -366,6 +386,12 @@
     }
   }
 
+  function goToPage(pageIndex) {
+    currentPage = Math.min(pageCount - 1, Math.max(0, pageIndex));
+    scrollToPage(currentPage, "auto");
+    publishProgress();
+  }
+
   function selectionPage(rect, edge) {
     const offset = isVerticalFlow()
       ? publication.scrollWidth - (rect[edge] + viewport.scrollLeft)
@@ -393,7 +419,7 @@
     const message = `selection|${Math.min(startPage, endPage)}|${Math.max(
       startPage,
       endPage
-    )}|${encodeURIComponent(text.slice(0, 600))}`;
+    )}|${encodeURIComponent(text)}`;
 
     if (message !== lastSelectionMessage) {
       lastSelectionMessage = message;
@@ -411,6 +437,14 @@
     scheduleMeasure();
   }).observe(viewport);
   document.addEventListener("selectionchange", publishSelection);
+  viewport.addEventListener("dblclick", (event) => {
+    if (
+      event.clientX >= viewport.clientWidth / 3 &&
+      event.clientX <= viewport.clientWidth * 2 / 3
+    ) {
+      send("fullscreen-toggle");
+    }
+  });
   document.addEventListener("click", (event) => {
     const link = event.target.closest("a");
     if (!link) {
@@ -436,6 +470,7 @@
   window.koyomiReader = {
     applyConfig,
     goRelative,
+    goToPage,
     setPublication
   };
 
