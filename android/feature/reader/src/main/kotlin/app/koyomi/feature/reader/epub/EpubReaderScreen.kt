@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -87,6 +88,7 @@ fun EpubReaderRoute(
     onPositionChanged: (ReaderPosition) -> Unit = {},
     onNavigateToChapter: (String, String?) -> Unit = { _, _ -> },
     onTargetFragmentConsumed: () -> Unit = {},
+    keepChromeVisible: Boolean = false,
     loadResource: suspend (String) -> ByteArray = {
         error("No EPUB resource loader is configured.")
     },
@@ -148,6 +150,7 @@ fun EpubReaderRoute(
             onGoToPage = viewModel::goToPage,
             onOpenContents = { viewModel.showContents(true) },
             onOpenSettings = { viewModel.showSettings(true) },
+            keepChromeVisible = keepChromeVisible,
             isFullscreen = isFullscreen,
             onToggleFullscreen = onToggleFullscreen,
             loadResource = loadResource,
@@ -205,6 +208,7 @@ private fun EpubReaderScreen(
     onGoToPage: (Int) -> Unit,
     onOpenContents: () -> Unit,
     onOpenSettings: () -> Unit,
+    keepChromeVisible: Boolean,
     isFullscreen: Boolean,
     onToggleFullscreen: () -> Unit,
     loadResource: suspend (String) -> ByteArray,
@@ -224,7 +228,9 @@ private fun EpubReaderScreen(
         RestrictedEpubWebView(
             config = EpubRendererConfig(
                 appearance = state.appearance,
-                restorePosition = state.position,
+                restorePosition = state.position.takeIf {
+                    state.paragraphCount > 0
+                },
                 publication = state.paragraphs?.let {
                     EpubPublication(
                         bookId = state.bookId,
@@ -254,11 +260,13 @@ private fun EpubReaderScreen(
                 onBridgeEvent(event)
             },
             loadResource = loadResource,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding(),
         )
 
         ReaderResponsiveChrome(
-            visible = chromeState.isVisible,
+            visible = keepChromeVisible || chromeState.isVisible,
             tablet = tablet,
             title = state.title,
             contentTitle = state.chapterTitle,
@@ -273,7 +281,7 @@ private fun EpubReaderScreen(
             modifier = Modifier.fillMaxSize(),
         )
         ReaderProgressPill(
-            visible = chromeState.isVisible &&
+            visible = (keepChromeVisible || chromeState.isVisible) &&
                 state.mode == EpubReadingMode.PageTurn,
             currentIndex = state.pageIndex,
             count = state.pageCount,

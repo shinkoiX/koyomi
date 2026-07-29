@@ -27,10 +27,12 @@ class VisualContractActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        val readerFixtures = loadVisualReaderFixtures()
         setContent {
             KoyomiTheme {
                 VisualContractScenario(
                     scenario = intent.getStringExtra("scenario").orEmpty(),
+                    readerFixtures = readerFixtures,
                 )
             }
         }
@@ -38,8 +40,19 @@ class VisualContractActivity : ComponentActivity() {
 }
 
 @Composable
-private fun VisualContractScenario(scenario: String) {
+private fun VisualContractScenario(
+    scenario: String,
+    readerFixtures: VisualReaderFixtures,
+) {
     when (scenario) {
+        ReaderVisualEpubScenario -> VisualEpubReaderScenario(
+            fixture = readerFixtures.epub,
+            context = androidx.compose.ui.platform.LocalContext.current,
+        )
+        ReaderVisualMangaScenario -> VisualMangaReaderScenario(
+            fixture = readerFixtures.manga,
+            context = androidx.compose.ui.platform.LocalContext.current,
+        )
         "home-populated" -> HomeScreen(
             state = visualHomeState,
             navigation = visualNavigation(KoyomiTopLevelDestination.Home),
