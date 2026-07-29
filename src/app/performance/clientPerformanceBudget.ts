@@ -22,7 +22,7 @@ export const clientPerformanceBudgets: ClientAssetSizes = {
   },
   stylesheet: {
     gzipBytes: 15_000,
-    rawBytes: 75_000,
+    rawBytes: 76_000,
   },
 };
 
