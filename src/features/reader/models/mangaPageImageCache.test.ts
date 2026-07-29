@@ -222,9 +222,11 @@ test('releases every failed manga page while preserving loaded and loading entri
 
 function createPages(pageCount: number): MangaReaderPage[] {
   return Array.from({length: pageCount}, (_, index) => ({
+    height: 1_600,
     imageUrl: `page-${index}`,
     index,
     sourcePageIndexes: [index],
+    width: 1_100,
   }));
 }
 

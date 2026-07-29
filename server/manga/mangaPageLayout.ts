@@ -48,7 +48,7 @@ export async function buildMangaReaderDisplayPages(
   doublePageIncludesCover = false,
 ): Promise<MangaReaderDisplayPage[]> {
   if (pageLayout === 'original') {
-    return buildOriginalDisplayPages(imageEntries);
+    return buildOriginalDisplayPages(await readMangaSourcePages(imageEntries));
   }
 
   const sourcePages = await readMangaSourcePages(imageEntries);
@@ -58,6 +58,22 @@ export async function buildMangaReaderDisplayPages(
   }
 
   return buildDoubleDisplayPages(sourcePages, pageTurnDirection, doublePageIncludesCover);
+}
+
+export function getMangaReaderDisplayPageDimensions(
+  displayPage: MangaReaderDisplayPage,
+) {
+  const height = Math.max(...displayPage.parts.map((part) => part.height));
+  const width = displayPage.parts.reduce(
+    (total, part) => total + (
+      part.height === height
+        ? part.width
+        : Math.max(1, Math.round(part.width * height / part.height))
+    ),
+    0,
+  );
+
+  return {height, width};
 }
 
 export async function renderMangaReaderDisplayPage(
@@ -122,11 +138,11 @@ async function readMangaSourcePages(imageEntries: JSZip.JSZipObject[]) {
   }));
 }
 
-function buildOriginalDisplayPages(imageEntries: JSZip.JSZipObject[]) {
-  return imageEntries.map((_entry, index) => createDisplayPage([index], [{
-    height: 0,
+function buildOriginalDisplayPages(sourcePages: MangaSourcePage[]) {
+  return sourcePages.map((sourcePage, index) => createDisplayPage([index], [{
+    height: sourcePage.height,
     sourcePageIndex: index,
-    width: 0,
+    width: sourcePage.width,
   }])).map((displayPage, index) => ({
     ...displayPage,
     index,

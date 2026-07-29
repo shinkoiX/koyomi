@@ -17,6 +17,9 @@ import io.ktor.http.contentType
 import io.ktor.http.encodeURLParameter
 import kotlinx.serialization.Serializable
 import kotlinx.coroutines.flow.collect
+import app.koyomi.shared.reader.MangaReaderRequestOptions
+import app.koyomi.shared.reader.MangaReadingDirection
+import app.koyomi.shared.reader.MangaResolvedPageLayout
 
 class KoyomiApiException(
     val statusCode: Int,
@@ -128,10 +131,19 @@ class KoyomiApiClient(
                 (chapterId?.let { "?chapter=${it.encodeURLParameter()}" } ?: ""),
         ).checkedBody()
 
-    suspend fun getMangaReader(bookId: String, volumeId: String? = null): MangaReaderDto =
+    suspend fun getMangaReader(
+        bookId: String,
+        volumeId: String? = null,
+        options: MangaReaderRequestOptions = MangaReaderRequestOptions(
+            pageLayout = MangaResolvedPageLayout.Single,
+            readingDirection = MangaReadingDirection.RightToLeft,
+            includeCoverInDoublePage = false,
+        ),
+    ): MangaReaderDto =
         authorizedGet(
-            "/api/books/$bookId/manga/reader?pageLayout=single" +
-                "&pageTurnDirection=rightToLeft&doublePageIncludesCover=false" +
+            "/api/books/$bookId/manga/reader?pageLayout=${options.pageLayout.apiValue()}" +
+                "&pageTurnDirection=${options.readingDirection.apiValue()}" +
+                "&doublePageIncludesCover=${options.includeCoverInDoublePage}" +
                 (volumeId?.let { "&volume=${it.encodeURLParameter()}" } ?: ""),
         ).checkedBody()
 
@@ -210,3 +222,11 @@ private data class OidcExchangeRequest(val code: String)
 
 @Serializable
 private data class MangaVolumeCompletionRequest(val scope: String)
+
+private fun MangaResolvedPageLayout.apiValue(): String = name.lowercase()
+
+private fun MangaReadingDirection.apiValue(): String =
+    when (this) {
+        MangaReadingDirection.RightToLeft -> "rightToLeft"
+        MangaReadingDirection.LeftToRight -> "leftToRight"
+    }

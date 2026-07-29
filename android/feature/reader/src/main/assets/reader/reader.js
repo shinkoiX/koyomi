@@ -8,9 +8,11 @@
   let pageCount = 1;
   let paragraphCount = 0;
   let publicationKey = "";
+  let currentChapterId = "";
   let lastSelectionMessage = "";
   let pendingMeasure = 0;
   let pendingRestore = null;
+  let pendingFragment = null;
   let layoutStartedAt = performance.now();
   let layoutDuration = 0;
   let isLayoutPending = true;
@@ -21,29 +23,97 @@
     }
   }
 
-  function setPublication(key, title, paragraphs, restorePosition) {
+  function setPublication(
+    key,
+    selectedChapterId,
+    title,
+    paragraphs,
+    restorePosition,
+    targetFragment
+  ) {
     publicationKey = key;
+    currentChapterId = selectedChapterId;
     chapterTitle.textContent = title;
-    chapterTitle.hidden = !title;
     chapterBody.replaceChildren();
 
     paragraphs.forEach((html, index) => {
-      const fragment = document.createElement("div");
-      fragment.className = "reader-fragment";
-      fragment.dataset.readerParagraphIndex = String(index);
-      fragment.innerHTML = html;
-      chapterBody.appendChild(fragment);
+      chapterBody.appendChild(createReaderParagraph(html, index, title));
     });
 
     paragraphCount = paragraphs.length;
+    chapterTitle.hidden =
+      !title ||
+      (paragraphs.length > 0 && isReaderHeadingParagraph(paragraphs[0], title));
     emptyChapter.hidden = paragraphs.length > 0;
     currentPage = 0;
+    pendingFragment = typeof targetFragment === "string" ? targetFragment : null;
     pendingRestore = normalizePosition(restorePosition) || {
       paragraphIndex: 0,
       paragraphOffsetPx: 0,
       chapterProgress: 0
     };
     beginLayout();
+  }
+
+  function createReaderParagraph(html, index, title) {
+    const template = document.createElement("template");
+    template.innerHTML = html.trim();
+    const headingSource =
+      template.content.childElementCount === 1 &&
+      template.content.firstElementChild?.classList.contains("reader-heading-source")
+        ? template.content.firstElementChild
+        : null;
+    const isHeading =
+      headingSource !== null ||
+      (index === 0 && hasMatchingReaderHeadingText(html, title));
+    const element = document.createElement(isHeading ? "h2" : "p");
+    element.dataset.readerParagraphIndex = String(index);
+    element.className = isHeading
+      ? index === 0
+        ? "reader-chapter-heading"
+        : "reader-section-heading"
+      : "reader-paragraph";
+
+    if (headingSource) {
+      element.append(...Array.from(headingSource.childNodes));
+    } else {
+      element.append(template.content);
+    }
+    if (!isHeading && isStandaloneBlockImageParagraph(element)) {
+      element.classList.add("reader-illustration-block");
+    }
+    return element;
+  }
+
+  function isReaderHeadingParagraph(html, title) {
+    const template = document.createElement("template");
+    template.innerHTML = html.trim();
+    return (
+      (template.content.childElementCount === 1 &&
+        template.content.firstElementChild?.classList.contains("reader-heading-source")) ||
+      hasMatchingReaderHeadingText(html, title)
+    );
+  }
+
+  function hasMatchingReaderHeadingText(html, title) {
+    const template = document.createElement("template");
+    template.innerHTML = html;
+    template.content.querySelectorAll("rt, rp").forEach((node) => node.remove());
+    return (
+      normalizeHeadingText(template.content.textContent || "") ===
+      normalizeHeadingText(title)
+    );
+  }
+
+  function normalizeHeadingText(value) {
+    return value.normalize("NFKC").replace(/[\s\p{P}\p{S}]+/gu, "");
+  }
+
+  function isStandaloneBlockImageParagraph(element) {
+    return (
+      element.querySelector("img.reader-image-block") !== null &&
+      (element.textContent || "").replace(/\u00a0/g, " ").trim().length === 0
+    );
   }
 
   function isVerticalFlow() {
@@ -221,6 +291,21 @@
   }
 
   function restorePositionAfterLayout() {
+    if (pendingFragment !== null) {
+      const fragment = pendingFragment;
+      pendingFragment = null;
+      pendingRestore = null;
+      const target = fragment ? document.getElementById(fragment) : publication;
+      if (target) {
+        scrollTargetIntoView(target, 0);
+      } else {
+        scrollToPage(0, "auto");
+        currentPage = 0;
+      }
+      send("fragment-applied");
+      return;
+    }
+
     const position = pendingRestore;
     pendingRestore = null;
     if (!position) {
@@ -233,30 +318,43 @@
       `[data-reader-paragraph-index="${position.paragraphIndex}"]`
     );
     if (target) {
-      const viewportRect = viewport.getBoundingClientRect();
-      const targetRect = target.getBoundingClientRect();
-      if (isVerticalFlow()) {
-        const delta = viewportRect.right - targetRect.right - position.paragraphOffsetPx;
-        viewport.scrollLeft -= delta;
-        currentPage = Math.min(
-          pageCount - 1,
-          Math.max(0, Math.round(forwardOffset() / pageExtent()))
-        );
-      } else if (isPageTurn()) {
-        const absoluteOffset = viewport.scrollLeft + targetRect.left - viewportRect.left;
-        currentPage = Math.min(
-          pageCount - 1,
-          Math.max(0, Math.floor(absoluteOffset / pageExtent()))
-        );
-        scrollToPage(currentPage, "auto");
-      } else {
-        viewport.scrollTop += targetRect.top - viewportRect.top - position.paragraphOffsetPx;
-      }
+      scrollTargetIntoView(target, position.paragraphOffsetPx);
       return;
     }
 
     currentPage = Math.round((pageCount - 1) * position.chapterProgress);
     scrollToPage(currentPage, "auto");
+  }
+
+  function scrollTargetIntoView(target, offset) {
+    const viewportRect = viewport.getBoundingClientRect();
+    const targetRect = target.getBoundingClientRect();
+    if (isVerticalFlow()) {
+      const delta = viewportRect.right - targetRect.right - offset;
+      viewport.scrollLeft -= delta;
+      currentPage = Math.min(
+        pageCount - 1,
+        Math.max(0, Math.round(forwardOffset() / pageExtent()))
+      );
+    } else if (isPageTurn()) {
+      const absoluteOffset = viewport.scrollLeft + targetRect.left - viewportRect.left;
+      currentPage = Math.min(
+        pageCount - 1,
+        Math.max(0, Math.floor(absoluteOffset / pageExtent()))
+      );
+      scrollToPage(currentPage, "auto");
+    } else {
+      viewport.scrollTop += targetRect.top - viewportRect.top - offset;
+    }
+  }
+
+  function navigateToFragment(fragment) {
+    const target = fragment ? document.getElementById(fragment) : publication;
+    if (!target) {
+      return;
+    }
+    scrollTargetIntoView(target, 0);
+    publishProgress();
   }
 
   function goRelative(delta) {
@@ -315,10 +413,24 @@
   document.addEventListener("selectionchange", publishSelection);
   document.addEventListener("click", (event) => {
     const link = event.target.closest("a");
-    if (link) {
-      event.preventDefault();
-      send(`blocked|${encodeURIComponent(link.href)}`);
+    if (!link) {
+      return;
     }
+    event.preventDefault();
+    const targetChapter = link.dataset.readerTargetChapter;
+    if (targetChapter) {
+      const targetFragment = link.dataset.readerTargetFragment || "";
+      if (targetChapter === currentChapterId) {
+        navigateToFragment(targetFragment);
+      } else {
+        send(
+          `internal|${encodeURIComponent(targetChapter)}|` +
+          `${encodeURIComponent(targetFragment)}`
+        );
+      }
+      return;
+    }
+    send(`blocked|${encodeURIComponent(link.href)}`);
   });
 
   window.koyomiReader = {

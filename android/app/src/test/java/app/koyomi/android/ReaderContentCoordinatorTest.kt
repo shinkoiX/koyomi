@@ -5,6 +5,9 @@ import app.koyomi.shared.network.EpubReaderDto
 import app.koyomi.shared.network.MangaPageDto
 import app.koyomi.shared.network.MangaReaderDto
 import app.koyomi.shared.reader.ReaderPosition
+import app.koyomi.shared.reader.MangaReaderRequestOptions
+import app.koyomi.shared.reader.MangaReadingDirection
+import app.koyomi.shared.reader.MangaResolvedPageLayout
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertArrayEquals
@@ -45,7 +48,7 @@ class ReaderContentCoordinatorTest {
         var pageAttempts = 0
         var state = ReaderContentUiState()
         val coordinator = coordinator(
-            loadMangaReader = { bookId, _ -> mangaReader(bookId) },
+            loadMangaReader = { bookId, _, _ -> mangaReader(bookId) },
             loadBytes = {
                 pageAttempts += 1
                 if (pageAttempts == 1) error("offline")
@@ -129,11 +132,49 @@ class ReaderContentCoordinatorTest {
         assertEquals(1, projectionRefreshes)
     }
 
+    @Test
+    fun reloadsMangaWithTheSelectedServerOptionsAndSourcePosition() {
+        val requestedOptions = mutableListOf<MangaReaderRequestOptions>()
+        var state = ReaderContentUiState()
+        val coordinator = coordinator(
+            loadMangaReader = { bookId, _, options ->
+                requestedOptions += options
+                mangaReader(bookId)
+            },
+            onStateChange = { state = it },
+        )
+        val position = ReaderPosition(
+            bookId = "manga-1",
+            contentId = "volume-1",
+            contentTitle = "Volume 1",
+            contentRevision = "revision-1",
+            anchorIndex = 7,
+            anchorOffsetPx = 0f,
+            contentProgress = 1f,
+            bookProgress = 1f,
+        )
+        val options = MangaReaderRequestOptions(
+            pageLayout = MangaResolvedPageLayout.Double,
+            readingDirection = MangaReadingDirection.LeftToRight,
+            includeCoverInDoublePage = true,
+        )
+
+        coordinator.open("manga-1", CatalogBookType.Manga, "volume-1")
+        coordinator.updateMangaOptions(options, position)
+
+        assertEquals(options, requestedOptions.last())
+        assertEquals(position, state.restoredPosition)
+    }
+
     private fun coordinator(
         loadEpubReader: suspend (String, String?) -> EpubReaderDto = { bookId, _ ->
             epubReader(bookId)
         },
-        loadMangaReader: suspend (String, String?) -> MangaReaderDto = { bookId, _ ->
+        loadMangaReader: suspend (
+            String,
+            String?,
+            MangaReaderRequestOptions,
+        ) -> MangaReaderDto = { bookId, _, _ ->
             mangaReader(bookId)
         },
         loadBytes: suspend (String) -> ByteArray = { byteArrayOf(1) },
@@ -173,9 +214,11 @@ class ReaderContentCoordinatorTest {
         contentRevision = "revision-1",
         pages = listOf(
             MangaPageDto(
+                height = 1_600,
                 imageUrl = "/page-7",
                 index = 7,
                 sourcePageIndexes = listOf(7),
+                width = 1_100,
             ),
         ),
         selectedVolumeId = "volume-1",

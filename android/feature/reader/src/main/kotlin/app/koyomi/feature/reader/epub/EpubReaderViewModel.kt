@@ -44,6 +44,7 @@ data class EpubReaderUiState(
     val selection: EpubSelection? = null,
     val blockedNavigation: String? = null,
     val position: ReaderPosition? = null,
+    val targetFragment: String? = null,
     val isRendererReady: Boolean = false,
     val isSettingsOpen: Boolean = false,
     val command: EpubReaderCommand? = null,
@@ -80,6 +81,7 @@ class EpubReaderViewModel : ViewModel() {
                 paragraphCount = publication.paragraphs.size,
                 pageIndex = if (isSameContent) current.pageIndex else 0,
                 position = if (isSameContent) current.position else restoredPosition,
+                targetFragment = publication.targetFragment,
                 selection = null,
             )
         }
@@ -132,6 +134,8 @@ class EpubReaderViewModel : ViewModel() {
                     blockedNavigation = null,
                 )
                 EpubBridgeEvent.SelectionCleared -> current.copy(selection = null)
+                is EpubBridgeEvent.InternalNavigation -> current
+                EpubBridgeEvent.TargetFragmentApplied -> current.copy(targetFragment = null)
                 is EpubBridgeEvent.NavigationBlocked -> current.copy(
                     blockedNavigation = event.url,
                     selection = null,

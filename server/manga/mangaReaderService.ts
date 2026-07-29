@@ -22,6 +22,7 @@ import type {
 import {getMangaArchiveImageEntries} from './mangaArchiveScanner.js';
 import {getMangaBookVolumeFileRecords} from './mangaVolumeService.js';
 import {
+  getMangaReaderDisplayPageDimensions,
   renderMangaReaderDisplayPage,
 } from './mangaPageLayout.js';
 import {
@@ -209,18 +210,24 @@ function buildMangaPageRecords(
   pageTurnDirection: MangaReaderPageTurnDirection,
   doublePageIncludesCover: boolean,
 ): MangaReaderPageRecord[] {
-  return displayPages.map((displayPage) => ({
-    imageUrl: buildMangaPageUrl(
-      bookId,
-      volume,
-      displayPage.index,
-      pageLayout,
-      pageTurnDirection,
-      doublePageIncludesCover,
-    ),
-    index: displayPage.index,
-    sourcePageIndexes: displayPage.sourcePageIndexes,
-  }));
+  return displayPages.map((displayPage) => {
+    const dimensions = getMangaReaderDisplayPageDimensions(displayPage);
+
+    return {
+      height: dimensions.height,
+      imageUrl: buildMangaPageUrl(
+        bookId,
+        volume,
+        displayPage.index,
+        pageLayout,
+        pageTurnDirection,
+        doublePageIncludesCover,
+      ),
+      index: displayPage.index,
+      sourcePageIndexes: displayPage.sourcePageIndexes,
+      width: dimensions.width,
+    };
+  });
 }
 
 function buildMangaPageUrl(

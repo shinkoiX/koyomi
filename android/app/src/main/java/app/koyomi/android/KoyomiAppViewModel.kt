@@ -7,12 +7,14 @@ import androidx.lifecycle.viewModelScope
 import app.koyomi.android.data.ConnectedServices
 import app.koyomi.android.data.ConnectedCoverImageLoader
 import app.koyomi.android.data.ServerProfile
+import app.koyomi.feature.catalog.CatalogBookType
 import app.koyomi.feature.settings.SettingsAction
 import app.koyomi.feature.settings.SettingsPanel
 import app.koyomi.shared.catalog.LocalBook
 import app.koyomi.shared.navigation.AppDestination
 import app.koyomi.shared.network.AuthSessionDto
 import app.koyomi.shared.reader.ReaderPosition
+import app.koyomi.shared.reader.MangaReaderRequestOptions
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -127,27 +129,9 @@ class KoyomiAppViewModel(application: Application) : AndroidViewModel(applicatio
             }
         },
     )
-    private val readerContentCoordinator = ReaderContentCoordinator(
+    private val readerContentCoordinator = createConnectedReaderContentCoordinator(
         scope = viewModelScope,
-        loadEpubReader = { bookId, chapterId ->
-            checkNotNull(connectedServices).apiClient.getEpubReader(bookId, chapterId)
-        },
-        loadMangaReader = { bookId, volumeId ->
-            checkNotNull(connectedServices).apiClient.getMangaReader(bookId, volumeId)
-        },
-        loadBytes = { pathOrUrl ->
-            checkNotNull(connectedServices).apiClient.getBytes(pathOrUrl)
-        },
-        loadReadingProgress = { bookId ->
-            checkNotNull(connectedServices).apiClient.getReadingProgress(bookId)
-                ?.toReaderPosition()
-        },
-        saveReadingProgress = { position ->
-            checkNotNull(connectedServices).apiClient.updateReadingProgress(
-                bookId = position.bookId,
-                request = position.toUpdateRequest(),
-            ).toReaderPosition()
-        },
+        connectedServices = { connectedServices },
         onProgressProjectionChanged = {
             runCatching {
                 checkNotNull(connectedServices).syncService.synchronize()
@@ -295,8 +279,29 @@ class KoyomiAppViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun retryMangaPage(index: Int) = readerContentCoordinator.retryMangaPage(index)
 
+    suspend fun loadReaderResource(path: String): ByteArray =
+        checkNotNull(connectedServices).apiClient.getBytes(path)
+
     fun updateReaderProgress(position: ReaderPosition) =
         readerContentCoordinator.updateProgress(position)
+
+    fun updateMangaReaderOptions(
+        options: MangaReaderRequestOptions,
+        position: ReaderPosition?,
+    ) = readerContentCoordinator.updateMangaOptions(options, position)
+
+    fun navigateToReaderChapter(chapterId: String, fragment: String?) {
+        val request = state.value.reader.request ?: return
+        if (request.bookType != CatalogBookType.Epub) return
+        readerContentCoordinator.open(
+            bookId = request.bookId,
+            bookType = CatalogBookType.Epub,
+            contentId = chapterId,
+            fragment = fragment,
+        )
+    }
+
+    fun consumeReaderTargetFragment() = readerContentCoordinator.consumeTargetFragment()
 
     fun flushReaderProgress() = readerContentCoordinator.flushProgress()
 

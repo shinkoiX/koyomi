@@ -25,6 +25,11 @@ sealed interface EpubBridgeEvent {
 
     data class SelectionChanged(val selection: EpubSelection) : EpubBridgeEvent
     data object SelectionCleared : EpubBridgeEvent
+    data class InternalNavigation(
+        val chapterId: String,
+        val fragment: String?,
+    ) : EpubBridgeEvent
+    data object TargetFragmentApplied : EpubBridgeEvent
     data class NavigationBlocked(val url: String) : EpubBridgeEvent
     data object RendererGone : EpubBridgeEvent
 }
@@ -57,6 +62,13 @@ fun parseEpubBridgeMessage(message: String): EpubBridgeEvent? {
             ),
         )
         "selection-cleared" -> EpubBridgeEvent.SelectionCleared
+        "internal" -> EpubBridgeEvent.InternalNavigation(
+            chapterId = parts.getOrNull(1)?.decodeComponent() ?: return null,
+            fragment = parts.getOrNull(2)
+                ?.takeIf(String::isNotEmpty)
+                ?.decodeComponent(),
+        )
+        "fragment-applied" -> EpubBridgeEvent.TargetFragmentApplied
         "blocked" -> EpubBridgeEvent.NavigationBlocked(
             url = parts.getOrNull(1)?.decodeComponent() ?: return null,
         )

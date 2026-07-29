@@ -1,0 +1,25 @@
+{
+  "author": "Reader Author",
+  "bookId": "manga-1",
+  "contentRevision": "manga-revision-1",
+  "pages": [
+    {
+      "height": 1600,
+      "imageUrl": "/api/books/manga-1/manga/volumes/volume-1/pages/0.webp",
+      "index": 0,
+      "sourcePageIndexes": [0, 1],
+      "width": 2200
+    }
+  ],
+  "selectedVolumeId": "volume-1",
+  "selectedVolumeTitle": "Volume One",
+  "title": "Manga Contract",
+  "volumes": [
+    {
+      "id": "volume-1",
+      "order": 0,
+      "pageCount": 1,
+      "title": "Volume One"
+    }
+  ]
+}

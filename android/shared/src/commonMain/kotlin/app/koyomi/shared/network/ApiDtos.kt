@@ -159,9 +159,11 @@ data class EpubReaderDto(
 
 @Serializable
 data class MangaPageDto(
+    val height: Int,
     val imageUrl: String,
     val index: Int,
     val sourcePageIndexes: List<Int>,
+    val width: Int,
 )
 
 @Serializable

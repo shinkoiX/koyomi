@@ -41,4 +41,16 @@ class EpubBridgeProtocolTest {
             parseEpubBridgeMessage("blocked|https%3A%2F%2Fexample.invalid%2Freader"),
         )
     }
+
+    @Test
+    fun decodesInternalChapterAndFragmentNavigation() {
+        assertEquals(
+            EpubBridgeEvent.InternalNavigation("chapter-2", "note 4"),
+            parseEpubBridgeMessage("internal|chapter-2|note%204"),
+        )
+        assertEquals(
+            EpubBridgeEvent.TargetFragmentApplied,
+            parseEpubBridgeMessage("fragment-applied"),
+        )
+    }
 }

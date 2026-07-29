@@ -27,6 +27,7 @@ class EpubReaderViewModelTest {
                 contentRevision = "revision-1",
                 paragraphs = listOf("First", "Second"),
                 restoredPosition = null,
+                targetFragment = null,
             ),
         )
 
@@ -63,6 +64,7 @@ class EpubReaderViewModelTest {
                 contentRevision = "revision-1",
                 paragraphs = listOf("First", "Second"),
                 restoredPosition = restored,
+                targetFragment = null,
             ),
         )
 

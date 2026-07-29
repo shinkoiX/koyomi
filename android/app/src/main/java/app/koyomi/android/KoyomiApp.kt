@@ -313,8 +313,12 @@ fun KoyomiApp(
                                     contentRevision = reader.contentRevision,
                                     paragraphs = reader.chapterParagraphs,
                                     restoredPosition = state.reader.restoredPosition,
+                                    targetFragment = state.reader.request?.fragment,
                                 ),
                                 onPositionChanged = viewModel::updateReaderProgress,
+                                onNavigateToChapter = viewModel::navigateToReaderChapter,
+                                onTargetFragmentConsumed = viewModel::consumeReaderTargetFragment,
+                                loadResource = viewModel::loadReaderResource,
                                 modifier = modifier,
                             )
                         } else {
@@ -345,8 +349,10 @@ fun KoyomiApp(
                                             } else {
                                                 "${reader.selectedVolumeTitle} · ${page.index + 1}"
                                             },
-                                            aspectRatio = 0.69f,
+                                            aspectRatio = page.width.toFloat() / page.height,
                                             sourcePageIndexes = page.sourcePageIndexes,
+                                            pixelWidth = page.width,
+                                            pixelHeight = page.height,
                                         )
                                     },
                                     volumes = reader.volumes.map { it.toReaderContentItem() },
@@ -360,6 +366,7 @@ fun KoyomiApp(
                                 onRequestPage = viewModel::loadMangaPage,
                                 onRetryPage = viewModel::retryMangaPage,
                                 onPositionChanged = viewModel::updateReaderProgress,
+                                onReaderOptionsChanged = viewModel::updateMangaReaderOptions,
                                 modifier = modifier,
                             )
                         } else {

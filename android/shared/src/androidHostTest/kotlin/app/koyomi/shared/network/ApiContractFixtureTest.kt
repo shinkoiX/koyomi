@@ -15,6 +15,7 @@ class ApiContractFixtureTest {
         val reader = json.decodeFromString<EpubReaderDto>(fixture("epub-reader.json"))
         val bookChapters = json.decodeFromString<BookChaptersDto>(fixture("book-chapters.json"))
         val notifications = json.decodeFromString<NotificationsDto>(fixture("notifications.json"))
+        val mangaReader = json.decodeFromString<MangaReaderDto>(fixture("manga-reader.json"))
         val readingProgress = json.decodeFromString<ReadingProgressDto>(
             fixture("reading-progress.json"),
         )
@@ -44,6 +45,8 @@ class ApiContractFixtureTest {
         assertEquals("chapter-2", readingProgress.chapterId)
         assertEquals(18, readingProgress.paragraphIndex)
         assertEquals(0.75f, readingProgress.chapterProgress)
+        assertEquals(listOf(0, 1), mangaReader.pages.single().sourcePageIndexes)
+        assertEquals(2_200, mangaReader.pages.single().width)
     }
 
     @Test

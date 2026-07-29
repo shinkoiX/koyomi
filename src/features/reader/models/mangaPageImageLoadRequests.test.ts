@@ -42,8 +42,10 @@ test('deduplicates current and adjacent image requests by resource url', () => {
 
 function createPages(prefix: string, pageCount: number): MangaReaderPage[] {
   return Array.from({length: pageCount}, (_value, index) => ({
+    height: 1_600,
     imageUrl: `${prefix}-${index}`,
     index,
     sourcePageIndexes: [index],
+    width: 1_100,
   }));
 }
