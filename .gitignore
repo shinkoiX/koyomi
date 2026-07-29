@@ -12,3 +12,5 @@ data/*.sqlite-*
 /library/
 /android/.gradle/
 /android/local.properties
+*.jks
+*.keystore
