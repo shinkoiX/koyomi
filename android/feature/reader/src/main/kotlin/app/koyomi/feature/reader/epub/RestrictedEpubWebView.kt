@@ -25,6 +25,7 @@ import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import app.koyomi.shared.reader.EpubReadingDirection
 import app.koyomi.shared.reader.EpubReadingMode
+import app.koyomi.shared.reader.ReaderPosition
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -35,6 +36,7 @@ data class EpubRendererConfig(
     val direction: EpubReadingDirection,
     val mode: EpubReadingMode,
     val publication: EpubPublication?,
+    val restorePosition: ReaderPosition?,
 )
 
 @Composable
@@ -45,7 +47,8 @@ internal fun RestrictedEpubWebView(
     onEvent: (EpubBridgeEvent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var appliedConfig by remember { mutableStateOf<EpubRendererConfig?>(null) }
+    var appliedPublicationKey by remember { mutableStateOf<String?>(null) }
+    var appliedLayoutKey by remember { mutableStateOf<String?>(null) }
     var appliedWhileReady by remember { mutableStateOf(false) }
     var appliedCommandSequence by remember { mutableStateOf(0) }
 
@@ -61,10 +64,16 @@ internal fun RestrictedEpubWebView(
             if (!rendererReady) {
                 appliedWhileReady = false
             }
-            if (rendererReady && (!appliedWhileReady || appliedConfig != config)) {
-                appliedConfig = config
+            val publicationKey = config.publication?.rendererKey()
+            val layoutKey = "${config.direction}:${config.mode}"
+            if (rendererReady && (!appliedWhileReady || appliedPublicationKey != publicationKey)) {
+                appliedPublicationKey = publicationKey
+                appliedLayoutKey = layoutKey
                 appliedWhileReady = true
-                webView.evaluateJavascript(config.toJavaScript(), null)
+                webView.evaluateJavascript(config.toPublicationJavaScript(), null)
+            } else if (rendererReady && appliedLayoutKey != layoutKey) {
+                appliedLayoutKey = layoutKey
+                webView.evaluateJavascript(config.toLayoutJavaScript(), null)
             }
             if (command != null && command.sequence > appliedCommandSequence) {
                 appliedCommandSequence = command.sequence
@@ -161,22 +170,38 @@ private fun createRestrictedWebView(
 private fun Uri.isTrustedReaderUri(): Boolean =
     scheme == "https" && host == "appassets.androidplatform.net"
 
-private fun EpubRendererConfig.toJavaScript(): String {
+private fun EpubRendererConfig.toPublicationJavaScript(): String {
+    val publicationScript = publication?.let {
+        val paragraphs = JSONArray(it.paragraphs).toString()
+        "window.koyomiReader?.setPublication(" +
+            "${JSONObject.quote(it.rendererKey())}," +
+            "${JSONObject.quote(it.chapterTitle)}," +
+            "$paragraphs," +
+            "${restorePosition.toJavaScript()});"
+    }.orEmpty()
+    return publicationScript + toLayoutJavaScript()
+}
+
+private fun EpubRendererConfig.toLayoutJavaScript(): String {
     val directionValue = if (direction == EpubReadingDirection.Horizontal) {
         "horizontal"
     } else {
         "vertical"
     }
     val modeValue = if (mode == EpubReadingMode.Scroll) "scroll" else "pageTurn"
-    val publicationScript = publication?.let {
-        val paragraphs = JSONArray(it.paragraphs).toString()
-        "window.koyomiReader?.setPublication(" +
-            "${JSONObject.quote(it.chapterTitle)}," +
-            "$paragraphs);"
-    }.orEmpty()
-    return publicationScript +
-        "window.koyomiReader?.applyConfig('$directionValue','$modeValue')"
+    return "window.koyomiReader?.applyConfig(" +
+        "'$directionValue','$modeValue',${restorePosition.toJavaScript()})"
 }
+
+private fun EpubPublication.rendererKey() = "$bookId:$contentRevision:$selectedChapterId"
+
+private fun ReaderPosition?.toJavaScript(): String = this?.let {
+    JSONObject()
+        .put("paragraphIndex", anchorIndex)
+        .put("paragraphOffsetPx", anchorOffsetPx.toDouble())
+        .put("chapterProgress", contentProgress.toDouble())
+        .toString()
+} ?: "null"
 
 private fun EpubReaderCommand.toJavaScript(): String = when (type) {
     EpubReaderCommandType.Previous -> "window.koyomiReader?.goRelative(-1)"

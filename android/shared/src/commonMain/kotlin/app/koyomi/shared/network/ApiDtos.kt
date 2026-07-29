@@ -175,3 +175,27 @@ data class MangaReaderDto(
     val title: String,
     val volumes: List<ReaderChapterDto>,
 )
+
+@Serializable
+data class ReadingProgressDto(
+    val bookId: String,
+    val chapterId: String,
+    val chapterTitle: String,
+    val contentRevision: String,
+    val paragraphIndex: Int,
+    val paragraphOffsetPx: Float,
+    val chapterProgress: Float,
+    val bookProgress: Float,
+    val updatedAt: String,
+)
+
+@Serializable
+data class UpdateReadingProgressRequestDto(
+    val chapterId: String,
+    val chapterTitle: String,
+    val contentRevision: String,
+    val paragraphIndex: Int,
+    val paragraphOffsetPx: Float,
+    val chapterProgress: Float,
+    val bookProgress: Float,
+)

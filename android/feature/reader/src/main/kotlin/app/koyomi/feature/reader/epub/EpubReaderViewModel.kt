@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import app.koyomi.shared.reader.EpubReadingDirection
 import app.koyomi.shared.reader.EpubReadingMode
 import app.koyomi.shared.reader.EpubSelection
+import app.koyomi.shared.reader.ReaderContentItem
+import app.koyomi.shared.reader.ReaderPosition
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -19,8 +21,13 @@ data class EpubReaderCommand(
 )
 
 data class EpubReaderUiState(
+    val bookId: String = "",
     val title: String = "",
     val author: String = "",
+    val chapters: List<ReaderContentItem> = emptyList(),
+    val selectedChapterId: String = "",
+    val previousChapterId: String? = null,
+    val nextChapterId: String? = null,
     val chapterTitle: String = "",
     val contentRevision: String = "",
     val paragraphs: List<String>? = null,
@@ -36,6 +43,7 @@ data class EpubReaderUiState(
     val contentHeight: Int = 0,
     val selection: EpubSelection? = null,
     val blockedNavigation: String? = null,
+    val position: ReaderPosition? = null,
     val isRendererReady: Boolean = false,
     val isSettingsOpen: Boolean = false,
     val command: EpubReaderCommand? = null,
@@ -48,14 +56,30 @@ class EpubReaderViewModel : ViewModel() {
     fun setPublication(publication: EpubPublication?) {
         if (publication == null) return
         mutableState.update { current ->
+            val chapterIndex = publication.chapters
+                .indexOfFirst { it.id == publication.selectedChapterId }
+            val isSameContent = current.bookId == publication.bookId &&
+                current.contentRevision == publication.contentRevision &&
+                current.selectedChapterId == publication.selectedChapterId
+            val restoredPosition = publication.restoredPosition?.takeIf {
+                it.bookId == publication.bookId &&
+                    it.contentRevision == publication.contentRevision &&
+                    it.contentId == publication.selectedChapterId
+            }
             current.copy(
+                bookId = publication.bookId,
                 title = publication.title,
                 author = publication.author,
+                chapters = publication.chapters,
+                selectedChapterId = publication.selectedChapterId,
+                previousChapterId = publication.chapters.getOrNull(chapterIndex - 1)?.id,
+                nextChapterId = publication.chapters.getOrNull(chapterIndex + 1)?.id,
                 chapterTitle = publication.chapterTitle,
                 contentRevision = publication.contentRevision,
                 paragraphs = publication.paragraphs,
                 paragraphCount = publication.paragraphs.size,
-                pageIndex = 0,
+                pageIndex = if (isSameContent) current.pageIndex else 0,
+                position = if (isSameContent) current.position else restoredPosition,
                 selection = null,
             )
         }
@@ -63,13 +87,13 @@ class EpubReaderViewModel : ViewModel() {
 
     fun setDirection(direction: EpubReadingDirection) {
         mutableState.update { current ->
-            current.copy(direction = direction, selection = null, pageIndex = 0)
+            current.copy(direction = direction, selection = null)
         }
     }
 
     fun setMode(mode: EpubReadingMode) {
         mutableState.update { current ->
-            current.copy(mode = mode, selection = null, pageIndex = 0)
+            current.copy(mode = mode, selection = null)
         }
     }
 
@@ -81,7 +105,8 @@ class EpubReaderViewModel : ViewModel() {
 
     fun nextPage() = issue(EpubReaderCommandType.Next)
 
-    fun onBridgeEvent(event: EpubBridgeEvent) {
+    fun onBridgeEvent(event: EpubBridgeEvent): ReaderPosition? {
+        var nextPosition: ReaderPosition? = null
         mutableState.update { current ->
             when (event) {
                 is EpubBridgeEvent.Ready -> current.copy(
@@ -94,10 +119,14 @@ class EpubReaderViewModel : ViewModel() {
                     contentHeight = event.contentHeight,
                     isRendererReady = true,
                 )
-                is EpubBridgeEvent.Progress -> current.copy(
-                    pageIndex = event.pageIndex,
-                    pageCount = event.pageCount,
-                )
+                is EpubBridgeEvent.Progress -> {
+                    nextPosition = current.toReaderPosition(event)
+                    current.copy(
+                        pageIndex = event.pageIndex,
+                        pageCount = event.pageCount,
+                        position = nextPosition,
+                    )
+                }
                 is EpubBridgeEvent.SelectionChanged -> current.copy(
                     selection = event.selection,
                     blockedNavigation = null,
@@ -110,6 +139,7 @@ class EpubReaderViewModel : ViewModel() {
                 EpubBridgeEvent.RendererGone -> current.copy(isRendererReady = false)
             }
         }
+        return nextPosition
     }
 
     private fun issue(type: EpubReaderCommandType) {
@@ -122,4 +152,27 @@ class EpubReaderViewModel : ViewModel() {
             )
         }
     }
+}
+
+private fun EpubReaderUiState.toReaderPosition(
+    event: EpubBridgeEvent.Progress,
+): ReaderPosition? {
+    val chapterIndex = chapters.indexOfFirst { it.id == selectedChapterId }
+    if (chapterIndex < 0) return null
+    val chapterProgress = event.chapterProgress.coerceIn(0f, 1f)
+
+    return ReaderPosition(
+        bookId = bookId,
+        contentId = selectedChapterId,
+        contentTitle = chapterTitle,
+        contentRevision = contentRevision,
+        anchorIndex = event.paragraphIndex.coerceAtLeast(0),
+        anchorOffsetPx = event.paragraphOffsetPx,
+        contentProgress = chapterProgress,
+        bookProgress = if (chapters.isEmpty()) {
+            chapterProgress
+        } else {
+            (chapterIndex + chapterProgress) / chapters.size
+        },
+    )
 }

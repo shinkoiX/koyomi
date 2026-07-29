@@ -10,6 +10,8 @@ import app.koyomi.feature.reader.epub.EpubPublication
 import app.koyomi.feature.reader.epub.EpubReaderRoute
 import app.koyomi.feature.reader.manga.MangaPublication
 import app.koyomi.feature.reader.manga.MangaReaderRoute
+import app.koyomi.shared.reader.MangaPage
+import app.koyomi.shared.reader.ReaderContentItem
 
 class ReaderLabActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -21,9 +23,17 @@ class ReaderLabActivity : ComponentActivity() {
                     MangaReaderRoute(
                         onBack = ::finish,
                         publication = MangaPublication(
+                            bookId = "internal-manga-reader-lab",
                             title = "Manga reader stress publication",
+                            author = "Koyomi internal validation",
                             contentRevision = "internal-manga-reader-lab",
-                            pageCount = MangaPageCount,
+                            pages = List(MangaPageCount) { index ->
+                                MangaPage(index, "Page ${index + 1}", 0.69f)
+                            },
+                            volumes = listOf(mangaVolume),
+                            selectedVolumeId = mangaVolume.id,
+                            selectedVolumeTitle = mangaVolume.title,
+                            restoredPosition = null,
                         ),
                         pageImages = mangaPageImages,
                     )
@@ -31,11 +41,15 @@ class ReaderLabActivity : ComponentActivity() {
                     EpubReaderRoute(
                         onBack = ::finish,
                         publication = EpubPublication(
+                            bookId = "internal-epub-reader-lab",
                             title = "EPUB reader stress publication",
                             author = "Koyomi internal validation",
+                            chapters = listOf(epubChapter),
+                            selectedChapterId = epubChapter.id,
                             chapterTitle = "Layout and selection validation",
                             contentRevision = "internal-epub-reader-lab",
                             paragraphs = epubParagraphs,
+                            restoredPosition = null,
                         ),
                     )
                 }
@@ -47,6 +61,26 @@ class ReaderLabActivity : ComponentActivity() {
 private const val ReaderExtra = "reader"
 private const val MangaReader = "manga"
 private const val MangaPageCount = 500
+
+private val epubChapter = ReaderContentItem(
+    id = "chapter-1",
+    title = "Layout and selection validation",
+    order = 0,
+    isCompleted = false,
+    majorTitle = null,
+    pageCount = null,
+    coverThumbnail = null,
+)
+
+private val mangaVolume = ReaderContentItem(
+    id = "volume-1",
+    title = "Volume 1",
+    order = 0,
+    isCompleted = false,
+    majorTitle = null,
+    pageCount = MangaPageCount,
+    coverThumbnail = null,
+)
 
 private val epubParagraphs = List(2_000) { index ->
     val marker = when (index) {

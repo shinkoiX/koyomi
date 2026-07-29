@@ -40,6 +40,7 @@ import app.koyomi.feature.reader.manga.MangaPublication
 import app.koyomi.feature.settings.SettingsScreen
 import app.koyomi.feature.settings.SettingsPanel
 import app.koyomi.shared.navigation.AppDestination
+import app.koyomi.shared.reader.MangaPage
 
 @Composable
 fun KoyomiApp(
@@ -73,6 +74,7 @@ fun KoyomiApp(
             viewModel.startForegroundUpdates()
         }
         onPauseOrDispose {
+            viewModel.flushReaderProgress()
             viewModel.stopForegroundUpdates()
         }
     }
@@ -302,12 +304,17 @@ fun KoyomiApp(
                             EpubReaderRoute(
                                 onBack = viewModel::goBack,
                                 publication = EpubPublication(
+                                    bookId = reader.bookId,
                                     title = reader.title,
                                     author = reader.author,
+                                    chapters = reader.chapters.map { it.toReaderContentItem() },
+                                    selectedChapterId = reader.selectedChapterId,
                                     chapterTitle = reader.selectedChapterTitle,
                                     contentRevision = reader.contentRevision,
                                     paragraphs = reader.chapterParagraphs,
+                                    restoredPosition = state.reader.restoredPosition,
                                 ),
+                                onPositionChanged = viewModel::updateReaderProgress,
                                 modifier = modifier,
                             )
                         } else {
@@ -326,15 +333,33 @@ fun KoyomiApp(
                             MangaReaderRoute(
                                 onBack = viewModel::goBack,
                                 publication = MangaPublication(
+                                    bookId = reader.bookId,
                                     title = reader.title,
+                                    author = reader.author,
                                     contentRevision = reader.contentRevision,
-                                    pageCount = reader.pages.size,
+                                    pages = reader.pages.map { page ->
+                                        MangaPage(
+                                            index = page.index,
+                                            label = if (page.index == 0) {
+                                                reader.selectedVolumeTitle
+                                            } else {
+                                                "${reader.selectedVolumeTitle} · ${page.index + 1}"
+                                            },
+                                            aspectRatio = 0.69f,
+                                            sourcePageIndexes = page.sourcePageIndexes,
+                                        )
+                                    },
+                                    volumes = reader.volumes.map { it.toReaderContentItem() },
+                                    selectedVolumeId = reader.selectedVolumeId,
+                                    selectedVolumeTitle = reader.selectedVolumeTitle,
+                                    restoredPosition = state.reader.restoredPosition,
                                 ),
                                 pageImages = state.reader.mangaPageImages,
                                 loadingPageIndexes = state.reader.loadingMangaPageIndexes,
                                 pageErrors = state.reader.mangaPageErrors,
                                 onRequestPage = viewModel::loadMangaPage,
                                 onRetryPage = viewModel::retryMangaPage,
+                                onPositionChanged = viewModel::updateReaderProgress,
                                 modifier = modifier,
                             )
                         } else {

@@ -12,7 +12,10 @@ class EpubBridgeProtocolTest {
             EpubBridgeEvent.Ready(14, 8, 72, 393, 873, 5_502, 873),
             parseEpubBridgeMessage("ready|14|8|72|393|873|5502|873"),
         )
-        assertEquals(EpubBridgeEvent.Progress(3, 14), parseEpubBridgeMessage("progress|3|14"))
+        assertEquals(
+            EpubBridgeEvent.Progress(3, 14, 8, 12.5f, 0.25f),
+            parseEpubBridgeMessage("progress|3|14|8|12.5|0.25"),
+        )
     }
 
     @Test

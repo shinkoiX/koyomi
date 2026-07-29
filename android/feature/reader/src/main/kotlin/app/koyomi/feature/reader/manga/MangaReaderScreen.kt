@@ -59,6 +59,7 @@ import app.koyomi.shared.reader.MangaPageLayout
 import app.koyomi.shared.reader.MangaReadingDirection
 import app.koyomi.shared.reader.MangaReadingMode
 import app.koyomi.shared.reader.MangaSpread
+import app.koyomi.shared.reader.ReaderPosition
 
 @Composable
 fun MangaReaderRoute(
@@ -69,6 +70,7 @@ fun MangaReaderRoute(
     pageErrors: Map<Int, String> = emptyMap(),
     onRequestPage: (Int) -> Unit = {},
     onRetryPage: (Int) -> Unit = {},
+    onPositionChanged: (ReaderPosition) -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: MangaReaderViewModel = viewModel(),
 ) {
@@ -98,9 +100,15 @@ fun MangaReaderRoute(
             loadingPageIndexes = loadingPageIndexes,
             pageErrors = pageErrors,
             onBack = onBack,
-            onPrevious = viewModel::previousSpread,
-            onNext = viewModel::nextSpread,
-            onSpreadChange = viewModel::goToSpread,
+            onPrevious = {
+                viewModel.previousSpread()?.let(onPositionChanged)
+            },
+            onNext = {
+                viewModel.nextSpread()?.let(onPositionChanged)
+            },
+            onSpreadChange = { index ->
+                viewModel.goToSpread(index)?.let(onPositionChanged)
+            },
             onLandscapeChange = viewModel::setLandscape,
             onSettingsVisibilityChange = viewModel::showSettings,
             onReadingModeChange = viewModel::setReadingMode,

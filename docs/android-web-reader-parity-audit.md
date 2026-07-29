@@ -117,11 +117,11 @@ Web 的缓存字节预算、预读数量和 Android 的下载/离线设置不要
 
 | ID | 等级 | Web | Android | 差异 |
 | --- | --- | --- | --- | --- |
-| R01 | P0 · 合同 · M4 | 打开时读取服务器进度，按 `contentRevision` 恢复章节/卷及段落、偏移或源页面 | `contentRevision` 只保存在 publication/UI state，未参与任何恢复 | 关闭重开、切设备或旋转后不能继续原位置。`useReadingProgress.ts`；`EpubReaderViewModel.kt`；`MangaReaderViewModel.kt` |
-| R02 | P0 · 合同 · M4 | 滚动、翻页、切章节/卷会保存进度；关闭和页面隐藏前 flush | 没有阅读进度写入路径 | Android 阅读不会更新 Home/详情进度，也不会形成可靠的“继续阅读”。 |
-| R03 | P0 · 合同 · M4 | EPUB 到章末、漫画到卷末时可产生 100% 进度并联动完成状态 | Android 当前阅读器不提交进度 | 实际读完不会自动反映为章节/卷/书完成。 |
-| R04 | P0 · 合同 · M5 | EPUB 目录或漫画卷抽屉显示全部项、当前项和分组，并可直接跳转 | Android app 已经拿到书籍章节/卷数据，但打开 reader 时只传当前 payload；阅读器没有目录按钮/抽屉 | 用户必须退出到详情才能换章/卷。`ReaderTocDrawer.tsx`；`KoyomiApp.kt` |
-| R05 | P0 · 合同 · M5 | 到边界可进入相邻章节/卷；滚动模式有显式按钮或拉动切换，分页模式直接过渡 | Android 上一/下一按钮只在当前章节或当前卷内部 clamp | 到最后一页没有继续到下一章/卷的路径。 |
+| R01 | P0 · ✅ 阶段 2 完成 | 打开时读取服务器进度，按 `contentRevision` 恢复章节/卷及段落、偏移或源页面 | Android 现在先读取 revision-aware progress；EPUB 恢复段落/像素偏移，漫画恢复源页/拆分页 offset | revision、内容 ID 与当前 payload 必须同时匹配才应用；旋转和重排继续使用同一锚点。 |
+| R02 | P0 · ✅ 阶段 2 完成 | 滚动、翻页、切章节/卷会保存进度；关闭和页面隐藏前 flush | Android 以 800ms 合并 EPUB bridge 与漫画 spread 位置，并在退出、切内容和 pause 时 flush | 保存队列只保留最新值；退出后的 catalog 同步会更新 Home/详情“继续阅读”投影。 |
+| R03 | P0 · ✅ 阶段 2 完成 | EPUB 到章末、漫画到卷末时可产生 100% 进度并联动完成状态 | Android 现在按章节/卷序号计算 book progress；末页提交精确 1.0，并刷新服务器完成投影 | 漫画当前卷及 EPUB 当前章也会在 reader state 中立即标为完成。 |
+| R04 | P0 · 🟨 阶段 2 部分完成 | EPUB 目录或漫画卷抽屉显示全部项、当前项和分组，并可直接跳转 | Android reader domain state 现已持有全部章节/卷、选中项与相邻 ID，但尚无 reader 内 drawer | 数据丢失问题已解决；目录入口、分组呈现和直接跳转在阶段 4 实现。 |
+| R05 | P0 · 🟨 阶段 2 部分完成 | 到边界可进入相邻章节/卷；滚动模式有显式按钮或拉动切换，分页模式直接过渡 | Android 已推导 previous/next chapter 或 volume ID，当前页按钮仍只在本内容内 clamp | 相邻状态已就绪；边界触发与跨内容过渡仍在阶段 4/5。 |
 | R06 | P1 · M5 | 初次打开与无活动 2 秒后隐藏 UI；点正文中央切换；文字选择存在时 EPUB 不自动隐藏 | 顶栏、底栏、调试 chip 和漫画缩放 pill 始终可见 | Android 正文长期被 chrome 覆盖/压缩，阅读沉浸感明显不同。 |
 | R07 | P1 · 合同 · 静态推断 | 手机显示顶部轻色栏；`md` 起改为右侧 56×56 操作 rail，正文获得更完整空间 | 手机和平板都使用同一个全宽顶部栏与底部 pill | 响应式信息层级未对齐；Android 平板没有 Web 的侧边控件构图。 |
 | R08 | P1 · 🟨 阶段 1 部分完成 | 手机顶部居中显示“书名（12px 大写/字距）+ 当前章/卷名（14px 加粗）”，有目录与设置 | EPUB 已移除 fragment/viewport/timing 调试信息并改为书名 + 章名；漫画仍显示书名 + layout/direction | EPUB 生产信息已正确，漫画卷名、目录入口和最终响应式构图仍待后续阶段。 |
@@ -143,15 +143,15 @@ Web 的缓存字节预算、预读数量和 Android 的下载/离线设置不要
 | --- | --- | --- | --- | --- |
 | E01 | P0 · ✅ 阶段 1 完成 | 只渲染服务器选中章节的标题与正文片段 | Android production HTML 现在只含章节标题、真实 `chapter-body` 和空态；Aiko/实验室正文、作者、结尾与测试外链均已删除 | 真实章节不再混入任何风险验证 fixture。 |
 | E02 | P0 · ✅ 阶段 1 完成 | 空章节显示集中定义的 Empty chapter 文案 | Android 空片段列表现在显示 `This chapter is empty.`，不再回退到样例书 | 内容正确性已闭环；文案统一可在后续 i18n 阶段继续校准。 |
-| E03 | P0 · 合同 | 章节列表、相邻章 ID 和当前章由 route view model 持有，可直接切换 | Android `EpubPublication` 只含当前章标题和段落；app 打开 reader 时丢弃其余 chapter DTO | 阅读器自身无法实现目录、章切换、预读和按章进度。 |
+| E03 | P0 · 🟨 阶段 2 部分完成 | 章节列表、相邻章 ID 和当前章由 route view model 持有，可直接切换 | `EpubPublication` / ViewModel 已持有全部 chapter metadata、当前章和相邻章 ID | route 不再丢弃章节；直接切章、目录和预读入口仍在阶段 4。 |
 | E04 | P1 | 第一段若等于章节标题或带 heading marker，会避免重复标题；后续 heading 使用 section 样式 | 所有 fragment 都作为 `<div class="reader-fragment">` 原样插入，外面另有固定 `h2`；没有标题识别 | 章节标题可能重复，章节内部标题层级与 Web 不同。 |
-| E05 | P1 | 每个正文片段映射为带稳定 paragraph index 的 `<p>` 或 heading，进度和选择能定位到段落 | Android 只给 fragment 外层 `<div>`，没有服务端段落索引映射 | 不能保存/恢复精确段落位置，选择和分页也没有相同锚点。 |
+| E05 | P1 · ✅ 阶段 2 完成 | 每个正文片段映射为带稳定 paragraph index 的 `<p>` 或 heading，进度和选择能定位到段落 | Android 每个真实 fragment 现在带稳定 `data-reader-paragraph-index`，bridge 上报索引与像素偏移 | 进度、重排和旋转都使用段落锚点；heading 元素语义仍由 E04 单独追踪。 |
 | E06 | P1 | 服务端重写 EPUB 内部资源与章节链接；正文图片有 inline/block 分类、尺寸约束和分页避让 | Android CSP 只允许本地/data 图片，未提供认证资源代理，也没有正文 `img` 尺寸 CSS | 真实 EPUB 图片可能不显示，或按原始尺寸溢出页面。Connected Alpha 文档也把完整 authenticated inline-image proxy 列为后续项。 |
 | E07 | P1 | 同章/跨章内部链接会导航到目标 chapter + fragment 并恢复位置 | Android 拦截所有 `<a>` 并只显示“External navigation blocked”调试提示 | 合法 EPUB 目录脚注、注释和章内锚点也不可用。外部 URL 继续阻止是允许的。 |
 | E08 | P1 | 分页由 DOM 测量器确定；按 grapheme 安全拆分，处理 ruby、禁则、heading 与图片避让，并缓存 layout | Android 依赖 CSS columns 和 `ceil(scrollExtent / viewportExtent)` | 页数、断点、孤行/标题位置、ruby 和图片跨页结果都会与 Web 不同。字体渲染可不同，但算法级差异不在排除范围。 |
 | E09 | P1 | 横向与竖向 page turn 都由受控 page surface 呈现，每页是可定位、可缓存的独立 DOM 结果 | Android把整章放在一个 `overflow:hidden` 的 CSS multi-column document 中，只从 `scrollWidth / viewportWidth` 推导页数 | Android没有同构的页面节点、分页完成状态或局部 page cache；只能通过底部箭头程序化滚动整份文档。 |
-| E10 | P1 | 改字体、间距、边距、方向或模式前先捕获位置，重排后恢复同一段落/源位置 | Android 改 direction 或 mode 直接清空选择并设 `pageIndex = 0` | 每次切换设置都跳回章首。 |
-| E11 | P1 | viewport/appearance 改变后尽量保持可读锚点 | Android publication 或布局变化统一把 current page 重置为 0 | 旋转屏幕、平板分屏或尺寸变化会丢失当前阅读位置。 |
+| E10 | P1 · ✅ 阶段 2 完成 | 改字体、间距、边距、方向或模式前先捕获位置，重排后恢复同一段落/源位置 | Android JS 在应用 direction/mode 前捕获当前段落，并在 layout 完成后恢复 | 现有设置变化不再把 `pageIndex` 清零；后续新增 typography/margin 设置复用同一路径。 |
+| E11 | P1 · ✅ 阶段 2 完成 | viewport/appearance 改变后尽量保持可读锚点 | ResizeObserver 在尺寸变化前保存当前段落/偏移，ViewModel 也跨 WebView 重建保留位置 | 旋转、分屏或 renderer 重建会回到同一段落，而不是章首。 |
 | E12 | P2 · 静态推断 | 默认 18px serif、line-height 1.75、letter-spacing 0、paragraph spacing 0、content width 42rem | 固定约 17.28px Georgia/Noto Serif、line-height 1.85、letter-spacing 0.01em、段后 1.15em、max-width 44rem | 默认字级更小、行更疏、字更松、段距更大、行宽更宽。 |
 | E13 | P2 · 静态推断 | 默认横向边距 1.5rem、上下 4rem；四种模式有独立可调边距和锁定关系 | CSS 固定 inline 2rem、顶部/一般 block 2.5rem、横向滚动底部 6rem；分页列 gap 4rem | 所有模式的可视内容框和每页容字量都不同。 |
 | E14 | P2 · 静态推断 | 章节标题默认至少 26px、sans、700、居中、line-height 1.2 | 固定 `h1` 2.25rem、`h2` 1.35rem、Georgia、左对齐，另有 eyebrow/byline | 标题字号、字体、对齐和信息组成完全不同；其中 h1/作者还是风险 fixture。 |
@@ -200,11 +200,11 @@ Web 的缓存字节预算、预读数量和 Android 的下载/离线设置不要
 | --- | --- | --- | --- | --- |
 | M01 | P0 | 每次 payload 请求带实际 resolved layout、page-turn direction 和 cover pairing | API client 固定请求 `pageLayout=single&pageTurnDirection=rightToLeft&doublePageIncludesCover=false` | Android UI 中 Original/Double/LTR/Pair cover 的选择没有传给服务器。`KoyomiApiClient.kt` |
 | M02 | P0 | `Original` 保留源图；`Single` 按方向拆开横向跨页图；`Double` 保留跨页图并组合普通双页 | Android 始终先拿服务器 Single 结果，再在本地把显示页配对 | Original 实际可能已被拆页；Double 可能把已拆开的半页重新组合或打乱；LTR 拆页顺序仍是 RTL。 |
-| M03 | P0 | 服务器 payload 具有真实页面顺序、源页 offset、卷 ID/标题和布局结果 | Android 只把 `title + revision + pages.size` 传给 reader，再生成 0.69/1.42 的 synthetic `MangaPage` | 页面宽高、横跨页判断、源页映射和布局恢复都基于假数据。 |
+| M03 | P0 · 🟨 阶段 2 部分完成 | 服务器 payload 具有真实页面顺序、源页 offset、卷 ID/标题和布局结果 | Android 现已传递真实 display index、`sourcePageIndexes`、卷 ID/标题和全部卷；aspect ratio 暂仍固定 | 源页恢复已真实化；layout request 与图片宽高在阶段 3 完成。 |
 | M04 | P0 · ✅ 阶段 1 完成 | 失败或尚未加载的页显示加载/错误状态，不伪造正文 | Android 已删除 `GLASS HARBOR / CHAPTER 01 / SFX` 合成漫画；未加载、请求失败和解码失败分别显示明确状态 | 用户不会再把 fixture 当作真实页面。 |
-| M05 | P0 · 合同 | reader 持有全部卷、当前卷标题与相邻卷 payload，可在 reader 内切换 | Android 丢弃 `volumes` 和 `selectedVolumeTitle`，只保留一本书标题和一个 page count | 没有卷目录、卷名、卷进度或相邻卷。 |
+| M05 | P0 · 🟨 阶段 2 部分完成 | reader 持有全部卷、当前卷标题与相邻卷 payload，可在 reader 内切换 | `MangaPublication` / ViewModel 已持有全部卷、当前卷标题、previous/next ID 与源页位置 | 数据与进度语义已齐；卷 drawer、切换和相邻 payload 预热仍在阶段 4。 |
 | M06 | P1 | Adaptive 在 viewport 至少 1024px 时解析为 Double，否则为 Single，并保持 source page | Android 仅以 `maxWidth > maxHeight` 判定 landscape，然后重建 spreads | 例如 800dp 横屏会在 Android 进入 Double、在 Web 保持 Single；旋转还会重置到 spread 0。 |
-| M07 | P1 | Page layout 变化后把当前 source page 映射到新 display page | Android `updateLayout()` 每次都设 `spreadIndex = 0` | 切 Original/Single/Double、方向、封面配对或旋转都会跳回卷首。 |
+| M07 | P1 · ✅ 阶段 2 完成 | Page layout 变化后把当前 source page 映射到新 display page | Android 在 layout、direction、cover pairing 与旋转前捕获 source page + split offset，再映射到新 spread | 本地重排不再回卷首；服务端重新请求后的同一映射会在阶段 3 复用。 |
 | M08 | P1 | Scroll 为连续页栈：pageScale 默认 100%，图片宽 100%、高 auto，每页最小 60vh | Android 每个 spread 固定占父高度 88%，水平 padding 12dp、页间 gap 8dp，图片 Fit 到框内 | 高图会缩成单屏卡片而不是连续原比例阅读；卷的长度和滚动位置完全不同。 |
 | M09 | P1 | Page turn 页面可使用几乎完整 `100dvh`，手机横向 padding 0、桌面 24px | Android 始终在内容外加水平 14dp、垂直 72dp | 图片长期避让始终可见的 chrome，显示面积明显更小。 |
 | M10 | P1 | Double 页由服务器按真实页语义合成，普通双页之间没有 Android 自加的 3dp 黑缝 | Android 把两张 bitmap 作为两个 child，中间固定 3dp gap | 跨页图、普通双页接缝和背景色都与 Web 不同。 |
@@ -212,7 +212,7 @@ Web 的缓存字节预算、预读数量和 Android 的下载/离线设置不要
 | M12 | P1 | pageScale 60%–160%，5% 步进，影响 Scroll 页栈宽度和 Page turn 图片最大高度 | Android 没有页面缩放设置 | 1×–4× 手势 zoom 是临时查看，不等价于版式中的 page scale。 |
 | M13 | P2 | Pair cover 只在 resolved Double 时显示并影响服务端组合 | Android 在所有布局下都显示开关，本地算法才决定是否有作用 | 无效设置可见，且实际服务器图片仍按 cover separate 返回。 |
 | M14 | P2 | Page-turn direction 只在 Page turn 模式显示 | Android在 Scroll 也显示并参与本地 spread 排序 | 设置显隐和作用语义不同。 |
-| M15 | P2 | 当前页以源页 offset 计算，跨布局和双页仍能表达真实页码 | Android底栏显示 `spread / spreadCount · raw pageCount pages` | “当前是第几页”没有源页含义，双页下 spread 数与 page 数并列会造成歧义。 |
+| M15 | P2 · 🟨 阶段 2 部分完成 | 当前页以源页 offset 计算，跨布局和双页仍能表达真实页码 | Android 保存/恢复已使用 source page + split offset，但底栏仍显示 spread/raw page 混合文本 | 位置语义已修正；用户可见页码与 slider 在阶段 4 对齐。 |
 | M16 | P2 | 页面 alt 使用当前卷标题和可见页序号 | Android使用 synthetic `Cover` / `Page N` | 无障碍描述缺少真实卷名，也可能与已拆分/组合后的来源页不符。 |
 | M17 | P3 · 静态推断 | Web Scroll 手机顶部 padding 80、底部 64，桌面顶部 40、水平 24 | Android列表从窗口顶端开始，内容被 0.72 黑色顶部栏覆盖 | 第一页顶部和最后一页底部的留白/遮挡关系不同。 |
 
@@ -320,7 +320,7 @@ Web 的缓存字节预算、预读数量和 Android 的下载/离线设置不要
 
 验收重点：任何服务器书籍都不会显示仓库自带的虚构正文或漫画。
 
-### 阶段 2：建立共同 reader domain state
+### 阶段 2：建立共同 reader domain state（✅ 已完成）
 
 - Android reader route 持有全部章节/卷、选中项、相邻项、真实页面元数据和 `contentRevision`。
 - 按 revision 读取、保存、flush 并恢复 EPUB/漫画进度。

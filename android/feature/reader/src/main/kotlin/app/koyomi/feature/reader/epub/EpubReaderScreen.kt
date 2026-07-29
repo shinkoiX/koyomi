@@ -43,11 +43,13 @@ import app.koyomi.core.designsystem.KoyomiReaderTextTheme
 import app.koyomi.feature.reader.R
 import app.koyomi.shared.reader.EpubReadingDirection
 import app.koyomi.shared.reader.EpubReadingMode
+import app.koyomi.shared.reader.ReaderPosition
 
 @Composable
 fun EpubReaderRoute(
     onBack: () -> Unit,
     publication: EpubPublication? = null,
+    onPositionChanged: (ReaderPosition) -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: EpubReaderViewModel = viewModel(),
 ) {
@@ -58,7 +60,9 @@ fun EpubReaderRoute(
         EpubReaderScreen(
             state = state,
             onBack = onBack,
-            onBridgeEvent = viewModel::onBridgeEvent,
+            onBridgeEvent = { event ->
+                viewModel.onBridgeEvent(event)?.let(onPositionChanged)
+            },
             onDirectionChange = viewModel::setDirection,
             onModeChange = viewModel::setMode,
             onNextPage = viewModel::nextPage,
@@ -90,13 +94,18 @@ private fun EpubReaderScreen(
             config = EpubRendererConfig(
                 direction = state.direction,
                 mode = state.mode,
+                restorePosition = state.position,
                 publication = state.paragraphs?.let {
                     EpubPublication(
+                        bookId = state.bookId,
                         title = state.title,
                         author = state.author,
+                        chapters = state.chapters,
+                        selectedChapterId = state.selectedChapterId,
                         chapterTitle = state.chapterTitle,
                         contentRevision = state.contentRevision,
                         paragraphs = it,
+                        restoredPosition = null,
                     )
                 },
             ),

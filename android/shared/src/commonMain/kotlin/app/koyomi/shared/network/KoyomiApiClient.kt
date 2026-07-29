@@ -135,6 +135,19 @@ class KoyomiApiClient(
                 (volumeId?.let { "&volume=${it.encodeURLParameter()}" } ?: ""),
         ).checkedBody()
 
+    suspend fun getReadingProgress(bookId: String): ReadingProgressDto? =
+        authorizedGet("/api/books/$bookId/progress").checkedBody()
+
+    suspend fun updateReadingProgress(
+        bookId: String,
+        request: UpdateReadingProgressRequestDto,
+    ): ReadingProgressDto =
+        httpClient.put(url("/api/books/$bookId/progress")) {
+            accessToken()?.let(::bearerAuth)
+            contentType(ContentType.Application.Json)
+            setBody(request)
+        }.checkedBody()
+
     suspend fun getBytes(pathOrUrl: String): ByteArray {
         val resolvedUrl = resolveUrl(pathOrUrl)
         val response = httpClient.get(resolvedUrl) {
