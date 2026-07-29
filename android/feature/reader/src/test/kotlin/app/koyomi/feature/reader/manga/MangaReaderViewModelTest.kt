@@ -3,6 +3,7 @@ package app.koyomi.feature.reader.manga
 import app.koyomi.shared.reader.MangaPageLayout
 import app.koyomi.shared.reader.MangaReadingDirection
 import app.koyomi.shared.reader.MangaPage
+import app.koyomi.shared.reader.MangaResolvedPageLayout
 import app.koyomi.shared.reader.ReaderContentItem
 import app.koyomi.shared.reader.ReaderPosition
 import org.junit.Assert.assertEquals
@@ -12,48 +13,35 @@ import org.junit.Test
 
 class MangaReaderViewModelTest {
     @Test
-    fun adaptiveLayoutReflowsBetweenPortraitAndLandscape() {
+    fun adaptiveLayoutRequestsServerDoublePagesAtDesktopWidth() {
         val viewModel = MangaReaderViewModel()
-        viewModel.setPublication(
-            MangaPublication(
-                bookId = "book-1",
-                title = "Book",
-                author = "Author",
-                contentRevision = "revision",
-                pages = pages(24),
-                volumes = listOf(volume()),
-                selectedVolumeId = "volume-1",
-                selectedVolumeTitle = "Volume 1",
-                restoredPosition = null,
-            ),
-        )
+        viewModel.setPublication(publication(pages(24)))
 
         assertTrue(viewModel.state.value.spreads.all { spread -> spread.pages.size == 1 })
 
-        viewModel.setLandscape(true)
+        val options = viewModel.setViewportWidth(1_200f)
+
+        assertEquals(MangaResolvedPageLayout.Double, options.pageLayout)
+
+        viewModel.setPublication(
+            publication(
+                listOf(
+                    MangaPage(0, "Cover", 0.69f, listOf(0)),
+                    MangaPage(1, "Pages 2–3", 1.38f, listOf(1, 2)),
+                ),
+            ),
+        )
 
         val landscape = viewModel.state.value
         assertEquals(MangaPageLayout.Adaptive, landscape.pageLayout)
-        assertEquals(listOf(0), landscape.spreads.first().pages.map { page -> page.index })
-        assertEquals(listOf(2, 1), landscape.spreads[1].pages.map { page -> page.index })
+        assertEquals(listOf(0), landscape.spreads.first().pages.single().sourcePageIndexes)
+        assertEquals(listOf(1, 2), landscape.spreads[1].pages.single().sourcePageIndexes)
     }
 
     @Test
     fun largePublicationCanReachTheLastSpreadWithoutLeavingBounds() {
         val viewModel = MangaReaderViewModel()
-        viewModel.setPublication(
-            MangaPublication(
-                bookId = "book-1",
-                title = "Book",
-                author = "Author",
-                contentRevision = "revision",
-                pages = pages(500),
-                volumes = listOf(volume(pageCount = 500)),
-                selectedVolumeId = "volume-1",
-                selectedVolumeTitle = "Volume 1",
-                restoredPosition = null,
-            ),
-        )
+        viewModel.setPublication(publication(pages(500), pageCount = 500))
         viewModel.setPageLayout(MangaPageLayout.Double)
         viewModel.setReadingDirection(MangaReadingDirection.LeftToRight)
 
@@ -78,15 +66,9 @@ class MangaReaderViewModelTest {
             MangaPage(3, "Page 3", 0.69f, listOf(2)),
         )
         viewModel.setPublication(
-            MangaPublication(
-                bookId = "book-1",
-                title = "Book",
-                author = "Author",
-                contentRevision = "revision",
+            publication(
                 pages = splitPages,
-                volumes = listOf(volume(pageCount = 3)),
-                selectedVolumeId = "volume-1",
-                selectedVolumeTitle = "Volume 1",
+                pageCount = 3,
                 restoredPosition = ReaderPosition(
                     bookId = "book-1",
                     contentId = "volume-1",
@@ -103,16 +85,27 @@ class MangaReaderViewModelTest {
         assertEquals(2, viewModel.state.value.spreadIndex)
 
         viewModel.setPageLayout(MangaPageLayout.Double)
+        viewModel.setPublication(
+            publication(
+                pages = listOf(
+                    MangaPage(0, "Page 1", 0.69f, listOf(0)),
+                    MangaPage(1, "Pages 2–3", 1.38f, listOf(1, 2)),
+                ),
+                pageCount = 3,
+            ),
+        )
 
         assertTrue(
             viewModel.state.value.spreads[viewModel.state.value.spreadIndex]
                 .pages
-                .any { it.index == 2 },
+                .single()
+                .sourcePageIndexes
+                .contains(1),
         )
 
         viewModel.goToSpread(Int.MAX_VALUE)
         val completed = viewModel.state.value.position
-        assertEquals(2, completed?.anchorIndex)
+        assertEquals(1, completed?.anchorIndex)
         assertEquals(1f, completed?.contentProgress ?: 0f, 0.001f)
         assertEquals(1f, completed?.bookProgress ?: 0f, 0.001f)
     }
@@ -121,6 +114,22 @@ class MangaReaderViewModelTest {
 private fun pages(count: Int) = List(count) { index ->
     MangaPage(index, "Page ${index + 1}", 0.69f)
 }
+
+private fun publication(
+    pages: List<MangaPage>,
+    pageCount: Int = pages.size,
+    restoredPosition: ReaderPosition? = null,
+) = MangaPublication(
+    bookId = "book-1",
+    title = "Book",
+    author = "Author",
+    contentRevision = "revision",
+    pages = pages,
+    volumes = listOf(volume(pageCount)),
+    selectedVolumeId = "volume-1",
+    selectedVolumeTitle = "Volume 1",
+    restoredPosition = restoredPosition,
+)
 
 private fun volume(pageCount: Int = 24) = ReaderContentItem(
     id = "volume-1",

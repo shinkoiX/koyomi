@@ -63,14 +63,18 @@ test('builds manga reader payload and serves cached webp pages', async () => {
         contentRevision: getBookContentRevision(book.id),
         pages: [
           {
+            height: 1,
             imageUrl: buildExpectedMangaPageUrl(book.id, volume2.id, 0, 'original', 'rightToLeft', 'series-vol-2'),
             index: 0,
             sourcePageIndexes: [0],
+            width: 1,
           },
           {
+            height: 1,
             imageUrl: buildExpectedMangaPageUrl(book.id, volume2.id, 1, 'original', 'rightToLeft', 'series-vol-2'),
             index: 1,
             sourcePageIndexes: [1],
+            width: 1,
           },
         ],
         readerKind: 'manga',
@@ -170,6 +174,13 @@ async function assertTransformedMangaReaderPages(input: {
     [3],
     [4],
   ]);
+  assert.deepEqual(
+    singlePayload?.pages[1] && {
+      height: singlePayload.pages[1].height,
+      width: singlePayload.pages[1].width,
+    },
+    {height: 100, width: 120},
+  );
   assert.equal(singlePayload?.volumes[0]?.pageCount, 6);
 
   const splitPage = await input.getMangaReaderPage(book.id, volume.id, 1, 'single', 'rightToLeft');
@@ -185,6 +196,13 @@ async function assertTransformedMangaReaderPages(input: {
     [2, 3],
     [4],
   ]);
+  assert.deepEqual(
+    doublePayload?.pages[2] && {
+      height: doublePayload.pages[2].height,
+      width: doublePayload.pages[2].width,
+    },
+    {height: 150, width: 200},
+  );
   assert.equal(doublePayload?.volumes[0]?.pageCount, 4);
   assert.ok((
     await fs.promises.stat(path.join(

@@ -68,9 +68,11 @@ function createMangaReaderPayload(sourcePageIndexes: number[][]): MangaReaderPay
     bookId: 'book-id',
     contentRevision: 'revision',
     pages: sourcePageIndexes.map((pageSourcePageIndexes, index) => ({
+      height: 1_600,
       imageUrl: `page-${index}.webp`,
       index,
       sourcePageIndexes: pageSourcePageIndexes,
+      width: 1_100,
     })),
     readerKind: 'manga',
     selectedVolumeId: 'volume-id',

@@ -1,0 +1,38 @@
+package app.koyomi.android
+
+import app.koyomi.android.data.ConnectedServices
+import kotlinx.coroutines.CoroutineScope
+
+internal fun createConnectedReaderContentCoordinator(
+    scope: CoroutineScope,
+    connectedServices: () -> ConnectedServices?,
+    onProgressProjectionChanged: suspend () -> Unit,
+    readerFailureMessage: () -> String,
+    mangaPageFailureMessage: () -> String,
+    onStateChange: (ReaderContentUiState) -> Unit,
+) = ReaderContentCoordinator(
+    scope = scope,
+    loadEpubReader = { bookId, chapterId ->
+        checkNotNull(connectedServices()).apiClient.getEpubReader(bookId, chapterId)
+    },
+    loadMangaReader = { bookId, volumeId, options ->
+        checkNotNull(connectedServices()).apiClient.getMangaReader(bookId, volumeId, options)
+    },
+    loadBytes = { pathOrUrl ->
+        checkNotNull(connectedServices()).apiClient.getBytes(pathOrUrl)
+    },
+    loadReadingProgress = { bookId ->
+        checkNotNull(connectedServices()).apiClient.getReadingProgress(bookId)
+            ?.toReaderPosition()
+    },
+    saveReadingProgress = { position ->
+        checkNotNull(connectedServices()).apiClient.updateReadingProgress(
+            bookId = position.bookId,
+            request = position.toUpdateRequest(),
+        ).toReaderPosition()
+    },
+    onProgressProjectionChanged = onProgressProjectionChanged,
+    readerFailureMessage = readerFailureMessage,
+    mangaPageFailureMessage = mangaPageFailureMessage,
+    onStateChange = onStateChange,
+)

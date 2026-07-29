@@ -40,9 +40,11 @@ export interface BookChaptersPayload {
 }
 
 export interface MangaReaderPageRecord {
+  height: number;
   imageUrl: string;
   index: number;
   sourcePageIndexes: number[];
+  width: number;
 }
 
 export interface MangaReaderPayload {

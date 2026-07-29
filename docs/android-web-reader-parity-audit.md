@@ -7,17 +7,15 @@
 
 ## 1. 结论
 
-Android 已经能够根据书籍类型打开 EPUB 或漫画阅读器，并读取服务器当前最新 revision 的正文或页面；两端也共享了主要阅读模式名称和阅读器语义色。除此之外，Android 当前阅读器仍主要是 Milestone 2 的风险验证实验室套壳，尚未达到 Web 阅读器的 UI、行为或动画状态。
+截至阶段 3，Android 已移除生产阅读器中的风险验证内容，建立 revision-aware 阅读进度与章节/卷状态，并对齐了 EPUB 的 heading、认证图片资源和内部链接语义，以及漫画的服务端布局请求、源页映射和最终图片尺寸。内容正确性与恢复链路已经闭环；剩余差异主要集中在阅读器内导航、设置持久化、选择/图片动作、沉浸式外壳、手势、响应式构图、动画和视觉回归。
 
 最优先的差异如下：
 
-1. Android EPUB 把真实章节片段插入固定实验室 HTML，但没有删除实验室自带的标题、两段样例正文、二级标题、结尾和外链，因此真实章节会与虚构内容混排。这是正文正确性问题，不只是视觉差异。
-2. Android 漫画无论用户选择什么布局和方向，服务器请求都固定为 `single + rightToLeft + cover separate`；随后 Android 再用合成的宽高比在本地重新组页。`Original`、`Double` 和 LTR 的内容结果因此可能与 Web 不同。
-3. 两类 Android 阅读器都没有真实目录/卷抽屉、上一/下一章节或卷、阅读进度加载与保存、按 revision 恢复、跨设备阅读设置、书架/书籍设置作用域，以及读完自动完成状态。
-4. Android 顶栏、底栏和调试状态始终显示；Web 阅读器以正文为中心，工具栏默认隐藏或在 2 秒无活动后隐藏，手机与平板/桌面还有不同的控件构图。
-5. Android EPUB 只有固定排版 CSS 和原生 WebView 选择预览；Web 具有完整排版设置、确定性分页、内部链接、图片处理、跨页选择菜单和翻译结果面板。
-6. Android 漫画缺少真实页面加载/失败 UI、相邻页预读、方向感知的跟手翻页、受边界约束的缩放平移、图片动作菜单、页面进度滑杆和卷切换。
-7. `design/visual-test-contract.json` 已声明 `reader-overlay` 与 `manga-reader-overlay`，但 Android 的视觉合同 Activity 尚未实现这两个场景；当前也没有 Web 基线截图 diff，因此所有几何结论仍需跨端截图验收。
+1. 两类 Android 阅读器仍没有真实目录/卷抽屉、上一/下一章节或卷、可拖动进度、边界反馈、书籍/书架/全局设置作用域和共享 Reading 设置入口。
+2. Android 顶栏、底栏和部分状态控件始终显示；Web 阅读器以正文为中心，工具栏默认隐藏或在 2 秒无活动后隐藏，手机与平板/桌面还有不同的控件构图。
+3. Android EPUB 仍依赖 CSS columns，而 Web 使用确定性 DOM 分页；完整排版设置、产品选择菜单和翻译结果面板也尚未实现。
+4. Android 漫画仍缺相邻页/卷预读、方向感知的跟手翻页、受边界约束的缩放平移、图片动作菜单、页面进度滑杆，以及与 Web 一致的连续滚动几何。
+5. `design/visual-test-contract.json` 已声明 `reader-overlay` 与 `manga-reader-overlay`，但 Android 的视觉合同 Activity 尚未实现这两个场景；当前也没有 Web 基线截图 diff，因此所有几何结论仍需跨端截图验收。
 
 若目标是“几乎一致”，应先修复正文/页面语义和状态模型，再校准外壳、交互与动画。直接微调当前风险验证 UI 的间距和颜色会固化错误结构。
 
@@ -144,10 +142,10 @@ Web 的缓存字节预算、预读数量和 Android 的下载/离线设置不要
 | E01 | P0 · ✅ 阶段 1 完成 | 只渲染服务器选中章节的标题与正文片段 | Android production HTML 现在只含章节标题、真实 `chapter-body` 和空态；Aiko/实验室正文、作者、结尾与测试外链均已删除 | 真实章节不再混入任何风险验证 fixture。 |
 | E02 | P0 · ✅ 阶段 1 完成 | 空章节显示集中定义的 Empty chapter 文案 | Android 空片段列表现在显示 `This chapter is empty.`，不再回退到样例书 | 内容正确性已闭环；文案统一可在后续 i18n 阶段继续校准。 |
 | E03 | P0 · 🟨 阶段 2 部分完成 | 章节列表、相邻章 ID 和当前章由 route view model 持有，可直接切换 | `EpubPublication` / ViewModel 已持有全部 chapter metadata、当前章和相邻章 ID | route 不再丢弃章节；直接切章、目录和预读入口仍在阶段 4。 |
-| E04 | P1 | 第一段若等于章节标题或带 heading marker，会避免重复标题；后续 heading 使用 section 样式 | 所有 fragment 都作为 `<div class="reader-fragment">` 原样插入，外面另有固定 `h2`；没有标题识别 | 章节标题可能重复，章节内部标题层级与 Web 不同。 |
+| E04 | P1 · ✅ 阶段 3 完成 | 第一段若等于章节标题或带 heading marker，会避免重复标题；后续 heading 使用 section 样式 | Android 识别服务端 heading marker 与首段标题文本，将真实段落映射为 `p/h2` 并隐藏重复的固定章标题 | 章节标题去重与章节内 heading 层级已按同一内容规则处理。 |
 | E05 | P1 · ✅ 阶段 2 完成 | 每个正文片段映射为带稳定 paragraph index 的 `<p>` 或 heading，进度和选择能定位到段落 | Android 每个真实 fragment 现在带稳定 `data-reader-paragraph-index`，bridge 上报索引与像素偏移 | 进度、重排和旋转都使用段落锚点；heading 元素语义仍由 E04 单独追踪。 |
-| E06 | P1 | 服务端重写 EPUB 内部资源与章节链接；正文图片有 inline/block 分类、尺寸约束和分页避让 | Android CSP 只允许本地/data 图片，未提供认证资源代理，也没有正文 `img` 尺寸 CSS | 真实 EPUB 图片可能不显示，或按原始尺寸溢出页面。Connected Alpha 文档也把完整 authenticated inline-image proxy 列为后续项。 |
-| E07 | P1 | 同章/跨章内部链接会导航到目标 chapter + fragment 并恢复位置 | Android 拦截所有 `<a>` 并只显示“External navigation blocked”调试提示 | 合法 EPUB 目录脚注、注释和章内锚点也不可用。外部 URL 继续阻止是允许的。 |
+| E06 | P1 · ✅ 阶段 3 完成 | 服务端重写 EPUB 内部资源与章节链接；正文图片有 inline/block 分类、尺寸约束和分页避让 | Android 通过受限 appassets origin 代理认证资源请求，并区分 inline/block image、约束尺寸和避免 illustration block 分页拆分 | 真实 EPUB 图片保持 WebView 网络隔离，同时通过已认证 API 客户端加载。 |
+| E07 | P1 · ✅ 阶段 3 完成 | 同章/跨章内部链接会导航到目标 chapter + fragment 并恢复位置 | Android 同章链接定位 fragment，跨章链接通过 typed bridge 重新加载目标章并在 layout 后应用 fragment | 外部 URL 仍被阻止；合法 EPUB 目录、脚注和章内锚点已可用。 |
 | E08 | P1 | 分页由 DOM 测量器确定；按 grapheme 安全拆分，处理 ruby、禁则、heading 与图片避让，并缓存 layout | Android 依赖 CSS columns 和 `ceil(scrollExtent / viewportExtent)` | 页数、断点、孤行/标题位置、ruby 和图片跨页结果都会与 Web 不同。字体渲染可不同，但算法级差异不在排除范围。 |
 | E09 | P1 | 横向与竖向 page turn 都由受控 page surface 呈现，每页是可定位、可缓存的独立 DOM 结果 | Android把整章放在一个 `overflow:hidden` 的 CSS multi-column document 中，只从 `scrollWidth / viewportWidth` 推导页数 | Android没有同构的页面节点、分页完成状态或局部 page cache；只能通过底部箭头程序化滚动整份文档。 |
 | E10 | P1 · ✅ 阶段 2 完成 | 改字体、间距、边距、方向或模式前先捕获位置，重排后恢复同一段落/源位置 | Android JS 在应用 direction/mode 前捕获当前段落，并在 layout 完成后恢复 | 现有设置变化不再把 `pageIndex` 清零；后续新增 typography/margin 设置复用同一路径。 |
@@ -158,7 +156,7 @@ Web 的缓存字节预算、预读数量和 Android 的下载/离线设置不要
 | E15 | P2 | Web 对 vertical writing 设置 mixed orientation，并为段距/标题距切换到左边距 | Android 使用 `writing-mode: vertical-rl`，但沿用固定 HTML 层级和通用 h1/h2/p margin | 竖排标题和段落节奏与 Web 不一致。 |
 | E16 | P2 | Web light/warm/dark 背景和 primary/secondary/tertiary/white 字色联动 | Android EPUB 永远使用 light `#fafafa` 和 `#1f2937`；heading 另写死 `#111827` | token 虽存在，当前 reader 并未应用 warm/dark 或字色选择。 |
 | E17 | P2 | Web 支持 serif/sans/mono、12–28px 字号、1.3–2.2 行高、0–4rem 段距、0–0.12em 字距、30–56rem 行宽 | Android 没有这些控制，CSS 全部固定 | 设置表面和实际渲染都缺失。 |
-| E18 | P2 | Web 正文选择色、链接、ruby、inline image 和 block image 都有产品级样式/行为 | Android 只显式设置 selection color；其余依赖原始 HTML 与 WebView 默认样式 | 相同 EPUB 的链接颜色、图片基线、ruby 间距等会不一致。 |
+| E18 | P2 · 🟨 阶段 3 部分完成 | Web 正文选择色、链接、ruby、inline image 和 block image 都有产品级样式/行为 | Android 已显式设置链接、ruby/rt、inline image、block image、anchor target 与 illustration block 样式 | 语义与基础样式已补齐；精确颜色、间距和分页观感仍纳入阶段 5 截图校准。 |
 | E19 | P3 | Web light reader surface 使用语义 token；正文 primary text 也来自 token | Android CSS 又写了一份相同 hex | 当前颜色看似一致，但 Android reader 未真正消费动态设置，未来 token 变更容易漂移。 |
 | E20 | P1 | Web Scroll 是连续阅读；没有固定的逐 viewport 翻页箭头，章边界使用章节导航/拉动 | Android在 Horizontal/Vertical Scroll 中仍常驻页码 pill，箭头每次平滑跳一个 viewport extent | Android把 Scroll 同时做成了离散分页控制，底部结构和滚动结果都与 Web 不同。 |
 
@@ -176,7 +174,7 @@ Web 的缓存字节预算、预读数量和 Android 的下载/离线设置不要
 | EI08 | P1 | Translate 显示加载/流式结果、错误与可关闭 dialog；Search/ChatGPT 使用完整选择文本 | Android bridge 只上报选择文本前 600 个字符，并无结果 dialog | 长选择被截断，所有网络动作和反馈缺失。 |
 | EI09 | P2 | 选择菜单根据 range 位置在上/下方浮动，100ms 线性淡入；选择存在时阻止误翻页和自动隐藏 | Android 底部固定深色 notification，距底栏 92dp，最多两行 | 位置、层级、持续时间、内容量及输入保护都不同。 |
 | EI10 | P2 | 用户通过真实长按/拖动建立选择 | Android 设置里有 “Select sample across pages”，它直接选取 fixture 的 `.sample-start` 到 `.sample-end` | 这是验证按钮，不应出现在生产设置；且真实在线片段为空时可能无法安全工作。 |
-| EI11 | P2 | 内部链接点击与翻页/选择冲突由 reader click guard 处理 | Android document click listener 统一阻止所有 link | 缺少同章锚点、跨章脚注及点击冲突处理。 |
+| EI11 | P2 · ✅ 阶段 3 完成 | 内部链接点击与翻页/选择冲突由 reader click guard 处理 | Android document click listener 只接管 link；同章定位 fragment，跨章发出 typed navigation event，外链阻止 | 链接点击不再被当作普通正文点击，也不再统一丢弃合法内部导航。 |
 | EI12 | P2 | 横排与竖排使用对应方向的上一/下一键、动画和 slider 方向 | Android 底部始终使用视觉上的左箭头/右箭头 | 竖排或 RTL 情况下图标方向不表达真实前进方向。 |
 
 ## 8. EPUB 设置 UI
@@ -198,19 +196,19 @@ Web 的缓存字节预算、预读数量和 Android 的下载/离线设置不要
 
 | ID | 等级 | Web | Android | 差异 |
 | --- | --- | --- | --- | --- |
-| M01 | P0 | 每次 payload 请求带实际 resolved layout、page-turn direction 和 cover pairing | API client 固定请求 `pageLayout=single&pageTurnDirection=rightToLeft&doublePageIncludesCover=false` | Android UI 中 Original/Double/LTR/Pair cover 的选择没有传给服务器。`KoyomiApiClient.kt` |
-| M02 | P0 | `Original` 保留源图；`Single` 按方向拆开横向跨页图；`Double` 保留跨页图并组合普通双页 | Android 始终先拿服务器 Single 结果，再在本地把显示页配对 | Original 实际可能已被拆页；Double 可能把已拆开的半页重新组合或打乱；LTR 拆页顺序仍是 RTL。 |
-| M03 | P0 · 🟨 阶段 2 部分完成 | 服务器 payload 具有真实页面顺序、源页 offset、卷 ID/标题和布局结果 | Android 现已传递真实 display index、`sourcePageIndexes`、卷 ID/标题和全部卷；aspect ratio 暂仍固定 | 源页恢复已真实化；layout request 与图片宽高在阶段 3 完成。 |
+| M01 | P0 · ✅ 阶段 3 完成 | 每次 payload 请求带实际 resolved layout、page-turn direction 和 cover pairing | Android 将当前 Original/Single/Double、RTL/LTR 与有效 cover pairing 直接写入 reader API query | 请求参数不再固定为 Single/RTL/cover separate。 |
+| M02 | P0 · ✅ 阶段 3 完成 | `Original` 保留源图；`Single` 按方向拆开横向跨页图；`Double` 保留跨页图并组合普通双页 | Android 将服务器每个最终 display page 作为唯一 spread，不再对 Single payload 本地二次拆分或配对 | Original、Single、Double 和 LTR 的源图处理全部由共同服务端布局实现决定。 |
+| M03 | P0 · ✅ 阶段 3 完成 | 服务器 payload 具有真实页面顺序、源页 offset、卷 ID/标题和布局结果 | payload 与 Android model 现在传递真实 display index、`sourcePageIndexes`、最终像素宽高、卷 ID/标题和全部卷 | Android 直接使用最终显示图比例和真实 source-page mapping。 |
 | M04 | P0 · ✅ 阶段 1 完成 | 失败或尚未加载的页显示加载/错误状态，不伪造正文 | Android 已删除 `GLASS HARBOR / CHAPTER 01 / SFX` 合成漫画；未加载、请求失败和解码失败分别显示明确状态 | 用户不会再把 fixture 当作真实页面。 |
 | M05 | P0 · 🟨 阶段 2 部分完成 | reader 持有全部卷、当前卷标题与相邻卷 payload，可在 reader 内切换 | `MangaPublication` / ViewModel 已持有全部卷、当前卷标题、previous/next ID 与源页位置 | 数据与进度语义已齐；卷 drawer、切换和相邻 payload 预热仍在阶段 4。 |
-| M06 | P1 | Adaptive 在 viewport 至少 1024px 时解析为 Double，否则为 Single，并保持 source page | Android 仅以 `maxWidth > maxHeight` 判定 landscape，然后重建 spreads | 例如 800dp 横屏会在 Android 进入 Double、在 Web 保持 Single；旋转还会重置到 spread 0。 |
-| M07 | P1 · ✅ 阶段 2 完成 | Page layout 变化后把当前 source page 映射到新 display page | Android 在 layout、direction、cover pairing 与旋转前捕获 source page + split offset，再映射到新 spread | 本地重排不再回卷首；服务端重新请求后的同一映射会在阶段 3 复用。 |
+| M06 | P1 · ✅ 阶段 3 完成 | Adaptive 在 viewport 至少 1024px 时解析为 Double，否则为 Single，并保持 source page | Android 使用相同 1024dp breakpoint 解析 Adaptive，并在宽度导致服务端 payload 改变时传递当前 source-page anchor | 800dp 横屏保持 Single；达到阈值后切 Double 也不会回卷首。 |
+| M07 | P1 · ✅ 阶段 3 完成 | Page layout 变化后把当前 source page 映射到新 display page | Android 在 layout、direction、cover pairing 与旋转前捕获 source page + split offset，并在新服务端 payload 上映射到对应 display page | 本地与服务端重排都保持同一源页位置。 |
 | M08 | P1 | Scroll 为连续页栈：pageScale 默认 100%，图片宽 100%、高 auto，每页最小 60vh | Android 每个 spread 固定占父高度 88%，水平 padding 12dp、页间 gap 8dp，图片 Fit 到框内 | 高图会缩成单屏卡片而不是连续原比例阅读；卷的长度和滚动位置完全不同。 |
 | M09 | P1 | Page turn 页面可使用几乎完整 `100dvh`，手机横向 padding 0、桌面 24px | Android 始终在内容外加水平 14dp、垂直 72dp | 图片长期避让始终可见的 chrome，显示面积明显更小。 |
-| M10 | P1 | Double 页由服务器按真实页语义合成，普通双页之间没有 Android 自加的 3dp 黑缝 | Android 把两张 bitmap 作为两个 child，中间固定 3dp gap | 跨页图、普通双页接缝和背景色都与 Web 不同。 |
+| M10 | P1 · ✅ 阶段 3 完成 | Double 页由服务器按真实页语义合成，普通双页之间没有 Android 自加的 3dp 黑缝 | Android 将服务端合成后的 Double display page 作为单张 bitmap 呈现 | Android 不再给双页结果添加本地 child gap。 |
 | M11 | P1 | white / gray / black 背景都可选择并立即应用 | Android 永远 `SurfaceMangaBlack` | White/Gray 设置缺失；系统 bars 和 loading placeholder 也不会跟随背景。 |
 | M12 | P1 | pageScale 60%–160%，5% 步进，影响 Scroll 页栈宽度和 Page turn 图片最大高度 | Android 没有页面缩放设置 | 1×–4× 手势 zoom 是临时查看，不等价于版式中的 page scale。 |
-| M13 | P2 | Pair cover 只在 resolved Double 时显示并影响服务端组合 | Android 在所有布局下都显示开关，本地算法才决定是否有作用 | 无效设置可见，且实际服务器图片仍按 cover separate 返回。 |
+| M13 | P2 · 🟨 阶段 3 部分完成 | Pair cover 只在 resolved Double 时显示并影响服务端组合 | Android 仍在所有布局显示开关，但只有 resolved Double 会把值发给服务器，其他布局强制为 false | 服务端图片语义已正确；条件显隐仍在阶段 4 的设置 UI 中修正。 |
 | M14 | P2 | Page-turn direction 只在 Page turn 模式显示 | Android在 Scroll 也显示并参与本地 spread 排序 | 设置显隐和作用语义不同。 |
 | M15 | P2 · 🟨 阶段 2 部分完成 | 当前页以源页 offset 计算，跨布局和双页仍能表达真实页码 | Android 保存/恢复已使用 source page + split offset，但底栏仍显示 spread/raw page 混合文本 | 位置语义已修正；用户可见页码与 slider 在阶段 4 对齐。 |
 | M16 | P2 | 页面 alt 使用当前卷标题和可见页序号 | Android使用 synthetic `Cover` / `Page N` | 无障碍描述缺少真实卷名，也可能与已拆分/组合后的来源页不符。 |
@@ -232,7 +230,7 @@ Web 的缓存字节预算、预读数量和 Android 的下载/离线设置不要
 | MI10 | P2 | double click 用于全屏；zoom reset 由明确控件完成 | Android double tap 重置 zoom/translation | 字面手势可原生化，但当前行为仍与 Web 认知不同，应统一产品决定并避免与全屏冲突。 |
 | MI11 | P1 · 合同 · M5 | 右键或 450ms 长按图片打开产品 action sheet；Copy、ChatGPT、Translate 等按配置出现 | Android没有图片长按菜单 | 不要求“新标签页”，但共同图片动作及其加载/错误反馈缺失。 |
 | MI12 | P1 | 打开图片菜单时阻止翻页/缩放冲突，backdrop 160ms 淡入、sheet 200ms 上滑 | Android没有对应状态 | 长按当前只可能落入系统/Compose 默认行为，不能完成 Web 的图片工作流。 |
-| MI13 | P2 | 翻页时 reset zoom；改变 pageScale/layout/direction 时也维护明确的 reset/restore 规则 | Android以 `remember(spread)` 在 spread 变化时 reset，但 layout/rotation 同时直接回卷首 | 两端 zoom reset 的触发集合和阅读位置结果不同。 |
+| MI13 | P2 · 🟨 阶段 3 部分完成 | 翻页时 reset zoom；改变 pageScale/layout/direction 时也维护明确的 reset/restore 规则 | Android 以 `remember(spread)` 在 display page 变化时 reset zoom，layout/direction/rotation 已按 source page 恢复 | 回卷首问题已消除；pageScale 和完整 zoom reset 规则随阶段 4/5 对齐。 |
 | MI14 | P2 | Scroll 模式也有可拖动页面进度条，显示当前/总页与百分比 | Android Scroll 仍显示前后 spread 箭头和不可拖动文本 | 滚动模式控件与实际滚动操作不匹配。 |
 | MI15 | P3 · ✅ 阶段 1 完成 | 加载图片成功时自然替换 loading surface，不额外给正文加圆角/边框 | Android 已移除 cover radius、border 和内部漫画 panel，改用中性的 transfer surface | loading → image 不再发生“假漫画卡片”到无边框图片的构图突变。 |
 | MI16 | P1 · ✅ 阶段 1 完成 | 浏览器通过异步图片加载/解码状态更新页面 | Android 使用 `produceState + Dispatchers.Default` 在后台解码，再回到 Compose 显示 | 高分辨率 bitmap 不再在 composition 主线程同步解码。 |
@@ -246,7 +244,7 @@ Web 的缓存字节预算、预读数量和 Android 的下载/离线设置不要
 | MS01 | P0 · 合同 · M4/M5 | This book override 持久化在本地，Current shelf / Global 持久化到服务器并可跨设备使用 | Android只有 reader ViewModel 内存 state | 退出 reader 后全部恢复默认，也无法消费服务器上的 shelf/global 偏好。 |
 | MS02 | P1 | 45vh、min 320、max 672 的产品 sheet，标题 `Manga Reading Settings` | 平台默认 `ModalBottomSheet`，标题 `Manga risk controls` | 高度、宽度、标题、关闭动作与视觉层级不同。 |
 | MS03 | P1 | 包含 layout、条件 cover、mode、条件 direction、background、page scale、Default | Android缺 background、page scale、Default；cover/direction 又无条件显示 | 设置项、显隐逻辑和重置行为都不同。 |
-| MS04 | P1 | 设置值会发到正确的 server reader request，并保持 source page | Android设置只重建 synthetic spreads，server payload 不刷新 | UI 看似可选，实际图片语义不随之改变，是高风险“假设置”。 |
+| MS04 | P1 · ✅ 阶段 3 完成 | 设置值会发到正确的 server reader request，并保持 source page | Android 每次 layout/direction/cover 变化都会刷新对应服务端 payload，并将当前 source page + split offset 映射到新 display page | 设置不再只改本地 synthetic spread，图片语义与 Web 共用服务端实现。 |
 | MS05 | P2 | segmented settings 为 2 列 card；颜色为 28px 圆点；数值以 5% 步进控件显示 | Android全部使用横排 FilterChip 与 Material Switch | 组件形态、密度、选中态和窄屏换行不同。 |
 | MS06 | P2 · ✅ 阶段 1 完成 | 不显示压力测试或手势说明作为主设置 | Android production sheet 已移除 500 页压力 publication 和固定 debug hint | 漫画设置只保留实际阅读选项。 |
 | MS07 | P2 | 修改作用域时若会清除 book/shelf override，先显示确认 | Android无 override，因此无确认 | 实现同步设置后需要补齐，不能仅添加 scope dropdown。 |
@@ -329,7 +327,7 @@ Web 的缓存字节预算、预读数量和 Android 的下载/离线设置不要
 
 验收重点：退出重开、旋转、换模式和读到末尾都不丢位置。
 
-### 阶段 3：修正内容语义和服务端请求
+### 阶段 3：修正内容语义和服务端请求（✅ 已完成）
 
 - EPUB 接上认证资源、内部 chapter/fragment link、heading/empty/image 规则。
 - 漫画用实际 layout/direction/cover 参数重新请求 payload，不在 Single 结果上二次猜测源页。

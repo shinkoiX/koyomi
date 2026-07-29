@@ -52,6 +52,13 @@ class ReaderModelsTest {
     }
 
     @Test
+    fun adaptiveServerLayoutUsesTheSharedDesktopWidthThreshold() {
+        assertEquals(MangaResolvedPageLayout.Single, MangaPageLayout.Adaptive.resolve(1_023f))
+        assertEquals(MangaResolvedPageLayout.Double, MangaPageLayout.Adaptive.resolve(1_024f))
+        assertEquals(MangaResolvedPageLayout.Original, MangaPageLayout.Original.resolve(400f))
+    }
+
+    @Test
     fun selectionReportsWhetherItCrossesAPageBoundary() {
         assertTrue(EpubSelection("two pages", 2, 3).spansPages)
         assertFalse(EpubSelection("one page", 2, 2).spansPages)

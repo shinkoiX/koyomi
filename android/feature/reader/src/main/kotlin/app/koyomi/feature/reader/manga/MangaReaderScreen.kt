@@ -56,6 +56,7 @@ import app.koyomi.core.designsystem.KoyomiDurations
 import app.koyomi.core.designsystem.KoyomiRadii
 import app.koyomi.core.designsystem.KoyomiReaderTextTheme
 import app.koyomi.shared.reader.MangaPageLayout
+import app.koyomi.shared.reader.MangaReaderRequestOptions
 import app.koyomi.shared.reader.MangaReadingDirection
 import app.koyomi.shared.reader.MangaReadingMode
 import app.koyomi.shared.reader.MangaSpread
@@ -71,6 +72,7 @@ fun MangaReaderRoute(
     onRequestPage: (Int) -> Unit = {},
     onRetryPage: (Int) -> Unit = {},
     onPositionChanged: (ReaderPosition) -> Unit = {},
+    onReaderOptionsChanged: (MangaReaderRequestOptions, ReaderPosition?) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier,
     viewModel: MangaReaderViewModel = viewModel(),
 ) {
@@ -109,12 +111,32 @@ fun MangaReaderRoute(
             onSpreadChange = { index ->
                 viewModel.goToSpread(index)?.let(onPositionChanged)
             },
-            onLandscapeChange = viewModel::setLandscape,
+            onViewportWidthChange = { viewportWidthDp ->
+                onReaderOptionsChanged(
+                    viewModel.setViewportWidth(viewportWidthDp),
+                    viewModel.currentPosition(),
+                )
+            },
             onSettingsVisibilityChange = viewModel::showSettings,
             onReadingModeChange = viewModel::setReadingMode,
-            onPageLayoutChange = viewModel::setPageLayout,
-            onReadingDirectionChange = viewModel::setReadingDirection,
-            onIncludeCoverChange = viewModel::setIncludeCoverInDoublePage,
+            onPageLayoutChange = { pageLayout ->
+                onReaderOptionsChanged(
+                    viewModel.setPageLayout(pageLayout),
+                    viewModel.currentPosition(),
+                )
+            },
+            onReadingDirectionChange = { direction ->
+                onReaderOptionsChanged(
+                    viewModel.setReadingDirection(direction),
+                    viewModel.currentPosition(),
+                )
+            },
+            onIncludeCoverChange = { include ->
+                onReaderOptionsChanged(
+                    viewModel.setIncludeCoverInDoublePage(include),
+                    viewModel.currentPosition(),
+                )
+            },
             onRetryPage = onRetryPage,
             modifier = modifier,
         )
@@ -131,7 +153,7 @@ private fun MangaReaderScreen(
     onPrevious: () -> Unit,
     onNext: () -> Unit,
     onSpreadChange: (Int) -> Unit,
-    onLandscapeChange: (Boolean) -> Unit,
+    onViewportWidthChange: (Float) -> Unit,
     onSettingsVisibilityChange: (Boolean) -> Unit,
     onReadingModeChange: (MangaReadingMode) -> Unit,
     onPageLayoutChange: (MangaPageLayout) -> Unit,
@@ -145,8 +167,7 @@ private fun MangaReaderScreen(
             .fillMaxSize()
             .background(KoyomiColors.SurfaceMangaBlack),
     ) {
-        val isLandscape = maxWidth > maxHeight
-        LaunchedEffect(isLandscape) { onLandscapeChange(isLandscape) }
+        LaunchedEffect(maxWidth) { onViewportWidthChange(maxWidth.value) }
 
         if (state.spreads.isNotEmpty()) {
             if (state.readingMode == MangaReadingMode.PageTurn) {

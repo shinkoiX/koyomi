@@ -13,4 +13,5 @@ data class EpubPublication(
     val contentRevision: String,
     val paragraphs: List<String>,
     val restoredPosition: ReaderPosition?,
+    val targetFragment: String?,
 )

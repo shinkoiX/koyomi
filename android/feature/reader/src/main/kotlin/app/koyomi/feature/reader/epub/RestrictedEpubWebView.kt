@@ -11,6 +11,7 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.view.ViewGroup
+import android.webkit.MimeTypeMap
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -28,6 +29,8 @@ import app.koyomi.shared.reader.EpubReadingMode
 import app.koyomi.shared.reader.ReaderPosition
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.ByteArrayInputStream
+import kotlinx.coroutines.runBlocking
 
 private const val TrustedOrigin = "https://appassets.androidplatform.net"
 private const val ReaderUrl = "$TrustedOrigin/assets/reader/reader.html"
@@ -45,6 +48,7 @@ internal fun RestrictedEpubWebView(
     rendererReady: Boolean,
     command: EpubReaderCommand?,
     onEvent: (EpubBridgeEvent) -> Unit,
+    loadResource: suspend (String) -> ByteArray,
     modifier: Modifier = Modifier,
 ) {
     var appliedPublicationKey by remember { mutableStateOf<String?>(null) }
@@ -57,6 +61,7 @@ internal fun RestrictedEpubWebView(
             createRestrictedWebView(
                 context = context,
                 onEvent = onEvent,
+                loadResource = loadResource,
             )
         },
         modifier = modifier,
@@ -88,6 +93,7 @@ internal fun RestrictedEpubWebView(
 private fun createRestrictedWebView(
     context: android.content.Context,
     onEvent: (EpubBridgeEvent) -> Unit,
+    loadResource: suspend (String) -> ByteArray,
 ): WebView {
     val assetLoader = WebViewAssetLoader.Builder()
         .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(context))
@@ -123,7 +129,9 @@ private fun createRestrictedWebView(
         override fun shouldInterceptRequest(
             view: WebView,
             request: WebResourceRequest,
-        ): WebResourceResponse? = assetLoader.shouldInterceptRequest(request.url)
+        ): WebResourceResponse? =
+            request.toReaderResourceResponse(loadResource)
+                ?: assetLoader.shouldInterceptRequest(request.url)
 
         override fun shouldOverrideUrlLoading(
             view: WebView,
@@ -167,17 +175,57 @@ private fun createRestrictedWebView(
     return webView
 }
 
+private fun WebResourceRequest.toReaderResourceResponse(
+    loadResource: suspend (String) -> ByteArray,
+): WebResourceResponse? {
+    val requestUri = url
+    if (!requestUri.isTrustedReaderUri() ||
+        !requestUri.encodedPath.orEmpty().matches(ReaderResourcePath)
+    ) {
+        return null
+    }
+    val path = requestUri.encodedPath.orEmpty() +
+        requestUri.encodedQuery?.let { "?$it" }.orEmpty()
+    val bytes = runCatching {
+        runBlocking { loadResource(path) }
+    }.getOrElse {
+        return WebResourceResponse(
+            "text/plain",
+            Charsets.UTF_8.name(),
+            502,
+            "Reader resource unavailable",
+            emptyMap(),
+            ByteArrayInputStream(ByteArray(0)),
+        )
+    }
+    val extension = MimeTypeMap.getFileExtensionFromUrl(
+        requestUri.getQueryParameter("path").orEmpty(),
+    )
+    val mimeType = MimeTypeMap.getSingleton()
+        .getMimeTypeFromExtension(extension)
+        ?: "application/octet-stream"
+    return WebResourceResponse(
+        mimeType,
+        null,
+        ByteArrayInputStream(bytes),
+    )
+}
+
 private fun Uri.isTrustedReaderUri(): Boolean =
     scheme == "https" && host == "appassets.androidplatform.net"
+
+private val ReaderResourcePath = Regex("^/api/books/[^/]+/resource$")
 
 private fun EpubRendererConfig.toPublicationJavaScript(): String {
     val publicationScript = publication?.let {
         val paragraphs = JSONArray(it.paragraphs).toString()
         "window.koyomiReader?.setPublication(" +
             "${JSONObject.quote(it.rendererKey())}," +
+            "${JSONObject.quote(it.selectedChapterId)}," +
             "${JSONObject.quote(it.chapterTitle)}," +
             "$paragraphs," +
-            "${restorePosition.toJavaScript()});"
+            "${restorePosition.toJavaScript()}," +
+            "${it.targetFragment.toJavaScriptString()});"
     }.orEmpty()
     return publicationScript + toLayoutJavaScript()
 }
@@ -202,6 +250,9 @@ private fun ReaderPosition?.toJavaScript(): String = this?.let {
         .put("chapterProgress", contentProgress.toDouble())
         .toString()
 } ?: "null"
+
+private fun String?.toJavaScriptString(): String =
+    this?.let(JSONObject::quote) ?: "null"
 
 private fun EpubReaderCommand.toJavaScript(): String = when (type) {
     EpubReaderCommandType.Previous -> "window.koyomiReader?.goRelative(-1)"

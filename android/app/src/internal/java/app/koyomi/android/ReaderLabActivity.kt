@@ -50,6 +50,7 @@ class ReaderLabActivity : ComponentActivity() {
                             contentRevision = "internal-epub-reader-lab",
                             paragraphs = epubParagraphs,
                             restoredPosition = null,
+                            targetFragment = null,
                         ),
                     )
                 }

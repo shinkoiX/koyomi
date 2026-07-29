@@ -3,13 +3,15 @@ package app.koyomi.feature.reader.manga
 import androidx.lifecycle.ViewModel
 import app.koyomi.shared.reader.MangaPage
 import app.koyomi.shared.reader.MangaPageLayout
+import app.koyomi.shared.reader.MangaReaderRequestOptions
 import app.koyomi.shared.reader.MangaReadingDirection
 import app.koyomi.shared.reader.MangaReadingMode
+import app.koyomi.shared.reader.MangaResolvedPageLayout
 import app.koyomi.shared.reader.MangaSpread
 import app.koyomi.shared.reader.ReaderContentItem
 import app.koyomi.shared.reader.ReaderPosition
 import app.koyomi.shared.reader.nextMangaSpreadIndex
-import app.koyomi.shared.reader.resolveMangaSpreads
+import app.koyomi.shared.reader.resolve
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -30,7 +32,7 @@ data class MangaReaderUiState(
     val pageLayout: MangaPageLayout = MangaPageLayout.Adaptive,
     val readingDirection: MangaReadingDirection = MangaReadingDirection.RightToLeft,
     val includeCoverInDoublePage: Boolean = false,
-    val isLandscape: Boolean = false,
+    val viewportWidthDp: Float = 0f,
     val spreads: List<MangaSpread> = emptyList(),
     val spreadIndex: Int = 0,
     val position: ReaderPosition? = null,
@@ -60,13 +62,7 @@ class MangaReaderViewModel : ViewModel() {
                     }
                     ?.let { MangaPositionAnchor(it.anchorIndex, it.anchorOffsetPx.toInt()) }
             }
-            val spreads = buildMangaSpreads(
-                pages = publication.pages,
-                pageLayout = current.pageLayout,
-                readingDirection = current.readingDirection,
-                includeCoverInDoublePage = current.includeCoverInDoublePage,
-                isLandscape = current.isLandscape,
-            )
+            val spreads = publication.pages.map { MangaSpread(listOf(it)) }
             current.copy(
                 bookId = publication.bookId,
                 title = publication.title,
@@ -90,21 +86,23 @@ class MangaReaderViewModel : ViewModel() {
         mutableState.update { current -> current.copy(readingMode = readingMode) }
     }
 
-    fun setPageLayout(pageLayout: MangaPageLayout) {
-        updateLayout { current -> current.copy(pageLayout = pageLayout) }
-    }
+    fun setPageLayout(pageLayout: MangaPageLayout): MangaReaderRequestOptions =
+        updateRequestOptions { current -> current.copy(pageLayout = pageLayout) }
 
-    fun setReadingDirection(readingDirection: MangaReadingDirection) {
-        updateLayout { current -> current.copy(readingDirection = readingDirection) }
-    }
+    fun setReadingDirection(
+        readingDirection: MangaReadingDirection,
+    ): MangaReaderRequestOptions =
+        updateRequestOptions { current -> current.copy(readingDirection = readingDirection) }
 
-    fun setIncludeCoverInDoublePage(include: Boolean) {
-        updateLayout { current -> current.copy(includeCoverInDoublePage = include) }
-    }
+    fun setIncludeCoverInDoublePage(include: Boolean): MangaReaderRequestOptions =
+        updateRequestOptions { current -> current.copy(includeCoverInDoublePage = include) }
 
-    fun setLandscape(isLandscape: Boolean) {
-        if (mutableState.value.isLandscape == isLandscape) return
-        updateLayout { current -> current.copy(isLandscape = isLandscape) }
+    fun setViewportWidth(viewportWidthDp: Float): MangaReaderRequestOptions {
+        if (mutableState.value.viewportWidthDp == viewportWidthDp) {
+            return readerRequestOptions()
+        }
+        mutableState.update { current -> current.copy(viewportWidthDp = viewportWidthDp) }
+        return readerRequestOptions()
     }
 
     fun showSettings(show: Boolean) {
@@ -131,6 +129,20 @@ class MangaReaderViewModel : ViewModel() {
         return position
     }
 
+    fun currentPosition(): ReaderPosition? =
+        mutableState.value.toReaderPosition() ?: mutableState.value.position
+
+    fun readerRequestOptions(): MangaReaderRequestOptions {
+        val current = mutableState.value
+        val resolvedPageLayout = current.pageLayout.resolve(current.viewportWidthDp)
+        return MangaReaderRequestOptions(
+            pageLayout = resolvedPageLayout,
+            readingDirection = current.readingDirection,
+            includeCoverInDoublePage = current.includeCoverInDoublePage &&
+                resolvedPageLayout == MangaResolvedPageLayout.Double,
+        )
+    }
+
     private fun moveBy(delta: Int): ReaderPosition? {
         var position: ReaderPosition? = null
         mutableState.update { current ->
@@ -147,38 +159,13 @@ class MangaReaderViewModel : ViewModel() {
         return position
     }
 
-    private fun updateLayout(transform: (MangaReaderUiState) -> MangaReaderUiState) {
-        mutableState.update { current ->
-            val positionAnchor = current.currentPositionAnchor()
-            val updated = transform(current)
-            val spreads = buildMangaSpreads(
-                    pages = updated.pages,
-                    pageLayout = updated.pageLayout,
-                    readingDirection = updated.readingDirection,
-                    includeCoverInDoublePage = updated.includeCoverInDoublePage,
-                    isLandscape = updated.isLandscape,
-                )
-            updated.copy(
-                spreads = spreads,
-                spreadIndex = spreads.findSpreadIndex(updated.pages, positionAnchor),
-            )
-        }
+    private fun updateRequestOptions(
+        transform: (MangaReaderUiState) -> MangaReaderUiState,
+    ): MangaReaderRequestOptions {
+        mutableState.update(transform)
+        return readerRequestOptions()
     }
 }
-
-private fun buildMangaSpreads(
-    pages: List<MangaPage>,
-    pageLayout: MangaPageLayout,
-    readingDirection: MangaReadingDirection,
-    includeCoverInDoublePage: Boolean,
-    isLandscape: Boolean,
-): List<MangaSpread> = resolveMangaSpreads(
-    pages = pages,
-    layout = pageLayout,
-    direction = readingDirection,
-    includeCoverInDoublePage = includeCoverInDoublePage,
-    isLandscape = isLandscape,
-)
 
 private data class MangaPositionAnchor(
     val sourcePageIndex: Int,

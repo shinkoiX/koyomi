@@ -12,16 +12,30 @@ enum class MangaPageLayout {
     Double,
 }
 
+enum class MangaResolvedPageLayout {
+    Original,
+    Single,
+    Double,
+}
+
 enum class MangaReadingDirection {
     RightToLeft,
     LeftToRight,
 }
+
+data class MangaReaderRequestOptions(
+    val pageLayout: MangaResolvedPageLayout,
+    val readingDirection: MangaReadingDirection,
+    val includeCoverInDoublePage: Boolean,
+)
 
 data class MangaPage(
     val index: Int,
     val label: String,
     val aspectRatio: Float,
     val sourcePageIndexes: List<Int> = listOf(index),
+    val pixelWidth: Int? = null,
+    val pixelHeight: Int? = null,
 )
 
 data class MangaSpread(
@@ -68,3 +82,15 @@ fun nextMangaSpreadIndex(
     spreadCount: Int,
     delta: Int,
 ): Int = (current + delta).coerceIn(0, maxOf(spreadCount - 1, 0))
+
+fun MangaPageLayout.resolve(viewportWidthDp: Float): MangaResolvedPageLayout =
+    when (this) {
+        MangaPageLayout.Adaptive -> if (viewportWidthDp >= 1_024f) {
+            MangaResolvedPageLayout.Double
+        } else {
+            MangaResolvedPageLayout.Single
+        }
+        MangaPageLayout.Original -> MangaResolvedPageLayout.Original
+        MangaPageLayout.Single -> MangaResolvedPageLayout.Single
+        MangaPageLayout.Double -> MangaResolvedPageLayout.Double
+    }

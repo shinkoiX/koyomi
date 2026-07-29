@@ -50,6 +50,11 @@ fun EpubReaderRoute(
     onBack: () -> Unit,
     publication: EpubPublication? = null,
     onPositionChanged: (ReaderPosition) -> Unit = {},
+    onNavigateToChapter: (String, String?) -> Unit = { _, _ -> },
+    onTargetFragmentConsumed: () -> Unit = {},
+    loadResource: suspend (String) -> ByteArray = {
+        error("No EPUB resource loader is configured.")
+    },
     modifier: Modifier = Modifier,
     viewModel: EpubReaderViewModel = viewModel(),
 ) {
@@ -61,6 +66,12 @@ fun EpubReaderRoute(
             state = state,
             onBack = onBack,
             onBridgeEvent = { event ->
+                if (event is EpubBridgeEvent.InternalNavigation) {
+                    onNavigateToChapter(event.chapterId, event.fragment)
+                }
+                if (event == EpubBridgeEvent.TargetFragmentApplied) {
+                    onTargetFragmentConsumed()
+                }
                 viewModel.onBridgeEvent(event)?.let(onPositionChanged)
             },
             onDirectionChange = viewModel::setDirection,
@@ -68,6 +79,7 @@ fun EpubReaderRoute(
             onNextPage = viewModel::nextPage,
             onPreviousPage = viewModel::previousPage,
             onSettingsVisibilityChange = viewModel::showSettings,
+            loadResource = loadResource,
             modifier = modifier,
         )
     }
@@ -83,6 +95,7 @@ private fun EpubReaderScreen(
     onNextPage: () -> Unit,
     onPreviousPage: () -> Unit,
     onSettingsVisibilityChange: (Boolean) -> Unit,
+    loadResource: suspend (String) -> ByteArray,
     modifier: Modifier = Modifier,
 ) {
     Box(
@@ -106,12 +119,14 @@ private fun EpubReaderScreen(
                         contentRevision = state.contentRevision,
                         paragraphs = it,
                         restoredPosition = null,
+                        targetFragment = state.targetFragment,
                     )
                 },
             ),
             rendererReady = state.isRendererReady,
             command = state.command,
             onEvent = onBridgeEvent,
+            loadResource = loadResource,
             modifier = Modifier.fillMaxSize(),
         )
 
