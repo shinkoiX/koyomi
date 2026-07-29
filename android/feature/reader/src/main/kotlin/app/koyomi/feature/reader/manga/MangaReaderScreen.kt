@@ -14,6 +14,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.foundation.focusable
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -24,9 +32,11 @@ import app.koyomi.feature.reader.ReaderBoundaryToast
 import app.koyomi.feature.reader.ReaderContentDrawer
 import app.koyomi.feature.reader.ReaderProgressControl
 import app.koyomi.feature.reader.ReaderTranslationDialog
+import app.koyomi.feature.reader.rememberReaderChromeState
 import app.koyomi.shared.reader.MangaAppearanceSettingKey
 import app.koyomi.shared.reader.MangaBackgroundColor
 import app.koyomi.shared.reader.MangaPageLayout
+import app.koyomi.shared.reader.MangaPageLoadProgress
 import app.koyomi.shared.reader.MangaReaderAppearanceSettings
 import app.koyomi.shared.reader.MangaReaderRequestOptions
 import app.koyomi.shared.reader.MangaReadingMode
@@ -70,6 +80,7 @@ fun MangaReaderRoute(
     onToggleFullscreen: () -> Unit = {},
     onNavigateToVolume: (String, MangaReaderRequestOptions) -> Unit = { _, _ -> },
     pageImages: Map<Int, ByteArray> = emptyMap(),
+    pageProgress: Map<Int, MangaPageLoadProgress> = emptyMap(),
     loadingPageIndexes: Set<Int> = emptySet(),
     pageErrors: Map<Int, String> = emptyMap(),
     onRequestPage: (Int) -> Unit = {},
@@ -120,6 +131,7 @@ fun MangaReaderRoute(
         MangaReaderScreen(
             state = state,
             pageImages = pageImages,
+            pageProgress = pageProgress,
             loadingPageIndexes = loadingPageIndexes,
             pageErrors = pageErrors,
             boundaryMessage = boundaryMessage,
@@ -206,6 +218,7 @@ fun MangaReaderRoute(
 private fun MangaReaderScreen(
     state: MangaReaderUiState,
     pageImages: Map<Int, ByteArray>,
+    pageProgress: Map<Int, MangaPageLoadProgress>,
     loadingPageIndexes: Set<Int>,
     pageErrors: Map<Int, String>,
     boundaryMessage: String?,
@@ -235,11 +248,47 @@ private fun MangaReaderScreen(
     onRetryPage: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val chromeState = rememberReaderChromeState()
+    val focusRequester = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focusRequester.requestFocus() }
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
-            .background(state.backgroundColor.composeColor()),
+            .background(state.backgroundColor.composeColor())
+            .focusRequester(focusRequester)
+            .focusable()
+            .onPreviewKeyEvent { event ->
+                if (
+                    event.type != KeyEventType.KeyDown ||
+                    state.readingMode != MangaReadingMode.PageTurn
+                ) {
+                    return@onPreviewKeyEvent false
+                }
+                val next = event.key == Key.PageDown ||
+                    event.key == Key.Spacebar ||
+                    if (state.readingDirection ==
+                        app.koyomi.shared.reader.MangaReadingDirection.RightToLeft
+                    ) {
+                        event.key == Key.DirectionLeft
+                    } else {
+                        event.key == Key.DirectionRight
+                    }
+                val previous = event.key == Key.PageUp ||
+                    if (state.readingDirection ==
+                        app.koyomi.shared.reader.MangaReadingDirection.RightToLeft
+                    ) {
+                        event.key == Key.DirectionRight
+                    } else {
+                        event.key == Key.DirectionLeft
+                    }
+                if (next || previous) {
+                    chromeState.activity()
+                    if (next) onNext() else onPrevious()
+                }
+                next || previous
+            },
     ) {
+        val tablet = maxWidth >= 768.dp
         LaunchedEffect(maxWidth) { onViewportWidthChange(maxWidth.value) }
 
         if (state.spreads.isNotEmpty()) {
@@ -247,6 +296,7 @@ private fun MangaReaderScreen(
                 MangaPageTurnContent(
                     state = state,
                     pageImages = pageImages,
+                    pageProgress = pageProgress,
                     loadingPageIndexes = loadingPageIndexes,
                     pageErrors = pageErrors,
                     onPrevious = onPrevious,
@@ -255,33 +305,44 @@ private fun MangaReaderScreen(
                     onImageLongPress = onImageLongPress,
                     doubleTapFullscreenEnabled = state.doubleClickFullscreenMode,
                     onToggleFullscreen = onToggleFullscreen,
+                    onToggleReaderUi = chromeState::toggle,
+                    onReaderActivity = chromeState::activity,
+                    readerUiVisible = chromeState.isVisible,
                     modifier = Modifier.fillMaxSize(),
                 )
             } else {
                 MangaScrollContent(
                     state = state,
                     pageImages = pageImages,
+                    pageProgress = pageProgress,
                     loadingPageIndexes = loadingPageIndexes,
                     pageErrors = pageErrors,
                     onSpreadChange = onSpreadChange,
                     onRetryPage = onRetryPage,
                     onImageLongPress = onImageLongPress,
+                    onPrevious = onPrevious,
+                    onNext = onNext,
                     doubleTapFullscreenEnabled = state.doubleClickFullscreenMode,
                     onToggleFullscreen = onToggleFullscreen,
+                    onToggleReaderUi = chromeState::toggle,
+                    onReaderActivity = chromeState::activity,
+                    viewportHeight = maxHeight,
+                    tablet = tablet,
                     modifier = Modifier.fillMaxSize(),
                 )
             }
 
             MangaReaderChrome(
                 state = state,
+                visible = chromeState.isVisible,
+                tablet = tablet,
                 onBack = onBack,
-                onPrevious = onPrevious,
-                onNext = onNext,
                 onSpreadChange = onSpreadChange,
                 onOpenVolumes = { onVolumesVisibilityChange(true) },
                 onOpenSettings = { onSettingsVisibilityChange(true) },
                 isFullscreen = isFullscreen,
                 onToggleFullscreen = onToggleFullscreen,
+                onActivity = chromeState::activity,
             )
             boundaryMessage?.let {
                 ReaderBoundaryToast(

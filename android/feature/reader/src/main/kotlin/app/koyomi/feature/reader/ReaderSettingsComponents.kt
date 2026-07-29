@@ -3,6 +3,7 @@ package app.koyomi.feature.reader
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -85,13 +86,24 @@ internal fun <T> ReaderSettingChips(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         ReaderSettingsSectionTitle(title)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            values.forEach { value ->
-                FilterChip(
-                    selected = selected == value,
-                    onClick = { onSelect(value) },
-                    label = { Text(label(value)) },
-                )
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            values.chunked(2).forEach { rowValues ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    rowValues.forEach { value ->
+                        FilterChip(
+                            selected = selected == value,
+                            onClick = { onSelect(value) },
+                            label = { Text(label(value)) },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    if (rowValues.size == 1) {
+                        Spacer(Modifier.weight(1f))
+                    }
+                }
             }
         }
     }

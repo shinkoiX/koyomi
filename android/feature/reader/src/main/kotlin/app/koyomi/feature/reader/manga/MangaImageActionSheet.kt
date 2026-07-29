@@ -14,9 +14,7 @@ import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Language
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -25,8 +23,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
-import app.koyomi.core.designsystem.KoyomiColors
 import app.koyomi.feature.reader.R
+import app.koyomi.feature.reader.ReaderAnimatedBottomSheet
+import app.koyomi.feature.reader.ReaderSheetMotion
 import app.koyomi.feature.reader.isTranslationConfigured
 import app.koyomi.shared.reader.ReaderSelectionActionId
 import app.koyomi.shared.reader.ReaderSelectionMenuSettings
@@ -34,7 +33,6 @@ import app.koyomi.shared.reader.TranslationSettingsStatus
 import java.io.File
 
 @Composable
-@OptIn(ExperimentalMaterial3Api::class)
 internal fun MangaImageActionSheet(
     pageIndex: Int,
     imageBytes: ByteArray?,
@@ -51,10 +49,10 @@ internal fun MangaImageActionSheet(
         it.id == ReaderSelectionActionId.Translate && it.enabled
     } && translationSettings.isTranslationConfigured()
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        containerColor = KoyomiColors.Surface,
-    ) {
+    ReaderAnimatedBottomSheet(
+        onDismiss = onDismiss,
+        motion = ReaderSheetMotion.ImageActions,
+    ) { requestDismiss ->
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -70,7 +68,7 @@ internal fun MangaImageActionSheet(
                 },
                 onClick = {
                     context.copyMangaImage(checkNotNull(imageBytes))
-                    onDismiss()
+                    requestDismiss()
                 },
                 modifier = Modifier.weight(1f),
             )
@@ -82,7 +80,7 @@ internal fun MangaImageActionSheet(
                 },
                 onClick = {
                     context.openMangaImage(checkNotNull(imageBytes))
-                    onDismiss()
+                    requestDismiss()
                 },
                 modifier = Modifier.weight(1f),
             )
@@ -98,7 +96,7 @@ internal fun MangaImageActionSheet(
                             imageBytes = checkNotNull(imageBytes),
                             prompt = menuSettings.chatGptPrompt,
                         )
-                        onDismiss()
+                        requestDismiss()
                     },
                     modifier = Modifier.weight(1f),
                 )
@@ -112,7 +110,7 @@ internal fun MangaImageActionSheet(
                     },
                     onClick = {
                         onTranslate(pageIndex)
-                        onDismiss()
+                        requestDismiss()
                     },
                     modifier = Modifier.weight(1f),
                 )

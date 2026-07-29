@@ -12,6 +12,12 @@ enum class MangaReadingMode {
     PageTurn,
 }
 
+data class MangaPageLoadProgress(
+    val receivedBytes: Long,
+    val totalBytes: Long?,
+    val bytesPerSecond: Long,
+)
+
 @Serializable
 enum class MangaPageLayout {
     @SerialName("adaptive")

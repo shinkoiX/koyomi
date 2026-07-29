@@ -12,11 +12,9 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -35,7 +33,6 @@ import app.koyomi.core.designsystem.KoyomiRadii
 import app.koyomi.shared.reader.ReaderContentItem
 
 @Composable
-@OptIn(ExperimentalMaterial3Api::class)
 fun ReaderContentDrawer(
     title: String,
     items: List<ReaderContentItem>,
@@ -43,10 +40,10 @@ fun ReaderContentDrawer(
     onSelect: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        containerColor = KoyomiColors.Surface,
-    ) {
+    ReaderAnimatedBottomSheet(
+        onDismiss = onDismiss,
+        motion = ReaderSheetMotion.Spring,
+    ) { requestDismiss ->
         Column(modifier = Modifier.navigationBarsPadding()) {
             Text(
                 text = title,
@@ -77,7 +74,7 @@ fun ReaderContentDrawer(
                         selected = item.id == selectedId,
                         onClick = {
                             onSelect(item.id)
-                            onDismiss()
+                            requestDismiss()
                         },
                     )
                 }

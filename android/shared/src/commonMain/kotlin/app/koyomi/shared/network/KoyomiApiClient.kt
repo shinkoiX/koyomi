@@ -1,7 +1,17 @@
 package app.koyomi.shared.network
 
+import app.koyomi.shared.reader.EpubReaderAppearanceSettings
+import app.koyomi.shared.reader.MangaReaderAppearanceSettings
+import app.koyomi.shared.reader.MangaReaderRequestOptions
+import app.koyomi.shared.reader.MangaReadingDirection
+import app.koyomi.shared.reader.MangaResolvedPageLayout
+import app.koyomi.shared.reader.ReaderSelectionMenuSettings
+import app.koyomi.shared.reader.ReaderTranslationEvent
+import app.koyomi.shared.reader.ReaderTranslationRequest
+import app.koyomi.shared.reader.TranslationSettingsStatus
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
+import io.ktor.client.plugins.onDownload
 import io.ktor.client.plugins.sse.sse
 import io.ktor.client.request.bearerAuth
 import io.ktor.client.request.delete
@@ -12,21 +22,12 @@ import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsBytes
 import io.ktor.http.ContentType
+import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
 import io.ktor.http.encodeURLParameter
-import kotlinx.serialization.Serializable
 import kotlinx.coroutines.flow.collect
-import app.koyomi.shared.reader.MangaReaderRequestOptions
-import app.koyomi.shared.reader.MangaReadingDirection
-import app.koyomi.shared.reader.MangaResolvedPageLayout
-import app.koyomi.shared.reader.EpubReaderAppearanceSettings
-import app.koyomi.shared.reader.MangaReaderAppearanceSettings
-import app.koyomi.shared.reader.ReaderSelectionMenuSettings
-import app.koyomi.shared.reader.ReaderTranslationEvent
-import app.koyomi.shared.reader.ReaderTranslationRequest
-import app.koyomi.shared.reader.TranslationSettingsStatus
-import io.ktor.http.HttpMethod
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 class KoyomiApiException(
@@ -276,11 +277,19 @@ class KoyomiApiClient(
     }
 
     suspend fun getBytes(pathOrUrl: String): ByteArray {
+        return getBytes(pathOrUrl) { _, _ -> }
+    }
+
+    suspend fun getBytes(
+        pathOrUrl: String,
+        onProgress: suspend (receivedBytes: Long, totalBytes: Long?) -> Unit,
+    ): ByteArray {
         val resolvedUrl = resolveUrl(pathOrUrl)
         val response = httpClient.get(resolvedUrl) {
             if (resolvedUrl == baseUrl || resolvedUrl.startsWith("$baseUrl/")) {
                 accessToken()?.let(::bearerAuth)
             }
+            onDownload(onProgress)
         }
         response.requireSuccess()
         return response.bodyAsBytes()

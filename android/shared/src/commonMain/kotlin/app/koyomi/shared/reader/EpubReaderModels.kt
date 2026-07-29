@@ -39,6 +39,10 @@ data class EpubSelection(
     val text: String,
     val startPage: Int,
     val endPage: Int,
+    val leftPx: Float = 0f,
+    val topPx: Float = 0f,
+    val rightPx: Float = 0f,
+    val bottomPx: Float = 0f,
 ) {
     val spansPages: Boolean
         get() = startPage != endPage

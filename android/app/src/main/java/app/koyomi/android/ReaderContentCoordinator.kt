@@ -3,6 +3,7 @@ package app.koyomi.android
 import app.koyomi.feature.catalog.CatalogBookType
 import app.koyomi.shared.network.EpubReaderDto
 import app.koyomi.shared.network.MangaReaderDto
+import app.koyomi.shared.reader.MangaPageLoadProgress
 import app.koyomi.shared.reader.MangaReaderRequestOptions
 import app.koyomi.shared.reader.MangaReadingDirection
 import app.koyomi.shared.reader.MangaResolvedPageLayout
@@ -12,6 +13,8 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 
 data class ReaderContentRequest(
     val bookId: String,
@@ -27,6 +30,7 @@ data class ReaderContentUiState(
     val mangaReader: MangaReaderDto? = null,
     val mangaPageImages: Map<Int, ByteArray> = emptyMap(),
     val loadingMangaPageIndexes: Set<Int> = emptySet(),
+    val mangaPageProgress: Map<Int, MangaPageLoadProgress> = emptyMap(),
     val mangaPageErrors: Map<Int, String> = emptyMap(),
     val restoredPosition: ReaderPosition? = null,
     val isLoading: Boolean = false,
@@ -41,7 +45,10 @@ internal class ReaderContentCoordinator(
         volumeId: String?,
         options: MangaReaderRequestOptions,
     ) -> MangaReaderDto,
-    private val loadBytes: suspend (pathOrUrl: String) -> ByteArray,
+    private val loadBytes: suspend (
+        pathOrUrl: String,
+        onProgress: suspend (Long, Long?) -> Unit,
+    ) -> ByteArray,
     private val loadReadingProgress: suspend (bookId: String) -> ReaderPosition?,
     private val saveReadingProgress: suspend (ReaderPosition) -> ReaderPosition,
     private val onProgressProjectionChanged: suspend () -> Unit,
@@ -59,6 +66,13 @@ internal class ReaderContentCoordinator(
     private var lastSavedPosition: ReaderPosition? = null
     private var lastProjectionRefreshKey: String? = null
     private var refreshProjectionWhenIdle = false
+    private val mangaImageLoadSemaphore = Semaphore(MangaImageLoadConcurrency)
+    private val readerPayloadCache = ReaderPayloadCache(
+        scope = scope,
+        loadEpubReader = loadEpubReader,
+        loadMangaReader = loadMangaReader,
+        loadBytes = ::loadMangaBytes,
+    )
 
     fun open(
         bookId: String,
@@ -69,8 +83,14 @@ internal class ReaderContentCoordinator(
         restorePosition: ReaderPosition? = null,
     ) {
         flushProgress()
-        cancelContentRequests()
         val request = ReaderContentRequest(bookId, bookType, contentId, fragment, mangaOptions)
+        readerPayloadCache.prepareForOpen(
+            currentRequest = state.request,
+            currentReader = state.mangaReader,
+            currentImages = state.mangaPageImages,
+            nextRequest = request,
+        )
+        cancelContentRequests()
         publish(ReaderContentUiState(request = request, isLoading = true))
         readerJob = scope.launch {
             when (bookType) {
@@ -119,11 +139,35 @@ internal class ReaderContentCoordinator(
         publish(
             state.copy(
                 loadingMangaPageIndexes = state.loadingMangaPageIndexes + index,
+                mangaPageProgress = state.mangaPageProgress + (
+                    index to MangaPageLoadProgress(0, null, 0)
+                ),
                 mangaPageErrors = state.mangaPageErrors - index,
             ),
         )
         val job = scope.launch {
-            runCatching { loadBytes(page.imageUrl) }
+            val startedAtNanos = System.nanoTime()
+            runCatching {
+                loadMangaBytes(page.imageUrl) { receivedBytes, totalBytes ->
+                    if (isCurrentMangaRequest(request, revision)) {
+                        val elapsedSeconds =
+                            ((System.nanoTime() - startedAtNanos) / 1_000_000_000.0)
+                                .coerceAtLeast(0.001)
+                        publish(
+                            state.copy(
+                                mangaPageProgress = state.mangaPageProgress + (
+                                    index to MangaPageLoadProgress(
+                                        receivedBytes = receivedBytes,
+                                        totalBytes = totalBytes,
+                                        bytesPerSecond =
+                                            (receivedBytes / elapsedSeconds).toLong(),
+                                    )
+                                ),
+                            ),
+                        )
+                    }
+                }
+            }
                 .onSuccess { bytes ->
                     if (isCurrentMangaRequest(request, revision)) {
                         publish(
@@ -131,6 +175,7 @@ internal class ReaderContentCoordinator(
                                 mangaPageImages = (state.mangaPageImages + (index to bytes))
                                     .nearestPages(index, MangaPageMemoryLimit),
                                 loadingMangaPageIndexes = state.loadingMangaPageIndexes - index,
+                                mangaPageProgress = state.mangaPageProgress - index,
                                 mangaPageErrors = state.mangaPageErrors - index,
                             ),
                         )
@@ -141,6 +186,7 @@ internal class ReaderContentCoordinator(
                         publish(
                             state.copy(
                                 loadingMangaPageIndexes = state.loadingMangaPageIndexes - index,
+                                mangaPageProgress = state.mangaPageProgress - index,
                                 mangaPageErrors = state.mangaPageErrors + (
                                     index to error.userMessage(mangaPageFailureMessage())
                                 ),
@@ -161,6 +207,7 @@ internal class ReaderContentCoordinator(
             state.copy(
                 mangaPageImages = state.mangaPageImages - index,
                 loadingMangaPageIndexes = state.loadingMangaPageIndexes - index,
+                mangaPageProgress = state.mangaPageProgress - index,
                 mangaPageErrors = state.mangaPageErrors - index,
             ),
         )
@@ -200,6 +247,7 @@ internal class ReaderContentCoordinator(
     fun reset() {
         flushProgress()
         cancelContentRequests()
+        readerPayloadCache.clear()
         publish(ReaderContentUiState())
     }
 
@@ -209,7 +257,8 @@ internal class ReaderContentCoordinator(
     ) {
         val progress = loadRestorableProgress(request, restorePosition)
         runCatching {
-            loadEpubReader(request.bookId, request.contentId ?: progress?.contentId)
+            val chapterId = request.contentId ?: progress?.contentId
+            readerPayloadCache.loadEpub(request.bookId, chapterId)
         }
             .onSuccess { reader ->
                 if (state.request == request) {
@@ -226,6 +275,7 @@ internal class ReaderContentCoordinator(
                             error = null,
                         ),
                     )
+                    readerPayloadCache.loadedEpub(reader)
                 }
             }
             .onFailure { error -> publishReaderFailure(request, error) }
@@ -237,13 +287,15 @@ internal class ReaderContentCoordinator(
     ) {
         val progress = loadRestorableProgress(request, restorePosition)
         runCatching {
-            loadMangaReader(
+            val volumeId = request.contentId ?: progress?.contentId
+            readerPayloadCache.loadManga(
                 request.bookId,
-                request.contentId ?: progress?.contentId,
+                volumeId,
                 request.mangaOptions,
             )
         }
-            .onSuccess { reader ->
+            .onSuccess { cached ->
+                val reader = cached.reader
                 if (state.request == request) {
                     val restoredPosition = progress?.takeIf {
                         it.contentRevision == reader.contentRevision &&
@@ -253,12 +305,17 @@ internal class ReaderContentCoordinator(
                     publish(
                         state.copy(
                             mangaReader = reader,
+                            mangaPageImages = cached.images,
+                            loadingMangaPageIndexes = emptySet(),
+                            mangaPageProgress = emptyMap(),
+                            mangaPageErrors = emptyMap(),
                             restoredPosition = restoredPosition,
                             isLoading = false,
                             error = null,
                         ),
                     )
                     reader.pages.firstOrNull()?.let { page -> loadMangaPage(page.index) }
+                    readerPayloadCache.loadedManga(request, reader, cached.images)
                 }
             }
             .onFailure { error -> publishReaderFailure(request, error) }
@@ -289,6 +346,13 @@ internal class ReaderContentCoordinator(
                 ),
             )
         }
+    }
+
+    private suspend fun loadMangaBytes(
+        pathOrUrl: String,
+        onProgress: suspend (Long, Long?) -> Unit,
+    ): ByteArray = mangaImageLoadSemaphore.withPermit {
+        loadBytes(pathOrUrl, onProgress)
     }
 
     private fun isCurrentMangaRequest(request: ReaderContentRequest, revision: String): Boolean =
@@ -393,6 +457,7 @@ private val DefaultMangaReaderRequestOptions = MangaReaderRequestOptions(
 )
 
 private const val MangaPageMemoryLimit = 24
+private const val MangaImageLoadConcurrency = 4
 
 private fun Map<Int, ByteArray>.nearestPages(
     centerIndex: Int,

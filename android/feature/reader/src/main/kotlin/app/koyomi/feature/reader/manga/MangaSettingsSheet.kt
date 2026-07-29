@@ -10,8 +10,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -22,7 +20,9 @@ import androidx.compose.ui.unit.dp
 import app.koyomi.core.designsystem.KoyomiColors
 import app.koyomi.feature.reader.R
 import app.koyomi.feature.reader.ReaderNumericSetting
+import app.koyomi.feature.reader.ReaderAnimatedBottomSheet
 import app.koyomi.feature.reader.ReaderScopeChangeDialog
+import app.koyomi.feature.reader.ReaderSheetMotion
 import app.koyomi.feature.reader.ReaderSettingChips
 import app.koyomi.feature.reader.ReaderSettingsHeader
 import app.koyomi.feature.reader.ReaderSettingsScopeSelector
@@ -36,7 +36,6 @@ import app.koyomi.shared.reader.MangaReadingMode
 import app.koyomi.shared.reader.ReaderSettingsScope
 
 @Composable
-@OptIn(ExperimentalMaterial3Api::class)
 fun MangaSettingsSheet(
     settings: MangaReaderAppearanceSettings,
     scope: ReaderSettingsScope,
@@ -51,15 +50,15 @@ fun MangaSettingsSheet(
     onCancelScopeChange: () -> Unit,
     onReset: () -> Unit,
 ) {
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        containerColor = KoyomiColors.Surface,
-    ) {
+    ReaderAnimatedBottomSheet(
+        onDismiss = onDismiss,
+        motion = ReaderSheetMotion.Spring,
+    ) { requestDismiss ->
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .fillMaxHeight(0.45f)
                 .heightIn(min = 320.dp)
+                .fillMaxHeight(0.45f)
                 .padding(horizontal = 24.dp)
                 .verticalScroll(rememberScrollState())
                 .navigationBarsPadding(),
@@ -68,7 +67,7 @@ fun MangaSettingsSheet(
             ReaderSettingsHeader(
                 title = stringResource(R.string.reader_manga_reading_settings),
                 onReset = onReset,
-                onClose = onDismiss,
+                onClose = requestDismiss,
             )
             ReaderSettingsScopeSelector(
                 selected = scope,

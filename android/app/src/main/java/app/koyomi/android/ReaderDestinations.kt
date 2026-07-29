@@ -1,5 +1,13 @@
 package app.koyomi.android
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -7,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -46,58 +55,60 @@ internal fun EpubReaderDestination(
         return
     }
 
-    EpubReaderRoute(
-        onBack = viewModel::goBack,
-        publication = EpubPublication(
-            bookId = reader.bookId,
-            title = reader.title,
-            author = reader.author,
-            chapters = reader.chapters.map { it.toReaderContentItem() },
-            selectedChapterId = reader.selectedChapterId,
-            chapterTitle = reader.selectedChapterTitle,
-            contentRevision = reader.contentRevision,
-            paragraphs = reader.chapterParagraphs,
-            restoredPosition = state.reader.restoredPosition,
-            targetFragment = state.reader.request?.fragment,
-        ),
-        appearance = state.readerPreferences.epub.effectiveSettings,
-        editorAppearance = state.readerPreferences.epub.editorSettings,
-        settingsScope = state.readerPreferences.epub.scope,
-        shelfSettingsAvailable = state.readerPreferences.shelfId != null,
-        scopeChangePending =
-            state.readerPreferences.pendingScopeChange?.bookType == CatalogBookType.Epub,
-        onAppearanceChange = viewModel.readerActions::updateEpubSettings,
-        onSettingsScopeChange = { scope ->
-            viewModel.readerActions.requestSettingsScope(CatalogBookType.Epub, scope)
-        },
-        onConfirmSettingsScopeChange = viewModel.readerActions::confirmSettingsScope,
-        onCancelSettingsScopeChange = viewModel.readerActions::cancelSettingsScope,
-        onResetSettings = viewModel.readerActions::resetEpubSettings,
-        selectionMenu = state.readerPreferences.selectionMenu,
-        translationSettings = state.readerPreferences.translationSettings,
-        translationText = state.readerPreferences.translation.text,
-        translationError = state.readerPreferences.translation.error,
-        isTranslationOpen = state.readerPreferences.translation.isOpen,
-        isTranslationStreaming = state.readerPreferences.translation.isStreaming,
-        translationSelectedModel = state.readerPreferences.translation.selectedModel,
-        onTranslationModelChange = viewModel.readerActions::changeTranslationModel,
-        onTranslate = { selectedText ->
-            viewModel.readerActions.translate(
-                ReaderTranslationRequest(
-                    bookId = reader.bookId,
-                    selectedText = selectedText,
-                ),
-            )
-        },
-        onCloseTranslation = viewModel.readerActions::closeTranslation,
-        isFullscreen = isFullscreen,
-        onToggleFullscreen = onToggleFullscreen,
-        onPositionChanged = viewModel.readerActions::updateProgress,
-        onNavigateToChapter = viewModel.readerActions::navigateToChapter,
-        onTargetFragmentConsumed = viewModel.readerActions::consumeTargetFragment,
-        loadResource = viewModel.readerActions::loadResource,
-        modifier = modifier,
-    )
+    ReaderEntryAnimation(manga = false, modifier = modifier) {
+        EpubReaderRoute(
+            onBack = viewModel::goBack,
+            publication = EpubPublication(
+                bookId = reader.bookId,
+                title = reader.title,
+                author = reader.author,
+                chapters = reader.chapters.map { it.toReaderContentItem() },
+                selectedChapterId = reader.selectedChapterId,
+                chapterTitle = reader.selectedChapterTitle,
+                contentRevision = reader.contentRevision,
+                paragraphs = reader.chapterParagraphs,
+                restoredPosition = state.reader.restoredPosition,
+                targetFragment = state.reader.request?.fragment,
+            ),
+            appearance = state.readerPreferences.epub.effectiveSettings,
+            editorAppearance = state.readerPreferences.epub.editorSettings,
+            settingsScope = state.readerPreferences.epub.scope,
+            shelfSettingsAvailable = state.readerPreferences.shelfId != null,
+            scopeChangePending =
+                state.readerPreferences.pendingScopeChange?.bookType == CatalogBookType.Epub,
+            onAppearanceChange = viewModel.readerActions::updateEpubSettings,
+            onSettingsScopeChange = { scope ->
+                viewModel.readerActions.requestSettingsScope(CatalogBookType.Epub, scope)
+            },
+            onConfirmSettingsScopeChange = viewModel.readerActions::confirmSettingsScope,
+            onCancelSettingsScopeChange = viewModel.readerActions::cancelSettingsScope,
+            onResetSettings = viewModel.readerActions::resetEpubSettings,
+            selectionMenu = state.readerPreferences.selectionMenu,
+            translationSettings = state.readerPreferences.translationSettings,
+            translationText = state.readerPreferences.translation.text,
+            translationError = state.readerPreferences.translation.error,
+            isTranslationOpen = state.readerPreferences.translation.isOpen,
+            isTranslationStreaming = state.readerPreferences.translation.isStreaming,
+            translationSelectedModel = state.readerPreferences.translation.selectedModel,
+            onTranslationModelChange = viewModel.readerActions::changeTranslationModel,
+            onTranslate = { selectedText ->
+                viewModel.readerActions.translate(
+                    ReaderTranslationRequest(
+                        bookId = reader.bookId,
+                        selectedText = selectedText,
+                    ),
+                )
+            },
+            onCloseTranslation = viewModel.readerActions::closeTranslation,
+            isFullscreen = isFullscreen,
+            onToggleFullscreen = onToggleFullscreen,
+            onPositionChanged = viewModel.readerActions::updateProgress,
+            onNavigateToChapter = viewModel.readerActions::navigateToChapter,
+            onTargetFragmentConsumed = viewModel.readerActions::consumeTargetFragment,
+            loadResource = viewModel.readerActions::loadResource,
+            modifier = Modifier.fillMaxSize(),
+        )
+    }
 }
 
 @Composable
@@ -120,78 +131,120 @@ internal fun MangaReaderDestination(
         return
     }
 
-    MangaReaderRoute(
-        onBack = viewModel::goBack,
-        publication = MangaPublication(
-            bookId = reader.bookId,
-            title = reader.title,
-            author = reader.author,
-            contentRevision = reader.contentRevision,
-            pages = reader.pages.map { page ->
-                MangaPage(
-                    index = page.index,
-                    label = "${reader.selectedVolumeTitle} · ${page.index + 1}",
-                    aspectRatio = page.width.toFloat() / page.height,
-                    sourcePageIndexes = page.sourcePageIndexes,
-                    pixelWidth = page.width,
-                    pixelHeight = page.height,
+    ReaderEntryAnimation(manga = true, modifier = modifier) {
+        MangaReaderRoute(
+            onBack = viewModel::goBack,
+            publication = MangaPublication(
+                bookId = reader.bookId,
+                title = reader.title,
+                author = reader.author,
+                contentRevision = reader.contentRevision,
+                pages = reader.pages.map { page ->
+                    MangaPage(
+                        index = page.index,
+                        label = "${reader.selectedVolumeTitle} · ${page.index + 1}",
+                        aspectRatio = page.width.toFloat() / page.height,
+                        sourcePageIndexes = page.sourcePageIndexes,
+                        pixelWidth = page.width,
+                        pixelHeight = page.height,
+                    )
+                },
+                volumes = reader.volumes.map { it.toReaderContentItem() },
+                selectedVolumeId = reader.selectedVolumeId,
+                selectedVolumeTitle = reader.selectedVolumeTitle,
+                restoredPosition = state.reader.restoredPosition,
+            ),
+            appearance = state.readerPreferences.manga.effectiveSettings,
+            editorAppearance = state.readerPreferences.manga.editorSettings,
+            settingsScope = state.readerPreferences.manga.scope,
+            shelfSettingsAvailable = state.readerPreferences.shelfId != null,
+            scopeChangePending =
+                state.readerPreferences.pendingScopeChange?.bookType == CatalogBookType.Manga,
+            onAppearanceChange = viewModel.readerActions::updateMangaSettings,
+            onSettingsScopeChange = { scope ->
+                viewModel.readerActions.requestSettingsScope(CatalogBookType.Manga, scope)
+            },
+            onConfirmSettingsScopeChange = viewModel.readerActions::confirmSettingsScope,
+            onCancelSettingsScopeChange = viewModel.readerActions::cancelSettingsScope,
+            onResetSettings = viewModel.readerActions::resetMangaSettings,
+            onNavigateToVolume = viewModel.readerActions::navigateToVolume,
+            selectionMenu = state.readerPreferences.selectionMenu,
+            translationSettings = state.readerPreferences.translationSettings,
+            translationText = state.readerPreferences.translation.text,
+            translationError = state.readerPreferences.translation.error,
+            isTranslationOpen = state.readerPreferences.translation.isOpen,
+            isTranslationStreaming = state.readerPreferences.translation.isStreaming,
+            translationSelectedModel = state.readerPreferences.translation.selectedModel,
+            onTranslationModelChange = viewModel.readerActions::changeTranslationModel,
+            onTranslateImage = { pageIndex ->
+                val options = checkNotNull(state.reader.request?.mangaOptions)
+                viewModel.readerActions.translate(
+                    ReaderTranslationRequest(
+                        bookId = reader.bookId,
+                        mangaImage = MangaTranslationTarget(
+                            doublePageIncludesCover = options.includeCoverInDoublePage,
+                            pageIndex = pageIndex,
+                            pageLayout = options.pageLayout,
+                            pageTurnDirection = options.readingDirection,
+                            volumeId = reader.selectedVolumeId,
+                        ),
+                        selectedText = "",
+                    ),
                 )
             },
-            volumes = reader.volumes.map { it.toReaderContentItem() },
-            selectedVolumeId = reader.selectedVolumeId,
-            selectedVolumeTitle = reader.selectedVolumeTitle,
-            restoredPosition = state.reader.restoredPosition,
-        ),
-        appearance = state.readerPreferences.manga.effectiveSettings,
-        editorAppearance = state.readerPreferences.manga.editorSettings,
-        settingsScope = state.readerPreferences.manga.scope,
-        shelfSettingsAvailable = state.readerPreferences.shelfId != null,
-        scopeChangePending =
-            state.readerPreferences.pendingScopeChange?.bookType == CatalogBookType.Manga,
-        onAppearanceChange = viewModel.readerActions::updateMangaSettings,
-        onSettingsScopeChange = { scope ->
-            viewModel.readerActions.requestSettingsScope(CatalogBookType.Manga, scope)
-        },
-        onConfirmSettingsScopeChange = viewModel.readerActions::confirmSettingsScope,
-        onCancelSettingsScopeChange = viewModel.readerActions::cancelSettingsScope,
-        onResetSettings = viewModel.readerActions::resetMangaSettings,
-        onNavigateToVolume = viewModel.readerActions::navigateToVolume,
-        selectionMenu = state.readerPreferences.selectionMenu,
-        translationSettings = state.readerPreferences.translationSettings,
-        translationText = state.readerPreferences.translation.text,
-        translationError = state.readerPreferences.translation.error,
-        isTranslationOpen = state.readerPreferences.translation.isOpen,
-        isTranslationStreaming = state.readerPreferences.translation.isStreaming,
-        translationSelectedModel = state.readerPreferences.translation.selectedModel,
-        onTranslationModelChange = viewModel.readerActions::changeTranslationModel,
-        onTranslateImage = { pageIndex ->
-            val options = checkNotNull(state.reader.request?.mangaOptions)
-            viewModel.readerActions.translate(
-                ReaderTranslationRequest(
-                    bookId = reader.bookId,
-                    mangaImage = MangaTranslationTarget(
-                        doublePageIncludesCover = options.includeCoverInDoublePage,
-                        pageIndex = pageIndex,
-                        pageLayout = options.pageLayout,
-                        pageTurnDirection = options.readingDirection,
-                        volumeId = reader.selectedVolumeId,
-                    ),
-                    selectedText = "",
+            onCloseTranslation = viewModel.readerActions::closeTranslation,
+            isFullscreen = isFullscreen,
+            onToggleFullscreen = onToggleFullscreen,
+            pageImages = state.reader.mangaPageImages,
+            pageProgress = state.reader.mangaPageProgress,
+            loadingPageIndexes = state.reader.loadingMangaPageIndexes,
+            pageErrors = state.reader.mangaPageErrors,
+            onRequestPage = viewModel.readerActions::loadMangaPage,
+            onRetryPage = viewModel.readerActions::retryMangaPage,
+            onPositionChanged = viewModel.readerActions::updateProgress,
+            onReaderOptionsChanged = viewModel.readerActions::updateMangaOptions,
+            modifier = Modifier.fillMaxSize(),
+        )
+    }
+}
+
+@Composable
+private fun ReaderEntryAnimation(
+    manga: Boolean,
+    modifier: Modifier,
+    content: @Composable () -> Unit,
+) {
+    val visible = remember {
+        MutableTransitionState(false).apply { targetState = true }
+    }
+    AnimatedVisibility(
+        visibleState = visible,
+        modifier = modifier.fillMaxSize(),
+        enter = if (manga) {
+            slideInVertically(
+                initialOffsetY = { it },
+                animationSpec = spring(
+                    dampingRatio = 0.78f,
+                    stiffness = 200f,
                 ),
-            )
+            ) + fadeIn()
+        } else {
+            fadeIn(tween(150))
         },
-        onCloseTranslation = viewModel.readerActions::closeTranslation,
-        isFullscreen = isFullscreen,
-        onToggleFullscreen = onToggleFullscreen,
-        pageImages = state.reader.mangaPageImages,
-        loadingPageIndexes = state.reader.loadingMangaPageIndexes,
-        pageErrors = state.reader.mangaPageErrors,
-        onRequestPage = viewModel.readerActions::loadMangaPage,
-        onRetryPage = viewModel.readerActions::retryMangaPage,
-        onPositionChanged = viewModel.readerActions::updateProgress,
-        onReaderOptionsChanged = viewModel.readerActions::updateMangaOptions,
-        modifier = modifier,
-    )
+        exit = if (manga) {
+            slideOutVertically(
+                targetOffsetY = { it },
+                animationSpec = spring(
+                    dampingRatio = 0.78f,
+                    stiffness = 200f,
+                ),
+            ) + fadeOut()
+        } else {
+            fadeOut(tween(150))
+        },
+    ) {
+        content()
+    }
 }
 
 @Composable

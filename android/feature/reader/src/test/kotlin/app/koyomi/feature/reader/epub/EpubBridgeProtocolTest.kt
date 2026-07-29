@@ -20,12 +20,16 @@ class EpubBridgeProtocolTest {
 
     @Test
     fun decodesCrossPageSelectionText() {
-        val event = parseEpubBridgeMessage("selection|2|4|across%20pages")
+        val event = parseEpubBridgeMessage(
+            "selection|2|4|across%20pages|40.5|100|260.5|140",
+        )
 
         assertTrue(event is EpubBridgeEvent.SelectionChanged)
         event as EpubBridgeEvent.SelectionChanged
         assertEquals("across pages", event.selection.text)
         assertTrue(event.selection.spansPages)
+        assertEquals(40.5f, event.selection.leftPx)
+        assertEquals(140f, event.selection.bottomPx)
     }
 
     @Test
@@ -55,6 +59,27 @@ class EpubBridgeProtocolTest {
         assertEquals(
             EpubBridgeEvent.FullscreenToggleRequested,
             parseEpubBridgeMessage("fullscreen-toggle"),
+        )
+    }
+
+    @Test
+    fun parsesReaderInteractionEvents() {
+        assertEquals(
+            EpubBridgeEvent.ReaderUiToggleRequested,
+            parseEpubBridgeMessage("ui-toggle"),
+        )
+        assertEquals(EpubBridgeEvent.ReaderActivity, parseEpubBridgeMessage("reader-activity"))
+        assertEquals(
+            EpubBridgeEvent.ReaderUiHideRequested,
+            parseEpubBridgeMessage("ui-hide"),
+        )
+        assertEquals(
+            EpubBridgeEvent.PreviousPageRequested,
+            parseEpubBridgeMessage("previous-page"),
+        )
+        assertEquals(
+            EpubBridgeEvent.NextPageRequested,
+            parseEpubBridgeMessage("next-page"),
         )
     }
 }
