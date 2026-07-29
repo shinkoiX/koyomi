@@ -1,0 +1,108 @@
+{
+  "schemaVersion": 1,
+  "epub": {
+    "scenarioId": "reader-overlay",
+    "fixtureId": "reader-horizontal",
+    "bookId": "fixture-novel",
+    "title": "The Moonlit Archive",
+    "author": "Mina Aoki",
+    "contentRevision": "visual-contract-v1",
+    "selectedChapterId": "chapter-2",
+    "selectedChapterTitle": "The Cartographer's Window",
+    "chapters": [
+      {
+        "id": "chapter-1",
+        "title": "Arrival",
+        "majorTitle": "Part One",
+        "order": 0,
+        "pageCount": 18
+      },
+      {
+        "id": "chapter-2",
+        "title": "The Cartographer's Window",
+        "majorTitle": "Part One",
+        "order": 1,
+        "pageCount": 24
+      },
+      {
+        "id": "chapter-3",
+        "title": "Paper Bridges",
+        "majorTitle": "Part Two",
+        "order": 2,
+        "pageCount": 20
+      }
+    ],
+    "paragraphs": [
+      "Morning entered the archive one shelf at a time, turning dust into a field of quiet stars.",
+      "Mara placed the brass compass beside the oldest atlas. Its needle pointed past north, toward a margin no cartographer had drawn.",
+      "<span class=\"reader-heading-source\" data-reader-heading-level=\"2\">A Map Made of Memory</span>",
+      "In the glass she saw the city as it had been: narrow bridges, rain-dark roofs, and the river carrying lanterns toward the sea.",
+      "The margin contained a single note in two scripts: <ruby>暦<rt>koyomi</rt></ruby> remembers what the clock forgets.",
+      "<img class=\"reader-image-block\" src=\"/api/books/fixture-novel/resource?path=reader-epub-illustration.png\" alt=\"An archive window above a moonlit city\">",
+      "She copied the line carefully, leaving enough white space around it for the next reader to add a different answer.",
+      "Beyond the window, the noon bell sounded once. Inside the archive, every map turned a page."
+    ],
+    "appearance": {
+      "readingDirection": "horizontal",
+      "readingMode": "scroll",
+      "backgroundColor": "light"
+    }
+  },
+  "manga": {
+    "scenarioId": "manga-reader-overlay",
+    "fixtureId": "reader-manga",
+    "bookId": "fixture-manga",
+    "title": "Glass Harbor",
+    "author": "Emi Watanabe",
+    "contentRevision": "visual-contract-v1",
+    "selectedVolumeId": "volume-1",
+    "selectedVolumeTitle": "Volume 1 · The Tide Clock",
+    "volumes": [
+      {
+        "id": "volume-1",
+        "title": "Volume 1 · The Tide Clock",
+        "majorTitle": "Glass Harbor",
+        "order": 0,
+        "pageCount": 3
+      },
+      {
+        "id": "volume-2",
+        "title": "Volume 2 · Lantern Weather",
+        "majorTitle": "Glass Harbor",
+        "order": 1,
+        "pageCount": 3
+      }
+    ],
+    "pages": [
+      {
+        "index": 0,
+        "width": 1100,
+        "height": 1600,
+        "sourcePageIndexes": [0],
+        "imageAsset": "reader-manga-page.png"
+      },
+      {
+        "index": 1,
+        "width": 1100,
+        "height": 1600,
+        "sourcePageIndexes": [1],
+        "imageAsset": "reader-manga-page.png"
+      },
+      {
+        "index": 2,
+        "width": 1100,
+        "height": 1600,
+        "sourcePageIndexes": [2],
+        "imageAsset": "reader-manga-page.png"
+      }
+    ],
+    "appearance": {
+      "readingMode": "pageTurn",
+      "pageLayoutMode": "single",
+      "pageTurnDirection": "rightToLeft",
+      "backgroundColor": "black",
+      "pageScale": 100,
+      "doublePageIncludesCover": false
+    }
+  }
+}

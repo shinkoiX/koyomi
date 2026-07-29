@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -54,7 +55,7 @@ import kotlinx.coroutines.delay
 
 @Stable
 internal class ReaderChromeState {
-    var isVisible by mutableStateOf(false)
+    var isVisible by mutableStateOf(true)
         private set
     var activityKey by mutableIntStateOf(0)
         private set
@@ -386,7 +387,9 @@ internal fun ReaderProgressPill(
                         onActivity()
                         onIndexChange(it)
                     },
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(18.dp),
                 )
                 Text(
                     text = "${((currentIndex + 1f) / count.coerceAtLeast(1) * 100).toInt()}%",

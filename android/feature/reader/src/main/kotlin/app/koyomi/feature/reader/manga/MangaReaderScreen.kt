@@ -87,6 +87,7 @@ fun MangaReaderRoute(
     onRetryPage: (Int) -> Unit = {},
     onPositionChanged: (ReaderPosition) -> Unit = {},
     onReaderOptionsChanged: (MangaReaderRequestOptions, ReaderPosition?) -> Unit = { _, _ -> },
+    keepChromeVisible: Boolean = false,
     modifier: Modifier = Modifier,
     viewModel: MangaReaderViewModel = viewModel(),
 ) {
@@ -184,6 +185,7 @@ fun MangaReaderRoute(
             onCancelSettingsScopeChange = onCancelSettingsScopeChange,
             onResetSettings = onResetSettings,
             onImageLongPress = { imageActionPageIndex = it },
+            keepChromeVisible = keepChromeVisible,
             isFullscreen = isFullscreen,
             onToggleFullscreen = onToggleFullscreen,
             onRetryPage = onRetryPage,
@@ -243,12 +245,14 @@ private fun MangaReaderScreen(
     onCancelSettingsScopeChange: () -> Unit,
     onResetSettings: () -> Unit,
     onImageLongPress: (Int) -> Unit,
+    keepChromeVisible: Boolean,
     isFullscreen: Boolean,
     onToggleFullscreen: () -> Unit,
     onRetryPage: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val chromeState = rememberReaderChromeState()
+    val chromeVisible = keepChromeVisible || chromeState.isVisible
     val focusRequester = remember { FocusRequester() }
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
     BoxWithConstraints(
@@ -307,7 +311,7 @@ private fun MangaReaderScreen(
                     onToggleFullscreen = onToggleFullscreen,
                     onToggleReaderUi = chromeState::toggle,
                     onReaderActivity = chromeState::activity,
-                    readerUiVisible = chromeState.isVisible,
+                    readerUiVisible = chromeVisible,
                     modifier = Modifier.fillMaxSize(),
                 )
             } else {
@@ -334,7 +338,7 @@ private fun MangaReaderScreen(
 
             MangaReaderChrome(
                 state = state,
-                visible = chromeState.isVisible,
+                visible = chromeVisible,
                 tablet = tablet,
                 onBack = onBack,
                 onSpreadChange = onSpreadChange,

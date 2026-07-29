@@ -57,11 +57,7 @@
     emptyChapter.hidden = paragraphs.length > 0;
     currentPage = 0;
     pendingFragment = typeof targetFragment === "string" ? targetFragment : null;
-    pendingRestore = normalizePosition(restorePosition) || {
-      paragraphIndex: 0,
-      paragraphOffsetPx: 0,
-      chapterProgress: 0
-    };
+    pendingRestore = normalizePosition(restorePosition);
     beginLayout();
   }
 

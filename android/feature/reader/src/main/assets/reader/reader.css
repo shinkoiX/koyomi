@@ -47,7 +47,8 @@ body {
   line-height: var(--reader-line-height);
   margin: 0 auto;
   max-width: var(--reader-content-width);
-  padding: var(--page-block) var(--page-inline) 6rem;
+  padding: var(--reader-margin-top) var(--page-inline)
+    var(--reader-margin-bottom);
 }
 
 h1,

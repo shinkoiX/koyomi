@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="1600" viewBox="0 0 1100 1600">
+  <rect width="1100" height="1600" fill="#f8f5ee"/>
+  <rect x="42" y="42" width="1016" height="1516" fill="none" stroke="#171a22" stroke-width="16"/>
+  <path d="M70 90H1030V700H70Z" fill="#d9e4ed" stroke="#171a22" stroke-width="10"/>
+  <circle cx="770" cy="260" r="110" fill="#fff2bf" stroke="#171a22" stroke-width="9"/>
+  <path d="M70 560L250 390 400 520 590 330 770 520 920 400 1030 520V700H70Z" fill="#2f4258"/>
+  <path d="M70 740H640V1220H70Z" fill="#f2dfce" stroke="#171a22" stroke-width="10"/>
+  <path d="M680 740H1030V1220H680Z" fill="#c9d3bd" stroke="#171a22" stroke-width="10"/>
+  <path d="M90 1260H1030V1510H90Z" fill="#fff" stroke="#171a22" stroke-width="10"/>
+  <path d="M180 1330C330 1270 470 1280 590 1360S840 1470 960 1360" fill="none" stroke="#171a22" stroke-width="20" stroke-linecap="round"/>
+  <g fill="#171a22">
+    <circle cx="300" cy="930" r="62"/>
+    <path d="M210 1170Q300 990 390 1170Z"/>
+    <circle cx="850" cy="900" r="48"/>
+    <path d="M775 1160Q850 1010 925 1160Z"/>
+  </g>
+  <text x="120" y="180" fill="#171a22" font-family="sans-serif" font-size="54" font-weight="700">GLASS HARBOR</text>
+  <text x="710" y="1310" fill="#171a22" font-family="sans-serif" font-size="38" font-weight="700">THE TIDE CLOCK</text>
+</svg>
