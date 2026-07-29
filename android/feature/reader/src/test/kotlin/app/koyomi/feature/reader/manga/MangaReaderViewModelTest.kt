@@ -119,7 +119,6 @@ class MangaReaderViewModelTest {
         viewModel.setViewportWidth(1_200f)
         val appearance = mangaReaderAppearanceDefaults.copy(
             backgroundColor = MangaBackgroundColor.White,
-            doubleClickFullscreenMode = false,
             doublePageIncludesCover = true,
             pageLayoutMode = MangaPageLayout.Adaptive,
             pageScale = 135,
@@ -130,7 +129,6 @@ class MangaReaderViewModelTest {
         val options = viewModel.setAppearance(appearance)
 
         assertEquals(MangaBackgroundColor.White, viewModel.state.value.backgroundColor)
-        assertFalse(viewModel.state.value.doubleClickFullscreenMode)
         assertEquals(135, viewModel.state.value.pageScale)
         assertEquals(MangaReadingMode.Scroll, viewModel.state.value.readingMode)
         assertEquals(MangaResolvedPageLayout.Double, options.pageLayout)

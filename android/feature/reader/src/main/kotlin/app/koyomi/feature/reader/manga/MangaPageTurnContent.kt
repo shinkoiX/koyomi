@@ -69,8 +69,6 @@ internal fun MangaPageTurnContent(
     onNext: () -> Unit,
     onRetryPage: (Int) -> Unit,
     onImageLongPress: (Int) -> Unit,
-    doubleTapFullscreenEnabled: Boolean,
-    onToggleFullscreen: () -> Unit,
     onToggleReaderUi: () -> Unit,
     onReaderActivity: () -> Unit,
     readerUiVisible: Boolean,
@@ -144,15 +142,6 @@ internal fun MangaPageTurnContent(
                 transitionActive,
             ) {
                 detectTapGestures(
-                    onDoubleTap = { position ->
-                        if (
-                            doubleTapFullscreenEnabled &&
-                            readerTapZone(position.x, size.width.toFloat()) ==
-                            ReaderTapZone.Center
-                        ) {
-                            onToggleFullscreen()
-                        }
-                    },
                     onTap = { position ->
                         onReaderActivity()
                         if (zoomState.scale > 1f || transitionActive) {

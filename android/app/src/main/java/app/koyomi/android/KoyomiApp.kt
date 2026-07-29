@@ -49,7 +49,7 @@ fun KoyomiApp(
     val username by viewModel.username.collectAsStateWithLifecycle()
     val password by viewModel.password.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    var readerFullscreen by rememberSaveable { mutableStateOf(false) }
+    var readerChromeVisible by rememberSaveable { mutableStateOf(false) }
     val isReaderDestination = state.destination == AppDestination.EpubReader ||
         state.destination == AppDestination.MangaReader
 
@@ -67,7 +67,7 @@ fun KoyomiApp(
         }
     }
 
-    LaunchedEffect(isReaderDestination, readerFullscreen) {
+    LaunchedEffect(isReaderDestination, readerChromeVisible) {
         val window = (context as Activity).window
         val controller = WindowCompat.getInsetsController(
             window,
@@ -75,12 +75,22 @@ fun KoyomiApp(
         )
         controller.systemBarsBehavior =
             WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-        if (isReaderDestination && readerFullscreen) {
-            controller.hide(WindowInsetsCompat.Type.systemBars())
+        controller.isAppearanceLightStatusBars = true
+        val systemBars = readerSystemBarsVisibility(
+            isReaderDestination = isReaderDestination,
+            chromeVisible = readerChromeVisible,
+        )
+        if (!systemBars.navigationBarVisible) {
+            controller.hide(WindowInsetsCompat.Type.navigationBars())
         } else {
-            controller.show(WindowInsetsCompat.Type.systemBars())
+            controller.show(WindowInsetsCompat.Type.navigationBars())
         }
-        if (!isReaderDestination) readerFullscreen = false
+        if (!systemBars.statusBarVisible) {
+            controller.hide(WindowInsetsCompat.Type.statusBars())
+        } else {
+            controller.show(WindowInsetsCompat.Type.statusBars())
+        }
+        if (!isReaderDestination) readerChromeVisible = false
     }
 
     LifecycleResumeEffect(state.connection.stage) {
@@ -142,11 +152,8 @@ fun KoyomiApp(
     BackHandler(enabled = state.search.isOpen) {
         viewModel.closeSearch()
     }
-    BackHandler(enabled = !state.search.isOpen && readerFullscreen) {
-        readerFullscreen = false
-    }
     BackHandler(
-        enabled = !state.search.isOpen && !readerFullscreen && state.backStack.isNotEmpty(),
+        enabled = !state.search.isOpen && state.backStack.isNotEmpty(),
     ) {
         viewModel.goBack()
     }
@@ -319,19 +326,13 @@ fun KoyomiApp(
                     AppDestination.EpubReader -> EpubReaderDestination(
                         state = state,
                         viewModel = viewModel,
-                        isFullscreen = readerFullscreen,
-                        onToggleFullscreen = {
-                            readerFullscreen = !readerFullscreen
-                        },
+                        onChromeVisibilityChanged = { readerChromeVisible = it },
                         modifier = modifier,
                     )
                     AppDestination.MangaReader -> MangaReaderDestination(
                         state = state,
                         viewModel = viewModel,
-                        isFullscreen = readerFullscreen,
-                        onToggleFullscreen = {
-                            readerFullscreen = !readerFullscreen
-                        },
+                        onChromeVisibilityChanged = { readerChromeVisible = it },
                         modifier = modifier,
                     )
                     AppDestination.Settings -> SettingsDestination(
@@ -362,6 +363,26 @@ fun KoyomiApp(
             )
         }
     }
+}
+
+internal data class ReaderSystemBarsVisibility(
+    val statusBarVisible: Boolean,
+    val navigationBarVisible: Boolean,
+)
+
+internal fun readerSystemBarsVisibility(
+    isReaderDestination: Boolean,
+    chromeVisible: Boolean,
+): ReaderSystemBarsVisibility = if (isReaderDestination) {
+    ReaderSystemBarsVisibility(
+        statusBarVisible = chromeVisible,
+        navigationBarVisible = false,
+    )
+} else {
+    ReaderSystemBarsVisibility(
+        statusBarVisible = true,
+        navigationBarVisible = true,
+    )
 }
 
 private fun AppUiState.destinationStateKey(): String = when (destination) {

@@ -1,82 +1,164 @@
 package app.koyomi.feature.reader
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.koyomi.core.designsystem.KoyomiColors
 import app.koyomi.core.designsystem.KoyomiRadii
 import app.koyomi.shared.reader.ReaderContentItem
+import kotlin.math.roundToInt
 
 @Composable
 fun ReaderContentDrawer(
     title: String,
+    itemPluralLabel: String,
     items: List<ReaderContentItem>,
     selectedId: String,
     onSelect: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    ReaderAnimatedBottomSheet(
+    val groups = remember(items) { readerContentGroups(items) }
+    var expandedGroupIds by remember(items) {
+        mutableStateOf<Set<String>>(
+            groups
+                .filter { group -> group.items.any { it.id == selectedId } }
+                .mapTo(mutableSetOf()) { it.id },
+        )
+    }
+    LaunchedEffect(selectedId) {
+        groups
+            .firstOrNull { group -> group.items.any { it.id == selectedId } }
+            ?.let { activeGroup ->
+                expandedGroupIds = expandedGroupIds + activeGroup.id
+            }
+    }
+
+    ReaderAnimatedSideDrawer(
         onDismiss = onDismiss,
-        motion = ReaderSheetMotion.Spring,
     ) { requestDismiss ->
-        Column(modifier = Modifier.navigationBarsPadding()) {
-            Text(
-                text = title,
-                modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
-                style = MaterialTheme.typography.titleLarge,
-            )
-            HorizontalDivider(color = KoyomiColors.BorderSubtle)
-            LazyColumn {
-                itemsIndexed(items, key = { _, item -> item.id }) { index, item ->
-                    val majorTitle = item.majorTitle
-                    if (majorTitle != null &&
-                        (index == 0 || items[index - 1].majorTitle != item.majorTitle)
-                    ) {
-                        Text(
-                            text = majorTitle,
-                            modifier = Modifier.padding(
-                                start = 24.dp,
-                                end = 24.dp,
-                                top = 18.dp,
-                                bottom = 6.dp,
-                            ),
-                            color = KoyomiColors.FgTertiary,
-                            style = MaterialTheme.typography.labelMedium,
-                        )
-                    }
-                    ReaderContentRow(
-                        item = item,
-                        selected = item.id == selectedId,
-                        onClick = {
-                            onSelect(item.id)
-                            requestDismiss()
-                        },
+        Column {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .padding(24.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = title,
+                    modifier = Modifier.weight(1f),
+                    color = KoyomiColors.FgPrimary,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+                IconButton(
+                    onClick = requestDismiss,
+                    modifier = Modifier.size(36.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Close,
+                        contentDescription = stringResource(R.string.reader_close),
+                        tint = KoyomiColors.FgTertiary,
+                        modifier = Modifier.size(20.dp),
                     )
+                }
+            }
+            HorizontalDivider(color = KoyomiColors.BorderSubtle)
+            LazyColumn(
+                modifier = Modifier
+                    .weight(1f)
+                    .navigationBarsPadding(),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                itemsIndexed(groups, key = { _, group -> group.id }) { _, group ->
+                    if (group.title.isEmpty()) {
+                        group.items.forEach { item ->
+                            ReaderContentRow(
+                                item = item,
+                                selected = item.id == selectedId,
+                                onClick = {
+                                    onSelect(item.id)
+                                    requestDismiss()
+                                },
+                            )
+                        }
+                    } else {
+                        val expanded = group.id in expandedGroupIds
+                        ReaderContentGroupHeader(
+                            title = group.title,
+                            subtitle = "${group.items.size} $itemPluralLabel",
+                            expanded = expanded,
+                            onClick = {
+                                expandedGroupIds = if (expanded) {
+                                    expandedGroupIds - group.id
+                                } else {
+                                    expandedGroupIds + group.id
+                                }
+                            },
+                        )
+                        if (expanded) {
+                            Column(
+                                modifier = Modifier.padding(start = 12.dp, bottom = 4.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                group.items.forEach { item ->
+                                    ReaderContentRow(
+                                        item = item,
+                                        selected = item.id == selectedId,
+                                        onClick = {
+                                            onSelect(item.id)
+                                            requestDismiss()
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -92,14 +174,77 @@ fun ReaderProgressControl(
     modifier: Modifier = Modifier,
 ) {
     val safeCount = count.coerceAtLeast(1)
-    val layoutDirection = if (reversed) LayoutDirection.Rtl else LayoutDirection.Ltr
-    CompositionLocalProvider(LocalLayoutDirection provides layoutDirection) {
-        Slider(
-            value = currentIndex.coerceIn(0, safeCount - 1).toFloat(),
-            onValueChange = { onIndexChange(it.toInt().coerceIn(0, safeCount - 1)) },
-            modifier = modifier,
-            valueRange = 0f..(safeCount - 1).toFloat(),
-            steps = (safeCount - 2).coerceAtLeast(0),
+    val maxIndex = safeCount - 1
+    val fraction = if (maxIndex == 0) {
+        0f
+    } else {
+        currentIndex.coerceIn(0, maxIndex).toFloat() / maxIndex
+    }
+    val visualFraction = if (reversed) 1f - fraction else fraction
+
+    Canvas(
+        modifier = modifier
+            .height(18.dp)
+            .semantics {
+                progressBarRangeInfo = ProgressBarRangeInfo(
+                    current = currentIndex.coerceIn(0, maxIndex).toFloat(),
+                    range = 0f..maxIndex.toFloat(),
+                    steps = (maxIndex - 1).coerceAtLeast(0),
+                )
+                setProgress { targetValue ->
+                    onIndexChange(targetValue.roundToInt().coerceIn(0, maxIndex))
+                    true
+                }
+            }
+            .pointerInput(maxIndex, reversed) {
+                awaitEachGesture {
+                    val down = awaitFirstDown()
+                    fun updateIndex(x: Float) {
+                        val rawFraction = (x / size.width.toFloat()).coerceIn(0f, 1f)
+                        onIndexChange(
+                            readerProgressIndexAt(
+                                visualFraction = rawFraction,
+                                maxIndex = maxIndex,
+                                reversed = reversed,
+                            ),
+                        )
+                    }
+                    updateIndex(down.position.x)
+                    down.consume()
+                    while (true) {
+                        val change = awaitPointerEvent().changes
+                            .firstOrNull { it.id == down.id }
+                            ?: break
+                        if (!change.pressed) break
+                        updateIndex(change.position.x)
+                        change.consume()
+                    }
+                }
+            },
+    ) {
+        val trackHeight = 8.dp.toPx()
+        val thumbRadius = 8.dp.toPx()
+        val trackTop = (size.height - trackHeight) / 2f
+        val thumbCenterX = thumbRadius +
+            (size.width - thumbRadius * 2f).coerceAtLeast(0f) * visualFraction
+        drawRoundRect(
+            color = KoyomiColors.SurfaceMuted,
+            topLeft = Offset(0f, trackTop),
+            size = androidx.compose.ui.geometry.Size(size.width, trackHeight),
+            cornerRadius = CornerRadius(trackHeight / 2f),
+        )
+        val activeLeft = if (reversed) thumbCenterX else 0f
+        val activeWidth = if (reversed) size.width - thumbCenterX else thumbCenterX
+        drawRoundRect(
+            color = KoyomiColors.Accent,
+            topLeft = Offset(activeLeft, trackTop),
+            size = androidx.compose.ui.geometry.Size(activeWidth, trackHeight),
+            cornerRadius = CornerRadius(trackHeight / 2f),
+        )
+        drawCircle(
+            color = KoyomiColors.Accent,
+            radius = thumbRadius,
+            center = Offset(thumbCenterX, size.height / 2f),
         )
     }
 }
@@ -133,34 +278,104 @@ private fun ReaderContentRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .background(
+                color = if (selected) KoyomiColors.AccentSoft else KoyomiColors.Surface,
+                shape = RoundedCornerShape(12.dp),
+            )
             .clickable(onClick = onClick)
-            .padding(horizontal = 24.dp, vertical = 14.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = item.title,
+            modifier = Modifier.weight(1f),
+            color = if (selected) KoyomiColors.Accent else KoyomiColors.FgSecondary,
+            fontSize = 14.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        item.pageCount?.let { pageCount ->
+            Text(
+                text = stringResource(R.string.reader_page_count, pageCount),
+                color = KoyomiColors.FgSecondary,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ReaderContentGroupHeader(
+    title: String,
+    subtitle: String,
+    expanded: Boolean,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = item.title,
-                color = if (selected) KoyomiColors.AccentStrong else KoyomiColors.FgPrimary,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                text = title,
+                color = KoyomiColors.FgPrimary,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
-                style = MaterialTheme.typography.bodyMedium,
             )
-            item.pageCount?.let { pageCount ->
-                Text(
-                    text = stringResource(R.string.reader_page_count, pageCount),
-                    color = KoyomiColors.FgTertiary,
-                    style = MaterialTheme.typography.labelSmall,
-                )
-            }
+            Text(
+                text = subtitle,
+                modifier = Modifier.padding(top = 2.dp),
+                color = KoyomiColors.FgSecondary,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+            )
         }
-        if (item.isCompleted) {
-            Icon(
-                Icons.Outlined.CheckCircle,
-                contentDescription = null,
-                tint = KoyomiColors.Success,
+        Icon(
+            imageVector = if (expanded) Icons.Outlined.ExpandMore else Icons.Outlined.ChevronRight,
+            contentDescription = null,
+            tint = KoyomiColors.FgTertiary,
+            modifier = Modifier.size(16.dp),
+        )
+    }
+}
+
+private data class ReaderContentGroup(
+    val id: String,
+    val title: String,
+    val items: List<ReaderContentItem>,
+)
+
+private fun readerContentGroups(items: List<ReaderContentItem>): List<ReaderContentGroup> {
+    val groups = mutableListOf<ReaderContentGroup>()
+    items.forEach { item ->
+        val title = item.majorTitle.orEmpty()
+        val previous = groups.lastOrNull()
+        if (title.isNotEmpty() && previous?.title == title) {
+            groups[groups.lastIndex] = previous.copy(items = previous.items + item)
+        } else {
+            groups += ReaderContentGroup(
+                id = if (title.isEmpty()) item.id else "$title:${item.id}",
+                title = title,
+                items = listOf(item),
             )
         }
     }
+    return groups
+}
+
+internal fun readerProgressIndexAt(
+    visualFraction: Float,
+    maxIndex: Int,
+    reversed: Boolean,
+): Int {
+    val clampedFraction = visualFraction.coerceIn(0f, 1f)
+    val logicalFraction = if (reversed) 1f - clampedFraction else clampedFraction
+    return (logicalFraction * maxIndex.coerceAtLeast(0)).roundToInt()
 }

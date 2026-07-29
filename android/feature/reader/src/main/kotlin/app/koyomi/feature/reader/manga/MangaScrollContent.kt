@@ -37,8 +37,6 @@ internal fun MangaScrollContent(
     onImageLongPress: (Int) -> Unit,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
-    doubleTapFullscreenEnabled: Boolean,
-    onToggleFullscreen: () -> Unit,
     onToggleReaderUi: () -> Unit,
     onReaderActivity: () -> Unit,
     viewportHeight: Dp,
@@ -104,13 +102,6 @@ internal fun MangaScrollContent(
                         .align(Alignment.Center)
                         .pointerInput(page.index) {
                             detectTapGestures(
-                                onDoubleTap = { position ->
-                                    val isCenter = position.x >= size.width * 0.35f &&
-                                        position.x <= size.width * 0.65f
-                                    if (doubleTapFullscreenEnabled && isCenter) {
-                                        onToggleFullscreen()
-                                    }
-                                },
                                 onTap = {
                                     onReaderActivity()
                                     onToggleReaderUi()

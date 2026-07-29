@@ -22,8 +22,6 @@ internal fun MangaReaderChrome(
     onSpreadChange: (Int) -> Unit,
     onOpenVolumes: () -> Unit,
     onOpenSettings: () -> Unit,
-    isFullscreen: Boolean,
-    onToggleFullscreen: () -> Unit,
     onActivity: () -> Unit,
 ) {
     Box(Modifier.fillMaxSize()) {
@@ -34,11 +32,9 @@ internal fun MangaReaderChrome(
             contentTitle = state.selectedVolumeTitle,
             contentsIcon = Icons.Outlined.CollectionsBookmark,
             contentsDescription = stringResource(R.string.reader_volumes),
-            isFullscreen = isFullscreen,
             onBack = onBack,
             onOpenContents = onOpenVolumes,
             onOpenSettings = onOpenSettings,
-            onToggleFullscreen = onToggleFullscreen,
             onActivity = onActivity,
             modifier = Modifier.fillMaxSize(),
         )

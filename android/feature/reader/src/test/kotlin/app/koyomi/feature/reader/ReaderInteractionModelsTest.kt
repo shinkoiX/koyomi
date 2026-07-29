@@ -47,6 +47,14 @@ class ReaderInteractionModelsTest {
     }
 
     @Test
+    fun `progress track rounds to the nearest page and reverses visually`() {
+        assertEquals(3, readerProgressIndexAt(0.26f, maxIndex = 10, reversed = false))
+        assertEquals(7, readerProgressIndexAt(0.26f, maxIndex = 10, reversed = true))
+        assertEquals(0, readerProgressIndexAt(-1f, maxIndex = 10, reversed = false))
+        assertEquals(10, readerProgressIndexAt(2f, maxIndex = 10, reversed = false))
+    }
+
+    @Test
     fun `anchors zoom at centroid and clamps content to viewport`() {
         val zoomed = updateReaderZoom(
             state = ReaderZoomState(),
