@@ -2,16 +2,19 @@ package app.koyomi.android
 
 import app.koyomi.feature.catalog.CatalogFixtures
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class CatalogSearchCoordinatorTest {
     @Test
-    fun debouncesSearchAndPublishesResults() = runBlocking {
+    fun debouncesSearchAndPublishesResults() = runTest {
         val queries = mutableListOf<String>()
         var state = CatalogSearchUiState()
         val coordinator = CatalogSearchCoordinator(
@@ -30,9 +33,10 @@ class CatalogSearchCoordinatorTest {
 
         coordinator.updateQuery("mo")
         assertTrue(state.isLoading)
-        delay(100)
+        advanceTimeBy(100)
         coordinator.updateQuery("moon")
-        delay(300)
+        advanceTimeBy(250)
+        runCurrent()
 
         assertEquals(listOf("moon"), queries)
         assertEquals(1, state.results.size)
