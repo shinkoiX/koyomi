@@ -39,8 +39,7 @@ import app.koyomi.shared.reader.TranslationSettingsStatus
 internal fun EpubReaderDestination(
     state: AppUiState,
     viewModel: KoyomiAppViewModel,
-    isFullscreen: Boolean,
-    onToggleFullscreen: () -> Unit,
+    onChromeVisibilityChanged: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val reader = state.reader.epubReader
@@ -100,8 +99,7 @@ internal fun EpubReaderDestination(
                 )
             },
             onCloseTranslation = viewModel.readerActions::closeTranslation,
-            isFullscreen = isFullscreen,
-            onToggleFullscreen = onToggleFullscreen,
+            onChromeVisibilityChanged = onChromeVisibilityChanged,
             onPositionChanged = viewModel.readerActions::updateProgress,
             onNavigateToChapter = viewModel.readerActions::navigateToChapter,
             onTargetFragmentConsumed = viewModel.readerActions::consumeTargetFragment,
@@ -115,8 +113,7 @@ internal fun EpubReaderDestination(
 internal fun MangaReaderDestination(
     state: AppUiState,
     viewModel: KoyomiAppViewModel,
-    isFullscreen: Boolean,
-    onToggleFullscreen: () -> Unit,
+    onChromeVisibilityChanged: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val reader = state.reader.mangaReader
@@ -193,8 +190,7 @@ internal fun MangaReaderDestination(
                 )
             },
             onCloseTranslation = viewModel.readerActions::closeTranslation,
-            isFullscreen = isFullscreen,
-            onToggleFullscreen = onToggleFullscreen,
+            onChromeVisibilityChanged = onChromeVisibilityChanged,
             pageImages = state.reader.mangaPageImages,
             pageProgress = state.reader.mangaPageProgress,
             loadingPageIndexes = state.reader.loadingMangaPageIndexes,

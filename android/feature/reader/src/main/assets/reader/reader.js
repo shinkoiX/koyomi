@@ -743,14 +743,6 @@
     scheduleMeasure();
   }).observe(viewport);
   document.addEventListener("selectionchange", publishSelection);
-  viewport.addEventListener("dblclick", (event) => {
-    if (
-      event.clientX >= viewport.clientWidth * PAGE_TURN_SIDE_ZONE_RATIO &&
-      event.clientX <= viewport.clientWidth * (1 - PAGE_TURN_SIDE_ZONE_RATIO)
-    ) {
-      send("fullscreen-toggle");
-    }
-  });
   document.addEventListener("click", (event) => {
     const link = event.target.closest("a");
     if (!link) {

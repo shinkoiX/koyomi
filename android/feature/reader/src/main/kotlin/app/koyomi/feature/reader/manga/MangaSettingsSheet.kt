@@ -1,6 +1,7 @@
 package app.koyomi.feature.reader.manga
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -10,10 +11,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -21,11 +19,14 @@ import app.koyomi.core.designsystem.KoyomiColors
 import app.koyomi.feature.reader.R
 import app.koyomi.feature.reader.ReaderNumericSetting
 import app.koyomi.feature.reader.ReaderAnimatedBottomSheet
+import app.koyomi.feature.reader.ReaderColorSetting
 import app.koyomi.feature.reader.ReaderScopeChangeDialog
 import app.koyomi.feature.reader.ReaderSheetMotion
 import app.koyomi.feature.reader.ReaderSettingChips
 import app.koyomi.feature.reader.ReaderSettingsHeader
+import app.koyomi.feature.reader.ReaderSettingsResetButton
 import app.koyomi.feature.reader.ReaderSettingsScopeSelector
+import app.koyomi.feature.reader.ReaderSettingsSectionTitle
 import app.koyomi.feature.reader.ReaderSwitchSetting
 import app.koyomi.shared.reader.MangaAppearanceSettingKey
 import app.koyomi.shared.reader.MangaBackgroundColor
@@ -59,14 +60,13 @@ fun MangaSettingsSheet(
                 .fillMaxWidth()
                 .heightIn(min = 320.dp)
                 .fillMaxHeight(0.45f)
-                .padding(horizontal = 24.dp)
                 .verticalScroll(rememberScrollState())
-                .navigationBarsPadding(),
-            verticalArrangement = Arrangement.spacedBy(18.dp),
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp, vertical = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {
             ReaderSettingsHeader(
                 title = stringResource(R.string.reader_manga_reading_settings),
-                onReset = onReset,
                 onClose = requestDismiss,
             )
             ReaderSettingsScopeSelector(
@@ -74,16 +74,6 @@ fun MangaSettingsSheet(
                 shelfAvailable = shelfAvailable,
                 includeBook = includeBookScope,
                 onSelect = onScopeChange,
-            )
-            ReaderSwitchSetting(
-                title = stringResource(R.string.reader_double_click_fullscreen),
-                enabled = settings.doubleClickFullscreenMode,
-                onChange = {
-                    onUpdate(
-                        MangaAppearanceSettingKey.DoubleClickFullscreenMode,
-                        settings.copy(doubleClickFullscreenMode = it),
-                    )
-                },
             )
             ReaderSettingChips(
                 title = stringResource(R.string.reader_page_layout),
@@ -98,28 +88,16 @@ fun MangaSettingsSheet(
                 },
             )
             if (resolvedDoublePage) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(stringResource(R.string.reader_pair_cover))
-                        Text(
-                            text = stringResource(R.string.reader_pair_cover_description),
-                            color = KoyomiColors.FgTertiary,
+                ReaderSwitchSetting(
+                    title = stringResource(R.string.reader_pair_cover),
+                    enabled = settings.doublePageIncludesCover,
+                    onChange = {
+                        onUpdate(
+                            MangaAppearanceSettingKey.DoublePageIncludesCover,
+                            settings.copy(doublePageIncludesCover = it),
                         )
-                    }
-                    Switch(
-                        checked = settings.doublePageIncludesCover,
-                        onCheckedChange = {
-                            onUpdate(
-                                MangaAppearanceSettingKey.DoublePageIncludesCover,
-                                settings.copy(doublePageIncludesCover = it),
-                            )
-                        },
-                    )
-                }
+                    },
+                )
             }
             ReaderSettingChips(
                 title = stringResource(R.string.reader_reading_mode),
@@ -147,32 +125,8 @@ fun MangaSettingsSheet(
                     },
                 )
             }
-            ReaderSettingChips(
-                title = stringResource(R.string.reader_background),
-                values = MangaBackgroundColor.entries,
-                selected = settings.backgroundColor,
-                label = { it.localizedName() },
-                onSelect = {
-                    onUpdate(
-                        MangaAppearanceSettingKey.BackgroundColor,
-                        settings.copy(backgroundColor = it),
-                    )
-                },
-            )
-            ReaderNumericSetting(
-                title = stringResource(R.string.reader_page_scale),
-                value = settings.pageScale.toFloat(),
-                min = 60f,
-                max = 160f,
-                step = 5f,
-                suffix = "%",
-                onChange = {
-                    onUpdate(
-                        MangaAppearanceSettingKey.PageScale,
-                        settings.copy(pageScale = it.toInt()),
-                    )
-                },
-            )
+            MangaAppearanceSettings(settings, onUpdate)
+            ReaderSettingsResetButton(onReset)
         }
     }
 
@@ -182,6 +136,80 @@ fun MangaSettingsSheet(
             onCancel = onCancelScopeChange,
         )
     }
+}
+
+@Composable
+private fun MangaAppearanceSettings(
+    settings: MangaReaderAppearanceSettings,
+    onUpdate: (MangaAppearanceSettingKey, MangaReaderAppearanceSettings) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        ReaderSettingsSectionTitle(stringResource(R.string.reader_appearance))
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            if (maxWidth >= 600.dp) {
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    MangaBackgroundSetting(settings, onUpdate, Modifier.weight(1f))
+                    MangaScaleSetting(settings, onUpdate, Modifier.weight(1f))
+                }
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    MangaBackgroundSetting(settings, onUpdate)
+                    MangaScaleSetting(settings, onUpdate)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MangaBackgroundSetting(
+    settings: MangaReaderAppearanceSettings,
+    onUpdate: (MangaAppearanceSettingKey, MangaReaderAppearanceSettings) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    ReaderColorSetting(
+        title = stringResource(R.string.reader_background),
+        values = MangaBackgroundColor.entries,
+        selected = settings.backgroundColor,
+        color = {
+            when (it) {
+                MangaBackgroundColor.White -> KoyomiColors.SurfaceMangaWhite
+                MangaBackgroundColor.Gray -> KoyomiColors.SurfaceMangaGray
+                MangaBackgroundColor.Black -> KoyomiColors.SurfaceMangaBlack
+            }
+        },
+        description = { it.localizedName() },
+        onSelect = {
+            onUpdate(
+                MangaAppearanceSettingKey.BackgroundColor,
+                settings.copy(backgroundColor = it),
+            )
+        },
+        modifier = modifier,
+    )
+}
+
+@Composable
+private fun MangaScaleSetting(
+    settings: MangaReaderAppearanceSettings,
+    onUpdate: (MangaAppearanceSettingKey, MangaReaderAppearanceSettings) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    ReaderNumericSetting(
+        title = stringResource(R.string.reader_page_scale),
+        value = settings.pageScale.toFloat(),
+        min = 60f,
+        max = 160f,
+        step = 5f,
+        suffix = "%",
+        onChange = {
+            onUpdate(
+                MangaAppearanceSettingKey.PageScale,
+                settings.copy(pageScale = it.toInt()),
+            )
+        },
+        modifier = modifier,
+    )
 }
 
 @Composable

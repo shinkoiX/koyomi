@@ -30,7 +30,6 @@ import app.koyomi.core.designsystem.KoyomiReaderTextTheme
 import app.koyomi.feature.reader.R
 import app.koyomi.feature.reader.ReaderBoundaryToast
 import app.koyomi.feature.reader.ReaderContentDrawer
-import app.koyomi.feature.reader.ReaderProgressControl
 import app.koyomi.feature.reader.ReaderTranslationDialog
 import app.koyomi.feature.reader.rememberReaderChromeState
 import app.koyomi.shared.reader.MangaAppearanceSettingKey
@@ -76,8 +75,7 @@ fun MangaReaderRoute(
     onTranslationModelChange: (String) -> Unit = {},
     onTranslateImage: (Int) -> Unit = {},
     onCloseTranslation: () -> Unit = {},
-    isFullscreen: Boolean = false,
-    onToggleFullscreen: () -> Unit = {},
+    onChromeVisibilityChanged: (Boolean) -> Unit = {},
     onNavigateToVolume: (String, MangaReaderRequestOptions) -> Unit = { _, _ -> },
     pageImages: Map<Int, ByteArray> = emptyMap(),
     pageProgress: Map<Int, MangaPageLoadProgress> = emptyMap(),
@@ -186,8 +184,7 @@ fun MangaReaderRoute(
             onResetSettings = onResetSettings,
             onImageLongPress = { imageActionPageIndex = it },
             keepChromeVisible = keepChromeVisible,
-            isFullscreen = isFullscreen,
-            onToggleFullscreen = onToggleFullscreen,
+            onChromeVisibilityChanged = onChromeVisibilityChanged,
             onRetryPage = onRetryPage,
             modifier = modifier,
         )
@@ -246,13 +243,17 @@ private fun MangaReaderScreen(
     onResetSettings: () -> Unit,
     onImageLongPress: (Int) -> Unit,
     keepChromeVisible: Boolean,
-    isFullscreen: Boolean,
-    onToggleFullscreen: () -> Unit,
+    onChromeVisibilityChanged: (Boolean) -> Unit,
     onRetryPage: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val chromeState = rememberReaderChromeState()
+    val chromeState = rememberReaderChromeState(
+        holdVisible = state.isVolumesOpen || state.isSettingsOpen,
+    )
     val chromeVisible = keepChromeVisible || chromeState.isVisible
+    LaunchedEffect(chromeVisible) {
+        onChromeVisibilityChanged(chromeVisible)
+    }
     val focusRequester = remember { FocusRequester() }
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
     BoxWithConstraints(
@@ -307,8 +308,6 @@ private fun MangaReaderScreen(
                     onNext = onNext,
                     onRetryPage = onRetryPage,
                     onImageLongPress = onImageLongPress,
-                    doubleTapFullscreenEnabled = state.doubleClickFullscreenMode,
-                    onToggleFullscreen = onToggleFullscreen,
                     onToggleReaderUi = chromeState::toggle,
                     onReaderActivity = chromeState::activity,
                     readerUiVisible = chromeVisible,
@@ -326,8 +325,6 @@ private fun MangaReaderScreen(
                     onImageLongPress = onImageLongPress,
                     onPrevious = onPrevious,
                     onNext = onNext,
-                    doubleTapFullscreenEnabled = state.doubleClickFullscreenMode,
-                    onToggleFullscreen = onToggleFullscreen,
                     onToggleReaderUi = chromeState::toggle,
                     onReaderActivity = chromeState::activity,
                     viewportHeight = maxHeight,
@@ -344,8 +341,6 @@ private fun MangaReaderScreen(
                 onSpreadChange = onSpreadChange,
                 onOpenVolumes = { onVolumesVisibilityChange(true) },
                 onOpenSettings = { onSettingsVisibilityChange(true) },
-                isFullscreen = isFullscreen,
-                onToggleFullscreen = onToggleFullscreen,
                 onActivity = chromeState::activity,
             )
             boundaryMessage?.let {
@@ -363,6 +358,7 @@ private fun MangaReaderScreen(
     if (state.isVolumesOpen) {
         ReaderContentDrawer(
             title = stringResource(R.string.reader_volumes),
+            itemPluralLabel = stringResource(R.string.reader_volumes_lowercase),
             items = state.volumes,
             selectedId = state.selectedVolumeId,
             onSelect = onSelectVolume,

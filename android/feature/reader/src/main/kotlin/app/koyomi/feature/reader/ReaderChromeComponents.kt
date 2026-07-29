@@ -8,6 +8,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,12 +23,9 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.Fullscreen
-import androidx.compose.material.icons.outlined.FullscreenExit
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -51,11 +49,12 @@ import app.koyomi.core.designsystem.KoyomiColors
 import app.koyomi.core.designsystem.KoyomiRadii
 import app.koyomi.feature.reader.R
 import java.util.Locale
+import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 
 @Stable
 internal class ReaderChromeState {
-    var isVisible by mutableStateOf(true)
+    var isVisible by mutableStateOf(false)
         private set
     var activityKey by mutableIntStateOf(0)
         private set
@@ -96,11 +95,9 @@ internal fun ReaderResponsiveChrome(
     contentTitle: String,
     contentsIcon: ImageVector,
     contentsDescription: String,
-    isFullscreen: Boolean,
     onBack: () -> Unit,
     onOpenContents: () -> Unit,
     onOpenSettings: () -> Unit,
-    onToggleFullscreen: () -> Unit,
     onActivity: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -124,7 +121,6 @@ internal fun ReaderResponsiveChrome(
                 ReaderActionRail(
                     contentsIcon = contentsIcon,
                     contentsDescription = contentsDescription,
-                    isFullscreen = isFullscreen,
                     onBack = {
                         onActivity()
                         onBack()
@@ -136,10 +132,6 @@ internal fun ReaderResponsiveChrome(
                     onOpenSettings = {
                         onActivity()
                         onOpenSettings()
-                    },
-                    onToggleFullscreen = {
-                        onActivity()
-                        onToggleFullscreen()
                     },
                 )
             }
@@ -161,7 +153,6 @@ internal fun ReaderResponsiveChrome(
                     contentTitle = contentTitle,
                     contentsIcon = contentsIcon,
                     contentsDescription = contentsDescription,
-                    isFullscreen = isFullscreen,
                     onBack = {
                         onActivity()
                         onBack()
@@ -173,10 +164,6 @@ internal fun ReaderResponsiveChrome(
                     onOpenSettings = {
                         onActivity()
                         onOpenSettings()
-                    },
-                    onToggleFullscreen = {
-                        onActivity()
-                        onToggleFullscreen()
                     },
                 )
             }
@@ -190,21 +177,19 @@ private fun ReaderMobileTopBar(
     contentTitle: String,
     contentsIcon: ImageVector,
     contentsDescription: String,
-    isFullscreen: Boolean,
     onBack: () -> Unit,
     onOpenContents: () -> Unit,
     onOpenSettings: () -> Unit,
-    onToggleFullscreen: () -> Unit,
 ) {
     Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .statusBarsPadding(),
+        modifier = Modifier.fillMaxWidth(),
         color = KoyomiColors.Surface.copy(alpha = 0.95f),
         shadowElevation = 2.dp,
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            modifier = Modifier
+                .statusBarsPadding()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             ReaderChromeButton(
@@ -245,21 +230,6 @@ private fun ReaderMobileTopBar(
                 onClick = onOpenContents,
             )
             ReaderChromeButton(
-                icon = if (isFullscreen) {
-                    Icons.Outlined.FullscreenExit
-                } else {
-                    Icons.Outlined.Fullscreen
-                },
-                description = stringResource(
-                    if (isFullscreen) {
-                        R.string.reader_exit_fullscreen
-                    } else {
-                        R.string.reader_enter_fullscreen
-                    },
-                ),
-                onClick = onToggleFullscreen,
-            )
-            ReaderChromeButton(
                 icon = Icons.Outlined.Settings,
                 description = stringResource(R.string.reader_reading_settings),
                 onClick = onOpenSettings,
@@ -272,11 +242,9 @@ private fun ReaderMobileTopBar(
 private fun ReaderActionRail(
     contentsIcon: ImageVector,
     contentsDescription: String,
-    isFullscreen: Boolean,
     onBack: () -> Unit,
     onOpenContents: () -> Unit,
     onOpenSettings: () -> Unit,
-    onToggleFullscreen: () -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         ReaderRailButton(
@@ -293,21 +261,6 @@ private fun ReaderActionRail(
             icon = contentsIcon,
             description = contentsDescription,
             onClick = onOpenContents,
-        )
-        ReaderRailButton(
-            icon = if (isFullscreen) {
-                Icons.Outlined.FullscreenExit
-            } else {
-                Icons.Outlined.Fullscreen
-            },
-            description = stringResource(
-                if (isFullscreen) {
-                    R.string.reader_exit_fullscreen
-                } else {
-                    R.string.reader_enter_fullscreen
-                },
-            ),
-            onClick = onToggleFullscreen,
         )
     }
 }
@@ -367,6 +320,7 @@ internal fun ReaderProgressPill(
                 .fillMaxWidth(),
             color = KoyomiColors.Surface.copy(alpha = 0.95f),
             shape = RoundedCornerShape(KoyomiRadii.Pill),
+            border = BorderStroke(1.dp, KoyomiColors.BorderSubtle),
             shadowElevation = 8.dp,
         ) {
             Row(
@@ -377,7 +331,8 @@ internal fun ReaderProgressPill(
                 Text(
                     text = "${currentIndex + 1} / ${count.coerceAtLeast(1)}",
                     color = KoyomiColors.FgSecondary,
-                    style = MaterialTheme.typography.labelSmall,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
                 )
                 ReaderProgressControl(
                     currentIndex = currentIndex,
@@ -392,9 +347,12 @@ internal fun ReaderProgressPill(
                         .height(18.dp),
                 )
                 Text(
-                    text = "${((currentIndex + 1f) / count.coerceAtLeast(1) * 100).toInt()}%",
+                    text = "${
+                        ((currentIndex + 1f) / count.coerceAtLeast(1) * 100).roundToInt()
+                    }%",
                     color = KoyomiColors.FgSecondary,
-                    style = MaterialTheme.typography.labelSmall,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
                 )
             }
         }

@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -83,8 +82,7 @@ fun EpubReaderRoute(
     onTranslationModelChange: (String) -> Unit = {},
     onTranslate: (String) -> Unit = {},
     onCloseTranslation: () -> Unit = {},
-    isFullscreen: Boolean = false,
-    onToggleFullscreen: () -> Unit = {},
+    onChromeVisibilityChanged: (Boolean) -> Unit = {},
     onPositionChanged: (ReaderPosition) -> Unit = {},
     onNavigateToChapter: (String, String?) -> Unit = { _, _ -> },
     onTargetFragmentConsumed: () -> Unit = {},
@@ -117,12 +115,6 @@ fun EpubReaderRoute(
             onTranslate = onTranslate,
             onBack = onBack,
             onBridgeEvent = { event ->
-                if (
-                    event == EpubBridgeEvent.FullscreenToggleRequested &&
-                    state.appearance.doubleClickFullscreenMode
-                ) {
-                    onToggleFullscreen()
-                }
                 if (event is EpubBridgeEvent.InternalNavigation) {
                     onNavigateToChapter(event.chapterId, event.fragment)
                 }
@@ -151,8 +143,7 @@ fun EpubReaderRoute(
             onOpenContents = { viewModel.showContents(true) },
             onOpenSettings = { viewModel.showSettings(true) },
             keepChromeVisible = keepChromeVisible,
-            isFullscreen = isFullscreen,
-            onToggleFullscreen = onToggleFullscreen,
+            onChromeVisibilityChanged = onChromeVisibilityChanged,
             loadResource = loadResource,
             modifier = modifier,
         )
@@ -161,6 +152,7 @@ fun EpubReaderRoute(
     if (state.isContentsOpen) {
         ReaderContentDrawer(
             title = stringResource(R.string.reader_contents),
+            itemPluralLabel = stringResource(R.string.reader_chapters_lowercase),
             items = state.chapters,
             selectedId = state.selectedChapterId,
             onSelect = { onNavigateToChapter(it, null) },
@@ -209,12 +201,17 @@ private fun EpubReaderScreen(
     onOpenContents: () -> Unit,
     onOpenSettings: () -> Unit,
     keepChromeVisible: Boolean,
-    isFullscreen: Boolean,
-    onToggleFullscreen: () -> Unit,
+    onChromeVisibilityChanged: (Boolean) -> Unit,
     loadResource: suspend (String) -> ByteArray,
     modifier: Modifier = Modifier,
 ) {
-    val chromeState = rememberReaderChromeState(holdVisible = state.selection != null)
+    val chromeState = rememberReaderChromeState(
+        holdVisible = state.selection != null || state.isContentsOpen || state.isSettingsOpen,
+    )
+    val chromeVisible = keepChromeVisible || chromeState.isVisible
+    LaunchedEffect(chromeVisible) {
+        onChromeVisibilityChanged(chromeVisible)
+    }
     var displayedSelection by remember { mutableStateOf<EpubSelection?>(null) }
     LaunchedEffect(state.selection) {
         state.selection?.let { displayedSelection = it }
@@ -260,13 +257,11 @@ private fun EpubReaderScreen(
                 onBridgeEvent(event)
             },
             loadResource = loadResource,
-            modifier = Modifier
-                .fillMaxSize()
-                .statusBarsPadding(),
+            modifier = Modifier.fillMaxSize(),
         )
 
         ReaderResponsiveChrome(
-            visible = keepChromeVisible || chromeState.isVisible,
+            visible = chromeVisible,
             tablet = tablet,
             title = state.title,
             contentTitle = state.chapterTitle,
@@ -275,14 +270,11 @@ private fun EpubReaderScreen(
             onBack = onBack,
             onOpenContents = onOpenContents,
             onOpenSettings = onOpenSettings,
-            isFullscreen = isFullscreen,
-            onToggleFullscreen = onToggleFullscreen,
             onActivity = chromeState::activity,
             modifier = Modifier.fillMaxSize(),
         )
         ReaderProgressPill(
-            visible = (keepChromeVisible || chromeState.isVisible) &&
-                state.mode == EpubReadingMode.PageTurn,
+            visible = chromeVisible && state.mode == EpubReadingMode.PageTurn,
             currentIndex = state.pageIndex,
             count = state.pageCount,
             reversed = state.direction == EpubReadingDirection.Vertical,

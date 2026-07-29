@@ -37,7 +37,6 @@ data class MangaReaderUiState(
     val includeCoverInDoublePage: Boolean = false,
     val backgroundColor: MangaBackgroundColor = MangaBackgroundColor.Black,
     val pageScale: Int = 100,
-    val doubleClickFullscreenMode: Boolean = true,
     val viewportWidthDp: Float = 0f,
     val spreads: List<MangaSpread> = emptyList(),
     val spreadIndex: Int = 0,
@@ -104,7 +103,6 @@ class MangaReaderViewModel : ViewModel() {
                 includeCoverInDoublePage = appearance.doublePageIncludesCover,
                 backgroundColor = appearance.backgroundColor,
                 pageScale = appearance.pageScale,
-                doubleClickFullscreenMode = appearance.doubleClickFullscreenMode,
             )
         }
         return readerRequestOptions()
