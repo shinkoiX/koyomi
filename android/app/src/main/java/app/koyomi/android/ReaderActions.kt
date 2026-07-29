@@ -1,6 +1,5 @@
 package app.koyomi.android
 
-import app.koyomi.android.data.ConnectedServices
 import app.koyomi.feature.catalog.CatalogBookType
 import app.koyomi.feature.settings.ReaderSettingsKind
 import app.koyomi.feature.settings.SettingsAction
@@ -17,7 +16,6 @@ import app.koyomi.shared.reader.ReaderTranslationRequest
 internal class ReaderActions(
     private val content: ReaderContentCoordinator,
     private val preferences: ReaderPreferencesCoordinator,
-    private val connectedServices: () -> ConnectedServices?,
     private val readerState: () -> ReaderContentUiState,
 ) {
     fun retry() = content.retry()
@@ -27,7 +25,12 @@ internal class ReaderActions(
     fun retryMangaPage(index: Int) = content.retryMangaPage(index)
 
     suspend fun loadResource(path: String): ByteArray =
-        checkNotNull(connectedServices()).apiClient.getBytes(path)
+        content.loadEpubResource(path)
+
+    fun updateMangaCacheWindow(pageIndexes: Set<Int>) =
+        content.updateMangaCacheWindow(pageIndexes)
+
+    fun refreshCacheSettings() = content.refreshCacheSettings()
 
     fun updateProgress(position: ReaderPosition) = content.updateProgress(position)
 

@@ -5,6 +5,11 @@ import android.util.Base64
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import app.koyomi.core.designsystem.KoyomiTheme
 import app.koyomi.feature.reader.epub.EpubPublication
 import app.koyomi.feature.reader.epub.EpubReaderRoute
@@ -14,6 +19,7 @@ import app.koyomi.shared.reader.MangaPage
 import app.koyomi.shared.reader.ReaderContentItem
 import app.koyomi.shared.reader.epubReaderAppearanceDefaults
 import app.koyomi.shared.reader.mangaReaderAppearanceDefaults
+import kotlinx.coroutines.delay
 
 class ReaderLabActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -41,22 +47,23 @@ class ReaderLabActivity : ComponentActivity() {
                         pageImages = mangaPageImages,
                     )
                 } else {
-                    EpubReaderRoute(
-                        onBack = ::finish,
-                        appearance = epubReaderAppearanceDefaults,
-                        publication = EpubPublication(
-                            bookId = "internal-epub-reader-lab",
-                            title = "EPUB reader stress publication",
-                            author = "Koyomi internal validation",
-                            chapters = listOf(epubChapter),
-                            selectedChapterId = epubChapter.id,
-                            chapterTitle = "Layout and selection validation",
-                            contentRevision = "internal-epub-reader-lab",
-                            paragraphs = epubParagraphs,
-                            restoredPosition = null,
-                            targetFragment = null,
-                        ),
-                    )
+                    var readerMounted by remember { mutableStateOf(true) }
+                    val repeatMounts = intent.getIntExtra(RepeatMountsExtra, 0)
+                    LaunchedEffect(repeatMounts) {
+                        repeat(repeatMounts) {
+                            delay(1_000)
+                            readerMounted = false
+                            delay(100)
+                            readerMounted = true
+                        }
+                    }
+                    if (readerMounted) {
+                        EpubReaderRoute(
+                            onBack = ::finish,
+                            appearance = epubReaderAppearanceDefaults,
+                            publication = epubPublication,
+                        )
+                    }
                 }
             }
         }
@@ -64,6 +71,7 @@ class ReaderLabActivity : ComponentActivity() {
 }
 
 private const val ReaderExtra = "reader"
+private const val RepeatMountsExtra = "repeatMounts"
 private const val MangaReader = "manga"
 private const val MangaPageCount = 500
 
@@ -96,6 +104,19 @@ private val epubParagraphs = List(2_000) { index ->
     "$marker Paragraph ${index + 1}. The internal reader lab verifies long-layout stability, " +
         "page navigation, writing direction, and native text selection."
 } + """<a href="https://example.invalid/reader-lab">Blocked external navigation fixture</a>"""
+
+private val epubPublication = EpubPublication(
+    bookId = "internal-epub-reader-lab",
+    title = "EPUB reader stress publication",
+    author = "Koyomi internal validation",
+    chapters = listOf(epubChapter),
+    selectedChapterId = epubChapter.id,
+    chapterTitle = "Layout and selection validation",
+    contentRevision = "internal-epub-reader-lab",
+    paragraphs = epubParagraphs,
+    restoredPosition = null,
+    targetFragment = null,
+)
 
 private val mangaPageImage = Base64.decode(
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",

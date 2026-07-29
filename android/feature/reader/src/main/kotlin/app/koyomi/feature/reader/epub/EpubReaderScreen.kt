@@ -35,6 +35,7 @@ import app.koyomi.core.designsystem.KoyomiReaderTextTheme
 import app.koyomi.feature.reader.R
 import app.koyomi.feature.reader.ReaderBoundaryToast
 import app.koyomi.feature.reader.ReaderContentDrawer
+import app.koyomi.feature.reader.ReaderContentStateSurface
 import app.koyomi.feature.reader.ReaderIcons
 import app.koyomi.feature.reader.ReaderProgressPill
 import app.koyomi.feature.reader.ReaderResponsiveChrome
@@ -58,6 +59,7 @@ import kotlinx.coroutines.delay
 fun EpubReaderRoute(
     onBack: () -> Unit,
     publication: EpubPublication? = null,
+    preloadedPublications: List<EpubPreloadedPublication> = emptyList(),
     appearance: EpubReaderAppearanceSettings,
     editorAppearance: EpubReaderAppearanceSettings = appearance,
     settingsScope: ReaderSettingsScope = ReaderSettingsScope.Global,
@@ -85,6 +87,9 @@ fun EpubReaderRoute(
     onPositionChanged: (ReaderPosition) -> Unit = {},
     onNavigateToChapter: (String, String?) -> Unit = { _, _ -> },
     onTargetFragmentConsumed: () -> Unit = {},
+    isContentLoading: Boolean = false,
+    contentError: String? = null,
+    onRetryContent: () -> Unit = {},
     keepChromeVisible: Boolean = false,
     loadResource: suspend (String) -> ByteArray = {
         error("No EPUB resource loader is configured.")
@@ -108,6 +113,7 @@ fun EpubReaderRoute(
     KoyomiReaderTextTheme {
         EpubReaderScreen(
             state = state,
+            preloadedPublications = preloadedPublications,
             boundaryMessage = boundaryMessage,
             selectionMenu = selectionMenu,
             translationSettings = translationSettings,
@@ -141,6 +147,9 @@ fun EpubReaderRoute(
             onGoToPage = viewModel::goToPage,
             onOpenContents = { viewModel.showContents(true) },
             onOpenSettings = { viewModel.showSettings(true) },
+            isContentLoading = isContentLoading,
+            contentError = contentError,
+            onRetryContent = onRetryContent,
             keepChromeVisible = keepChromeVisible,
             onChromeVisibilityChanged = onChromeVisibilityChanged,
             loadResource = loadResource,
@@ -154,7 +163,10 @@ fun EpubReaderRoute(
             itemPluralLabel = stringResource(R.string.reader_chapters_lowercase),
             items = state.chapters,
             selectedId = state.selectedChapterId,
-            onSelect = { onNavigateToChapter(it, null) },
+            onSelect = {
+                viewModel.showContents(false)
+                onNavigateToChapter(it, null)
+            },
             onDismiss = { viewModel.showContents(false) },
         )
     }
@@ -188,6 +200,7 @@ fun EpubReaderRoute(
 @Composable
 private fun EpubReaderScreen(
     state: EpubReaderUiState,
+    preloadedPublications: List<EpubPreloadedPublication>,
     boundaryMessage: String?,
     selectionMenu: ReaderSelectionMenuSettings,
     translationSettings: TranslationSettingsStatus?,
@@ -199,15 +212,24 @@ private fun EpubReaderScreen(
     onGoToPage: (Int) -> Unit,
     onOpenContents: () -> Unit,
     onOpenSettings: () -> Unit,
+    isContentLoading: Boolean,
+    contentError: String?,
+    onRetryContent: () -> Unit,
     keepChromeVisible: Boolean,
     onChromeVisibilityChanged: (Boolean) -> Unit,
     loadResource: suspend (String) -> ByteArray,
     modifier: Modifier = Modifier,
 ) {
     val chromeState = rememberReaderChromeState(
-        holdVisible = state.selection != null || state.isContentsOpen || state.isSettingsOpen,
+        holdVisible =
+            (!isContentLoading && contentError == null && state.selection != null) ||
+                state.isContentsOpen ||
+                state.isSettingsOpen,
     )
     val chromeVisible = keepChromeVisible || chromeState.isVisible
+    LaunchedEffect(isContentLoading) {
+        if (isContentLoading) chromeState.hide()
+    }
     LaunchedEffect(chromeVisible) {
         onChromeVisibilityChanged(chromeVisible)
     }
@@ -241,8 +263,8 @@ private fun EpubReaderScreen(
                         targetFragment = state.targetFragment,
                     )
                 },
+                preloadedPublications = preloadedPublications,
             ),
-            rendererReady = state.isRendererReady,
             command = state.command,
             onEvent = { event ->
                 when (event) {
@@ -256,6 +278,14 @@ private fun EpubReaderScreen(
                 onBridgeEvent(event)
             },
             loadResource = loadResource,
+            modifier = Modifier.fillMaxSize(),
+        )
+
+        ReaderContentStateSurface(
+            isLoading = isContentLoading,
+            error = contentError,
+            backgroundColor = state.appearance.backgroundColor.composeColor(),
+            onRetry = onRetryContent,
             modifier = Modifier.fillMaxSize(),
         )
 
@@ -273,7 +303,11 @@ private fun EpubReaderScreen(
             modifier = Modifier.fillMaxSize(),
         )
         ReaderProgressPill(
-            visible = chromeVisible && state.mode == EpubReadingMode.PageTurn,
+            visible =
+                chromeVisible &&
+                    !isContentLoading &&
+                    contentError == null &&
+                    state.mode == EpubReadingMode.PageTurn,
             currentIndex = state.pageIndex,
             count = state.pageCount,
             reversed = state.direction == EpubReadingDirection.Vertical,
@@ -298,7 +332,7 @@ private fun EpubReaderScreen(
             )
         }
         AnimatedVisibility(
-            visible = state.selection != null,
+            visible = !isContentLoading && contentError == null && state.selection != null,
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .padding(

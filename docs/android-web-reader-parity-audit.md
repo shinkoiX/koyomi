@@ -7,7 +7,7 @@
 
 ## 1. 结论
 
-截至阶段 7 后的本轮修复，Android 已移除生产阅读器中的风险验证内容，建立 revision-aware 阅读进度与章节/卷状态，并对齐 EPUB 的内容语义、完整排版设置、目录导航和选择动作，以及漫画的服务端布局、卷导航、图片动作与有界预取。Book / Shelf / Global 设置、全局 Reading / Menu 面板、流式翻译和沉浸式阅读也已接通。交互与 motion 已有明确阈值和时序；两端现在还会用同一份 EPUB / 漫画 fixture 在四个合同视口渲染真实生产 reader，并生成像素差异图与并排审查图。阶段 7 又把目录改成 Web 同构的右侧 drawer，以产品卡片重做两类设置，并用自绘圆形 thumb/track 替换原生 Slider。本轮进一步以 grapheme-safe DOM 测量分页替换 EPUB CSS columns，用当前页和目标页两个独立 surface 实现跟手与 settle，并把 Web 移动端的分词、逐行高亮、双手柄及跨页自动扩选完整移入 Android WebView；边距联动也恢复为 Lock / Lock open 图标。最后一轮又逐项扫描阅读器 SVG/图标，把共享操作统一到与 Web Lucide 相同的 24×24 路径、2px 圆端描边和 16/20/24 尺寸层级。当前仍不能把整体标为“几乎一致”，主要剩余项是完整退出/跨内容转场、EPUB 相邻章节 layout cache、elevation/backdrop-blur 细节，以及尚未进入自动截图或录屏矩阵的状态。
+截至阶段 7 后的本轮修复，Android 已移除生产阅读器中的风险验证内容，建立 revision-aware 阅读进度与章节/卷状态，并对齐 EPUB 的内容语义、完整排版设置、目录导航和选择动作，以及漫画的服务端布局、卷导航、图片动作与有界预取。Book / Shelf / Global 设置、全局 Reading / Menu 面板、流式翻译和沉浸式阅读也已接通。交互与 motion 已有明确阈值和时序；两端现在还会用同一份 EPUB / 漫画 fixture 在四个合同视口渲染真实生产 reader，并生成像素差异图与并排审查图。阶段 7 又把目录改成 Web 同构的右侧 drawer，以产品卡片重做两类设置，并用自绘圆形 thumb/track 替换原生 Slider。本轮进一步以 grapheme-safe DOM 测量分页替换 EPUB CSS columns，用当前页和目标页两个独立 surface 实现跟手与 settle，并把 Web 移动端的分词、逐行高亮、双手柄及跨页自动扩选完整移入 Android WebView；边距联动也恢复为 Lock / Lock open 图标。最后一轮又逐项扫描阅读器 SVG/图标，把共享操作统一到与 Web Lucide 相同的 24×24 路径、2px 圆端描边和 16/20/24 尺寸层级。Android 现也会在正文批量预取完成后把前后章送入 WebView 的三项 layout cache，命中正文与分页缓存的切章不再显示 Loading；若应用上次在阅读器内被系统结束，下次认证成功后也会像 Web 一样查询当前阅读书籍并恢复到阅读器。当前仍不能把整体标为“几乎一致”，主要剩余项是完整退出/跨内容转场、elevation/backdrop-blur 细节，以及尚未进入自动截图或录屏矩阵的状态。
 
 最优先的差异如下：
 
@@ -77,7 +77,7 @@
 - 会话过期时离线副本继续可读、Keystore、服务器连接和证书信任流程。
 - 系统栏底层绘制、系统返回手势、系统分享面板和通知渠道的具体外观。阅读器“默认沉浸、菜单与状态栏同步、导航栏保持隐藏”的产品状态流属于本轮实现范围。
 
-Web 的缓存字节预算、预读数量和 Android 的下载/离线设置不要求做成同一套界面；但用户可见的加载、失败、重试和相邻页切换体验仍在比较范围。
+Android 不重复实现 Web 的 Reader Cache 设置界面，但会读取同一个服务端配置；Web 修改缓存字节预算或预读数量后，Android 在进入阅读器或重新回到前台时同步应用。切换章节/卷本身不再要求先检查配置。Android 独有的下载/离线设置仍不要求做成同一套界面。
 
 ### 3.4 浏览器或系统独有表现
 
@@ -126,7 +126,7 @@ Web 的缓存字节预算、预读数量和 Android 的下载/离线设置不要
 | R09 | P1 · 🟨 阶段 1 部分完成 | 加载和错误都在阅读器 surface 内；错误卡有 Retry | Android 初始请求失败已可原地 Retry 并保留返回动作 | 重试行为已闭环；错误卡的几何、颜色和 reader chrome 层级尚未进入 V05 视觉 fixture。 |
 | R10 | P1 · ✅ 阶段 5 完成 | 内容加载后，单页图片仍有独立 loading/progress/error/retry | Android 按页保存 loading、真实传输 progress、error 和 Retry，成功后只替换对应页 | 单页失败不再写入不可见的全局错误，也不再伪装成正文。 |
 | R11 | P1 · Android 产品规则 · ✅ 阶段 7 完成 | Web 可通过 Fullscreen API 切换显示模式 | Android 两类 reader 固定进入沉浸式：header/rail 不再显示全屏按钮，EPUB WebView 与漫画 Compose 均不再处理双击全屏；离开 reader 恢复两条系统栏 | chrome 显示时只恢复状态栏，导航栏始终隐藏；状态栏透明绘制在同一个 0.95 surface header 上，底色与 header 一致。 |
-| R12 | P1 · M5 · ✅ 阶段 5 完成 | 预读相邻章节/卷，切换时使用缓存 payload 与图片 | Android 使用 3 项 LRU 预热 EPUB 前后章节 payload；漫画预热相邻卷 payload 与下一卷前 6 / 上一卷后 2 页图片，并保留 24 页当前卷窗口 | 切换到已完成预热的章/卷会直接复用缓存；图片请求由 4 并发许可约束。 |
+| R12 | P1 · M5 · ✅ Cache 设置同步完成 | 按 Reader Cache 设置预读章节/卷，切换时使用缓存 payload 与图片 | Android 读取共同 `/api/settings/reader-cache`；EPUB 按 `preloadAhead/BehindChapterCount` 批量预读正文、按 `imageWarmAhead/imageKeepBehindChapterCount` 预热插图，并应用文本/图片 MB 预算；漫画当前卷和相邻卷按 `mangaPreloadAhead/mangaKeepBehindPageCount` 预读，并应用共同图片预算 | Web 保存后，Android 在进入阅读器或回到前台时刷新配置；切章/卷直接使用当前配置，不以检查最新版为前置条件。`-1` 的无限语义与 Web 相同，图片请求仍由 4 并发许可约束。 |
 | R13 | P2 · ✅ 阶段 4 完成 | 分页模式显示当前/总页、百分比和可拖动进度 slider；RTL 时 slider 方向反转 | EPUB 与漫画底栏都显示当前/总页、百分比和可拖动 slider；竖排 EPUB 与 RTL 漫画反转 slider 方向 | slider 直接跳转 renderer page/display page；视觉几何由 R18 继续追踪。 |
 | R14 | P2 · ✅ 阶段 4 完成 | 到第一/最后一页继续翻时显示 2.4 秒 toast | Android 在没有相邻章/卷时显示同样持续 2.4 秒的边界 toast | EPUB 与漫画共用 `ReaderBoundaryToast`。 |
 | R15 | P2 · 合同 · M5 · ✅ 阶段 5 完成 | 分页模式支持 PageUp/PageDown、Space 和方向相关箭头键 | EPUB WebView 与漫画 Compose reader 都处理 PageUp/PageDown、Space 和方向相关箭头键 | 带键盘的平板/折叠设备使用与当前 writing/reading direction 相同的上一/下一语义。 |
@@ -135,6 +135,8 @@ Web 的缓存字节预算、预读数量和 Android 的下载/离线设置不要
 | R18 | P3 · ✅ 阶段 7 完成 | 底部进度 pill 最大宽 512、水平 16 / 垂直 8、底距 24，包含 8px track 与圆形 accent thumb | Android 使用相同外框、1dp subtle border、12sp semibold 标签、自绘 8dp track 和 16dp 圆形 thumb；点击/拖动按最近页取整，竖排 EPUB 与 RTL 漫画反转 | 已移除 Material Slider 的竖条 thumb、分段 track 和默认 48dp 高度；仅平台抗锯齿/elevation 继续排除。 |
 | R19 | P2 · M5 · ✅ 阶段 5 完成 | EPUB Scroll 向前滚动超过 20px 会立即隐藏 chrome；其余活动重置 2 秒计时 | Android WebView bridge 在向前滚动超过 20px 时立即隐藏 chrome，反向和其余活动重置计时 | 滚动方向和无活动计时现在使用同一显隐状态机。 |
 | R20 | P3 · ✅ 最终 SVG/图标扫描完成 | 阅读器共享 UI 使用 Lucide：ArrowLeft、Settings、List、X、Chevron、Bot、Copy、Search、Share2、Languages、ExternalLink、RotateCcw、Lock/Unlock；选择/翻译为 16px，手机 chrome/图片动作为 20px，rail 为 24px | `ReaderIcons` 直接镜像相同 24×24 path、2dp stroke、round cap/join，并在对应 surface 使用 16/20/24dp；目录不再用书本，ChatGPT 不再用 sparkles，翻译不再用 globe，分享不再用 iOS share，漫画滚动卷按钮也恢复 16dp chevron | Web 鼠标翻页 cursor SVG 按第 3.4 节排除；EPUB 正文内 SVG 属于书籍内容而非 reader chrome，两端都按内容资源渲染。Android 系统分享面板图标按第 3.3 节排除。 |
+| R21 | P0 · ✅ 重复进入白屏修复 | 每次进入文字阅读器都会建立新的 renderer session，并在该页面 ready 后注入 publication | Android 不再把 WebView readiness 保存在 Activity-scoped `EpubReaderViewModel`；每个 `RestrictedEpubWebView` 实例独立等待 ready，旧 command sequence 不会在新实例重放，render process 消失时也会重建实例 | API 36 internal lab 已在同一个 Activity/ViewModel 生命周期内连续卸载并重新挂载三次，最终 WebView 仍有 2,001 个真实 paragraph node 和非空正文。 |
+| R22 | P1 · ✅ 启动恢复完成 | Web 持久化上次路由是否为 Reader；若页面未正常关闭，下次认证成功后通过 `/api/catalog/current-reading` 取得服务器当前阅读书籍并恢复阅读器 | Android 持久化同样的 Home / Reader 标记；打开 reader 写入 Reader，正常返回、跳转离开或登出写回 Home，进程在 reader 内结束则保留标记；下次认证和 catalog 同步后查询当前阅读书籍并进入相应 EPUB / Manga reader | 只恢复服务器当前阅读书籍，正文与位置仍走现有在线 payload 和 revision-aware progress；查询失败、无当前书籍或本地 catalog 不含该书时消费标记并停留 Home，避免启动循环。 |
 
 ## 6. EPUB 正文与排版
 
@@ -142,12 +144,12 @@ Web 的缓存字节预算、预读数量和 Android 的下载/离线设置不要
 | --- | --- | --- | --- | --- |
 | E01 | P0 · ✅ 阶段 1 完成 | 只渲染服务器选中章节的标题与正文片段 | Android production HTML 现在只含章节标题、真实 `chapter-body` 和空态；Aiko/实验室正文、作者、结尾与测试外链均已删除 | 真实章节不再混入任何风险验证 fixture。 |
 | E02 | P0 · ✅ 阶段 1 完成 | 空章节显示集中定义的 Empty chapter 文案 | Android 空片段列表现在显示 `This chapter is empty.`，不再回退到样例书 | 内容正确性已闭环；文案统一可在后续 i18n 阶段继续校准。 |
-| E03 | P0 · ✅ 阶段 4 完成 | 章节列表、相邻章 ID 和当前章由 route view model 持有，可直接切换 | `EpubPublication` / ViewModel 持有全部章节，并通过目录或页边界直接加载明确 chapter/fragment | 直接切章与内部链接共用 typed content request；相邻章节预读仍由 R12 单独追踪。 |
+| E03 | P0 · ✅ Web 切章状态流同步完成 | 章节列表、相邻章 ID 和当前章由 route view model 持有；缓存命中直接换章，未命中才在 reader content surface 显示 `Loading...` | Android 点击目录项会先关闭 drawer、把目标章设为当前请求并隐藏 chrome；命中预取正文时同步换章，未命中时才在保留排版背景的正文 surface 显示同构 loading card | 已删除 App 级 latest-revision 提示和显式章节切换前的 progress 查询；失败时在同一 reader surface 显示错误与 Retry，目标章加载后也不会重新弹出目录。 |
 | E04 | P1 · ✅ 阶段 3 完成 | 第一段若等于章节标题或带 heading marker，会避免重复标题；后续 heading 使用 section 样式 | Android 识别服务端 heading marker 与首段标题文本，将真实段落映射为 `p/h2` 并隐藏重复的固定章标题 | 章节标题去重与章节内 heading 层级已按同一内容规则处理。 |
 | E05 | P1 · ✅ 阶段 2 完成 | 每个正文片段映射为带稳定 paragraph index 的 `<p>` 或 heading，进度和选择能定位到段落 | Android 每个真实 fragment 现在带稳定 `data-reader-paragraph-index`，bridge 上报索引与像素偏移 | 进度、重排和旋转都使用段落锚点；heading 元素语义仍由 E04 单独追踪。 |
 | E06 | P1 · ✅ 阶段 3 完成 | 服务端重写 EPUB 内部资源与章节链接；正文图片有 inline/block 分类、尺寸约束和分页避让 | Android 通过受限 appassets origin 代理认证资源请求，并区分 inline/block image、约束尺寸和避免 illustration block 分页拆分 | 真实 EPUB 图片保持 WebView 网络隔离，同时通过已认证 API 客户端加载。 |
 | E07 | P1 · ✅ 阶段 3 完成 | 同章/跨章内部链接会导航到目标 chapter + fragment 并恢复位置 | Android 同章链接定位 fragment，跨章链接通过 typed bridge 重新加载目标章并在 layout 后应用 fragment | 外部 URL 仍被阻止；合法 EPUB 目录、脚注和章内锚点已可用。 |
-| E08 | P1 · 🟨 本轮算法完成 | 分页由 DOM 测量器确定；按 grapheme 安全拆分，处理 ruby、禁则、heading 与图片避让，并缓存 layout | Android 已移植同构的节点测量、grapheme 拆分、ruby/sup/sub 原子范围、日文禁则提示、视觉行回退和图片尺寸稳定化 | 当前章节的分页结果会保留到下一次重排；尚缺 Web 的前后章节 layout cache，因此算法结果已对齐、跨章复用仍未完成。 |
+| E08 | P1 · ✅ 本轮完成 | 分页由 DOM 测量器确定；按 grapheme 安全拆分，处理 ruby、禁则、heading 与图片避让，并缓存当前/前/后章 layout | Android 已移植同构的节点测量、grapheme 拆分、ruby/sup/sub 原子范围、日文禁则提示、视觉行回退和图片尺寸稳定化；批量正文预取完成后会在 WebView 空闲期计算前后章，并保留三项 layout cache | 缓存键包含书籍 revision、章节、排版设置和 viewport 尺寸；缓存命中时直接安装分页结果。 |
 | E09 | P1 · ✅ 本轮完成 | 横向与竖向 page turn 都由受控 page surface 呈现，每页是可定位、可缓存的独立 DOM 结果 | Android 已移除 page-turn CSS columns；每页保存为独立 DOM node 列表，并由当前页/目标页 surface 轨道呈现 | 页码、段落/fragment 定位和进度恢复都直接映射确定性 page index，不再从整章 scrollWidth 推算。 |
 | E10 | P1 · ✅ 阶段 2 完成 | 改字体、间距、边距、方向或模式前先捕获位置，重排后恢复同一段落/源位置 | Android JS 在应用 direction/mode 前捕获当前段落，并在 layout 完成后恢复 | 现有设置变化不再把 `pageIndex` 清零；后续新增 typography/margin 设置复用同一路径。 |
 | E11 | P1 · ✅ 阶段 2 完成 | viewport/appearance 改变后尽量保持可读锚点 | ResizeObserver 在尺寸变化前保存当前段落/偏移，ViewModel 也跨 WebView 重建保留位置 | 旋转、分屏或 renderer 重建会回到同一段落，而不是章首。 |
@@ -172,7 +174,7 @@ Web 的缓存字节预算、预读数量和 Android 的下载/离线设置不要
 | EI04 | P1 · 🟨 阶段 5 部分完成 | 下一章/上一章分页过渡同样按方向滑动，并在过渡期间锁定冲突输入 | Android 同章翻页已按方向使用 360ms 并锁定输入，章边界也能切换已预热 payload；新章节仍以 document 替换进入 | 跨章结果和缓存已闭环，但完整“旧章退出 + 新章入场”轨道仍缺 V06 录屏校准。 |
 | EI05 | P1 · ✅ 阶段 5 完成 | Scroll 模式在边缘拉动 48px 触发相邻章，阻尼约 0.78；取消时 160ms 回位 | Android 在前/后边缘以 0.78 阻尼跟手，48px 提交切章，取消使用 160ms 回位 | 拉动指示、阈值、回弹和切章结果已对齐。 |
 | EI06 | P1 · 合同 · M5 · ✅ 自绘选区同步完成 | 450ms 触摸长按按词起选，自绘逐行高亮和双手柄；拖到前进页缘后自动挂载、滚动并扩选后续页 | Android WebView 使用相同的 word/grapheme 命中、自绘高亮、44px 手柄、32% 页缘区、720px/s 最大滚动速度、65% 预挂载阈值和 240ms settle；横排纵向展开，竖排向左展开 | API 36 WebView 已用真实 touch sequence 验证系统原生 Selection 为空、横排跨过图片页继续选到第三页、竖排连续扩到第四页；菜单仍最多显示配置的四个动作。 |
-| EI07 | P1 · ✅ 图标复核完成 | Copy、Search、ChatGPT、Share、Translate 按全局配置顺序和 enabled 状态出现，分别使用 16px Copy/Search/Bot/Share2/Languages | Android 读取同一服务器 Menu 配置，按顺序、enabled 和翻译能力显示动作，并改为相同路径的 16dp glyph | Copy、系统浏览器搜索、ChatGPT app/web 与系统分享均消费完整选择文本；不再用 sparkles、iOS share 或 globe 代替产品图标。 |
+| EI07 | P1 · ✅ ChatGPT 直达完成 | Copy、Search、ChatGPT、Share、Translate 按全局配置顺序和 enabled 状态出现，分别使用 16px Copy/Search/Bot/Share2/Languages | Android 读取同一服务器 Menu 配置，按顺序、enabled 和翻译能力显示动作；ChatGPT 现在以定向 `ACTION_SEND text/plain` 一次携带“配置 prompt + 完整选择文本”直接打开官方 App | 不再依赖 `chatgpt.com/?prompt=`、通用分享选择器或剪贴板；只有设备未安装 ChatGPT 时才退回系统选择器。 |
 | EI08 | P1 · ✅ 图标复核完成 | Translate 显示加载/流式结果、错误与可关闭 dialog；header 有 16px Bot、Copy、X；Search/ChatGPT 使用完整选择文本 | Android 不再截断选择文本；翻译 dialog 显示流式 delta、完成/错误、相同路径的 Bot/Copy/X、关闭与 OpenAI model 切换重试 | SSE 事件与 Web 使用同一 `/api/reader/translate` 合同；Copy 已从底部文字按钮移回 header 图标位。 |
 | EI09 | P2 · ✅ 自绘选区同步完成 | 选择菜单根据焦点 rect 在上/下方浮动，100ms 线性淡入；选择存在时阻止误翻页和自动隐藏 | Android 自绘选区向 bridge 上报完整文本、首尾页和 focus rect，Compose 菜单据此选择上/下锚点并以 100ms linear fade 显示；选择期间暂停翻页与 chrome timer | 菜单位置、入场时序和输入协调已对齐；点击正文先清除选区并吞掉该次 click。 |
 | EI10 | P2 · ✅ 阶段 1 完成 | 用户通过真实长按/拖动建立选择 | Android production 已移除 “Select sample across pages” 和 fixture range，只有真实 WebView 选择能触发菜单 | 样例选择仍只存在 internal reader lab。 |
@@ -221,7 +223,7 @@ Web 的缓存字节预算、预读数量和 Android 的下载/离线设置不要
 | ID | 等级 | Web | Android | 差异 |
 | --- | --- | --- | --- | --- |
 | MI01 | P0 · 🟨 阶段 5 部分完成 | 页图片状态区分 queued/loading/loaded/error，错误页有 Retry | Android 每页已有 loading、真实传输 progress、loaded、error 和 Retry；预取窗口内待许可请求目前也显示为 loading | 用户可见成功/失败/进度已闭环，但 queued 尚未作为独立文案状态呈现。 |
-| MI02 | P1 · ✅ 阶段 5 完成 | 默认保持当前页、前方 6 页、后方 2 页，并限制并发与缓存预算；相邻卷也预热 | Android 请求当前 display page 前 2、后 6 页，以 4 并发加载、24 页当前卷窗口和 3 项相邻 payload LRU 约束内存；相邻卷预热对应边缘图片 | 连续翻页与跨卷预取都有明确并发和缓存边界；具体缓存设置 UI 按第 3 节排除。 |
+| MI02 | P1 · ✅ Cache 设置同步完成 | 默认保持当前页、前方 6 页、后方 2 页，并限制并发与缓存预算；相邻卷也预热 | Android 从共同 Cache 设置读取前后页数量和图片 MB 预算，以 4 并发加载当前卷窗口；相邻卷预热使用同一前后数量，volume payload 继续保留 3 项边界 | 连续翻页与跨卷预取会跟随 Web 保存值变化；具体缓存设置 UI 按第 3 节排除。 |
 | MI03 | P1 · ✅ 阶段 5 完成 | loading card 显示页码、百分比、字节/速度；150ms progress bar；失败按钮明确 | Android HTTP byte API 上报 received/total，loading card 显示页码、百分比、字节和平均速度；确定总量时 progress bar 以 150ms 更新，失败保留 Retry | 未知 content length 合理保留 spinner，不伪造百分比。 |
 | MI04 | P1 · ✅ 手势回归修复 | Page turn 拖动时下一页跟手，松手后 360ms 方向感知 slide；侧边点击走同一轨道 | Android 同时渲染当前与相邻 surface；双指 detector 不再消费单指移动，拖动与侧边点击都进入 360ms 方向 slide | internal 实机场景已用单指 swipe 和侧边 tap 验证 `1/3 → 2/3 → 3/3`。 |
 | MI05 | P1 · ✅ 阶段 5 完成 | 横向拖动启用阈值 8px；提交阈值 `clamp(14vw,36,80)` 或 50px/1.25× swipe | Android 共享 interaction model 使用相同 8px、viewport clamp、50px 和 1.25× 判定 | 慢拖、快速滑动、斜向冲突和取消回弹已使用共同阈值。 |
@@ -230,13 +232,13 @@ Web 的缓存字节预算、预读数量和 Android 的下载/离线设置不要
 | MI08 | P1 · ✅ 手势回归修复 | pinch 以手指中心为锚点，平移受图片/viewport 边界约束，图片不能完全拖出屏幕 | Android 只在至少两指时消费 transform，并以 centroid 修正 scale offset；pinch 开始后持续独占该序列 | 单指保留给翻页，双指缩放仍按 viewport 尺寸 clamp x/y translation。 |
 | MI09 | P2 · ✅ 阶段 5 完成 | zoom 连续变化；大于 1×时才显示底部百分比/16px RotateCcw 控件 | Android zoom 在 1×–4×连续变化，只在大于 1×时显示底部百分比与同路径 16dp RotateCcw，并在 chrome 显示时上移避让 | 不再固定 0.5× 步进、使用反向 Material RotateLeft，或在 100% 长期显示缩放 pill。 |
 | MI10 | P2 · Android 产品规则 · ✅ 阶段 7 完成 | Web 可用 double click 切换 Fullscreen API；zoom reset 由明确控件完成 | Android 已完全移除中央 double tap 全屏；中央单击只切换 chrome/status bar，zoom 仍使用明确 Reset 控件 | 双击不再与单击、翻页或缩放序列竞争。 |
-| MI11 | P1 · 合同 · M5 · ✅ 图标复核完成 | 右键或 450ms 长按图片打开产品 action sheet；20px Copy、ExternalLink、Bot、Languages 按配置出现 | Android 长按图片打开产品 action sheet，提供相同路径和 20dp 尺寸的 Copy、ExternalLink、Bot、Languages；Open 的执行结果仍使用原生查看器 | 临时分享文件固定复用单一 cache 文件，避免图片动作导致无界积累；“新标签页”与原生查看器的结果差异按第 3.4 节排除。 |
+| MI11 | P1 · 合同 · M5 · ✅ ChatGPT App 兼容完成 | 右键或 450ms 长按图片打开产品 action sheet；20px Copy、ExternalLink、Bot、Languages 按配置出现 | Android 长按图片打开产品 action sheet，提供相同路径和 20dp 尺寸的 Copy、ExternalLink、Bot、Languages；ChatGPT 图片分享入口不会把伴随的 `EXTRA_TEXT` 写入输入框，因此 Android 会先复制配置 prompt，再定向发送图片 URI | 临时分享文件固定复用单一 cache 文件，避免图片动作导致无界积累；用户在 ChatGPT 输入框粘贴 prompt，“新标签页”与原生查看器的结果差异按第 3.4 节排除。 |
 | MI12 | P1 · ✅ 阶段 5 完成 | 打开图片菜单时阻止翻页/缩放冲突，backdrop 160ms 淡入、sheet 200ms 上滑 | Android 自定义 Dialog 独占输入，backdrop 以 160ms fade、sheet 以 200ms ease-out 上滑，并在 dismiss 时反向播放 | 不再依赖 Material 默认时序。 |
 | MI13 | P2 · ✅ 阶段 5 完成 | 翻页时 reset zoom；改变 pageScale/layout/direction 时也维护明确的 reset/restore 规则 | Android 在 spread、pageScale、layout 或 direction 变化时明确 reset 临时 zoom；source-page anchor 独立恢复阅读位置 | zoom 临时状态不会泄漏到新页或新布局，位置恢复仍保持源页。 |
 | MI14 | P2 · ✅ 阶段 4 完成 | Scroll 模式也有可拖动页面进度条，显示当前/总页与百分比 | Android Scroll 显示可拖动 display-page slider、当前/总页和百分比，并滚动到选中页 | 与 Page turn 复用共同进度组件。 |
 | MI15 | P3 · ✅ 阶段 1 完成 | 加载图片成功时自然替换 loading surface，不额外给正文加圆角/边框 | Android 已移除 cover radius、border 和内部漫画 panel，改用中性的 transfer surface | loading → image 不再发生“假漫画卡片”到无边框图片的构图突变。 |
 | MI16 | P1 · ✅ 阶段 1 完成 | 浏览器通过异步图片加载/解码状态更新页面 | Android 使用 `produceState + Dispatchers.Default` 在后台解码，再回到 Compose 显示 | 高分辨率 bitmap 不再在 composition 主线程同步解码。 |
-| MI17 | P1 · M4 · ✅ 阶段 4 完成 | Web 当前会话图片 cache 有预算和淘汰规则 | Android `mangaPageImages` 最多保留距最近请求页最近的 24 项；换卷/布局请求会清空旧 payload | 长卷阅读的原始 ByteArray 不再无界增长；具体设备预算按第 3 节排除。 |
+| MI17 | P1 · M4 · ✅ Cache 设置同步完成 | Web 当前会话图片 cache 有预算和淘汰规则 | Android `mangaPageImages` 按共同前后页窗口淘汰，并以共同 `imageCacheLimitMb` 约束原始 ByteArray；活动页即使单页超过预算仍保留，换卷/布局继续清理旧 payload | 不再使用固定 24 页上限；Web 修改预算和窗口后 Android 会在同步点立即重裁缓存。 |
 | MI18 | P2 · ✅ 手势回归修复 | RTL/LTR 同时决定点击区、滑动方向、页面 slide 与 progress slider 方向 | Android tap、drag direction、相邻 track 位置、360ms slide、方向键和 progress slider 全部读取 RTL/LTR；tap 不再绕过动画 | 底栏已移除固定“左键 previous / 右键 next”结构。 |
 
 ## 11. 漫画设置 UI
@@ -263,7 +265,7 @@ Web 的缓存字节预算、预读数量和 Android 的下载/离线设置不要
 | G03 | P1 · 合同 · M5 · ✅ 阶段 4 完成 | Settings 有 Menu tab，配置 ChatGPT prompt、动作启用状态和顺序 | Android Settings 新增 Menu panel，并读取/保存服务器 selection menu settings | EPUB 选择和漫画图片菜单立即消费相同配置。 |
 | G04 | P1 · ✅ 阶段 4 完成 | 动作顺序可拖动或用按钮调整，最多显示配置的四个动作 | Android 用前移/后移按钮调整顺序、可启停动作；EPUB 菜单按配置最多取四项 | 保证至少保留一个启用动作。 |
 | G05 | P1 · ✅ 阶段 4 完成 | 翻译配置按钮进入 Web 管理配置；reader 只消费可用状态 | Android 只读取服务端 provider/API key/base URL/model/target language 状态，据此隐藏或提示不可用 Translate | 密钥和 provider 表单继续仅由 Web 管理，符合第 3.5 节排除范围。 |
-| G06 | 排除 | Web 有 Reader Cache tab，可调文字/图片 cache 与预读数 | Android应拥有设备自己的缓存/下载策略 | 不要求两个设置页逐项一致；仅要求 MI01–MI03、R12 的用户可见结果达标。 |
+| G06 | UI 排除 · ✅ 配置同步完成 | Web 有 Reader Cache tab，可调文字/图片 cache 与预读数 | Android 不重复显示 Cache 表单，但读取同一服务端 8 项设置并直接驱动 EPUB/漫画缓存 | 设置入口保持 Web 独有；配置值、`-1` 语义和实际预读/淘汰结果已跨端同步。 |
 
 ## 13. 动画与时序逐项对比
 
@@ -397,7 +399,7 @@ Web 的缓存字节预算、预读数量和 Android 的下载/离线设置不要
 以下条件同时满足后，才适合把阅读器 parity 标为完成：
 
 1. ✅ Android 不再呈现任何风险验证 fixture 内容或 debug 控件。
-2. 🟨 同一本 EPUB 的章节、heading、图片、内部链接和空态正确，四种模式均可用；E08/E09 的确定性分页与 page surface 已对齐，前后章节 layout cache 和四模式完整视觉矩阵仍待完成。
+2. 🟨 同一本 EPUB 的章节、heading、图片、内部链接和空态正确，四种模式均可用；E08/E09 的确定性分页、page surface 与前后章节 layout cache 已对齐，四模式完整视觉矩阵仍待完成。
 3. ✅ 同一本漫画在 Adaptive/Original/Single/Double、RTL/LTR 和 cover pairing 下产生与 Web 相同的源页语义。
 4. ✅ 两端从相同 revision 和 progress 打开时落在相同章节/卷及近似段落/源页。
 5. ✅ 设置作用域、持久化、重置与冲突确认一致；平台专属设置仍保持独立。

@@ -30,6 +30,7 @@ import app.koyomi.core.designsystem.KoyomiReaderTextTheme
 import app.koyomi.feature.reader.R
 import app.koyomi.feature.reader.ReaderBoundaryToast
 import app.koyomi.feature.reader.ReaderContentDrawer
+import app.koyomi.feature.reader.ReaderContentStateSurface
 import app.koyomi.feature.reader.ReaderTranslationDialog
 import app.koyomi.feature.reader.rememberReaderChromeState
 import app.koyomi.shared.reader.MangaAppearanceSettingKey
@@ -39,10 +40,13 @@ import app.koyomi.shared.reader.MangaPageLoadProgress
 import app.koyomi.shared.reader.MangaReaderAppearanceSettings
 import app.koyomi.shared.reader.MangaReaderRequestOptions
 import app.koyomi.shared.reader.MangaReadingMode
+import app.koyomi.shared.reader.ReaderCacheSettings
 import app.koyomi.shared.reader.ReaderPosition
 import app.koyomi.shared.reader.ReaderSelectionMenuSettings
 import app.koyomi.shared.reader.ReaderSettingsScope
 import app.koyomi.shared.reader.TranslationSettingsStatus
+import app.koyomi.shared.reader.buildReaderPreloadIndexSequence
+import app.koyomi.shared.reader.readerCacheSettingsDefaults
 import app.koyomi.shared.reader.readerSelectionMenuDefaults
 import app.koyomi.shared.reader.resolve
 import kotlinx.coroutines.delay
@@ -82,10 +86,15 @@ fun MangaReaderRoute(
     loadingPageIndexes: Set<Int> = emptySet(),
     pageErrors: Map<Int, String> = emptyMap(),
     onRequestPage: (Int) -> Unit = {},
+    onCacheWindowChange: (Set<Int>) -> Unit = {},
     onRetryPage: (Int) -> Unit = {},
     onPositionChanged: (ReaderPosition) -> Unit = {},
     onReaderOptionsChanged: (MangaReaderRequestOptions, ReaderPosition?) -> Unit = { _, _ -> },
+    isContentLoading: Boolean = false,
+    contentError: String? = null,
+    onRetryContent: () -> Unit = {},
     keepChromeVisible: Boolean = false,
+    cacheSettings: ReaderCacheSettings = readerCacheSettingsDefaults,
     modifier: Modifier = Modifier,
     viewModel: MangaReaderViewModel = viewModel(),
 ) {
@@ -113,11 +122,30 @@ fun MangaReaderRoute(
         pageImages.keys,
         loadingPageIndexes,
         pageErrors.keys,
+        cacheSettings,
+        isContentLoading,
     ) {
-        val preloadRange = (state.spreadIndex - 2)..(state.spreadIndex + 6)
-        preloadRange
-            .mapNotNull(state.spreads::getOrNull)
-            .flatMap { spread -> spread.pages.map { it.index } }
+        if (isContentLoading) return@LaunchedEffect
+        val activePageIndexes = state.spreads
+            .getOrNull(state.spreadIndex)
+            ?.pages
+            ?.map { it.index }
+            .orEmpty()
+            .toSet()
+        onCacheWindowChange(activePageIndexes)
+        val currentPagePosition = state.pages.indexOfFirst { it.index in activePageIndexes }
+        val preloadPageIndexes = if (currentPagePosition < 0) {
+            emptyList()
+        } else {
+            buildReaderPreloadIndexSequence(
+                totalCount = state.pages.size,
+                currentIndex = currentPagePosition,
+                aheadLimit = cacheSettings.mangaPreloadAheadPageCount,
+                behindLimit = cacheSettings.mangaKeepBehindPageCount,
+            ).mapNotNull(state.pages::getOrNull)
+                .map { it.index }
+        }
+        (activePageIndexes + preloadPageIndexes)
             .filterNot { pageIndex ->
                 pageIndex in pageImages ||
                     pageIndex in loadingPageIndexes ||
@@ -175,6 +203,7 @@ fun MangaReaderRoute(
             onSettingsVisibilityChange = viewModel::showSettings,
             onVolumesVisibilityChange = viewModel::showVolumes,
             onSelectVolume = {
+                viewModel.showVolumes(false)
                 onNavigateToVolume(it, viewModel.readerRequestOptions())
             },
             onAppearanceChange = onAppearanceChange,
@@ -183,6 +212,9 @@ fun MangaReaderRoute(
             onCancelSettingsScopeChange = onCancelSettingsScopeChange,
             onResetSettings = onResetSettings,
             onImageLongPress = { imageActionPageIndex = it },
+            isContentLoading = isContentLoading,
+            contentError = contentError,
+            onRetryContent = onRetryContent,
             keepChromeVisible = keepChromeVisible,
             onChromeVisibilityChanged = onChromeVisibilityChanged,
             onRetryPage = onRetryPage,
@@ -242,6 +274,9 @@ private fun MangaReaderScreen(
     onCancelSettingsScopeChange: () -> Unit,
     onResetSettings: () -> Unit,
     onImageLongPress: (Int) -> Unit,
+    isContentLoading: Boolean,
+    contentError: String?,
+    onRetryContent: () -> Unit,
     keepChromeVisible: Boolean,
     onChromeVisibilityChanged: (Boolean) -> Unit,
     onRetryPage: (Int) -> Unit,
@@ -251,6 +286,9 @@ private fun MangaReaderScreen(
         holdVisible = state.isVolumesOpen || state.isSettingsOpen,
     )
     val chromeVisible = keepChromeVisible || chromeState.isVisible
+    LaunchedEffect(isContentLoading) {
+        if (isContentLoading) chromeState.hide()
+    }
     LaunchedEffect(chromeVisible) {
         onChromeVisibilityChanged(chromeVisible)
     }
@@ -264,6 +302,8 @@ private fun MangaReaderScreen(
             .focusable()
             .onPreviewKeyEvent { event ->
                 if (
+                    isContentLoading ||
+                    contentError != null ||
                     event.type != KeyEventType.KeyDown ||
                     state.readingMode != MangaReadingMode.PageTurn
                 ) {
@@ -353,6 +393,14 @@ private fun MangaReaderScreen(
                 )
             }
         }
+
+        ReaderContentStateSurface(
+            isLoading = isContentLoading,
+            error = contentError,
+            backgroundColor = state.backgroundColor.composeColor(),
+            onRetry = onRetryContent,
+            modifier = Modifier.fillMaxSize(),
+        )
     }
 
     if (state.isVolumesOpen) {

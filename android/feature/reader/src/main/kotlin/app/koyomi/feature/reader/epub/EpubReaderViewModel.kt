@@ -48,7 +48,6 @@ data class EpubReaderUiState(
     val blockedNavigation: String? = null,
     val position: ReaderPosition? = null,
     val targetFragment: String? = null,
-    val isRendererReady: Boolean = false,
     val isContentsOpen: Boolean = false,
     val isSettingsOpen: Boolean = false,
     val command: EpubReaderCommand? = null,
@@ -139,7 +138,6 @@ class EpubReaderViewModel : ViewModel() {
                     viewportHeight = event.viewportHeight,
                     contentWidth = event.contentWidth,
                     contentHeight = event.contentHeight,
-                    isRendererReady = true,
                 )
                 is EpubBridgeEvent.Progress -> {
                     nextPosition = current.toReaderPosition(event)
@@ -165,7 +163,7 @@ class EpubReaderViewModel : ViewModel() {
                     blockedNavigation = event.url,
                     selection = null,
                 )
-                EpubBridgeEvent.RendererGone -> current.copy(isRendererReady = false)
+                EpubBridgeEvent.RendererGone -> current
             }
         }
         return nextPosition
