@@ -48,6 +48,11 @@ internal fun shouldCommitReaderPageDrag(
     return passedDragThreshold || passedSwipeThreshold
 }
 
+internal fun shouldConsumeReaderTransform(
+    pointerCount: Int,
+    transformActive: Boolean,
+): Boolean = transformActive || pointerCount >= 2
+
 internal data class ReaderZoomState(
     val scale: Float = 1f,
     val offsetX: Float = 0f,

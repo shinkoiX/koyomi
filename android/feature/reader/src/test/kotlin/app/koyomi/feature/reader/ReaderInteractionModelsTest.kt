@@ -25,6 +25,28 @@ class ReaderInteractionModelsTest {
     }
 
     @Test
+    fun `reserves single pointer movement for page dragging`() {
+        assertFalse(
+            shouldConsumeReaderTransform(
+                pointerCount = 1,
+                transformActive = false,
+            ),
+        )
+        assertTrue(
+            shouldConsumeReaderTransform(
+                pointerCount = 2,
+                transformActive = false,
+            ),
+        )
+        assertTrue(
+            shouldConsumeReaderTransform(
+                pointerCount = 1,
+                transformActive = true,
+            ),
+        )
+    }
+
+    @Test
     fun `anchors zoom at centroid and clamps content to viewport`() {
         val zoomed = updateReaderZoom(
             state = ReaderZoomState(),

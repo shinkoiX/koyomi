@@ -148,11 +148,17 @@ body[data-direction="vertical"] .reader-section-heading {
 body[data-direction="horizontal"][data-mode="scroll"] #viewport {
   overflow-x: hidden;
   overflow-y: auto;
+  touch-action: pan-y;
 }
 
 body[data-mode="pageTurn"] #viewport {
   overflow: hidden;
   scroll-snap-type: x mandatory;
+  touch-action: none;
+}
+
+body[data-direction="vertical"][data-mode="scroll"] #viewport {
+  touch-action: pan-x;
 }
 
 body[data-mode="pageTurn"] #publication {

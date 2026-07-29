@@ -8,7 +8,6 @@ import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
@@ -125,6 +124,16 @@ internal fun MangaPageTurnContent(
         }
     }
 
+    fun requestPageTurn(direction: Int) {
+        if (transitionActive) return
+        if (state.spreads.getOrNull(state.spreadIndex + direction) == null) {
+            if (direction > 0) onNext() else onPrevious()
+            return
+        }
+        dragDirection = direction
+        settleDrag(true)
+    }
+
     BoxWithConstraints(
         modifier = modifier
             .onSizeChanged { viewportSize = it }
@@ -156,18 +165,18 @@ internal fun MangaPageTurnContent(
                                 if (state.readingDirection ==
                                     MangaReadingDirection.RightToLeft
                                 ) {
-                                    onNext()
+                                    requestPageTurn(1)
                                 } else {
-                                    onPrevious()
+                                    requestPageTurn(-1)
                                 }
                             }
                             ReaderTapZone.NextSide -> {
                                 if (state.readingDirection ==
                                     MangaReadingDirection.RightToLeft
                                 ) {
-                                    onPrevious()
+                                    requestPageTurn(-1)
                                 } else {
-                                    onNext()
+                                    requestPageTurn(1)
                                 }
                             }
                         }
@@ -231,10 +240,7 @@ internal fun MangaPageTurnContent(
                 )
             }
             .pointerInput(state.spreadIndex, state.pageScale) {
-                detectTransformGestures { centroid, pan, zoom, _ ->
-                    if (zoom == 1f && zoomState.scale == 1f) {
-                        return@detectTransformGestures
-                    }
+                detectReaderPinchGestures { centroid, pan, zoom ->
                     onReaderActivity()
                     zoomState = updateReaderZoom(
                         state = zoomState,
