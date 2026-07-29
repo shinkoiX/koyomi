@@ -17,10 +17,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ChevronRight
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -100,7 +96,7 @@ fun ReaderContentDrawer(
                     modifier = Modifier.size(36.dp),
                 ) {
                     Icon(
-                        imageVector = Icons.Outlined.Close,
+                        imageVector = ReaderIcons.Close,
                         contentDescription = stringResource(R.string.reader_close),
                         tint = KoyomiColors.FgTertiary,
                         modifier = Modifier.size(20.dp),
@@ -338,7 +334,7 @@ private fun ReaderContentGroupHeader(
             )
         }
         Icon(
-            imageVector = if (expanded) Icons.Outlined.ExpandMore else Icons.Outlined.ChevronRight,
+            imageVector = if (expanded) ReaderIcons.ChevronDown else ReaderIcons.ChevronRight,
             contentDescription = null,
             tint = KoyomiColors.FgTertiary,
             modifier = Modifier.size(16.dp),

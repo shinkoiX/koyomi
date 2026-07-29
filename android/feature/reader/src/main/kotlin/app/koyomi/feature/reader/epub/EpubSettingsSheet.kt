@@ -1,18 +1,27 @@
 package app.koyomi.feature.reader.epub
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import app.koyomi.core.designsystem.KoyomiColors
 import app.koyomi.feature.reader.R
 import app.koyomi.feature.reader.ReaderNumericSetting
 import app.koyomi.feature.reader.ReaderAnimatedBottomSheet
@@ -20,10 +29,10 @@ import app.koyomi.feature.reader.ReaderScopeChangeDialog
 import app.koyomi.feature.reader.ReaderSheetMotion
 import app.koyomi.feature.reader.ReaderSettingChips
 import app.koyomi.feature.reader.ReaderSettingsHeader
+import app.koyomi.feature.reader.ReaderIcons
 import app.koyomi.feature.reader.ReaderSettingsResetButton
 import app.koyomi.feature.reader.ReaderSettingsScopeSelector
 import app.koyomi.feature.reader.ReaderSettingsSectionTitle
-import app.koyomi.feature.reader.ReaderSwitchSetting
 import app.koyomi.shared.reader.EpubAppearanceSettingKey
 import app.koyomi.shared.reader.EpubReaderAppearanceSettings
 import app.koyomi.shared.reader.EpubReadingDirection
@@ -313,7 +322,27 @@ private fun ReaderMarginLock(
     checked: Boolean,
     onChange: (Boolean) -> Unit,
 ) {
-    ReaderSwitchSetting(title = label, enabled = checked, onChange = onChange)
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.End,
+    ) {
+        Surface(
+            modifier = Modifier
+                .size(36.dp)
+                .clickable { onChange(!checked) },
+            color = if (checked) KoyomiColors.AccentSoft else KoyomiColors.SurfaceMuted,
+            shape = CircleShape,
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = if (checked) ReaderIcons.Lock else ReaderIcons.LockOpen,
+                    contentDescription = label,
+                    tint = if (checked) KoyomiColors.Accent else KoyomiColors.FgSecondary,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+        }
+    }
 }
 
 @Composable

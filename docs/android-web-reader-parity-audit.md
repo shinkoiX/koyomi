@@ -7,14 +7,14 @@
 
 ## 1. 结论
 
-截至阶段 7，Android 已移除生产阅读器中的风险验证内容，建立 revision-aware 阅读进度与章节/卷状态，并对齐 EPUB 的内容语义、完整排版设置、目录导航和选择动作，以及漫画的服务端布局、卷导航、图片动作与有界预取。Book / Shelf / Global 设置、全局 Reading / Menu 面板、流式翻译和沉浸式阅读也已接通。交互与 motion 已有明确阈值和时序；两端现在还会用同一份 EPUB / 漫画 fixture 在四个合同视口渲染真实生产 reader，并生成像素差异图与并排审查图。阶段 7 又把目录改成 Web 同构的右侧 drawer，以产品卡片重做两类设置，并用自绘圆形 thumb/track 替换原生 Slider。当前仍不能把整体标为“几乎一致”，主要剩余项是确定性 EPUB DOM 分页、完整退出/跨内容转场、少数图标/elevation/backdrop-blur 细节，以及尚未进入截图或录屏矩阵的状态。
+截至阶段 7 后的本轮修复，Android 已移除生产阅读器中的风险验证内容，建立 revision-aware 阅读进度与章节/卷状态，并对齐 EPUB 的内容语义、完整排版设置、目录导航和选择动作，以及漫画的服务端布局、卷导航、图片动作与有界预取。Book / Shelf / Global 设置、全局 Reading / Menu 面板、流式翻译和沉浸式阅读也已接通。交互与 motion 已有明确阈值和时序；两端现在还会用同一份 EPUB / 漫画 fixture 在四个合同视口渲染真实生产 reader，并生成像素差异图与并排审查图。阶段 7 又把目录改成 Web 同构的右侧 drawer，以产品卡片重做两类设置，并用自绘圆形 thumb/track 替换原生 Slider。本轮进一步以 grapheme-safe DOM 测量分页替换 EPUB CSS columns，用当前页和目标页两个独立 surface 实现跟手与 settle，并把 Web 移动端的分词、逐行高亮、双手柄及跨页自动扩选完整移入 Android WebView；边距联动也恢复为 Lock / Lock open 图标。最后一轮又逐项扫描阅读器 SVG/图标，把共享操作统一到与 Web Lucide 相同的 24×24 路径、2px 圆端描边和 16/20/24 尺寸层级。当前仍不能把整体标为“几乎一致”，主要剩余项是完整退出/跨内容转场、EPUB 相邻章节 layout cache、elevation/backdrop-blur 细节，以及尚未进入自动截图或录屏矩阵的状态。
 
 最优先的差异如下：
 
-1. Android EPUB 仍依赖 CSS columns，而 Web 使用 grapheme-safe 的确定性 DOM 分页；这会改变页数、断点、ruby、标题和图片避让，是当前唯一仍明显影响正文结果的算法级差异。
-2. EPUB 与漫画的 reader 入场已采用 Web 时序，但当前目的地切换会立即移除旧 composable，因此关闭 reader 的反向退出动画仍未得到运行时保证；跨章节/卷也只有方向明确的出场/替换，没有完整的相邻内容入场轨道。
-3. 设置已经使用响应式卡片、28dp 色点、圆形步进按钮、accent selected surface 和底部 Default；仍有 DropdownMenu、margin lock 图标语义与 Web 存在细小组件差异。WebView 主题色仍由 Kotlin hex 映射，未来 token 变化可能漂移。
-4. 同内容截图中，漫画源图比例、单页几何、背景和进度 pill 外框已经非常接近；Android 已用 8dp track、16dp 圆形 accent thumb 和 1dp border 替换原生 Slider。剩余差异主要是原生 icon/elevation 与 Web backdrop blur。
+1. EPUB 与漫画的 reader 入场已采用 Web 时序，但当前目的地切换会立即移除旧 composable，因此关闭 reader 的反向退出动画仍未得到运行时保证；跨章节/卷也只有方向明确的出场/替换，没有完整的相邻内容入场轨道。
+2. Android EPUB 当前章节会保留完整确定性分页结果，但尚未像 Web 一样缓存前后章节的 layout；跨章 payload 已预热，目标章仍要在 WebView 内重新测量。
+3. 设置已经使用响应式卡片、28dp 色点、圆形步进按钮、accent selected surface、Lock / Lock open 圆形按钮和底部 Default；仍有 DropdownMenu 与 Web 存在细小组件差异。WebView 主题色仍由 Kotlin hex 映射，未来 token 变化可能漂移。
+4. 同内容截图中，漫画源图比例、单页几何、背景和进度 pill 外框已经非常接近；Android 已用 8dp track、16dp 圆形 accent thumb 和 1dp border 替换原生 Slider。共享 reader icon 已改用与 Web 相同的 Lucide 路径；剩余视觉差异主要是 elevation 与 Web backdrop blur。
 5. 自动视觉合同目前覆盖两个稳定 reader 状态和四个手机/横屏视口；尚未覆盖 800×1280 平板、四种 EPUB 模式的逐一截图、全部漫画布局组合、settings/TOC、loading/error/retry、选择、旋转和真实手势录屏，因此不能把新 harness 等同于完整视觉验收。
 
 本文因此把“回归基础设施已完成”和“所有 parity 差异已完成”分开标注；前者已完成，后者仍以每一行的状态为准。
@@ -81,10 +81,10 @@ Web 的缓存字节预算、预读数量和 Android 的下载/离线设置不要
 
 ### 3.4 浏览器或系统独有表现
 
-- 鼠标 hover、右边缘 peek、鼠标翻页指针、滚轮和 Ctrl+滚轮的逐项复制。
+- 鼠标 hover、右边缘 peek、鼠标翻页指针（包括 Web 的 inline data-URI SVG chevron）、滚轮和 Ctrl+滚轮的逐项复制。
 - “在新标签页打开”的字面动作；Android 只需提供合适的原生等价结果。
 - 浏览器自身的 Fullscreen API 和 PWA standalone 判定；Android 使用固定沉浸式阅读状态，不复制双击或 header 全屏入口。
-- Web Selection 与 Android 原生选择手柄、系统 ActionMode、惯性滚动、涟漪、键盘和系统底部抽屉的底层绘制。
+- 浏览器鼠标 Selection、系统 ActionMode、惯性滚动、涟漪、键盘和系统底部抽屉的底层绘制。EPUB 触摸选区的产品级高亮、手柄和跨页行为不再排除，Android 已与 Web 共用同一套自绘交互语义。
 - 字体抗锯齿、WebView/浏览器换行器的不可控细微差异。
 
 共同的信息层级、正文内容、可调排版、操作结果、页面边界、方向语义和产品定义的动画仍应尽量一致。
@@ -131,9 +131,10 @@ Web 的缓存字节预算、预读数量和 Android 的下载/离线设置不要
 | R14 | P2 · ✅ 阶段 4 完成 | 到第一/最后一页继续翻时显示 2.4 秒 toast | Android 在没有相邻章/卷时显示同样持续 2.4 秒的边界 toast | EPUB 与漫画共用 `ReaderBoundaryToast`。 |
 | R15 | P2 · 合同 · M5 · ✅ 阶段 5 完成 | 分页模式支持 PageUp/PageDown、Space 和方向相关箭头键 | EPUB WebView 与漫画 Compose reader 都处理 PageUp/PageDown、Space 和方向相关箭头键 | 带键盘的平板/折叠设备使用与当前 writing/reading direction 相同的上一/下一语义。 |
 | R16 | P2 · ✅ 阶段 4 完成 | 阅读器可见文案来自 `readerMessages.ts`，复数和替换文本集中管理 | Android reader、设置、动作、翻译、边界和无障碍操作文案均来自 feature string resources | 动态书名、章/卷名、页数和百分比保留为数据插值，不再散落产品英文文案。 |
-| R17 | P3 · 🟨 阶段 7 视觉待复核 | 手机顶部栏为 `bg-surface/95`、shadow、blur，水平 16 / 垂直 8，并与浏览器顶部区域连续 | Android 两类 reader 共用同一 0.95 surface；surface 现在延伸到 status-bar inset 后再布置内容，因此状态栏底色与 header 连续；全屏按钮已移除 | 原生 icon 轮廓、backdrop blur 和 shadow 仍有细小视觉差异。 |
+| R17 | P3 · 🟨 图标完成、surface 待复核 | 手机顶部栏为 `bg-surface/95`、shadow、blur，水平 16 / 垂直 8，并与浏览器顶部区域连续 | Android 两类 reader 共用同一 0.95 surface；surface 现在延伸到 status-bar inset 后再布置内容，因此状态栏底色与 header 连续；全屏按钮已移除；返回、目录、设置使用同一 Lucide 路径，手机为 20dp、rail 为 24dp | icon 轮廓与尺寸已消除差异；backdrop blur 和 shadow 仍有细小视觉差异。 |
 | R18 | P3 · ✅ 阶段 7 完成 | 底部进度 pill 最大宽 512、水平 16 / 垂直 8、底距 24，包含 8px track 与圆形 accent thumb | Android 使用相同外框、1dp subtle border、12sp semibold 标签、自绘 8dp track 和 16dp 圆形 thumb；点击/拖动按最近页取整，竖排 EPUB 与 RTL 漫画反转 | 已移除 Material Slider 的竖条 thumb、分段 track 和默认 48dp 高度；仅平台抗锯齿/elevation 继续排除。 |
 | R19 | P2 · M5 · ✅ 阶段 5 完成 | EPUB Scroll 向前滚动超过 20px 会立即隐藏 chrome；其余活动重置 2 秒计时 | Android WebView bridge 在向前滚动超过 20px 时立即隐藏 chrome，反向和其余活动重置计时 | 滚动方向和无活动计时现在使用同一显隐状态机。 |
+| R20 | P3 · ✅ 最终 SVG/图标扫描完成 | 阅读器共享 UI 使用 Lucide：ArrowLeft、Settings、List、X、Chevron、Bot、Copy、Search、Share2、Languages、ExternalLink、RotateCcw、Lock/Unlock；选择/翻译为 16px，手机 chrome/图片动作为 20px，rail 为 24px | `ReaderIcons` 直接镜像相同 24×24 path、2dp stroke、round cap/join，并在对应 surface 使用 16/20/24dp；目录不再用书本，ChatGPT 不再用 sparkles，翻译不再用 globe，分享不再用 iOS share，漫画滚动卷按钮也恢复 16dp chevron | Web 鼠标翻页 cursor SVG 按第 3.4 节排除；EPUB 正文内 SVG 属于书籍内容而非 reader chrome，两端都按内容资源渲染。Android 系统分享面板图标按第 3.3 节排除。 |
 
 ## 6. EPUB 正文与排版
 
@@ -146,12 +147,12 @@ Web 的缓存字节预算、预读数量和 Android 的下载/离线设置不要
 | E05 | P1 · ✅ 阶段 2 完成 | 每个正文片段映射为带稳定 paragraph index 的 `<p>` 或 heading，进度和选择能定位到段落 | Android 每个真实 fragment 现在带稳定 `data-reader-paragraph-index`，bridge 上报索引与像素偏移 | 进度、重排和旋转都使用段落锚点；heading 元素语义仍由 E04 单独追踪。 |
 | E06 | P1 · ✅ 阶段 3 完成 | 服务端重写 EPUB 内部资源与章节链接；正文图片有 inline/block 分类、尺寸约束和分页避让 | Android 通过受限 appassets origin 代理认证资源请求，并区分 inline/block image、约束尺寸和避免 illustration block 分页拆分 | 真实 EPUB 图片保持 WebView 网络隔离，同时通过已认证 API 客户端加载。 |
 | E07 | P1 · ✅ 阶段 3 完成 | 同章/跨章内部链接会导航到目标 chapter + fragment 并恢复位置 | Android 同章链接定位 fragment，跨章链接通过 typed bridge 重新加载目标章并在 layout 后应用 fragment | 外部 URL 仍被阻止；合法 EPUB 目录、脚注和章内锚点已可用。 |
-| E08 | P1 | 分页由 DOM 测量器确定；按 grapheme 安全拆分，处理 ruby、禁则、heading 与图片避让，并缓存 layout | Android 依赖 CSS columns 和 `ceil(scrollExtent / viewportExtent)` | 页数、断点、孤行/标题位置、ruby 和图片跨页结果都会与 Web 不同。字体渲染可不同，但算法级差异不在排除范围。 |
-| E09 | P1 | 横向与竖向 page turn 都由受控 page surface 呈现，每页是可定位、可缓存的独立 DOM 结果 | Android把整章放在一个 `overflow:hidden` 的 CSS multi-column document 中，只从 `scrollWidth / viewportWidth` 推导页数 | Android没有同构的页面节点、分页完成状态或局部 page cache；只能通过底部箭头程序化滚动整份文档。 |
+| E08 | P1 · 🟨 本轮算法完成 | 分页由 DOM 测量器确定；按 grapheme 安全拆分，处理 ruby、禁则、heading 与图片避让，并缓存 layout | Android 已移植同构的节点测量、grapheme 拆分、ruby/sup/sub 原子范围、日文禁则提示、视觉行回退和图片尺寸稳定化 | 当前章节的分页结果会保留到下一次重排；尚缺 Web 的前后章节 layout cache，因此算法结果已对齐、跨章复用仍未完成。 |
+| E09 | P1 · ✅ 本轮完成 | 横向与竖向 page turn 都由受控 page surface 呈现，每页是可定位、可缓存的独立 DOM 结果 | Android 已移除 page-turn CSS columns；每页保存为独立 DOM node 列表，并由当前页/目标页 surface 轨道呈现 | 页码、段落/fragment 定位和进度恢复都直接映射确定性 page index，不再从整章 scrollWidth 推算。 |
 | E10 | P1 · ✅ 阶段 2 完成 | 改字体、间距、边距、方向或模式前先捕获位置，重排后恢复同一段落/源位置 | Android JS 在应用 direction/mode 前捕获当前段落，并在 layout 完成后恢复 | 现有设置变化不再把 `pageIndex` 清零；后续新增 typography/margin 设置复用同一路径。 |
 | E11 | P1 · ✅ 阶段 2 完成 | viewport/appearance 改变后尽量保持可读锚点 | ResizeObserver 在尺寸变化前保存当前段落/偏移，ViewModel 也跨 WebView 重建保留位置 | 旋转、分屏或 renderer 重建会回到同一段落，而不是章首。 |
 | E12 | P2 · ✅ 阶段 4 完成 | 默认 18px serif、line-height 1.75、letter-spacing 0、paragraph spacing 0、content width 42rem | Android 共享默认值与 CSS variable 已使用相同 18 / 1.75 / 0 / 0 / 42 数值 | 默认排版参数与服务器/Web 设置合同一致。 |
-| E13 | P2 · ✅ 阶段 5 完成 | 默认横向边距 1.5rem、上下 4rem；四种模式有独立可调边距和锁定关系 | Android 使用四个物理 margin CSS variable，并在 page-turn column width/gap 中扣除对应左右边距总和 | 设置值、锁定语义和每页内容框计算已闭环；DOM 分页算法差异仍由 E08/E09 单独记录。 |
+| E13 | P2 · ✅ 本轮复核 | 默认横向边距 1.5rem、上下 4rem；四种模式有独立可调边距和锁定关系 | Android 使用四个物理 margin CSS variable；page frame 按实际 viewport 减去四边边距后提供 DOM 测量宽高 | 设置值、锁定语义、测量内容框和最终 page surface padding 使用同一组边距。 |
 | E14 | P2 · ✅ 阶段 5 完成 | 章节标题默认至少 26px、sans、700、居中、line-height 1.2 | Android 真实章标题为约 26.4px sans、700、居中、line-height 1.2，颜色跟随正文 | 标题字号、字重、对齐和行高已使用共同默认值。 |
 | E15 | P2 · ✅ 阶段 4 完成 | Web 对 vertical writing 设置 mixed orientation，并为段距/标题距切换到左边距 | Android vertical reader 使用 `writing-mode: vertical-rl`、`text-orientation: mixed`，并把段距和标题距切到左边距 | 竖排设置也使用对应 vertical scroll/page-turn margins。 |
 | E16 | P2 · ✅ 阶段 4 完成 | Web light/warm/dark 背景和 primary/secondary/tertiary/white 字色联动 | Android 动态应用三种背景、四种字色，heading 跟随正文色，dark surface 同步声明 dark color scheme | reader Compose surface 与 WebView document 使用同一 appearance state。 |
@@ -165,15 +166,15 @@ Web 的缓存字节预算、预读数量和 Android 的下载/离线设置不要
 
 | ID | 等级 | Web | Android | 差异 |
 | --- | --- | --- | --- | --- |
-| EI01 | P1 · 合同 · M5 · ✅ 阶段 5 完成 | 分页触摸左右 35% 为翻页区，中间 30% 为 UI 区；拖动超过 8px 后页面跟手 | Android WebView 使用精确 35/30/35 tap zone；横向拖动超过 8px 且占优后直接改变 column scroll offset | 点击、中央 UI 切换和拖动跟手已进入 production document。 |
+| EI01 | P1 · 合同 · M5 · ✅ 本轮复核 | 分页触摸左右 35% 为翻页区，中间 30% 为 UI 区；拖动超过 8px 后页面跟手 | Android WebView 使用精确 35/30/35 tap zone；横向拖动超过 8px 且占优后直接平移当前页/目标页轨道 | 点击、中央 UI 切换和拖动跟手已进入 production document。 |
 | EI02 | P1 · ✅ 阶段 5 完成 | Web 拖动提交阈值为 `clamp(14vw, 36px, 80px)`；快速滑动为横向至少 50px 且方向优势 1.25× | Android JS 使用相同 viewport clamp、50px 与 1.25× 判断，取消时回到当前页 | 不同屏宽、慢拖和斜向拖动使用相同提交模型。 |
-| EI03 | P1 · ✅ 阶段 5 完成 | 翻页 settle 为 360ms，`cubic-bezier(0.22, 1, 0.36, 1)`，方向与横排/竖排一致 | Android 用 `requestAnimationFrame` 和 cubic-bezier 求解器驱动 360ms column offset settle | 不再依赖 WebView 内核未指定的 smooth-scroll 时序。 |
+| EI03 | P1 · ✅ 本轮重做 | 翻页 settle 为 360ms，`cubic-bezier(0.22, 1, 0.36, 1)`，方向与横排/竖排一致 | Android 同时挂载当前页与目标页，拖动整个 page track；松手、侧边点击和进度跳转均以同一 360ms CSS transform settle | 动画不再滚动整章 column offset；目标页从正确方向完整进入，取消时当前页沿同一轨道回位。 |
 | EI04 | P1 · 🟨 阶段 5 部分完成 | 下一章/上一章分页过渡同样按方向滑动，并在过渡期间锁定冲突输入 | Android 同章翻页已按方向使用 360ms 并锁定输入，章边界也能切换已预热 payload；新章节仍以 document 替换进入 | 跨章结果和缓存已闭环，但完整“旧章退出 + 新章入场”轨道仍缺 V06 录屏校准。 |
 | EI05 | P1 · ✅ 阶段 5 完成 | Scroll 模式在边缘拉动 48px 触发相邻章，阻尼约 0.78；取消时 160ms 回位 | Android 在前/后边缘以 0.78 阻尼跟手，48px 提交切章，取消使用 160ms 回位 | 拉动指示、阈值、回弹和切章结果已对齐。 |
-| EI06 | P1 · 合同 · M5 · 🟨 阶段 5 部分完成 | 触摸长按与跨页拖动形成选择；浮动菜单最多显示配置的四个动作 | Android 使用 WebView 原生选择范围和完整跨页文本，并显示最多四个 Koyomi 产品动作；菜单已消费 range rectangle | 产品操作、全文和浮层位置已闭环；跨 CSS-column 边界拖选仍缺 V06 真实设备手势验证，原生手柄外观继续排除。 |
-| EI07 | P1 · ✅ 阶段 4 完成 | Copy、Search、ChatGPT、Share、Translate 按全局配置顺序和 enabled 状态出现 | Android 读取同一服务器 Menu 配置，按顺序、enabled 和翻译能力显示 Copy/Search/ChatGPT/Share/Translate | Copy、系统浏览器搜索、ChatGPT app/web 与系统分享均消费完整选择文本。 |
-| EI08 | P1 · ✅ 阶段 4 完成 | Translate 显示加载/流式结果、错误与可关闭 dialog；Search/ChatGPT 使用完整选择文本 | Android 不再截断选择文本；翻译 dialog 显示流式 delta、完成/错误、复制、关闭与 OpenAI model 切换重试 | SSE 事件与 Web 使用同一 `/api/reader/translate` 合同。 |
-| EI09 | P2 · ✅ 阶段 5 完成 | 选择菜单根据 range 位置在上/下方浮动，100ms 线性淡入；选择存在时阻止误翻页和自动隐藏 | Android bridge 上报 range 四边坐标，Compose 菜单据此选择上/下锚点并以 100ms linear fade 显示；选择期间暂停翻页与 chrome timer | 菜单位置、入场时序和输入协调已对齐。 |
+| EI06 | P1 · 合同 · M5 · ✅ 自绘选区同步完成 | 450ms 触摸长按按词起选，自绘逐行高亮和双手柄；拖到前进页缘后自动挂载、滚动并扩选后续页 | Android WebView 使用相同的 word/grapheme 命中、自绘高亮、44px 手柄、32% 页缘区、720px/s 最大滚动速度、65% 预挂载阈值和 240ms settle；横排纵向展开，竖排向左展开 | API 36 WebView 已用真实 touch sequence 验证系统原生 Selection 为空、横排跨过图片页继续选到第三页、竖排连续扩到第四页；菜单仍最多显示配置的四个动作。 |
+| EI07 | P1 · ✅ 图标复核完成 | Copy、Search、ChatGPT、Share、Translate 按全局配置顺序和 enabled 状态出现，分别使用 16px Copy/Search/Bot/Share2/Languages | Android 读取同一服务器 Menu 配置，按顺序、enabled 和翻译能力显示动作，并改为相同路径的 16dp glyph | Copy、系统浏览器搜索、ChatGPT app/web 与系统分享均消费完整选择文本；不再用 sparkles、iOS share 或 globe 代替产品图标。 |
+| EI08 | P1 · ✅ 图标复核完成 | Translate 显示加载/流式结果、错误与可关闭 dialog；header 有 16px Bot、Copy、X；Search/ChatGPT 使用完整选择文本 | Android 不再截断选择文本；翻译 dialog 显示流式 delta、完成/错误、相同路径的 Bot/Copy/X、关闭与 OpenAI model 切换重试 | SSE 事件与 Web 使用同一 `/api/reader/translate` 合同；Copy 已从底部文字按钮移回 header 图标位。 |
+| EI09 | P2 · ✅ 自绘选区同步完成 | 选择菜单根据焦点 rect 在上/下方浮动，100ms 线性淡入；选择存在时阻止误翻页和自动隐藏 | Android 自绘选区向 bridge 上报完整文本、首尾页和 focus rect，Compose 菜单据此选择上/下锚点并以 100ms linear fade 显示；选择期间暂停翻页与 chrome timer | 菜单位置、入场时序和输入协调已对齐；点击正文先清除选区并吞掉该次 click。 |
 | EI10 | P2 · ✅ 阶段 1 完成 | 用户通过真实长按/拖动建立选择 | Android production 已移除 “Select sample across pages” 和 fixture range，只有真实 WebView 选择能触发菜单 | 样例选择仍只存在 internal reader lab。 |
 | EI11 | P2 · ✅ 阶段 3 完成 | 内部链接点击与翻页/选择冲突由 reader click guard 处理 | Android document click listener 只接管 link；同章定位 fragment，跨章发出 typed navigation event，外链阻止 | 链接点击不再被当作普通正文点击，也不再统一丢弃合法内部导航。 |
 | EI12 | P2 · ✅ 阶段 5 完成 | 横排与竖排使用对应方向的上一/下一键、动画和 slider 方向 | Android 方向键、tap/drag、360ms 位移和 slider 都按当前 writing direction 解释；底部不再显示固定左右翻页图标 | 横排与竖排不再混用固定水平按钮语义。 |
@@ -186,7 +187,7 @@ Web 的缓存字节预算、预读数量和 Android 的下载/离线设置不要
 | ES02 | P1 · ✅ 阶段 7 完成 | 45vh、最小 320px、最大宽 672px 的产品设置 sheet；标题/X 在顶部，Default 位于内容末尾 | Android 使用相同尺寸、20dp 内容 padding、24dp section gap、0.20 scrim 和 spring motion；Default 已从 header 移到底部 pill | 不再依赖 Material 默认 drag handle、scrim 或 dismiss motion。 |
 | ES03 | P1 · ✅ 阶段 4 完成 | Typography & Colors、Spacing、Reading Direction、Reading Mode、Margins 分组 | Android 现在具有同样五组设置及共享标题层级 | reader 内与 Settings / Reading 入口复用同一 sheet。 |
 | ES04 | P1 · ✅ 阶段 4 完成 | 可调字号、字体、字色、背景、行距、段距、字距、内容宽度 | Android 提供相同枚举、数值范围和步进，并实时驱动 WebView | 服务器设置可跨设备消费。 |
-| ES05 | P1 · ✅ 阶段 4 完成 | 四种方向/模式组合分别维护相关边距，可锁定左右或上下联动 | Android 提供 horizontal/vertical × scroll/page-turn 对应边距，并支持水平/垂直锁定 | 只编辑当前组合的相关 margin record。 |
+| ES05 | P1 · ✅ 锁图标恢复完成 | 四种方向/模式组合分别维护相关边距，以圆形 Lock / Lock open 按钮锁定左右或上下联动 | Android 提供 horizontal/vertical × scroll/page-turn 对应边距，并恢复 36dp 圆形锁/开锁图标、accent locked 状态和原有联动逻辑；16dp glyph 现在使用与 Web 相同的 Lucide Lock/LockOpen path | 只编辑当前组合的相关 margin record；不再用 switch 表达“锁定”语义。 |
 | ES06 | P1 · ✅ 阶段 4 完成 | `Default` 只重置当前作用域，并同步到正确存储 | Android Default 分别清单书 override、删除 shelf 设置或写回 global defaults | 重置结果由 effective settings 立即反映。 |
 | ES07 | P2 · ✅ 阶段 4 完成 | 设置修改后在同一阅读锚点重排 | Android 在应用 direction/mode/typography/margin 前捕获段落锚点，重排后恢复 | 设置预览不再跳章首。 |
 | ES08 | Android 产品规则 · ✅ 阶段 7 完成 | 浏览器非 standalone 时可显示“双击全屏”设置 | Android 设置不显示该项，生产 reader 也不再注册 double-tap/dblclick handler | Android 固定沉浸式并由单击 chrome 控制状态栏，持久化合同中的旧字段不再驱动 App 行为。 |
@@ -227,9 +228,9 @@ Web 的缓存字节预算、预读数量和 Android 的下载/离线设置不要
 | MI06 | P2 · ✅ 阶段 5 完成 | 点击区是左 35% / 中 30% / 右 35% | Android 漫画与 EPUB 共用精确 35/30/35 tap-zone 计算 | 中央 UI 区和两侧翻页区不再按三等分近似。 |
 | MI07 | P1 · ✅ 阶段 4 完成 | 到当前卷边界继续翻会显示 toast 或过渡到相邻卷 | Android 有相邻卷时直接加载前/后卷，无相邻卷时显示 2.4 秒边界 toast | 页内与跨卷均保持当前 layout/direction/cover 请求选项。 |
 | MI08 | P1 · ✅ 手势回归修复 | pinch 以手指中心为锚点，平移受图片/viewport 边界约束，图片不能完全拖出屏幕 | Android 只在至少两指时消费 transform，并以 centroid 修正 scale offset；pinch 开始后持续独占该序列 | 单指保留给翻页，双指缩放仍按 viewport 尺寸 clamp x/y translation。 |
-| MI09 | P2 · ✅ 阶段 5 完成 | zoom 连续变化；大于 1×时才显示底部百分比/Reset 控件 | Android zoom 在 1×–4×连续变化，只在大于 1×时显示底部百分比与 Reset，并在 chrome 显示时上移避让 | 不再固定 0.5× 步进或在 100% 长期显示缩放 pill。 |
+| MI09 | P2 · ✅ 阶段 5 完成 | zoom 连续变化；大于 1×时才显示底部百分比/16px RotateCcw 控件 | Android zoom 在 1×–4×连续变化，只在大于 1×时显示底部百分比与同路径 16dp RotateCcw，并在 chrome 显示时上移避让 | 不再固定 0.5× 步进、使用反向 Material RotateLeft，或在 100% 长期显示缩放 pill。 |
 | MI10 | P2 · Android 产品规则 · ✅ 阶段 7 完成 | Web 可用 double click 切换 Fullscreen API；zoom reset 由明确控件完成 | Android 已完全移除中央 double tap 全屏；中央单击只切换 chrome/status bar，zoom 仍使用明确 Reset 控件 | 双击不再与单击、翻页或缩放序列竞争。 |
-| MI11 | P1 · 合同 · M5 · ✅ 阶段 4 完成 | 右键或 450ms 长按图片打开产品 action sheet；Copy、ChatGPT、Translate 等按配置出现 | Android 长按图片打开产品 action sheet，提供 Copy、原生 Open、按配置出现的 ChatGPT 和 Translate | 临时分享文件固定复用单一 cache 文件，避免图片动作导致无界积累。 |
+| MI11 | P1 · 合同 · M5 · ✅ 图标复核完成 | 右键或 450ms 长按图片打开产品 action sheet；20px Copy、ExternalLink、Bot、Languages 按配置出现 | Android 长按图片打开产品 action sheet，提供相同路径和 20dp 尺寸的 Copy、ExternalLink、Bot、Languages；Open 的执行结果仍使用原生查看器 | 临时分享文件固定复用单一 cache 文件，避免图片动作导致无界积累；“新标签页”与原生查看器的结果差异按第 3.4 节排除。 |
 | MI12 | P1 · ✅ 阶段 5 完成 | 打开图片菜单时阻止翻页/缩放冲突，backdrop 160ms 淡入、sheet 200ms 上滑 | Android 自定义 Dialog 独占输入，backdrop 以 160ms fade、sheet 以 200ms ease-out 上滑，并在 dismiss 时反向播放 | 不再依赖 Material 默认时序。 |
 | MI13 | P2 · ✅ 阶段 5 完成 | 翻页时 reset zoom；改变 pageScale/layout/direction 时也维护明确的 reset/restore 规则 | Android 在 spread、pageScale、layout 或 direction 变化时明确 reset 临时 zoom；source-page anchor 独立恢复阅读位置 | zoom 临时状态不会泄漏到新页或新布局，位置恢复仍保持源页。 |
 | MI14 | P2 · ✅ 阶段 4 完成 | Scroll 模式也有可拖动页面进度条，显示当前/总页与百分比 | Android Scroll 显示可拖动 display-page slider、当前/总页和百分比，并滚动到选中页 | 与 Page turn 复用共同进度组件。 |
@@ -291,7 +292,7 @@ Web 的缓存字节预算、预读数量和 Android 的下载/离线设置不要
 | V03 | P1 · 合同 · 🟨 阶段 6 部分完成 | Web 有独立 production build/capture harness；脚本为两端 8 对截图生成 changed-pixel、mean-channel、红色 diff 和并排 review | 已能发现几何回归，但尚无经批准且提交到仓库的 baseline，也没有可跨字体/系统栏可靠执行的自动通过阈值；当前指标只作为人工证据。 |
 | V04 | P1 · 🟨 阶段 6 部分完成 | 真实 EPUB 与漫画 fixture 已覆盖 360×800、393×873、412×915 和 800×360；800×360 会进入 action rail 构图 | 不再只验证 synthetic risk fixture；仍缺 800×1280 等真正平板截图和各模式的逐一视觉场景。 |
 | V05 | P1 · 🟨 阶段 6 部分完成 | 共享 fixture 已包含 heading、ruby、block image、真实漫画尺寸和 source-page mapping | 内部链接、空章、破损/慢速图片、失败重试、跨卷和横跨页尚未全部进入截图合同。 |
-| V06 | P2 · 🟨 阶段 6 部分完成 | 物理键语义、进度 round-trip、模式保位和交互阈值有结构/单元测试 | TalkBack、非 100% 字体缩放、旋转前后截图和长手势录屏矩阵仍缺失。 |
+| V06 | P2 · 🟨 手势实机补证 | 物理键语义、进度 round-trip、模式保位和交互阈值有结构/单元测试；API 36 emulator 已通过 CDP touch sequence 验证横/竖排自绘长按、手柄和跨多页扩选 | TalkBack、非 100% 字体缩放、旋转前后截图，以及纳入仓库自动执行的长手势录屏矩阵仍缺失。 |
 | V07 | P2 · ✅ 阶段 1 完成 | production reader 不应出现 risk/debug 文案 | EPUB timing/viewport、两类 risk controls、stress publication 和安全测试文案已从 production UI 移除 | 后续视觉基线不会再把实验室控件固化为产品构图。 |
 | V08 | P1 · ✅ 阶段 6 完成 | Web 与 Android 从同一 `reader-visual-fixtures.json` 读取场景，图片资源也来自同一组 PNG/SVG | fixture ID 与视觉合同由边界解析测试固定；两端不会因手写两套样例而悄然漂移。 |
 
@@ -371,7 +372,7 @@ Web 的缓存字节预算、预读数量和 Android 的下载/离线设置不要
 - fixture 边界测试固定合同 ID、内容类型和枚举；Android 结构测试明确覆盖四种 EPUB 方向/模式组合，以及全部漫画 layout/direction/cover/orientation 组合不丢源页。
 - 实际截图驱动修复了初始 chrome、章首误恢复、status-bar 避让、Scroll 纵向边距与进度 pill 高度。
 - 视觉输出位于忽略提交的 `build/visual-contract/`；像素指标是人工审查证据，不作为系统栏、字体抗锯齿或平台字体度量的自动通过阈值。
-- 内部链接、失败重试、选择、旋转、TalkBack 和连续手势仍沿用既有单元/结构验证或留在 V05/V06，不因本阶段完成而误标为已完成视觉验收。
+- 自绘选择已补充 API 36 emulator 的横排/竖排真实 touch sequence 和截图检查；内部链接、失败重试、旋转、TalkBack 与完整连续手势矩阵仍沿用既有单元/结构验证或留在 V05/V06，不因本阶段完成而误标为自动视觉验收。
 
 ### 阶段 7：统一 App 阅读器 chrome、目录、进度与设置（✅ 源码和单元测试完成）
 
@@ -383,12 +384,20 @@ Web 的缓存字节预算、预读数量和 Android 的下载/离线设置不要
 - `:feature:reader:testDebugUnitTest`、`:app:testDebugUnitTest`、两模块 `lintDebug` 与 `:app:assembleInternal` 通过；API 36 模拟器已刷新 8 组共同 reader 截图，并在 393×873 手工复核 TOC、EPUB/Manga settings 与 status-bar/header 连续底色。
 - TOC/settings 手工截图位于忽略提交的 `build/visual-contract/android/`，尚未成为有固定场景 ID 的正式 V04 矩阵，因此本文把源码/实图复核与可重复合同覆盖分开记录。
 
+### 本轮：重做 EPUB 分页与页内翻页轨道（✅ 算法、构建与模拟器手势验证完成）
+
+- Page turn 不再使用 CSS columns；`reader-pagination.js` 移植 Web 的节点测量、grapheme 拆分、ruby 原子范围、视觉行回退与图片稳定化，`reader-kinsoku.js` 单独维护日文禁则提示。
+- `reader.js` 保存当前章节的独立 page node 列表；拖动、侧边点击和进度跳转都同时挂载当前页/目标页，并通过 360ms page-track transform 提交或回弹。
+- API 36、393×873 模拟器已验证横排下一页从右侧进入、竖排下一页从左侧进入；真实单指拖动和侧边点击均正确提交，2,000 段 fixture 可完成横排/竖排分页。
+- 无保存位置时以超长标题 fixture 验证仍停在 page 0，不会因随后的 layout config 把 paragraph 0 误当作恢复目标而跳过章标题。
+- JS 语法检查、`git diff --check`、ESLint、`:feature:reader:testDebugUnitTest`、`:app:testDebugUnitTest`、`:feature:reader:lintDebug`、`:app:assembleInternal` 与 8 组 Android/Web 视觉合同比较均已通过。
+
 ## 16. 达成“几乎一致”的完成条件
 
 以下条件同时满足后，才适合把阅读器 parity 标为完成：
 
 1. ✅ Android 不再呈现任何风险验证 fixture 内容或 debug 控件。
-2. 🟨 同一本 EPUB 的章节、heading、图片、内部链接和空态正确，四种模式均可用；E08/E09 的分页结果仍不等价。
+2. 🟨 同一本 EPUB 的章节、heading、图片、内部链接和空态正确，四种模式均可用；E08/E09 的确定性分页与 page surface 已对齐，前后章节 layout cache 和四模式完整视觉矩阵仍待完成。
 3. ✅ 同一本漫画在 Adaptive/Original/Single/Double、RTL/LTR 和 cover pairing 下产生与 Web 相同的源页语义。
 4. ✅ 两端从相同 revision 和 progress 打开时落在相同章节/卷及近似段落/源页。
 5. ✅ 设置作用域、持久化、重置与冲突确认一致；平台专属设置仍保持独立。
@@ -417,10 +426,10 @@ Web 的缓存字节预算、预读数量和 Android 的下载/离线设置不要
 
 - app 接线：`android/app/src/main/java/app/koyomi/android/KoyomiApp.kt`、`ReaderDestinations.kt`、`KoyomiAppViewModel.kt`
 - reader 协调：`ReaderContentCoordinator.kt`、`ReaderPayloadCache.kt`、`ReaderPreferencesCoordinator.kt`、`ReaderActions.kt`
-- 共同外壳、目录、进度、设置与 motion：`ReaderChromeComponents.kt`、`ReaderNavigationComponents.kt`、`ReaderSettingsComponents.kt`、`ReaderModalSurfaces.kt`
+- 共同外壳、目录、进度、设置、图标与 motion：`ReaderChromeComponents.kt`、`ReaderNavigationComponents.kt`、`ReaderSettingsComponents.kt`、`ReaderIcons.kt`、`ReaderModalSurfaces.kt`
 - 网络请求：`android/shared/src/commonMain/kotlin/app/koyomi/shared/network/KoyomiApiClient.kt`
 - EPUB：`android/feature/reader/.../epub/EpubReaderScreen.kt`、`EpubReaderViewModel.kt`、`EpubSettingsSheet.kt`、`EpubTypographySettings.kt`、`RestrictedEpubWebView.kt`
-- EPUB assets：`android/feature/reader/src/main/assets/reader/reader.html`、`reader.css`、`reader.js`
+- EPUB assets：`android/feature/reader/src/main/assets/reader/reader.html`、`reader.css`、`reader.js`、`reader-pagination.js`、`reader-kinsoku.js`
 - Manga：`android/feature/reader/.../manga/MangaReaderScreen.kt`、`MangaPageTurnContent.kt`、`MangaScrollContent.kt`、`MangaReaderViewModel.kt`、`MangaPageArtwork.kt`
 - Manga settings：`android/feature/reader/.../manga/MangaSettingsSheet.kt`
 - Android 全局设置：`android/feature/settings/.../SettingsModels.kt`、`SettingsScreen.kt`、`ReaderSettingsPanels.kt`

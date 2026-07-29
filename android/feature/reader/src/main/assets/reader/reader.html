@@ -12,12 +12,20 @@
 </head>
 <body data-direction="horizontal" data-mode="scroll">
   <main id="viewport">
-    <article id="publication">
+    <article id="publication" class="reader-content">
       <h2 id="chapter-title" class="reader-chapter-heading" hidden></h2>
       <div id="chapter-body"></div>
-      <p id="empty-chapter" hidden>This chapter is empty.</p>
+      <p id="empty-chapter" class="reader-paragraph" hidden>This chapter is empty.</p>
     </article>
+    <div id="page-track" aria-hidden="true"></div>
+    <div id="page-frame" aria-hidden="true"></div>
+    <div id="page-measure" aria-hidden="true"></div>
   </main>
+  <script src="reader-kinsoku.js"></script>
+  <script src="reader-pagination.js"></script>
+  <script src="reader-selection-dom.js"></script>
+  <script src="reader-selection-overlay.js"></script>
+  <script src="reader-selection.js"></script>
   <script src="reader.js"></script>
 </body>
 </html>

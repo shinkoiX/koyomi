@@ -14,9 +14,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.RotateLeft
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
@@ -43,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import app.koyomi.core.designsystem.KoyomiColors
 import app.koyomi.core.designsystem.KoyomiRadii
 import app.koyomi.feature.reader.R
+import app.koyomi.feature.reader.ReaderIcons
 import app.koyomi.feature.reader.ReaderPageSlideDurationMs
 import app.koyomi.feature.reader.ReaderTapZone
 import app.koyomi.feature.reader.ReaderZoomState
@@ -372,9 +372,10 @@ private fun ReaderZoomControl(
                 )
                 IconButton(onClick = onReset) {
                     Icon(
-                        Icons.AutoMirrored.Outlined.RotateLeft,
+                        ReaderIcons.RotateCounterClockwise,
                         contentDescription = stringResource(R.string.reader_reset_zoom),
                         tint = KoyomiColors.FgSecondary,
+                        modifier = Modifier.size(16.dp),
                     )
                 }
             }

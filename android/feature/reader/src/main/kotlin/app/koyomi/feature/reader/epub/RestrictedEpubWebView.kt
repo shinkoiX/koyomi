@@ -127,7 +127,7 @@ private fun createRestrictedWebView(
     }
 
     webView.setBackgroundColor(Color.TRANSPARENT)
-    webView.isLongClickable = true
+    webView.isLongClickable = false
     webView.webViewClient = object : WebViewClient() {
         override fun shouldInterceptRequest(
             view: WebView,
