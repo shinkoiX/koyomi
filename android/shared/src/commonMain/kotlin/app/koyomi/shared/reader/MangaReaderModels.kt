@@ -21,6 +21,7 @@ data class MangaPage(
     val index: Int,
     val label: String,
     val aspectRatio: Float,
+    val sourcePageIndexes: List<Int> = listOf(index),
 )
 
 data class MangaSpread(

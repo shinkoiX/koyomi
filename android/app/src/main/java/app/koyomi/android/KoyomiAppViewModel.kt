@@ -12,6 +12,7 @@ import app.koyomi.feature.settings.SettingsPanel
 import app.koyomi.shared.catalog.LocalBook
 import app.koyomi.shared.navigation.AppDestination
 import app.koyomi.shared.network.AuthSessionDto
+import app.koyomi.shared.reader.ReaderPosition
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -136,6 +137,23 @@ class KoyomiAppViewModel(application: Application) : AndroidViewModel(applicatio
         },
         loadBytes = { pathOrUrl ->
             checkNotNull(connectedServices).apiClient.getBytes(pathOrUrl)
+        },
+        loadReadingProgress = { bookId ->
+            checkNotNull(connectedServices).apiClient.getReadingProgress(bookId)
+                ?.toReaderPosition()
+        },
+        saveReadingProgress = { position ->
+            checkNotNull(connectedServices).apiClient.updateReadingProgress(
+                bookId = position.bookId,
+                request = position.toUpdateRequest(),
+            ).toReaderPosition()
+        },
+        onProgressProjectionChanged = {
+            runCatching {
+                checkNotNull(connectedServices).syncService.synchronize()
+            }.onFailure { error ->
+                Log.e("KoyomiReader", "Reading progress projection refresh failed", error)
+            }
         },
         readerFailureMessage = {
             getApplication<Application>().getString(R.string.koyomi_online_reading_required)
@@ -277,6 +295,11 @@ class KoyomiAppViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun retryMangaPage(index: Int) = readerContentCoordinator.retryMangaPage(index)
 
+    fun updateReaderProgress(position: ReaderPosition) =
+        readerContentCoordinator.updateProgress(position)
+
+    fun flushReaderProgress() = readerContentCoordinator.flushProgress()
+
     fun goBack() {
         if (state.value.destination == AppDestination.EpubReader ||
             state.value.destination == AppDestination.MangaReader
@@ -323,6 +346,7 @@ class KoyomiAppViewModel(application: Application) : AndroidViewModel(applicatio
         val services = connectedServices ?: return
         if (signOutJob?.isActive == true) return
         signOutJob = viewModelScope.launch {
+            readerContentCoordinator.flushProgress()
             val externalAuthUrl = runCatching { services.apiClient.logout() }
                 .getOrNull()
                 ?.redirectTo

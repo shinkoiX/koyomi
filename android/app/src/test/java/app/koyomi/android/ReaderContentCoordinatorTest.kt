@@ -4,6 +4,7 @@ import app.koyomi.feature.catalog.CatalogBookType
 import app.koyomi.shared.network.EpubReaderDto
 import app.koyomi.shared.network.MangaPageDto
 import app.koyomi.shared.network.MangaReaderDto
+import app.koyomi.shared.reader.ReaderPosition
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertArrayEquals
@@ -71,6 +72,63 @@ class ReaderContentCoordinatorTest {
         assertArrayEquals(byteArrayOf(1, 2, 3), state.mangaPageImages[7])
     }
 
+    @Test
+    fun restoresTheRevisionMatchedContentAndSavesTerminalProgress() {
+        val restored = position(contentProgress = 0.4f, bookProgress = 0.7f)
+        var requestedChapterId: String? = null
+        var saved: ReaderPosition? = null
+        var completionRefreshes = 0
+        var state = ReaderContentUiState()
+        val coordinator = coordinator(
+            loadEpubReader = { bookId, chapterId ->
+                requestedChapterId = chapterId
+                epubReader(bookId)
+            },
+            loadReadingProgress = { restored },
+            saveReadingProgress = {
+                saved = it
+                it
+            },
+            onProgressProjectionChanged = { completionRefreshes += 1 },
+            onStateChange = { state = it },
+        )
+
+        coordinator.open("book-1", CatalogBookType.Epub, null)
+
+        assertEquals("chapter-2", requestedChapterId)
+        assertEquals(restored, state.restoredPosition)
+
+        val completed = position(contentProgress = 1f, bookProgress = 1f)
+        coordinator.updateProgress(completed)
+        coordinator.flushProgress()
+
+        assertEquals(completed, saved)
+        assertEquals(1, completionRefreshes)
+    }
+
+    @Test
+    fun flushesTheLatestPositionAndRefreshesCatalogProjectionOnClose() {
+        var saved: ReaderPosition? = null
+        var projectionRefreshes = 0
+        val coordinator = coordinator(
+            saveReadingProgress = {
+                saved = it
+                it
+            },
+            onProgressProjectionChanged = { projectionRefreshes += 1 },
+            progressSaveDelayMillis = 60_000,
+            onStateChange = {},
+        )
+        val position = position(contentProgress = 0.5f, bookProgress = 0.75f)
+
+        coordinator.open("book-1", CatalogBookType.Epub, "chapter-2")
+        coordinator.updateProgress(position)
+        coordinator.reset()
+
+        assertEquals(position, saved)
+        assertEquals(1, projectionRefreshes)
+    }
+
     private fun coordinator(
         loadEpubReader: suspend (String, String?) -> EpubReaderDto = { bookId, _ ->
             epubReader(bookId)
@@ -79,15 +137,23 @@ class ReaderContentCoordinatorTest {
             mangaReader(bookId)
         },
         loadBytes: suspend (String) -> ByteArray = { byteArrayOf(1) },
+        loadReadingProgress: suspend (String) -> ReaderPosition? = { null },
+        saveReadingProgress: suspend (ReaderPosition) -> ReaderPosition = { it },
+        onProgressProjectionChanged: suspend () -> Unit = {},
+        progressSaveDelayMillis: Long = 0,
         onStateChange: (ReaderContentUiState) -> Unit,
     ) = ReaderContentCoordinator(
         scope = CoroutineScope(Dispatchers.Unconfined),
         loadEpubReader = loadEpubReader,
         loadMangaReader = loadMangaReader,
         loadBytes = loadBytes,
+        loadReadingProgress = loadReadingProgress,
+        saveReadingProgress = saveReadingProgress,
+        onProgressProjectionChanged = onProgressProjectionChanged,
         readerFailureMessage = { "Reader could not be opened." },
         mangaPageFailureMessage = { "Manga page could not be loaded." },
         onStateChange = onStateChange,
+        progressSaveDelayMillis = progressSaveDelayMillis,
     )
 
     private fun epubReader(bookId: String) = EpubReaderDto(
@@ -116,5 +182,19 @@ class ReaderContentCoordinatorTest {
         selectedVolumeTitle = "Volume 1",
         title = "Manga",
         volumes = emptyList(),
+    )
+
+    private fun position(
+        contentProgress: Float,
+        bookProgress: Float,
+    ) = ReaderPosition(
+        bookId = "book-1",
+        contentId = "chapter-2",
+        contentTitle = "Chapter 2",
+        contentRevision = "revision-1",
+        anchorIndex = 4,
+        anchorOffsetPx = 12f,
+        contentProgress = contentProgress,
+        bookProgress = bookProgress,
     )
 }

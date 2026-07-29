@@ -7,9 +7,10 @@
   let currentPage = 0;
   let pageCount = 1;
   let paragraphCount = 0;
+  let publicationKey = "";
   let lastSelectionMessage = "";
   let pendingMeasure = 0;
-  let needsPositionReset = true;
+  let pendingRestore = null;
   let layoutStartedAt = performance.now();
   let layoutDuration = 0;
   let isLayoutPending = true;
@@ -20,14 +21,16 @@
     }
   }
 
-  function setPublication(title, paragraphs) {
+  function setPublication(key, title, paragraphs, restorePosition) {
+    publicationKey = key;
     chapterTitle.textContent = title;
     chapterTitle.hidden = !title;
     chapterBody.replaceChildren();
 
-    paragraphs.forEach((html) => {
+    paragraphs.forEach((html, index) => {
       const fragment = document.createElement("div");
       fragment.className = "reader-fragment";
+      fragment.dataset.readerParagraphIndex = String(index);
       fragment.innerHTML = html;
       chapterBody.appendChild(fragment);
     });
@@ -35,7 +38,11 @@
     paragraphCount = paragraphs.length;
     emptyChapter.hidden = paragraphs.length > 0;
     currentPage = 0;
-    needsPositionReset = true;
+    pendingRestore = normalizePosition(restorePosition) || {
+      paragraphIndex: 0,
+      paragraphOffsetPx: 0,
+      chapterProgress: 0
+    };
     beginLayout();
   }
 
@@ -95,10 +102,7 @@
       : publication.scrollHeight;
     pageCount = Math.max(1, Math.ceil(contentExtent / extent));
     currentPage = Math.min(currentPage, pageCount - 1);
-    if (needsPositionReset) {
-      scrollToPage(0, "auto");
-      needsPositionReset = false;
-    }
+    restorePositionAfterLayout();
     if (isLayoutPending) {
       layoutDuration = Math.max(1, Math.round(performance.now() - layoutStartedAt));
       isLayoutPending = false;
@@ -124,15 +128,135 @@
         Math.max(0, Math.round(forwardOffset() / pageExtent()))
       );
     }
-    send(`progress|${currentPage}|${pageCount}`);
+    const position = capturePosition();
+    send(
+      `progress|${currentPage}|${pageCount}|${position.paragraphIndex}|` +
+      `${position.paragraphOffsetPx}|${position.chapterProgress}`
+    );
   }
 
-  function applyConfig(direction, mode) {
+  function applyConfig(direction, mode, restorePosition) {
+    const preservedPosition =
+      pendingRestore ||
+      (publicationKey ? capturePosition() : normalizePosition(restorePosition));
     document.body.dataset.direction = direction;
     document.body.dataset.mode = mode;
-    currentPage = 0;
-    needsPositionReset = true;
+    pendingRestore = preservedPosition;
     beginLayout();
+  }
+
+  function normalizePosition(position) {
+    if (!position || !Number.isInteger(position.paragraphIndex)) {
+      return null;
+    }
+
+    return {
+      paragraphIndex: Math.max(position.paragraphIndex, 0),
+      paragraphOffsetPx: Number.isFinite(position.paragraphOffsetPx)
+        ? position.paragraphOffsetPx
+        : 0,
+      chapterProgress: Number.isFinite(position.chapterProgress)
+        ? Math.min(Math.max(position.chapterProgress, 0), 1)
+        : 0
+    };
+  }
+
+  function capturePosition() {
+    const viewportRect = viewport.getBoundingClientRect();
+    const fragments = Array.from(
+      chapterBody.querySelectorAll("[data-reader-paragraph-index]")
+    );
+    const isVertical = isVerticalFlow();
+    const isPaged = isPageTurn();
+    const anchorX = isVertical ? viewportRect.right - 48 : viewportRect.left + 48;
+    const anchorY = viewportRect.top + 48;
+    let current = fragments[0] || null;
+    let currentRect = current ? current.getBoundingClientRect() : viewportRect;
+    let bestDistance = Number.POSITIVE_INFINITY;
+
+    fragments.forEach((fragment) => {
+      const rects = Array.from(fragment.getClientRects());
+      rects.forEach((rect) => {
+        const overlapsViewport =
+          rect.right >= viewportRect.left &&
+          rect.left <= viewportRect.right &&
+          rect.bottom >= viewportRect.top &&
+          rect.top <= viewportRect.bottom;
+        if (!overlapsViewport) {
+          return;
+        }
+        const distance = isVertical
+          ? Math.abs(rect.right - anchorX)
+          : isPaged
+            ? Math.abs(rect.left - anchorX)
+            : Math.abs(rect.top - anchorY);
+        if (distance < bestDistance) {
+          bestDistance = distance;
+          current = fragment;
+          currentRect = rect;
+        }
+      });
+    });
+
+    const maxOffset = isVertical
+      ? maximumHorizontalOffset()
+      : isPaged
+        ? Math.max(0, viewport.scrollWidth - viewport.clientWidth)
+        : Math.max(0, viewport.scrollHeight - viewport.clientHeight);
+    const chapterProgress = maxOffset <= 0
+      ? 0
+      : Math.min(Math.max(forwardOffset() / maxOffset, 0), 1);
+
+    return {
+      paragraphIndex: current
+        ? Number(current.dataset.readerParagraphIndex) || 0
+        : 0,
+      paragraphOffsetPx: isVertical
+        ? viewportRect.right - currentRect.right
+        : isPaged
+          ? viewportRect.left - currentRect.left
+          : currentRect.top - viewportRect.top,
+      chapterProgress
+    };
+  }
+
+  function restorePositionAfterLayout() {
+    const position = pendingRestore;
+    pendingRestore = null;
+    if (!position) {
+      scrollToPage(0, "auto");
+      currentPage = 0;
+      return;
+    }
+
+    const target = chapterBody.querySelector(
+      `[data-reader-paragraph-index="${position.paragraphIndex}"]`
+    );
+    if (target) {
+      const viewportRect = viewport.getBoundingClientRect();
+      const targetRect = target.getBoundingClientRect();
+      if (isVerticalFlow()) {
+        const delta = viewportRect.right - targetRect.right - position.paragraphOffsetPx;
+        viewport.scrollLeft -= delta;
+        currentPage = Math.min(
+          pageCount - 1,
+          Math.max(0, Math.round(forwardOffset() / pageExtent()))
+        );
+      } else if (isPageTurn()) {
+        const absoluteOffset = viewport.scrollLeft + targetRect.left - viewportRect.left;
+        currentPage = Math.min(
+          pageCount - 1,
+          Math.max(0, Math.floor(absoluteOffset / pageExtent()))
+        );
+        scrollToPage(currentPage, "auto");
+      } else {
+        viewport.scrollTop += targetRect.top - viewportRect.top - position.paragraphOffsetPx;
+      }
+      return;
+    }
+
+    currentPage = Math.round((pageCount - 1) * position.chapterProgress);
+    scrollToPage(currentPage, "auto");
   }
 
   function goRelative(delta) {
@@ -180,7 +304,14 @@
   }
 
   viewport.addEventListener("scroll", publishProgress, {passive: true});
-  new ResizeObserver(scheduleMeasure).observe(viewport);
+  new ResizeObserver(() => {
+    if (!isLayoutPending && publicationKey) {
+      pendingRestore = capturePosition();
+      beginLayout();
+      return;
+    }
+    scheduleMeasure();
+  }).observe(viewport);
   document.addEventListener("selectionchange", publishSelection);
   document.addEventListener("click", (event) => {
     const link = event.target.closest("a");

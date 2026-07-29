@@ -1,0 +1,11 @@
+{
+  "bookId": "book-1",
+  "chapterId": "chapter-2",
+  "chapterTitle": "Chapter Two",
+  "contentRevision": "revision-2",
+  "paragraphIndex": 18,
+  "paragraphOffsetPx": 12.5,
+  "chapterProgress": 0.75,
+  "bookProgress": 0.5,
+  "updatedAt": "2026-07-29T00:00:00.000Z"
+}

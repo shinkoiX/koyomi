@@ -18,6 +18,9 @@ sealed interface EpubBridgeEvent {
     data class Progress(
         val pageIndex: Int,
         val pageCount: Int,
+        val paragraphIndex: Int,
+        val paragraphOffsetPx: Float,
+        val chapterProgress: Float,
     ) : EpubBridgeEvent
 
     data class SelectionChanged(val selection: EpubSelection) : EpubBridgeEvent
@@ -42,6 +45,9 @@ fun parseEpubBridgeMessage(message: String): EpubBridgeEvent? {
         "progress" -> EpubBridgeEvent.Progress(
             pageIndex = parts.getOrNull(1)?.toIntOrNull() ?: return null,
             pageCount = parts.getOrNull(2)?.toIntOrNull() ?: return null,
+            paragraphIndex = parts.getOrNull(3)?.toIntOrNull() ?: return null,
+            paragraphOffsetPx = parts.getOrNull(4)?.toFloatOrNull() ?: return null,
+            chapterProgress = parts.getOrNull(5)?.toFloatOrNull() ?: return null,
         )
         "selection" -> EpubBridgeEvent.SelectionChanged(
             EpubSelection(
