@@ -1,5 +1,8 @@
 package app.koyomi.android
 
+import app.koyomi.android.data.ServerProfile
+import app.koyomi.shared.network.AuthSessionDto
+
 enum class ConnectionStage {
     Loading,
     ServerSetup,
@@ -26,5 +29,20 @@ data class ConnectionUiState(
         get() {
             val address = serverAddress.trim()
             return !address.startsWith("https://", ignoreCase = true) || allowSelfSigned
-        }
+    }
 }
+
+internal fun ConnectionUiState.restore(
+    profile: ServerProfile,
+    hasStoredToken: Boolean,
+    session: AuthSessionDto?,
+): ConnectionUiState =
+    copy(
+        stage = if (hasStoredToken) ConnectionStage.Ready else ConnectionStage.Loading,
+        serverAddress = profile.baseUrl,
+        allowSelfSigned = profile.allowSelfSigned,
+        authMode = profile.authMode,
+        displayName = session?.displayName.orEmpty(),
+        username = session?.username.orEmpty(),
+        error = null,
+    )

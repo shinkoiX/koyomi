@@ -28,6 +28,8 @@ internal class AppConnectionCoordinator(
     var services: ConnectedServices? = null
         private set
     private var pendingProfile: ServerProfile? = null
+    var isBootstrapInProgress = false
+        private set
 
     fun updateServerAddress(value: String) = updateConnection {
         copy(serverAddress = value, error = null)
@@ -84,7 +86,11 @@ internal class AppConnectionCoordinator(
             runCatching {
                 connected.apiClient.login(mutableUsername.value.trim(), mutablePassword.value)
             }.onSuccess { auth ->
-                container.sessions.saveToken(connected.profile.id, auth.accessToken)
+                container.sessions.save(
+                    serverId = connected.profile.id,
+                    token = auth.accessToken,
+                    session = auth.session,
+                )
                 mutablePassword.value = ""
                 onAuthenticated(auth.session)
             }.onFailure { error ->
@@ -108,7 +114,11 @@ internal class AppConnectionCoordinator(
             updateConnection { copy(isBusy = true, error = null) }
             runCatching { connected.apiClient.exchangeOidcCode(code) }
                 .onSuccess { auth ->
-                    container.sessions.saveToken(connected.profile.id, auth.accessToken)
+                    container.sessions.save(
+                        serverId = connected.profile.id,
+                        token = auth.accessToken,
+                        session = auth.session,
+                    )
                     onAuthenticated(auth.session)
                 }
                 .onFailure { error ->
@@ -128,31 +138,39 @@ internal class AppConnectionCoordinator(
 
         services = container.services(profile)
         observeCatalog(profile)
+        val token = container.sessions.readToken(profile.id)
+        val cachedSession = token?.let { container.sessions.readSession(profile.id) }
         updateConnection {
-            copy(
-                stage = ConnectionStage.Loading,
-                serverAddress = profile.baseUrl,
-                allowSelfSigned = profile.allowSelfSigned,
-                authMode = profile.authMode,
+            restore(
+                profile = profile,
+                hasStoredToken = token != null,
+                session = cachedSession,
             )
         }
+        isBootstrapInProgress = token != null
         scope.launch {
-            val token = container.sessions.readToken(profile.id)
-            if (token == null) {
-                showLogin(profile.authMode)
-                return@launch
-            }
-
-            runCatching { checkNotNull(services).apiClient.getSession() }
-                .onSuccess { session -> onAuthenticated(session.session) }
-                .onFailure { error ->
-                    if (error is KoyomiApiException && error.statusCode == 401) {
-                        container.sessions.clearToken(profile.id)
-                        showLogin(profile.authMode)
-                    } else {
-                        onConnectionFailure(error)
-                    }
+            try {
+                if (token == null) {
+                    showLogin(profile.authMode)
+                    return@launch
                 }
+
+                runCatching { checkNotNull(services).apiClient.getSession() }
+                    .onSuccess { response ->
+                        container.sessions.updateSession(profile.id, response.session)
+                        onAuthenticated(response.session)
+                    }
+                    .onFailure { error ->
+                        if (error is KoyomiApiException && error.statusCode == 401) {
+                            container.sessions.clear(profile.id)
+                            showLogin(profile.authMode)
+                        } else {
+                            onConnectionFailure(error)
+                        }
+                    }
+            } finally {
+                isBootstrapInProgress = false
+            }
         }
     }
 
