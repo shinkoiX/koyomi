@@ -45,7 +45,11 @@ class KoyomiAppViewModel(application: Application) : AndroidViewModel(applicatio
     val password = connectionCoordinator.password
     private val connectedServices: ConnectedServices?
         get() = connectionCoordinator.services
-    internal val coverImageLoader = ConnectedCoverImageLoader { connectedServices?.apiClient }
+    internal val coverImageLoader = ConnectedCoverImageLoader(
+        apiClient = { connectedServices?.apiClient },
+        cacheDirectory = application.cacheDir.resolve("cover-images"),
+        requestScope = viewModelScope,
+    )
     private var catalogObservation: Job? = null
     private var catalogRefresh: Job? = null
     private var signOutJob: Job? = null

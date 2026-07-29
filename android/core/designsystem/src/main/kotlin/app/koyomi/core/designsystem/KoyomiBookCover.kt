@@ -1,12 +1,8 @@
 package app.koyomi.core.designsystem
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -18,16 +14,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.semantics.contentDescription
@@ -64,21 +58,12 @@ fun KoyomiBookCover(
     coverUrl: String = "",
     showTitle: Boolean = true,
     cornerRadius: Dp = KoyomiRadii.Cover,
+    animationsEnabled: Boolean = true,
     overlay: @Composable BoxScope.() -> Unit = {},
 ) {
     val colors = palette.colors()
     val shape = RoundedCornerShape(cornerRadius)
     val imageLoader = LocalKoyomiCoverImageLoader.current
-    val coverImage by produceState<ImageBitmap?>(
-        initialValue = null,
-        key1 = coverUrl,
-        key2 = imageLoader,
-    ) {
-        value = null
-        if (coverUrl.isNotBlank()) {
-            value = imageLoader?.load(coverUrl)
-        }
-    }
 
     Box(
         modifier = modifier
@@ -120,18 +105,26 @@ fun KoyomiBookCover(
                         .fillMaxHeight(0.84f),
                 )
             }
-        }
-        AnimatedVisibility(
-            visible = coverImage != null,
-            enter = fadeIn(tween(KoyomiDurations.Fast.toInt())),
-        ) {
-            coverImage?.let { image ->
-                Image(
-                    bitmap = image,
-                    contentDescription = title.ifBlank { null },
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
-                )
+            if (coverUrl.isNotBlank() && imageLoader != null) {
+                val request = remember(
+                    coverUrl,
+                    constraints.maxWidth,
+                    constraints.maxHeight,
+                ) {
+                    KoyomiCoverImageRequest(
+                        coverUrl = coverUrl,
+                        targetWidthPx = constraints.maxWidth,
+                        targetHeightPx = constraints.maxHeight,
+                    )
+                }
+                key(request, imageLoader) {
+                    KoyomiLoadedCoverImage(
+                        title = title,
+                        request = request,
+                        imageLoader = imageLoader,
+                        animationsEnabled = animationsEnabled,
+                    )
+                }
             }
         }
         overlay()

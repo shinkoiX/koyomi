@@ -22,7 +22,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -32,6 +31,7 @@ import app.koyomi.core.designsystem.KoyomiColors
 import app.koyomi.core.designsystem.KoyomiDurations
 import app.koyomi.core.designsystem.KoyomiRadii
 import app.koyomi.core.designsystem.KoyomiSizes
+import app.koyomi.core.designsystem.koyomiShadow
 
 @Composable
 internal fun AppStatusNotice(
@@ -53,7 +53,7 @@ internal fun AppStatusNotice(
                 .padding(horizontal = 16.dp, vertical = 12.dp)
                 .widthIn(max = 560.dp)
                 .fillMaxWidth()
-                .shadow(8.dp, RoundedCornerShape(KoyomiRadii.Panel))
+                .koyomiShadow(8.dp, RoundedCornerShape(KoyomiRadii.Panel))
                 .border(
                     width = 1.dp,
                     color = KoyomiColors.BorderStrong,

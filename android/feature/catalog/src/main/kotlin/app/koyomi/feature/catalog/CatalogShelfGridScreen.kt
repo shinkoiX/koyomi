@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material3.Icon
@@ -37,6 +38,8 @@ fun CatalogShelfGridScreen(
     onOpenShelf: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val gridState = rememberLazyGridState()
+    val animationsEnabled = !gridState.isScrollInProgress
     KoyomiAppShell(
         navigation = navigation,
         modifier = modifier,
@@ -45,6 +48,7 @@ fun CatalogShelfGridScreen(
             val columnCount = catalogGridColumnCount(maxWidth)
             LazyVerticalGrid(
                 columns = GridCells.Fixed(columnCount),
+                state = gridState,
                 modifier = Modifier
                     .widthIn(max = KoyomiSizes.PageMaxWidth)
                     .fillMaxSize(),
@@ -98,6 +102,7 @@ fun CatalogShelfGridScreen(
                     CatalogShelfCard(
                         shelf = shelf,
                         onOpen = { onOpenShelf(shelf.id) },
+                        animationsEnabled = animationsEnabled,
                     )
                 }
             }

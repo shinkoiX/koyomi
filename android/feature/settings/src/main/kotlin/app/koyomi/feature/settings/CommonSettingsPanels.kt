@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.koyomi.core.designsystem.KoyomiColors
 import app.koyomi.core.designsystem.KoyomiRadii
+import app.koyomi.core.designsystem.KoyomiTextStyles
 
 @Composable
 internal fun ThemeSettingsPanel(
@@ -201,8 +202,7 @@ internal fun SettingsPanelTitle(title: String) {
     Text(
         text = title,
         color = KoyomiColors.FgPrimary,
-        fontSize = 24.sp,
-        fontWeight = FontWeight.Normal,
+        style = KoyomiTextStyles.Title2Xl.copy(fontWeight = FontWeight.Normal),
     )
 }
 

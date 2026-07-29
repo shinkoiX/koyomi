@@ -36,11 +36,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -50,6 +48,8 @@ import app.koyomi.core.designsystem.KoyomiColors
 import app.koyomi.core.designsystem.KoyomiCompletionBadge
 import app.koyomi.core.designsystem.KoyomiRadii
 import app.koyomi.core.designsystem.KoyomiSizes
+import app.koyomi.core.designsystem.KoyomiTextStyles
+import app.koyomi.core.designsystem.koyomiShadow
 
 @Composable
 internal fun BookDetailHero(
@@ -122,7 +122,7 @@ private fun DetailCover(
             modifier = Modifier
                 .width(width)
                 .aspectRatio(2f / 3f)
-                .shadow(8.dp, RoundedCornerShape(KoyomiRadii.Cover)),
+                .koyomiShadow(8.dp, RoundedCornerShape(KoyomiRadii.Cover)),
         )
         KoyomiCompletionBadge(
             isCompleted = book.isCompleted,
@@ -155,19 +155,17 @@ private fun DetailSummary(
         Text(
             text = book.title,
             color = KoyomiColors.FgPrimary,
-            style = TextStyle(
-                fontSize = if (isWide) 36.sp else 30.sp,
-                lineHeight = if (isWide) 40.sp else 36.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = (-0.5).sp,
-            ),
+            style = if (isWide) {
+                KoyomiTextStyles.DetailTitleWide
+            } else {
+                KoyomiTextStyles.DetailTitle
+            },
         )
         Spacer(Modifier.height(8.dp))
         Text(
             text = book.author,
             color = KoyomiColors.Accent,
-            fontSize = 18.sp,
-            fontWeight = FontWeight.Medium,
+            style = KoyomiTextStyles.TextLg.copy(fontWeight = FontWeight.Medium),
         )
         Spacer(Modifier.height(24.dp))
         DetailMetadata(

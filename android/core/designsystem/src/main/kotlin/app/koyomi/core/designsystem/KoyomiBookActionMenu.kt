@@ -15,12 +15,10 @@ import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.CheckBox
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.HeartBroken
-import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material.icons.outlined.RadioButtonUnchecked
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -30,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
@@ -40,7 +39,6 @@ import kotlinx.coroutines.delay
 
 @Composable
 fun KoyomiBookActionMenu(
-    title: String,
     isCompleted: Boolean,
     isFavorite: Boolean,
     isCompletedPending: Boolean,
@@ -53,6 +51,7 @@ fun KoyomiBookActionMenu(
     selectionMode: Boolean = false,
     onSelect: (() -> Unit)? = null,
     openRequest: Int = 0,
+    onVisibilityChange: (Boolean) -> Unit = {},
 ) {
     if (selectionMode) {
         val selectionColor by animateColorAsState(
@@ -105,6 +104,7 @@ fun KoyomiBookActionMenu(
         if (openRequest > 0) {
             menuMounted = true
             expanded = true
+            onVisibilityChange(true)
         }
     }
     LaunchedEffect(expanded, menuMounted) {
@@ -113,32 +113,25 @@ fun KoyomiBookActionMenu(
             menuMounted = false
         }
     }
-    Box(modifier = modifier.padding(12.dp)) {
-        IconButton(
-            onClick = {
-                menuMounted = true
-                expanded = true
-            },
-            modifier = Modifier
-                .size(KoyomiSizes.BookAction)
-                .background(KoyomiColors.Surface.copy(alpha = 0.94f), CircleShape)
-                .border(1.dp, KoyomiColors.BorderSubtle, CircleShape),
-        ) {
-            Icon(
-                imageVector = Icons.Outlined.MoreHoriz,
-                contentDescription = stringResource(R.string.koyomi_actions_for, title),
-                modifier = Modifier.size(KoyomiSizes.IconSmall),
-                tint = KoyomiColors.FgSecondary,
-            )
-        }
+    fun dismissMenu() {
+        expanded = false
+        onVisibilityChange(false)
+    }
+
+    Box(
+        modifier = modifier
+            .padding(12.dp)
+            .size(KoyomiSizes.BookAction),
+    ) {
         DropdownMenu(
             expanded = menuMounted,
-            onDismissRequest = { expanded = false },
+            onDismissRequest = ::dismissMenu,
             modifier = Modifier.graphicsLayer {
                 alpha = menuProgress
                 scaleX = 0.96f + menuProgress * 0.04f
                 scaleY = 0.96f + menuProgress * 0.04f
                 translationY = 4.dp.toPx() * (1f - menuProgress)
+                compositingStrategy = CompositingStrategy.ModulateAlpha
             },
         ) {
             if (onSelect != null) {
@@ -146,7 +139,7 @@ fun KoyomiBookActionMenu(
                     label = stringResource(R.string.koyomi_select),
                     icon = Icons.Outlined.CheckBox,
                     onClick = {
-                        expanded = false
+                        dismissMenu()
                         onSelect()
                     },
                 )
@@ -155,7 +148,7 @@ fun KoyomiBookActionMenu(
                 label = stringResource(R.string.koyomi_view_details),
                 icon = Icons.AutoMirrored.Outlined.MenuBook,
                 onClick = {
-                    expanded = false
+                    dismissMenu()
                     onOpen()
                 },
             )
@@ -174,7 +167,7 @@ fun KoyomiBookActionMenu(
                 },
                 enabled = !isCompletedPending,
                 onClick = {
-                    expanded = false
+                    dismissMenu()
                     onToggleCompleted()
                 },
             )
@@ -193,7 +186,7 @@ fun KoyomiBookActionMenu(
                 },
                 enabled = !isFavoritePending,
                 onClick = {
-                    expanded = false
+                    dismissMenu()
                     onToggleFavorite()
                 },
             )

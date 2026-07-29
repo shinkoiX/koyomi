@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.koyomi.core.designsystem.KoyomiColors
 import app.koyomi.core.designsystem.KoyomiRadii
+import app.koyomi.core.designsystem.KoyomiTextStyles
 import app.koyomi.core.designsystem.KoyomiSizes
 
 private enum class BookContentView {
@@ -82,8 +83,7 @@ internal fun BookContentSection(
                     if (isManga) R.string.catalog_all_volumes else R.string.catalog_all_chapters,
                 ),
                 color = KoyomiColors.FgPrimary,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold,
+                style = KoyomiTextStyles.TextLg.copy(fontWeight = FontWeight.Bold),
             )
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
