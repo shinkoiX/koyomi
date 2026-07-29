@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Devices
+import androidx.compose.material.icons.outlined.DragHandle
+import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Palette
@@ -127,6 +129,8 @@ private fun SettingsNavigationItem(
 private fun SettingsPanel.localizedLabel(): String = stringResource(
     when (this) {
         SettingsPanel.Theme -> R.string.settings_theme
+        SettingsPanel.Reading -> R.string.settings_reading
+        SettingsPanel.Menu -> R.string.settings_menu
         SettingsPanel.User -> R.string.settings_user_profile
         SettingsPanel.Notifications -> R.string.settings_notifications
         SettingsPanel.Connection -> R.string.settings_connection
@@ -136,6 +140,8 @@ private fun SettingsPanel.localizedLabel(): String = stringResource(
 
 private fun SettingsPanel.icon(): ImageVector = when (this) {
     SettingsPanel.Theme -> Icons.Outlined.Palette
+    SettingsPanel.Reading -> Icons.Outlined.MenuBook
+    SettingsPanel.Menu -> Icons.Outlined.DragHandle
     SettingsPanel.User -> Icons.Outlined.Person
     SettingsPanel.Notifications -> Icons.Outlined.Notifications
     SettingsPanel.Connection -> Icons.Outlined.Link

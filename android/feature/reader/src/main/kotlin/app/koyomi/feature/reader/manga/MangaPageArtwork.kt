@@ -106,10 +106,7 @@ private fun MangaPageArtwork(
         )
         is DecodedMangaPage.Ready -> Image(
             bitmap = image.bitmap,
-            contentDescription = stringResource(
-                R.string.reader_manga_page_content_description,
-                page.index + 1,
-            ),
+            contentDescription = page.label,
             modifier = modifier,
             contentScale = ContentScale.Fit,
         )

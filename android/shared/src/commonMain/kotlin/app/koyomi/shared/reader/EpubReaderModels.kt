@@ -1,12 +1,23 @@
 package app.koyomi.shared.reader
 
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+@Serializable
 enum class EpubReadingDirection {
+    @SerialName("horizontal")
     Horizontal,
+
+    @SerialName("vertical")
     Vertical,
 }
 
+@Serializable
 enum class EpubReadingMode {
+    @SerialName("scroll")
     Scroll,
+
+    @SerialName("pageTurn")
     PageTurn,
 }
 

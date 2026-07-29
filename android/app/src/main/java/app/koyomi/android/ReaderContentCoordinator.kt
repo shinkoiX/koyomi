@@ -128,7 +128,8 @@ internal class ReaderContentCoordinator(
                     if (isCurrentMangaRequest(request, revision)) {
                         publish(
                             state.copy(
-                                mangaPageImages = state.mangaPageImages + (index to bytes),
+                                mangaPageImages = (state.mangaPageImages + (index to bytes))
+                                    .nearestPages(index, MangaPageMemoryLimit),
                                 loadingMangaPageIndexes = state.loadingMangaPageIndexes - index,
                                 mangaPageErrors = state.mangaPageErrors - index,
                             ),
@@ -390,3 +391,13 @@ private val DefaultMangaReaderRequestOptions = MangaReaderRequestOptions(
     readingDirection = MangaReadingDirection.RightToLeft,
     includeCoverInDoublePage = false,
 )
+
+private const val MangaPageMemoryLimit = 24
+
+private fun Map<Int, ByteArray>.nearestPages(
+    centerIndex: Int,
+    limit: Int,
+): Map<Int, ByteArray> = entries
+    .sortedBy { kotlin.math.abs(it.key - centerIndex) }
+    .take(limit)
+    .associate { it.toPair() }

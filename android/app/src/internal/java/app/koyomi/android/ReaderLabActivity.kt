@@ -12,6 +12,8 @@ import app.koyomi.feature.reader.manga.MangaPublication
 import app.koyomi.feature.reader.manga.MangaReaderRoute
 import app.koyomi.shared.reader.MangaPage
 import app.koyomi.shared.reader.ReaderContentItem
+import app.koyomi.shared.reader.epubReaderAppearanceDefaults
+import app.koyomi.shared.reader.mangaReaderAppearanceDefaults
 
 class ReaderLabActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -22,6 +24,7 @@ class ReaderLabActivity : ComponentActivity() {
                 if (intent.getStringExtra(ReaderExtra) == MangaReader) {
                     MangaReaderRoute(
                         onBack = ::finish,
+                        appearance = mangaReaderAppearanceDefaults,
                         publication = MangaPublication(
                             bookId = "internal-manga-reader-lab",
                             title = "Manga reader stress publication",
@@ -40,6 +43,7 @@ class ReaderLabActivity : ComponentActivity() {
                 } else {
                     EpubReaderRoute(
                         onBack = ::finish,
+                        appearance = epubReaderAppearanceDefaults,
                         publication = EpubPublication(
                             bookId = "internal-epub-reader-lab",
                             title = "EPUB reader stress publication",

@@ -1,25 +1,50 @@
 package app.koyomi.shared.reader
 
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+@Serializable
 enum class MangaReadingMode {
+    @SerialName("scroll")
     Scroll,
+
+    @SerialName("pageTurn")
     PageTurn,
 }
 
+@Serializable
 enum class MangaPageLayout {
+    @SerialName("adaptive")
     Adaptive,
+
+    @SerialName("original")
     Original,
+
+    @SerialName("single")
     Single,
+
+    @SerialName("double")
     Double,
 }
 
+@Serializable
 enum class MangaResolvedPageLayout {
+    @SerialName("original")
     Original,
+
+    @SerialName("single")
     Single,
+
+    @SerialName("double")
     Double,
 }
 
+@Serializable
 enum class MangaReadingDirection {
+    @SerialName("rightToLeft")
     RightToLeft,
+
+    @SerialName("leftToRight")
     LeftToRight,
 }
 

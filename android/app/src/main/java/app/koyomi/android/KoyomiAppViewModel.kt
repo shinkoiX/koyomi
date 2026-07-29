@@ -7,14 +7,11 @@ import androidx.lifecycle.viewModelScope
 import app.koyomi.android.data.ConnectedServices
 import app.koyomi.android.data.ConnectedCoverImageLoader
 import app.koyomi.android.data.ServerProfile
-import app.koyomi.feature.catalog.CatalogBookType
 import app.koyomi.feature.settings.SettingsAction
 import app.koyomi.feature.settings.SettingsPanel
 import app.koyomi.shared.catalog.LocalBook
 import app.koyomi.shared.navigation.AppDestination
 import app.koyomi.shared.network.AuthSessionDto
-import app.koyomi.shared.reader.ReaderPosition
-import app.koyomi.shared.reader.MangaReaderRequestOptions
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -149,6 +146,25 @@ class KoyomiAppViewModel(application: Application) : AndroidViewModel(applicatio
             mutableState.update { it.copy(reader = reader) }
         },
     )
+    private val readerPreferencesCoordinator = createConnectedReaderPreferencesCoordinator(
+        scope = viewModelScope,
+        connectedServices = { connectedServices },
+        bookAppearanceStore = container.readerBookAppearance,
+        failureMessage = { error ->
+            error.userMessage(
+                getApplication<Application>().getString(R.string.koyomi_could_not_reach_server),
+            )
+        },
+        onStateChange = { preferences ->
+            mutableState.update { it.copy(readerPreferences = preferences) }
+        },
+    )
+    internal val readerActions = ReaderActions(
+        content = readerContentCoordinator,
+        preferences = readerPreferencesCoordinator,
+        connectedServices = { connectedServices },
+        readerState = { state.value.reader },
+    )
 
     init {
         connectionCoordinator.bootstrap()
@@ -248,6 +264,9 @@ class KoyomiAppViewModel(application: Application) : AndroidViewModel(applicatio
     fun openSettings(panel: SettingsPanel) {
         mutableState.update { it.navigateToSettings(panel) }
         if (panel == SettingsPanel.Notifications) notificationCoordinator.load()
+        if (panel == SettingsPanel.Reading || panel == SettingsPanel.Menu) {
+            readerActions.loadGlobalPreferences()
+        }
     }
 
     fun openShelf(shelfId: String) = mutableState.update { it.navigateToShelf(shelfId) }
@@ -270,40 +289,9 @@ class KoyomiAppViewModel(application: Application) : AndroidViewModel(applicatio
         mutableState.update { current ->
             current.navigateToReader(readerDestination(selectedBook.type))
         }
+        readerPreferencesCoordinator.load(selectedId, selectedBook.shelfId)
         readerContentCoordinator.open(selectedId, selectedBook.type, chapterId)
     }
-
-    fun retryReader() = readerContentCoordinator.retry()
-
-    fun loadMangaPage(index: Int) = readerContentCoordinator.loadMangaPage(index)
-
-    fun retryMangaPage(index: Int) = readerContentCoordinator.retryMangaPage(index)
-
-    suspend fun loadReaderResource(path: String): ByteArray =
-        checkNotNull(connectedServices).apiClient.getBytes(path)
-
-    fun updateReaderProgress(position: ReaderPosition) =
-        readerContentCoordinator.updateProgress(position)
-
-    fun updateMangaReaderOptions(
-        options: MangaReaderRequestOptions,
-        position: ReaderPosition?,
-    ) = readerContentCoordinator.updateMangaOptions(options, position)
-
-    fun navigateToReaderChapter(chapterId: String, fragment: String?) {
-        val request = state.value.reader.request ?: return
-        if (request.bookType != CatalogBookType.Epub) return
-        readerContentCoordinator.open(
-            bookId = request.bookId,
-            bookType = CatalogBookType.Epub,
-            contentId = chapterId,
-            fragment = fragment,
-        )
-    }
-
-    fun consumeReaderTargetFragment() = readerContentCoordinator.consumeTargetFragment()
-
-    fun flushReaderProgress() = readerContentCoordinator.flushProgress()
 
     fun goBack() {
         if (state.value.destination == AppDestination.EpubReader ||
@@ -339,6 +327,7 @@ class KoyomiAppViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun updateSettings(action: SettingsAction) {
+        if (readerActions.handleSettingsAction(action)) return
         when (action) {
             is SettingsAction.OpenPanel -> openSettings(action.panel)
             SettingsAction.LoadNotifications -> notificationCoordinator.load()

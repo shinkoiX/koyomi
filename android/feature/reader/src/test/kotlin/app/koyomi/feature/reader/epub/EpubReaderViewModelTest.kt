@@ -3,6 +3,8 @@ package app.koyomi.feature.reader.epub
 import app.koyomi.shared.reader.ReaderContentItem
 import app.koyomi.shared.reader.ReaderPosition
 import app.koyomi.shared.reader.EpubReadingMode
+import app.koyomi.shared.reader.EpubReadingDirection
+import app.koyomi.shared.reader.epubReaderAppearanceDefaults
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -85,10 +87,38 @@ class EpubReaderViewModelTest {
         assertEquals(9, position?.anchorIndex)
         assertEquals(0.8f, position?.bookProgress ?: 0f, 0.001f)
 
-        viewModel.setMode(EpubReadingMode.PageTurn)
+        viewModel.setAppearance(
+            viewModel.state.value.appearance.copy(readingMode = EpubReadingMode.PageTurn),
+        )
 
         assertEquals(position, viewModel.state.value.position)
         assertEquals(3, viewModel.state.value.pageIndex)
+    }
+
+    @Test
+    fun appliesAppearanceAndIssuesClampedPageCommands() {
+        val viewModel = EpubReaderViewModel()
+        val appearance = epubReaderAppearanceDefaults.copy(
+            readingDirection = EpubReadingDirection.Vertical,
+            readingMode = EpubReadingMode.PageTurn,
+            fontSize = 22f,
+        )
+
+        viewModel.setAppearance(appearance)
+        viewModel.onBridgeEvent(
+            EpubBridgeEvent.Progress(
+                pageIndex = 2,
+                pageCount = 5,
+                paragraphIndex = 0,
+                paragraphOffsetPx = 0f,
+                chapterProgress = 0.5f,
+            ),
+        )
+        viewModel.goToPage(Int.MAX_VALUE)
+
+        assertEquals(appearance, viewModel.state.value.appearance)
+        assertEquals(EpubReaderCommandType.GoToPage, viewModel.state.value.command?.type)
+        assertEquals(4, viewModel.state.value.command?.pageIndex)
     }
 }
 

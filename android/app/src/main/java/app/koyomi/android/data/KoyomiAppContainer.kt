@@ -12,6 +12,7 @@ import kotlinx.coroutines.Dispatchers
 class KoyomiAppContainer(context: Context) {
     val profiles = ServerProfileStore(context)
     val sessions = KeystoreSessionStore(context)
+    val readerBookAppearance = ReaderBookAppearanceStore(context)
     val catalogRepository = CatalogRepository(
         database = KoyomiDatabase(
             AndroidSqliteDriver(

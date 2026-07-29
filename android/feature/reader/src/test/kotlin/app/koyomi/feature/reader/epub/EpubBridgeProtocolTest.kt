@@ -52,5 +52,9 @@ class EpubBridgeProtocolTest {
             EpubBridgeEvent.TargetFragmentApplied,
             parseEpubBridgeMessage("fragment-applied"),
         )
+        assertEquals(
+            EpubBridgeEvent.FullscreenToggleRequested,
+            parseEpubBridgeMessage("fullscreen-toggle"),
+        )
     }
 }

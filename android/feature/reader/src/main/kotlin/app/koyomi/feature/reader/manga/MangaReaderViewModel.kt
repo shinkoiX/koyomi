@@ -3,6 +3,8 @@ package app.koyomi.feature.reader.manga
 import androidx.lifecycle.ViewModel
 import app.koyomi.shared.reader.MangaPage
 import app.koyomi.shared.reader.MangaPageLayout
+import app.koyomi.shared.reader.MangaBackgroundColor
+import app.koyomi.shared.reader.MangaReaderAppearanceSettings
 import app.koyomi.shared.reader.MangaReaderRequestOptions
 import app.koyomi.shared.reader.MangaReadingDirection
 import app.koyomi.shared.reader.MangaReadingMode
@@ -12,6 +14,7 @@ import app.koyomi.shared.reader.ReaderContentItem
 import app.koyomi.shared.reader.ReaderPosition
 import app.koyomi.shared.reader.nextMangaSpreadIndex
 import app.koyomi.shared.reader.resolve
+import app.koyomi.shared.reader.mangaReaderAppearanceDefaults
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -32,10 +35,14 @@ data class MangaReaderUiState(
     val pageLayout: MangaPageLayout = MangaPageLayout.Adaptive,
     val readingDirection: MangaReadingDirection = MangaReadingDirection.RightToLeft,
     val includeCoverInDoublePage: Boolean = false,
+    val backgroundColor: MangaBackgroundColor = MangaBackgroundColor.Black,
+    val pageScale: Int = 100,
+    val doubleClickFullscreenMode: Boolean = true,
     val viewportWidthDp: Float = 0f,
     val spreads: List<MangaSpread> = emptyList(),
     val spreadIndex: Int = 0,
     val position: ReaderPosition? = null,
+    val isVolumesOpen: Boolean = false,
     val isSettingsOpen: Boolean = false,
 )
 
@@ -86,6 +93,23 @@ class MangaReaderViewModel : ViewModel() {
         mutableState.update { current -> current.copy(readingMode = readingMode) }
     }
 
+    fun setAppearance(
+        appearance: MangaReaderAppearanceSettings = mangaReaderAppearanceDefaults,
+    ): MangaReaderRequestOptions {
+        mutableState.update { current ->
+            current.copy(
+                readingMode = appearance.readingMode,
+                pageLayout = appearance.pageLayoutMode,
+                readingDirection = appearance.pageTurnDirection,
+                includeCoverInDoublePage = appearance.doublePageIncludesCover,
+                backgroundColor = appearance.backgroundColor,
+                pageScale = appearance.pageScale,
+                doubleClickFullscreenMode = appearance.doubleClickFullscreenMode,
+            )
+        }
+        return readerRequestOptions()
+    }
+
     fun setPageLayout(pageLayout: MangaPageLayout): MangaReaderRequestOptions =
         updateRequestOptions { current -> current.copy(pageLayout = pageLayout) }
 
@@ -107,6 +131,10 @@ class MangaReaderViewModel : ViewModel() {
 
     fun showSettings(show: Boolean) {
         mutableState.update { current -> current.copy(isSettingsOpen = show) }
+    }
+
+    fun showVolumes(show: Boolean) {
+        mutableState.update { current -> current.copy(isVolumesOpen = show) }
     }
 
     fun previousSpread(): ReaderPosition? = moveBy(-1)

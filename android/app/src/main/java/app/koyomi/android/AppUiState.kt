@@ -28,4 +28,5 @@ data class AppUiState(
     val settings: SettingsUiState = SettingsFixtures.default,
     val notice: AppNoticeUiState? = null,
     val reader: ReaderContentUiState = ReaderContentUiState(),
+    val readerPreferences: ReaderPreferencesUiState = ReaderPreferencesUiState(),
 )
