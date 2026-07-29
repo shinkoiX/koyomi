@@ -25,9 +25,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.koyomi.core.designsystem.KoyomiColors
 import app.koyomi.core.designsystem.KoyomiSpacing
+import app.koyomi.core.designsystem.KoyomiTextStyles
 
 @Composable
 fun ConnectionScreen(
@@ -79,9 +79,11 @@ fun ConnectionScreen(
                 Text(
                     text = stringResource(R.string.app_name),
                     color = KoyomiColors.FgPrimary,
-                    fontSize = if (isLogin) 48.sp else MaterialTheme.typography.displaySmall.fontSize,
-                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-                    letterSpacing = (-1).sp,
+                    style = if (isLogin) {
+                        KoyomiTextStyles.BrandDisplay
+                    } else {
+                        MaterialTheme.typography.displaySmall
+                    },
                 )
                 if (!isLogin) {
                     Spacer(Modifier.height(8.dp))

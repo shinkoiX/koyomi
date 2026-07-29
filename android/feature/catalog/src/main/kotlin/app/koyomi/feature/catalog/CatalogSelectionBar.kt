@@ -31,7 +31,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -39,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.koyomi.core.designsystem.KoyomiColors
 import app.koyomi.core.designsystem.KoyomiSizes
+import app.koyomi.core.designsystem.koyomiShadow
 
 @Composable
 internal fun CatalogSelectionBar(
@@ -60,7 +60,7 @@ internal fun CatalogSelectionBar(
             .widthIn(max = 448.dp)
             .fillMaxWidth()
             .height(64.dp)
-            .shadow(12.dp, CircleShape)
+            .koyomiShadow(12.dp, CircleShape)
             .background(KoyomiColors.SurfaceMuted.copy(alpha = 0.98f), CircleShape)
             .border(1.5.dp, KoyomiColors.BorderStrong, CircleShape)
             .padding(horizontal = 8.dp),

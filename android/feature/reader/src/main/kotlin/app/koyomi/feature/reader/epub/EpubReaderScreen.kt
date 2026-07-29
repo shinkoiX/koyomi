@@ -43,6 +43,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.koyomi.core.designsystem.KoyomiColors
 import app.koyomi.core.designsystem.KoyomiRadii
+import app.koyomi.core.designsystem.KoyomiReaderTextTheme
 import app.koyomi.shared.reader.EpubReadingDirection
 import app.koyomi.shared.reader.EpubReadingMode
 
@@ -56,20 +57,22 @@ fun EpubReaderRoute(
     val state by viewModel.state.collectAsStateWithLifecycle()
     LaunchedEffect(publication) { viewModel.setPublication(publication) }
 
-    EpubReaderScreen(
-        state = state,
-        onBack = onBack,
-        onBridgeEvent = viewModel::onBridgeEvent,
-        onDirectionChange = viewModel::setDirection,
-        onModeChange = viewModel::setMode,
-        onNextPage = viewModel::nextPage,
-        onPreviousPage = viewModel::previousPage,
-        onSelectAcrossPages = viewModel::selectAcrossPages,
-        onTestBlockedNavigation = viewModel::testBlockedNavigation,
-        onSettingsVisibilityChange = viewModel::showSettings,
-        onToggleStressPublication = viewModel::toggleStressPublication,
-        modifier = modifier,
-    )
+    KoyomiReaderTextTheme {
+        EpubReaderScreen(
+            state = state,
+            onBack = onBack,
+            onBridgeEvent = viewModel::onBridgeEvent,
+            onDirectionChange = viewModel::setDirection,
+            onModeChange = viewModel::setMode,
+            onNextPage = viewModel::nextPage,
+            onPreviousPage = viewModel::previousPage,
+            onSelectAcrossPages = viewModel::selectAcrossPages,
+            onTestBlockedNavigation = viewModel::testBlockedNavigation,
+            onSettingsVisibilityChange = viewModel::showSettings,
+            onToggleStressPublication = viewModel::toggleStressPublication,
+            modifier = modifier,
+        )
+    }
 }
 
 @Composable

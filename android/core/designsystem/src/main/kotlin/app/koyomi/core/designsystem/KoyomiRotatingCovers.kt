@@ -2,6 +2,7 @@ package app.koyomi.core.designsystem
 
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -45,6 +46,7 @@ fun KoyomiCoverCollage(
     coverUrls: List<String>,
     palettes: List<KoyomiCoverPalette>,
     modifier: Modifier = Modifier,
+    animationsEnabled: Boolean = true,
 ) {
     val candidates = remember(coverUrls, palettes) {
         rotatingCoverCandidates(coverUrls, palettes)
@@ -60,12 +62,13 @@ fun KoyomiCoverCollage(
             title = title,
             palette = defaultBookCoverPalette(title),
             modifier = modifier,
+            animationsEnabled = animationsEnabled,
         )
         return
     }
 
-    LaunchedEffect(rounds, lifecycleOwner) {
-        if (rounds.size < 2) return@LaunchedEffect
+    LaunchedEffect(rounds, lifecycleOwner, animationsEnabled) {
+        if (rounds.size < 2 || !animationsEnabled) return@LaunchedEffect
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (true) {
                 delay(coverRotationIntervalMillis)
@@ -82,13 +85,20 @@ fun KoyomiCoverCollage(
     ) {
         Crossfade(
             targetState = activeRoundIndex,
-            animationSpec = tween(
-                durationMillis = coverRotationFadeMillis,
-                easing = LinearOutSlowInEasing,
-            ),
+            animationSpec = if (animationsEnabled) {
+                tween(
+                    durationMillis = coverRotationFadeMillis,
+                    easing = LinearOutSlowInEasing,
+                )
+            } else {
+                snap()
+            },
             label = "Shelf cover rotation",
         ) { roundIndex ->
-            CoverGrid(rounds.getOrElse(roundIndex) { fallbackCoverRound })
+            CoverGrid(
+                covers = rounds.getOrElse(roundIndex) { fallbackCoverRound },
+                animationsEnabled = animationsEnabled,
+            )
         }
         Box(
             modifier = Modifier
@@ -113,6 +123,7 @@ fun KoyomiCoverSlideshow(
     palettes: List<KoyomiCoverPalette>,
     staggerIndex: Int,
     modifier: Modifier = Modifier,
+    animationsEnabled: Boolean = true,
 ) {
     val candidates = remember(coverUrls, palettes) {
         rotatingCoverCandidates(coverUrls, palettes)
@@ -121,8 +132,8 @@ fun KoyomiCoverSlideshow(
     var activeCoverIndex by remember(candidates) { mutableIntStateOf(0) }
     val lifecycleOwner = LocalLifecycleOwner.current
 
-    LaunchedEffect(candidates, playbackSeed, staggerIndex, lifecycleOwner) {
-        if (candidates.size < 2) return@LaunchedEffect
+    LaunchedEffect(candidates, playbackSeed, staggerIndex, lifecycleOwner, animationsEnabled) {
+        if (candidates.size < 2 || !animationsEnabled) return@LaunchedEffect
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             delay(
                 playbackSeed.mod(coverRotationIntervalMillis) +
@@ -138,10 +149,14 @@ fun KoyomiCoverSlideshow(
     Crossfade(
         targetState = activeCoverIndex,
         modifier = modifier.background(KoyomiColors.SurfaceMuted),
-        animationSpec = tween(
-            durationMillis = coverRotationFadeMillis,
-            easing = LinearOutSlowInEasing,
-        ),
+        animationSpec = if (animationsEnabled) {
+            tween(
+                durationMillis = coverRotationFadeMillis,
+                easing = LinearOutSlowInEasing,
+            )
+        } else {
+            snap()
+        },
         label = "Collection cover rotation",
     ) { coverIndex ->
         val cover = candidates.getOrElse(coverIndex) { fallbackCover }
@@ -151,12 +166,16 @@ fun KoyomiCoverSlideshow(
             coverUrl = cover.url,
             modifier = Modifier.fillMaxSize(),
             showTitle = cover.url.isBlank(),
+            animationsEnabled = animationsEnabled,
         )
     }
 }
 
 @Composable
-private fun CoverGrid(covers: List<RotatingCover>) {
+private fun CoverGrid(
+    covers: List<RotatingCover>,
+    animationsEnabled: Boolean,
+) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -179,6 +198,7 @@ private fun CoverGrid(covers: List<RotatingCover>) {
                             .fillMaxHeight(),
                         showTitle = false,
                         cornerRadius = 3.dp,
+                        animationsEnabled = animationsEnabled,
                     )
                 }
             }

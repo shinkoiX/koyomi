@@ -16,10 +16,10 @@ internal fun CatalogBookActionMenu(
     onToggleCompleted: () -> Unit,
     onToggleFavorite: () -> Unit,
     openRequest: Int,
+    onVisibilityChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     KoyomiBookActionMenu(
-        title = book.title,
         isCompleted = book.isCompleted,
         isFavorite = book.isFavorite,
         isCompletedPending = isCompletedPending,
@@ -31,6 +31,7 @@ internal fun CatalogBookActionMenu(
         onToggleCompleted = onToggleCompleted,
         onToggleFavorite = onToggleFavorite,
         openRequest = openRequest,
+        onVisibilityChange = onVisibilityChange,
         modifier = modifier,
     )
 }

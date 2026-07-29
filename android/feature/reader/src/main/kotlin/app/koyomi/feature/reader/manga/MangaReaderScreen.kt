@@ -55,6 +55,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import app.koyomi.core.designsystem.KoyomiColors
 import app.koyomi.core.designsystem.KoyomiDurations
 import app.koyomi.core.designsystem.KoyomiRadii
+import app.koyomi.core.designsystem.KoyomiReaderTextTheme
 import app.koyomi.shared.reader.MangaPageLayout
 import app.koyomi.shared.reader.MangaReadingDirection
 import app.koyomi.shared.reader.MangaReadingMode
@@ -78,22 +79,24 @@ fun MangaReaderRoute(
             ?.forEach(onRequestPage)
     }
 
-    CompositionLocalProvider(LocalMangaPageImages provides pageImages) {
-        MangaReaderScreen(
-            state = state,
-            onBack = onBack,
-            onPrevious = viewModel::previousSpread,
-            onNext = viewModel::nextSpread,
-            onSpreadChange = viewModel::goToSpread,
-            onLandscapeChange = viewModel::setLandscape,
-            onSettingsVisibilityChange = viewModel::showSettings,
-            onReadingModeChange = viewModel::setReadingMode,
-            onPageLayoutChange = viewModel::setPageLayout,
-            onReadingDirectionChange = viewModel::setReadingDirection,
-            onIncludeCoverChange = viewModel::setIncludeCoverInDoublePage,
-            onToggleStressPublication = viewModel::toggleStressPublication,
-            modifier = modifier,
-        )
+    KoyomiReaderTextTheme {
+        CompositionLocalProvider(LocalMangaPageImages provides pageImages) {
+            MangaReaderScreen(
+                state = state,
+                onBack = onBack,
+                onPrevious = viewModel::previousSpread,
+                onNext = viewModel::nextSpread,
+                onSpreadChange = viewModel::goToSpread,
+                onLandscapeChange = viewModel::setLandscape,
+                onSettingsVisibilityChange = viewModel::showSettings,
+                onReadingModeChange = viewModel::setReadingMode,
+                onPageLayoutChange = viewModel::setPageLayout,
+                onReadingDirectionChange = viewModel::setReadingDirection,
+                onIncludeCoverChange = viewModel::setIncludeCoverInDoublePage,
+                onToggleStressPublication = viewModel::toggleStressPublication,
+                modifier = modifier,
+            )
+        }
     }
 }
 

@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.koyomi.core.designsystem.KoyomiColors
 import app.koyomi.core.designsystem.KoyomiRadii
+import app.koyomi.core.designsystem.KoyomiTextStyles
 
 @Composable
 internal fun SettingsSidebar(
@@ -42,8 +43,7 @@ internal fun SettingsSidebar(
             text = stringResource(R.string.settings_title),
             modifier = Modifier.padding(horizontal = 16.dp),
             color = KoyomiColors.FgPrimary,
-            fontSize = 24.sp,
-            fontWeight = FontWeight.Bold,
+            style = KoyomiTextStyles.Title2Xl,
         )
         Spacer(Modifier.size(24.dp))
         SettingsPanel.entries

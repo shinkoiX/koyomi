@@ -23,6 +23,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material3.Icon
@@ -40,6 +41,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import app.koyomi.core.designsystem.KoyomiAppNavigation
@@ -49,6 +51,7 @@ import app.koyomi.core.designsystem.KoyomiRadii
 import app.koyomi.core.designsystem.KoyomiSizes
 import app.koyomi.core.designsystem.KoyomiSpacing
 import app.koyomi.core.designsystem.KoyomiTheme
+import app.koyomi.core.designsystem.KoyomiTextStyles
 import app.koyomi.core.designsystem.KoyomiTopLevelDestination
 
 @Composable
@@ -72,6 +75,8 @@ fun CatalogGridScreen(
         mutableStateOf(emptyList<String>())
     }
     val selectedBooks = books.filter { it.id in selectedBookIds }
+    val gridState = rememberLazyGridState()
+    val animationsEnabled = !gridState.isScrollInProgress
     var selectionBarBooks by remember(title, subtitle) {
         mutableStateOf(emptyList<CatalogBook>())
     }
@@ -91,6 +96,7 @@ fun CatalogGridScreen(
             Box(modifier = Modifier.fillMaxSize()) {
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(columnCount),
+                    state = gridState,
                     modifier = Modifier
                         .widthIn(max = KoyomiSizes.PageMaxWidth)
                         .fillMaxSize(),
@@ -126,7 +132,7 @@ fun CatalogGridScreen(
                                     style = if (onBack == null) {
                                         MaterialTheme.typography.headlineMedium
                                     } else {
-                                        MaterialTheme.typography.titleLarge
+                                        KoyomiTextStyles.Title2Xl
                                     },
                                 )
                                 if (subtitle != null) {
@@ -158,10 +164,11 @@ fun CatalogGridScreen(
                             "collection:${collection.shelfId}:${collection.id}"
                         },
                     ) { index, collection ->
-                        CatalogGridEntrance(index) {
+                        CatalogGridEntrance(index, animationsEnabled) {
                             CatalogCollectionCard(
                                 collection = collection,
                                 staggerIndex = index,
+                                animationsEnabled = animationsEnabled,
                                 onOpen = {
                                     onAction(
                                         CatalogAction.OpenCollection(
@@ -177,9 +184,10 @@ fun CatalogGridScreen(
                         items = books,
                         key = { _, book -> "book:${book.id}" },
                     ) { index, book ->
-                        CatalogGridEntrance(collections.size + index) {
+                        CatalogGridEntrance(collections.size + index, animationsEnabled) {
                             CatalogBookCard(
                                 book = book,
+                                animationsEnabled = animationsEnabled,
                                 isCompletedPending = book.id in pendingCompletedBookIds,
                                 isFavoritePending = book.id in pendingFavoriteBookIds,
                                 isSelected = book.id in selectedBookIds,
@@ -275,7 +283,9 @@ internal fun CatalogEmptyState(
             Text(
                 text = title,
                 color = KoyomiColors.FgPrimary,
-                style = MaterialTheme.typography.titleLarge,
+                style = MaterialTheme.typography.titleLarge.copy(
+                    fontWeight = FontWeight.SemiBold,
+                ),
             )
             Spacer(Modifier.height(12.dp))
             Text(

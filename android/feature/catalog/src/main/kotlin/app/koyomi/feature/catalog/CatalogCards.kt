@@ -25,12 +25,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
@@ -46,6 +46,8 @@ import app.koyomi.core.designsystem.KoyomiCoverCollage
 import app.koyomi.core.designsystem.KoyomiCoverSlideshow
 import app.koyomi.core.designsystem.KoyomiRadii
 import app.koyomi.core.designsystem.KoyomiSpacing
+import app.koyomi.core.designsystem.koyomiBookSelectionSurface
+import app.koyomi.core.designsystem.koyomiShadow
 
 @Composable
 @OptIn(ExperimentalFoundationApi::class)
@@ -60,8 +62,10 @@ internal fun CatalogBookCard(
     isSelected: Boolean = false,
     selectionMode: Boolean = false,
     modifier: Modifier = Modifier,
+    animationsEnabled: Boolean = true,
 ) {
     var menuOpenRequest by remember { mutableIntStateOf(0) }
+    var isMenuOpen by remember(book.id) { mutableStateOf(false) }
     Column(modifier = modifier) {
         Box(
             modifier = Modifier.combinedClickable(
@@ -83,10 +87,14 @@ internal fun CatalogBookCard(
                 title = book.title,
                 palette = book.coverPalette,
                 coverUrl = book.listCoverUrl,
+                animationsEnabled = animationsEnabled,
                 modifier = Modifier
                     .fillMaxWidth()
                     .aspectRatio(2f / 3f)
-                    .shadow(2.dp, RoundedCornerShape(KoyomiRadii.Cover)),
+                    .koyomiBookSelectionSurface(
+                        emphasized = isMenuOpen || isSelected,
+                        dimmed = selectionMode && !isSelected,
+                    ),
             )
             if (book.isCompleted) {
                 KoyomiCompletionBadge(
@@ -106,6 +114,7 @@ internal fun CatalogBookCard(
                 onToggleCompleted = onToggleCompleted,
                 onToggleFavorite = onToggleFavorite,
                 openRequest = menuOpenRequest,
+                onVisibilityChange = { isMenuOpen = it },
                 modifier = Modifier.align(
                     if (selectionMode) Alignment.TopEnd else Alignment.BottomEnd,
                 ),
@@ -133,12 +142,13 @@ internal fun CatalogCollectionCard(
     onOpen: () -> Unit,
     staggerIndex: Int = 0,
     modifier: Modifier = Modifier,
+    animationsEnabled: Boolean = true,
 ) {
     Box(
         modifier = modifier
             .fillMaxWidth()
             .aspectRatio(2f / 3f)
-            .shadow(2.dp, RoundedCornerShape(KoyomiRadii.Cover))
+            .koyomiShadow(2.dp, RoundedCornerShape(KoyomiRadii.Cover))
             .clip(RoundedCornerShape(KoyomiRadii.Cover))
             .clickable(onClick = onOpen),
     ) {
@@ -148,6 +158,7 @@ internal fun CatalogCollectionCard(
             palettes = collection.palettes,
             staggerIndex = staggerIndex,
             modifier = Modifier.fillMaxSize(),
+            animationsEnabled = animationsEnabled,
         )
         Box(
             modifier = Modifier
@@ -211,6 +222,7 @@ internal fun CatalogShelfCard(
     shelf: CatalogShelf,
     onOpen: () -> Unit,
     modifier: Modifier = Modifier,
+    animationsEnabled: Boolean = true,
 ) {
     Column(
         modifier = modifier.clickable(onClick = onOpen),
@@ -220,10 +232,11 @@ internal fun CatalogShelfCard(
             title = shelf.title,
             coverUrls = shelf.coverUrls,
             palettes = shelf.palettes,
+            animationsEnabled = animationsEnabled,
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(2f / 3f)
-                .shadow(2.dp, RoundedCornerShape(KoyomiRadii.Cover)),
+                .koyomiShadow(2.dp, RoundedCornerShape(KoyomiRadii.Cover)),
         )
         Spacer(Modifier.height(KoyomiSpacing.CardContentGap))
         Text(

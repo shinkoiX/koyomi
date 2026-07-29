@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -27,20 +28,19 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
@@ -59,6 +59,8 @@ import app.koyomi.core.designsystem.KoyomiCompletionBadge
 import app.koyomi.core.designsystem.KoyomiCoverCollage
 import app.koyomi.core.designsystem.KoyomiRadii
 import app.koyomi.core.designsystem.KoyomiSpacing
+import app.koyomi.core.designsystem.koyomiBookSelectionSurface
+import app.koyomi.core.designsystem.koyomiShadow
 
 @Composable
 internal fun BookshelfSection(
@@ -139,7 +141,7 @@ private fun ShelfCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(2f / 3f)
-                .shadow(2.dp, RoundedCornerShape(KoyomiRadii.Cover)),
+                .koyomiShadow(2.dp, RoundedCornerShape(KoyomiRadii.Cover)),
         )
         Spacer(Modifier.height(KoyomiSpacing.CardContentGap))
         Text(
@@ -147,7 +149,7 @@ private fun ShelfCard(
             color = KoyomiColors.FgPrimary,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
-            style = MaterialTheme.typography.titleSmall,
+            style = MaterialTheme.typography.labelMedium,
         )
         Spacer(Modifier.height(4.dp))
         Text(
@@ -210,6 +212,7 @@ private fun ReadingBookCard(
     isFavoritePending: Boolean,
 ) {
     var menuOpenRequest by remember { mutableIntStateOf(0) }
+    var isMenuOpen by remember(book.id) { mutableStateOf(false) }
     Column(
         modifier = Modifier.width(width),
     ) {
@@ -220,6 +223,7 @@ private fun ReadingBookCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(2f / 3f)
+                .koyomiBookSelectionSurface(emphasized = isMenuOpen)
                 .combinedClickable(
                     onClick = onContinue,
                     onLongClick = { menuOpenRequest += 1 },
@@ -227,8 +231,7 @@ private fun ReadingBookCard(
                         R.string.home_open_actions_for,
                         book.title,
                     ),
-                )
-                .shadow(2.dp, RoundedCornerShape(KoyomiRadii.Cover)),
+                ),
         ) {
             Box(
                 modifier = Modifier
@@ -254,14 +257,12 @@ private fun ReadingBookCard(
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        LinearProgressIndicator(
-                            progress = { book.progress / 100f },
+                        ReadingProgressBar(
+                            progress = book.progress,
                             modifier = Modifier
                                 .weight(1f)
                                 .height(4.dp)
                                 .clip(RoundedCornerShape(KoyomiRadii.Pill)),
-                            color = KoyomiColors.Accent,
-                            trackColor = KoyomiColors.Surface.copy(alpha = 0.35f),
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(
@@ -284,7 +285,6 @@ private fun ReadingBookCard(
                 )
             }
             KoyomiBookActionMenu(
-                title = book.title,
                 isCompleted = book.isCompleted,
                 isFavorite = book.isFavorite,
                 isCompletedPending = isCompletedPending,
@@ -293,6 +293,7 @@ private fun ReadingBookCard(
                 onToggleCompleted = onToggleCompleted,
                 onToggleFavorite = onToggleFavorite,
                 openRequest = menuOpenRequest,
+                onVisibilityChange = { isMenuOpen = it },
                 modifier = Modifier.align(Alignment.BottomEnd),
             )
         }
@@ -323,6 +324,27 @@ private fun ReadingBookCard(
 }
 
 @Composable
+private fun ReadingProgressBar(
+    progress: Int,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(KoyomiRadii.Pill)
+    Box(
+        modifier = modifier.background(
+            color = KoyomiColors.Surface.copy(alpha = 0.35f),
+            shape = shape,
+        ),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxHeight()
+                .fillMaxWidth(progress / 100f)
+                .background(KoyomiColors.Accent, shape),
+        )
+    }
+}
+
+@Composable
 internal fun RecentlyAddedSection(
     books: List<HomeRecentBook>,
     onAction: (HomeAction) -> Unit,
@@ -345,7 +367,7 @@ internal fun RecentlyAddedSection(
                     coverUrl = book.coverUrl,
                     modifier = Modifier
                         .size(width = 48.dp, height = 72.dp)
-                        .shadow(1.dp, RoundedCornerShape(4.dp)),
+                        .koyomiShadow(1.dp, RoundedCornerShape(4.dp)),
                     cornerRadius = 4.dp,
                 )
                 Spacer(Modifier.width(16.dp))

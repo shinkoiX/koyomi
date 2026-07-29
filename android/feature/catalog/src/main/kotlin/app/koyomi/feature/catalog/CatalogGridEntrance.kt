@@ -2,6 +2,7 @@ package app.koyomi.feature.catalog
 
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
@@ -11,6 +12,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
@@ -23,6 +25,7 @@ private const val catalogGridEntranceDelayStepMillis = 18L
 @Composable
 internal fun CatalogGridEntrance(
     index: Int,
+    animationsEnabled: Boolean,
     content: @Composable () -> Unit,
 ) {
     val delayMillis = catalogGridEntranceDelayMillis(index)
@@ -33,22 +36,27 @@ internal fun CatalogGridEntrance(
 
     var entered by remember(index) { mutableStateOf(false) }
     val progress by animateFloatAsState(
-        targetValue = if (entered) 1f else 0f,
-        animationSpec = tween(
-            durationMillis = catalogGridEntranceDurationMillis,
-            easing = LinearOutSlowInEasing,
-        ),
+        targetValue = if (entered || !animationsEnabled) 1f else 0f,
+        animationSpec = if (animationsEnabled) {
+            tween(
+                durationMillis = catalogGridEntranceDurationMillis,
+                easing = LinearOutSlowInEasing,
+            )
+        } else {
+            snap()
+        },
         label = "Catalog grid item entrance",
     )
     val initialOffset = with(LocalDensity.current) { 10.dp.toPx() }
 
-    LaunchedEffect(index) {
-        delay(delayMillis)
+    LaunchedEffect(index, animationsEnabled) {
+        if (animationsEnabled) delay(delayMillis)
         entered = true
     }
 
     Box(
         modifier = Modifier.graphicsLayer {
+            compositingStrategy = CompositingStrategy.ModulateAlpha
             alpha = progress
             translationY = initialOffset * (1f - progress)
         },
