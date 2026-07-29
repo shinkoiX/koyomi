@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="reader_retry">Retry</string>
+    <string name="reader_back">Back</string>
+    <string name="reader_reading_settings">Reading Settings</string>
+    <string name="reader_previous_page">Previous page</string>
+    <string name="reader_next_page">Next page</string>
+    <string name="reader_link_unavailable">This link cannot be opened in the reader.</string>
+    <string name="reader_cross_page_selection">Cross-page selection · pages %1$d–%2$d</string>
+    <string name="reader_touch_selection">Touch selection · page %1$d</string>
+    <string name="reader_writing_direction">Writing direction</string>
+    <string name="reader_horizontal">Horizontal</string>
+    <string name="reader_vertical">Vertical</string>
+    <string name="reader_manga_page_loading">Loading page %1$d…</string>
+    <string name="reader_manga_page_decode_failed">This manga page could not be decoded.</string>
+    <string name="reader_manga_page_content_description">Manga page %1$d</string>
+    <string name="reader_manga_reading_settings">Manga Reading Settings</string>
+    <string name="reader_reading_mode">Reading mode</string>
+    <string name="reader_page_layout">Page layout</string>
+    <string name="reader_direction">Direction</string>
+    <string name="reader_pair_cover">Pair the cover</string>
+    <string name="reader_pair_cover_description">Off keeps the cover as its own spread.</string>
+    <string name="reader_scroll">Scroll</string>
+    <string name="reader_page_turn">Page turn</string>
+    <string name="reader_adaptive">Adaptive</string>
+    <string name="reader_original">Original</string>
+    <string name="reader_single">Single</string>
+    <string name="reader_double">Double</string>
+    <string name="reader_right_to_left">Right to left</string>
+    <string name="reader_left_to_right">Left to right</string>
+</resources>

@@ -4,6 +4,15 @@ Milestone 2 validates the reader architecture before backend, database, and
 download work make changes expensive. It is a local lab, not the production
 publication pipeline.
 
+The risk fixtures now live only in the `internal` build through
+`ReaderLabActivity`; production reader HTML and settings never contain stress
+content or validation controls. Launch the fixtures with:
+
+```sh
+adb shell am start -n app.koyomi.android.internal/app.koyomi.android.ReaderLabActivity
+adb shell am start -n app.koyomi.android.internal/app.koyomi.android.ReaderLabActivity --es reader manga
+```
+
 ## Validated boundary
 
 ### EPUB

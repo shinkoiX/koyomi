@@ -297,7 +297,7 @@ fun KoyomiApp(
                         }
                     }
                     AppDestination.EpubReader -> {
-                        val reader = state.epubReader
+                        val reader = state.reader.epubReader
                         if (reader != null) {
                             EpubReaderRoute(
                                 onBack = viewModel::goBack,
@@ -311,11 +311,17 @@ fun KoyomiApp(
                                 modifier = modifier,
                             )
                         } else {
-                            ReaderLoadingState(state.readerLoading, state.readerError, viewModel::goBack, modifier)
+                            ReaderLoadingState(
+                                loading = state.reader.isLoading,
+                                error = state.reader.error,
+                                onRetry = viewModel::retryReader,
+                                onBack = viewModel::goBack,
+                                modifier = modifier,
+                            )
                         }
                     }
                     AppDestination.MangaReader -> {
-                        val reader = state.mangaReader
+                        val reader = state.reader.mangaReader
                         if (reader != null) {
                             MangaReaderRoute(
                                 onBack = viewModel::goBack,
@@ -324,12 +330,21 @@ fun KoyomiApp(
                                     contentRevision = reader.contentRevision,
                                     pageCount = reader.pages.size,
                                 ),
-                                pageImages = state.mangaPageImages,
+                                pageImages = state.reader.mangaPageImages,
+                                loadingPageIndexes = state.reader.loadingMangaPageIndexes,
+                                pageErrors = state.reader.mangaPageErrors,
                                 onRequestPage = viewModel::loadMangaPage,
+                                onRetryPage = viewModel::retryMangaPage,
                                 modifier = modifier,
                             )
                         } else {
-                            ReaderLoadingState(state.readerLoading, state.readerError, viewModel::goBack, modifier)
+                            ReaderLoadingState(
+                                loading = state.reader.isLoading,
+                                error = state.reader.error,
+                                onRetry = viewModel::retryReader,
+                                onBack = viewModel::goBack,
+                                modifier = modifier,
+                            )
                         }
                     }
                     AppDestination.Settings -> SettingsScreen(
@@ -376,6 +391,7 @@ private fun AppUiState.destinationStateKey(): String = when (destination) {
 private fun ReaderLoadingState(
     loading: Boolean,
     error: String?,
+    onRetry: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -386,11 +402,14 @@ private fun ReaderLoadingState(
         ) {
             if (loading) {
                 CircularProgressIndicator()
-                Text("Opening the latest server revision…")
+                Text(stringResource(R.string.koyomi_opening_latest_revision))
             } else {
-                Text(error ?: "This publication could not be opened.")
+                Text(error ?: stringResource(R.string.koyomi_publication_open_failed))
+                androidx.compose.material3.Button(onClick = onRetry) {
+                    Text(stringResource(R.string.koyomi_retry))
+                }
                 androidx.compose.material3.OutlinedButton(onClick = onBack) {
-                    Text("Back to book")
+                    Text(stringResource(R.string.koyomi_back_to_book))
                 }
             }
         }

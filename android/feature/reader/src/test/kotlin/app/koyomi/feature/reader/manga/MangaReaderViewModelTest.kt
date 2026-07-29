@@ -11,6 +11,13 @@ class MangaReaderViewModelTest {
     @Test
     fun adaptiveLayoutReflowsBetweenPortraitAndLandscape() {
         val viewModel = MangaReaderViewModel()
+        viewModel.setPublication(
+            MangaPublication(
+                title = "Book",
+                contentRevision = "revision",
+                pageCount = 24,
+            ),
+        )
 
         assertTrue(viewModel.state.value.spreads.all { spread -> spread.pages.size == 1 })
 
@@ -25,12 +32,17 @@ class MangaReaderViewModelTest {
     @Test
     fun largePublicationCanReachTheLastSpreadWithoutLeavingBounds() {
         val viewModel = MangaReaderViewModel()
+        viewModel.setPublication(
+            MangaPublication(
+                title = "Book",
+                contentRevision = "revision",
+                pageCount = 500,
+            ),
+        )
         viewModel.setPageLayout(MangaPageLayout.Double)
         viewModel.setReadingDirection(MangaReadingDirection.LeftToRight)
-        viewModel.toggleStressPublication()
 
         val state = viewModel.state.value
-        assertTrue(state.isStressPublication)
         assertEquals(500, state.pageCount)
         assertFalse(state.spreads.isEmpty())
 

@@ -7,7 +7,6 @@ import androidx.lifecycle.viewModelScope
 import app.koyomi.android.data.ConnectedServices
 import app.koyomi.android.data.ConnectedCoverImageLoader
 import app.koyomi.android.data.ServerProfile
-import app.koyomi.feature.catalog.CatalogBookType
 import app.koyomi.feature.settings.SettingsAction
 import app.koyomi.feature.settings.SettingsPanel
 import app.koyomi.shared.catalog.LocalBook
@@ -125,6 +124,27 @@ class KoyomiAppViewModel(application: Application) : AndroidViewModel(applicatio
             mutableState.update {
                 it.copy(settings = it.settings.copy(notifications = notifications))
             }
+        },
+    )
+    private val readerContentCoordinator = ReaderContentCoordinator(
+        scope = viewModelScope,
+        loadEpubReader = { bookId, chapterId ->
+            checkNotNull(connectedServices).apiClient.getEpubReader(bookId, chapterId)
+        },
+        loadMangaReader = { bookId, volumeId ->
+            checkNotNull(connectedServices).apiClient.getMangaReader(bookId, volumeId)
+        },
+        loadBytes = { pathOrUrl ->
+            checkNotNull(connectedServices).apiClient.getBytes(pathOrUrl)
+        },
+        readerFailureMessage = {
+            getApplication<Application>().getString(R.string.koyomi_online_reading_required)
+        },
+        mangaPageFailureMessage = {
+            getApplication<Application>().getString(R.string.koyomi_manga_page_failed)
+        },
+        onStateChange = { reader ->
+            mutableState.update { it.copy(reader = reader) }
         },
     )
 
@@ -246,67 +266,25 @@ class KoyomiAppViewModel(application: Application) : AndroidViewModel(applicatio
             ?: state.value.selectedBookSnapshot
             ?: return
         mutableState.update { current ->
-            current.navigateToReader(readerDestination(selectedBook.type)).copy(
-                epubReader = null,
-                mangaReader = null,
-                mangaPageImages = emptyMap(),
-                readerLoading = true,
-                readerError = null,
-            )
+            current.navigateToReader(readerDestination(selectedBook.type))
         }
-        val services = connectedServices ?: return
-        viewModelScope.launch {
-            val result = when (selectedBook.type) {
-                CatalogBookType.Epub -> runCatching {
-                    services.apiClient.getEpubReader(selectedId, chapterId)
-                }.onSuccess { reader ->
-                    mutableState.update {
-                        it.copy(epubReader = reader, readerLoading = false)
-                    }
-                }
-                CatalogBookType.Manga -> runCatching {
-                    services.apiClient.getMangaReader(selectedId, chapterId)
-                }.onSuccess { reader ->
-                    mutableState.update {
-                        it.copy(mangaReader = reader, readerLoading = false)
-                    }
-                    loadMangaPage(0)
-                }
-            }
-            result.onFailure { error ->
-                mutableState.update {
-                    it.copy(
-                        readerLoading = false,
-                        readerError = error.userMessage(
-                            "Online reading requires a connection to the server.",
-                        ),
-                    )
-                }
-            }
-        }
+        readerContentCoordinator.open(selectedId, selectedBook.type, chapterId)
     }
 
-    fun loadMangaPage(index: Int) {
-        val current = state.value
-        if (index in current.mangaPageImages) return
-        val page = current.mangaReader?.pages?.firstOrNull { it.index == index } ?: return
-        val services = connectedServices ?: return
-        viewModelScope.launch {
-            runCatching { services.apiClient.getBytes(page.imageUrl) }
-                .onSuccess { bytes ->
-                    mutableState.update {
-                        it.copy(mangaPageImages = it.mangaPageImages + (index to bytes))
-                    }
-                }
-                .onFailure { error ->
-                    mutableState.update {
-                        it.copy(readerError = error.userMessage("A manga page could not be loaded."))
-                    }
-                }
-        }
-    }
+    fun retryReader() = readerContentCoordinator.retry()
 
-    fun goBack() = mutableState.update(AppUiState::navigateBack)
+    fun loadMangaPage(index: Int) = readerContentCoordinator.loadMangaPage(index)
+
+    fun retryMangaPage(index: Int) = readerContentCoordinator.retryMangaPage(index)
+
+    fun goBack() {
+        if (state.value.destination == AppDestination.EpubReader ||
+            state.value.destination == AppDestination.MangaReader
+        ) {
+            readerContentCoordinator.reset()
+        }
+        mutableState.update(AppUiState::navigateBack)
+    }
 
     fun openSearch() = searchCoordinator.open()
 
@@ -355,6 +333,7 @@ class KoyomiAppViewModel(application: Application) : AndroidViewModel(applicatio
             container.sessions.clearToken(services.profile.id)
             connectionCoordinator.clearPassword()
             notificationCoordinator.reset()
+            readerContentCoordinator.reset()
             mutableState.update { current ->
                 current.copy(
                     destination = AppDestination.Home,

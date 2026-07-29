@@ -4,5 +4,8 @@
         <activity
             android:name=".VisualContractActivity"
             android:exported="true" />
+        <activity
+            android:name=".ReaderLabActivity"
+            android:exported="true" />
     </application>
 </manifest>

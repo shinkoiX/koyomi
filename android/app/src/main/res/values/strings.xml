@@ -46,6 +46,9 @@
     <string name="koyomi_could_not_reach_server">Could not reach the server.</string>
     <string name="koyomi_online_reading_required">Online reading requires a connection to the server.</string>
     <string name="koyomi_manga_page_failed">A manga page could not be loaded.</string>
+    <string name="koyomi_opening_latest_revision">Opening the latest server revision…</string>
+    <string name="koyomi_publication_open_failed">This publication could not be opened.</string>
+    <string name="koyomi_back_to_book">Back to book</string>
     <string name="koyomi_configured">Configured</string>
     <string name="koyomi_connected">Connected</string>
     <string name="koyomi_connected_refresh_later">Connected · catalog refresh will retry later.</string>

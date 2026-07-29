@@ -35,7 +35,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -66,43 +65,60 @@ fun MangaReaderRoute(
     onBack: () -> Unit,
     publication: MangaPublication? = null,
     pageImages: Map<Int, ByteArray> = emptyMap(),
+    loadingPageIndexes: Set<Int> = emptySet(),
+    pageErrors: Map<Int, String> = emptyMap(),
     onRequestPage: (Int) -> Unit = {},
+    onRetryPage: (Int) -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: MangaReaderViewModel = viewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     LaunchedEffect(publication) { viewModel.setPublication(publication) }
-    LaunchedEffect(state.spreadIndex, state.spreads, pageImages.keys) {
+    LaunchedEffect(
+        state.spreadIndex,
+        state.spreads,
+        pageImages.keys,
+        loadingPageIndexes,
+        pageErrors.keys,
+    ) {
         state.spreads.getOrNull(state.spreadIndex)?.pages
             ?.map { it.index }
-            ?.filterNot(pageImages::containsKey)
+            ?.filterNot { pageIndex ->
+                pageIndex in pageImages ||
+                    pageIndex in loadingPageIndexes ||
+                    pageIndex in pageErrors
+            }
             ?.forEach(onRequestPage)
     }
 
     KoyomiReaderTextTheme {
-        CompositionLocalProvider(LocalMangaPageImages provides pageImages) {
-            MangaReaderScreen(
-                state = state,
-                onBack = onBack,
-                onPrevious = viewModel::previousSpread,
-                onNext = viewModel::nextSpread,
-                onSpreadChange = viewModel::goToSpread,
-                onLandscapeChange = viewModel::setLandscape,
-                onSettingsVisibilityChange = viewModel::showSettings,
-                onReadingModeChange = viewModel::setReadingMode,
-                onPageLayoutChange = viewModel::setPageLayout,
-                onReadingDirectionChange = viewModel::setReadingDirection,
-                onIncludeCoverChange = viewModel::setIncludeCoverInDoublePage,
-                onToggleStressPublication = viewModel::toggleStressPublication,
-                modifier = modifier,
-            )
-        }
+        MangaReaderScreen(
+            state = state,
+            pageImages = pageImages,
+            loadingPageIndexes = loadingPageIndexes,
+            pageErrors = pageErrors,
+            onBack = onBack,
+            onPrevious = viewModel::previousSpread,
+            onNext = viewModel::nextSpread,
+            onSpreadChange = viewModel::goToSpread,
+            onLandscapeChange = viewModel::setLandscape,
+            onSettingsVisibilityChange = viewModel::showSettings,
+            onReadingModeChange = viewModel::setReadingMode,
+            onPageLayoutChange = viewModel::setPageLayout,
+            onReadingDirectionChange = viewModel::setReadingDirection,
+            onIncludeCoverChange = viewModel::setIncludeCoverInDoublePage,
+            onRetryPage = onRetryPage,
+            modifier = modifier,
+        )
     }
 }
 
 @Composable
 private fun MangaReaderScreen(
     state: MangaReaderUiState,
+    pageImages: Map<Int, ByteArray>,
+    loadingPageIndexes: Set<Int>,
+    pageErrors: Map<Int, String>,
     onBack: () -> Unit,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
@@ -113,7 +129,7 @@ private fun MangaReaderScreen(
     onPageLayoutChange: (MangaPageLayout) -> Unit,
     onReadingDirectionChange: (MangaReadingDirection) -> Unit,
     onIncludeCoverChange: (Boolean) -> Unit,
-    onToggleStressPublication: () -> Unit,
+    onRetryPage: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     BoxWithConstraints(
@@ -124,28 +140,38 @@ private fun MangaReaderScreen(
         val isLandscape = maxWidth > maxHeight
         LaunchedEffect(isLandscape) { onLandscapeChange(isLandscape) }
 
-        if (state.readingMode == MangaReadingMode.PageTurn) {
-            MangaPageTurnContent(
+        if (state.spreads.isNotEmpty()) {
+            if (state.readingMode == MangaReadingMode.PageTurn) {
+                MangaPageTurnContent(
+                    state = state,
+                    pageImages = pageImages,
+                    loadingPageIndexes = loadingPageIndexes,
+                    pageErrors = pageErrors,
+                    onPrevious = onPrevious,
+                    onNext = onNext,
+                    onRetryPage = onRetryPage,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
+                MangaScrollContent(
+                    state = state,
+                    pageImages = pageImages,
+                    loadingPageIndexes = loadingPageIndexes,
+                    pageErrors = pageErrors,
+                    onSpreadChange = onSpreadChange,
+                    onRetryPage = onRetryPage,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+
+            MangaReaderChrome(
                 state = state,
+                onBack = onBack,
                 onPrevious = onPrevious,
                 onNext = onNext,
-                modifier = Modifier.fillMaxSize(),
-            )
-        } else {
-            MangaScrollContent(
-                state = state,
-                onSpreadChange = onSpreadChange,
-                modifier = Modifier.fillMaxSize(),
+                onOpenSettings = { onSettingsVisibilityChange(true) },
             )
         }
-
-        MangaReaderChrome(
-            state = state,
-            onBack = onBack,
-            onPrevious = onPrevious,
-            onNext = onNext,
-            onOpenSettings = { onSettingsVisibilityChange(true) },
-        )
     }
 
     if (state.isSettingsOpen) {
@@ -156,7 +182,6 @@ private fun MangaReaderScreen(
             onPageLayoutChange = onPageLayoutChange,
             onReadingDirectionChange = onReadingDirectionChange,
             onIncludeCoverChange = onIncludeCoverChange,
-            onToggleStressPublication = onToggleStressPublication,
         )
     }
 }
@@ -164,8 +189,12 @@ private fun MangaReaderScreen(
 @Composable
 private fun MangaPageTurnContent(
     state: MangaReaderUiState,
+    pageImages: Map<Int, ByteArray>,
+    loadingPageIndexes: Set<Int>,
+    pageErrors: Map<Int, String>,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
+    onRetryPage: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     AnimatedContent(
@@ -180,8 +209,12 @@ private fun MangaPageTurnContent(
         MangaZoomableSpread(
             spread = state.spreads[spreadIndex],
             direction = state.readingDirection,
+            pageImages = pageImages,
+            loadingPageIndexes = loadingPageIndexes,
+            pageErrors = pageErrors,
             onPrevious = onPrevious,
             onNext = onNext,
+            onRetryPage = onRetryPage,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(horizontal = 14.dp, vertical = 72.dp),
@@ -193,8 +226,12 @@ private fun MangaPageTurnContent(
 private fun MangaZoomableSpread(
     spread: MangaSpread,
     direction: MangaReadingDirection,
+    pageImages: Map<Int, ByteArray>,
+    loadingPageIndexes: Set<Int>,
+    pageErrors: Map<Int, String>,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
+    onRetryPage: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var scale by remember(spread) { mutableFloatStateOf(1f) }
@@ -257,6 +294,10 @@ private fun MangaZoomableSpread(
     ) {
         MangaSpreadArtwork(
             spread = spread,
+            pageImages = pageImages,
+            loadingPageIndexes = loadingPageIndexes,
+            pageErrors = pageErrors,
+            onRetryPage = onRetryPage,
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer {
@@ -316,7 +357,11 @@ private fun MangaZoomableSpread(
 @Composable
 private fun MangaScrollContent(
     state: MangaReaderUiState,
+    pageImages: Map<Int, ByteArray>,
+    loadingPageIndexes: Set<Int>,
+    pageErrors: Map<Int, String>,
     onSpreadChange: (Int) -> Unit,
+    onRetryPage: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val listState = rememberLazyListState()
@@ -340,6 +385,10 @@ private fun MangaScrollContent(
         ) { index ->
             MangaSpreadArtwork(
                 spread = state.spreads[index],
+                pageImages = pageImages,
+                loadingPageIndexes = loadingPageIndexes,
+                pageErrors = pageErrors,
+                onRetryPage = onRetryPage,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 12.dp)
