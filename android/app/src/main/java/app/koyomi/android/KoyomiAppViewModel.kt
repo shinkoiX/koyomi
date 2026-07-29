@@ -59,6 +59,7 @@ class KoyomiAppViewModel(application: Application) : AndroidViewModel(applicatio
     private var catalogObservation: Job? = null
     private var catalogRefresh: Job? = null
     private var signOutJob: Job? = null
+    private var authenticatedSynchronizationInProgress = false
     private var lastCatalogRefreshAtMillis = 0L
     private val searchCoordinator = CatalogSearchCoordinator(
         scope = viewModelScope,
@@ -174,6 +175,14 @@ class KoyomiAppViewModel(application: Application) : AndroidViewModel(applicatio
 
     init {
         connectionCoordinator.bootstrap()
+        state.value.connection
+            .takeIf { it.stage == ConnectionStage.Ready && it.username.isNotEmpty() }
+            ?.let { restored ->
+                updateSessionSettings(
+                    displayName = restored.displayName,
+                    username = restored.username,
+                )
+            }
     }
 
     fun updateServerAddress(value: String) = connectionCoordinator.updateServerAddress(value)
@@ -220,6 +229,8 @@ class KoyomiAppViewModel(application: Application) : AndroidViewModel(applicatio
             notificationCoordinator.load(silent = true)
         }
         if (state.value.connection.stage != ConnectionStage.Ready ||
+            connectionCoordinator.isBootstrapInProgress ||
+            authenticatedSynchronizationInProgress ||
             catalogRefresh?.isActive == true ||
             (!reportSuccess && System.currentTimeMillis() - lastCatalogRefreshAtMillis < 30_000L)
         ) {
@@ -370,7 +381,7 @@ class KoyomiAppViewModel(application: Application) : AndroidViewModel(applicatio
                     it.startsWith("https://", ignoreCase = true) ||
                         it.startsWith("http://", ignoreCase = true)
                 }
-            container.sessions.clearToken(services.profile.id)
+            container.sessions.clear(services.profile.id)
             connectionCoordinator.clearPassword()
             notificationCoordinator.reset()
             readerContentCoordinator.reset()
@@ -432,23 +443,17 @@ class KoyomiAppViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     private suspend fun synchronizeAndOpen(session: AuthSessionDto) {
+        authenticatedSynchronizationInProgress = true
+        updateAuthenticatedSession(session)
         val result = runCatching { connectedServices?.syncService?.synchronize() }
         if (result.isSuccess) lastCatalogRefreshAtMillis = System.currentTimeMillis()
         result.exceptionOrNull()?.let { error ->
             Log.e("KoyomiSync", "Catalog synchronization failed", error)
         }
         resumeStartupReader()
-        updateConnection {
-            copy(
-                stage = ConnectionStage.Ready,
-                displayName = session.displayName,
-                username = session.username,
-                isBusy = false,
-                error = null,
-            )
-        }
-        mutableState.update {
-            it.copy(
+        authenticatedSynchronizationInProgress = false
+        mutableState.update { current ->
+            current.copy(
                 notice = result.exceptionOrNull()?.let { error ->
                     AppNoticeUiState(
                         message = error.userMessage(
@@ -459,9 +464,32 @@ class KoyomiAppViewModel(application: Application) : AndroidViewModel(applicatio
                         canRetry = true,
                     )
                 },
+            )
+        }
+    }
+
+    private fun updateAuthenticatedSession(session: AuthSessionDto) {
+        updateConnection {
+            copy(
+                stage = ConnectionStage.Ready,
+                displayName = session.displayName,
+                username = session.username,
+                isBusy = false,
+                error = null,
+            )
+        }
+        updateSessionSettings(
+            displayName = session.displayName,
+            username = session.username,
+        )
+    }
+
+    private fun updateSessionSettings(displayName: String, username: String) {
+        mutableState.update {
+            it.copy(
                 settings = it.settings.copy(
-                    displayName = session.displayName,
-                    username = session.username,
+                    displayName = displayName,
+                    username = username,
                     connectionStatus = getApplication<Application>().getString(
                         R.string.koyomi_connected,
                     ),
