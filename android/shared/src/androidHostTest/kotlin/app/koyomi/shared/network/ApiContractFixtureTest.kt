@@ -19,6 +19,9 @@ class ApiContractFixtureTest {
         val readingProgress = json.decodeFromString<ReadingProgressDto>(
             fixture("reading-progress.json"),
         )
+        val currentReadingBook = json.decodeFromString<CurrentReadingBookDto>(
+            """{"id":"book-1","title":"Ignored presentation field"}""",
+        )
         val catalogBook = catalog.shelfBooksByShelfId.getValue("shelf-1").single()
 
         assertEquals(3, compatibility.protocolVersion)
@@ -45,6 +48,7 @@ class ApiContractFixtureTest {
         assertEquals("chapter-2", readingProgress.chapterId)
         assertEquals(18, readingProgress.paragraphIndex)
         assertEquals(0.75f, readingProgress.chapterProgress)
+        assertEquals("book-1", currentReadingBook.id)
         assertEquals(listOf(0, 1), mangaReader.pages.single().sourcePageIndexes)
         assertEquals(2_200, mangaReader.pages.single().width)
     }

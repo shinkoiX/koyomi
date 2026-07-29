@@ -5,9 +5,10 @@ import app.koyomi.shared.network.EpubReaderDto
 import app.koyomi.shared.network.MangaReaderDto
 import app.koyomi.shared.reader.MangaPageLoadProgress
 import app.koyomi.shared.reader.MangaReaderRequestOptions
-import app.koyomi.shared.reader.MangaReadingDirection
-import app.koyomi.shared.reader.MangaResolvedPageLayout
+import app.koyomi.shared.reader.ReaderCacheSettings
 import app.koyomi.shared.reader.ReaderPosition
+import app.koyomi.shared.reader.readerCacheSettingsDefaults
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
@@ -16,35 +17,23 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 
-data class ReaderContentRequest(
-    val bookId: String,
-    val bookType: CatalogBookType,
-    val contentId: String?,
-    val fragment: String? = null,
-    val mangaOptions: MangaReaderRequestOptions = DefaultMangaReaderRequestOptions,
-)
-
-data class ReaderContentUiState(
-    val request: ReaderContentRequest? = null,
-    val epubReader: EpubReaderDto? = null,
-    val mangaReader: MangaReaderDto? = null,
-    val mangaPageImages: Map<Int, ByteArray> = emptyMap(),
-    val loadingMangaPageIndexes: Set<Int> = emptySet(),
-    val mangaPageProgress: Map<Int, MangaPageLoadProgress> = emptyMap(),
-    val mangaPageErrors: Map<Int, String> = emptyMap(),
-    val restoredPosition: ReaderPosition? = null,
-    val isLoading: Boolean = false,
-    val error: String? = null,
-)
-
 internal class ReaderContentCoordinator(
     private val scope: CoroutineScope,
     private val loadEpubReader: suspend (bookId: String, chapterId: String?) -> EpubReaderDto,
+    private val loadEpubReaders: suspend (
+        bookId: String,
+        chapterIds: List<String>,
+    ) -> List<EpubReaderDto> = { bookId, chapterIds ->
+        chapterIds.map { chapterId -> loadEpubReader(bookId, chapterId) }
+    },
     private val loadMangaReader: suspend (
         bookId: String,
         volumeId: String?,
         options: MangaReaderRequestOptions,
     ) -> MangaReaderDto,
+    private val loadReaderCacheSettings: suspend () -> ReaderCacheSettings = {
+        readerCacheSettingsDefaults
+    },
     private val loadBytes: suspend (
         pathOrUrl: String,
         onProgress: suspend (Long, Long?) -> Unit,
@@ -66,12 +55,15 @@ internal class ReaderContentCoordinator(
     private var lastSavedPosition: ReaderPosition? = null
     private var lastProjectionRefreshKey: String? = null
     private var refreshProjectionWhenIdle = false
+    private var activeMangaPageIndexes = emptySet<Int>()
     private val mangaImageLoadSemaphore = Semaphore(MangaImageLoadConcurrency)
     private val readerPayloadCache = ReaderPayloadCache(
         scope = scope,
         loadEpubReader = loadEpubReader,
+        loadEpubReaders = loadEpubReaders,
         loadMangaReader = loadMangaReader,
         loadBytes = ::loadMangaBytes,
+        onEpubCacheChanged = ::publishAdjacentEpubReaders,
     )
 
     fun open(
@@ -83,6 +75,9 @@ internal class ReaderContentCoordinator(
         restorePosition: ReaderPosition? = null,
     ) {
         flushProgress()
+        val currentRequest = state.request
+        val shouldRefreshCacheSettings =
+            currentRequest == null || currentRequest.bookId != bookId
         val request = ReaderContentRequest(bookId, bookType, contentId, fragment, mangaOptions)
         readerPayloadCache.prepareForOpen(
             currentRequest = state.request,
@@ -91,8 +86,48 @@ internal class ReaderContentCoordinator(
             nextRequest = request,
         )
         cancelContentRequests()
-        publish(ReaderContentUiState(request = request, isLoading = true))
+        activeMangaPageIndexes = emptySet()
+        when (bookType) {
+            CatalogBookType.Epub -> {
+                readerPayloadCache.takeCachedEpub(bookId, contentId)?.let { reader ->
+                    publishCachedEpub(request, reader)
+                    return
+                }
+            }
+            CatalogBookType.Manga -> {
+                readerPayloadCache.takeCachedManga(bookId, contentId, mangaOptions)
+                    ?.let { cached ->
+                        publishCachedManga(request, cached)
+                        return
+                    }
+            }
+        }
+        val keepCurrentReaderVisible =
+            currentRequest?.bookId == bookId &&
+                currentRequest.bookType == bookType &&
+                when (bookType) {
+                    CatalogBookType.Epub -> state.epubReader != null
+                    CatalogBookType.Manga -> state.mangaReader != null
+                }
+        publish(
+            if (keepCurrentReaderVisible) {
+                state.copy(
+                    request = request,
+                    isLoading = true,
+                    error = null,
+                )
+            } else {
+                ReaderContentUiState(
+                    request = request,
+                    cacheSettings = state.cacheSettings,
+                    isLoading = true,
+                )
+            },
+        )
         readerJob = scope.launch {
+            if (shouldRefreshCacheSettings) {
+                loadCacheSettings(request)
+            }
             when (bookType) {
                 CatalogBookType.Epub -> loadEpub(request, restorePosition)
                 CatalogBookType.Manga -> loadManga(request, restorePosition)
@@ -170,10 +205,16 @@ internal class ReaderContentCoordinator(
             }
                 .onSuccess { bytes ->
                     if (isCurrentMangaRequest(request, revision)) {
+                        val nextImages = (state.mangaPageImages + (index to bytes))
+                            .trimmedMangaPages(
+                                activePageIndexes = activeMangaPageIndexes.ifEmpty {
+                                    setOf(index)
+                                },
+                                settings = state.cacheSettings,
+                            )
                         publish(
                             state.copy(
-                                mangaPageImages = (state.mangaPageImages + (index to bytes))
-                                    .nearestPages(index, MangaPageMemoryLimit),
+                                mangaPageImages = nextImages,
                                 loadingMangaPageIndexes = state.loadingMangaPageIndexes - index,
                                 mangaPageProgress = state.mangaPageProgress - index,
                                 mangaPageErrors = state.mangaPageErrors - index,
@@ -182,6 +223,7 @@ internal class ReaderContentCoordinator(
                     }
                 }
                 .onFailure { error ->
+                    if (error is CancellationException) return@onFailure
                     if (isCurrentMangaRequest(request, revision)) {
                         publish(
                             state.copy(
@@ -213,6 +255,52 @@ internal class ReaderContentCoordinator(
         )
         loadMangaPage(index)
     }
+
+    fun updateMangaCacheWindow(pageIndexes: Set<Int>) {
+        activeMangaPageIndexes = pageIndexes
+        val cancelledPageIndexes = mangaPageJobs.keys.filterNot { pageIndex ->
+            pageIndex.isRetainedMangaPage(pageIndexes, state.cacheSettings)
+        }.toSet()
+        cancelledPageIndexes.forEach { pageIndex ->
+            mangaPageJobs.remove(pageIndex)?.cancel()
+        }
+        val trimmedImages = state.mangaPageImages.trimmedMangaPages(
+            activePageIndexes = pageIndexes,
+            settings = state.cacheSettings,
+        )
+        if (
+            trimmedImages.keys != state.mangaPageImages.keys ||
+            cancelledPageIndexes.isNotEmpty()
+        ) {
+            publish(
+                state.copy(
+                    mangaPageImages = trimmedImages,
+                    loadingMangaPageIndexes =
+                        state.loadingMangaPageIndexes - cancelledPageIndexes,
+                    mangaPageProgress = state.mangaPageProgress - cancelledPageIndexes,
+                ),
+            )
+        }
+    }
+
+    fun refreshCacheSettings() {
+        val request = state.request ?: return
+        scope.launch {
+            loadCacheSettings(request)
+            if (state.request != request) return@launch
+            state.epubReader?.let(readerPayloadCache::loadedEpub)
+            state.mangaReader?.let { reader ->
+                readerPayloadCache.loadedManga(
+                    request = request,
+                    reader = reader,
+                    images = state.mangaPageImages,
+                )
+            }
+        }
+    }
+
+    suspend fun loadEpubResource(path: String): ByteArray =
+        readerPayloadCache.loadEpubResource(path)
 
     fun consumeTargetFragment() {
         val request = state.request ?: return
@@ -248,7 +336,8 @@ internal class ReaderContentCoordinator(
         flushProgress()
         cancelContentRequests()
         readerPayloadCache.clear()
-        publish(ReaderContentUiState())
+        activeMangaPageIndexes = emptySet()
+        publish(ReaderContentUiState(cacheSettings = state.cacheSettings))
     }
 
     private suspend fun loadEpub(
@@ -276,9 +365,66 @@ internal class ReaderContentCoordinator(
                         ),
                     )
                     readerPayloadCache.loadedEpub(reader)
+                    publishAdjacentEpubReaders()
                 }
             }
             .onFailure { error -> publishReaderFailure(request, error) }
+    }
+
+    private fun publishCachedEpub(
+        request: ReaderContentRequest,
+        reader: EpubReaderDto,
+    ) {
+        lastSavedPosition = null
+        publish(
+            state.copy(
+                request = request,
+                epubReader = reader,
+                preloadedEpubReaders = readerPayloadCache.adjacentEpubReaders(reader),
+                mangaReader = null,
+                mangaPageImages = emptyMap(),
+                loadingMangaPageIndexes = emptySet(),
+                mangaPageProgress = emptyMap(),
+                mangaPageErrors = emptyMap(),
+                restoredPosition = null,
+                isLoading = false,
+                error = null,
+            ),
+        )
+        readerPayloadCache.loadedEpub(reader)
+        publishAdjacentEpubReaders()
+    }
+
+    private fun publishCachedManga(
+        request: ReaderContentRequest,
+        cached: CachedMangaVolume,
+    ) {
+        val reader = cached.reader
+        lastSavedPosition = null
+        publish(
+            state.copy(
+                request = request,
+                epubReader = null,
+                preloadedEpubReaders = emptyList(),
+                mangaReader = reader,
+                mangaPageImages = cached.images,
+                loadingMangaPageIndexes = emptySet(),
+                mangaPageProgress = emptyMap(),
+                mangaPageErrors = emptyMap(),
+                restoredPosition = null,
+                isLoading = false,
+                error = null,
+            ),
+        )
+        reader.pages.firstOrNull()?.let { page -> loadMangaPage(page.index) }
+        readerPayloadCache.loadedManga(request, reader, cached.images)
+    }
+
+    private fun publishAdjacentEpubReaders() {
+        val reader = state.epubReader ?: return
+        val adjacentReaders = readerPayloadCache.adjacentEpubReaders(reader)
+        if (state.preloadedEpubReaders == adjacentReaders) return
+        publish(state.copy(preloadedEpubReaders = adjacentReaders))
     }
 
     private suspend fun loadManga(
@@ -330,12 +476,31 @@ internal class ReaderContentCoordinator(
                 it.bookId == request.bookId &&
                 it.contentId == request.contentId
         }
-        ?: runCatching { loadReadingProgress(request.bookId) }
-            .getOrNull()
-            ?.takeIf {
-                request.fragment == null &&
-                    (request.contentId == null || request.contentId == it.contentId)
-            }
+        ?: if (request.contentId != null) {
+            null
+        } else {
+            runCatching { loadReadingProgress(request.bookId) }
+                .getOrNull()
+                ?.takeIf {
+                    request.fragment == null
+                }
+        }
+
+    private suspend fun loadCacheSettings(request: ReaderContentRequest) {
+        val settings = runCatching { loadReaderCacheSettings() }
+            .getOrDefault(state.cacheSettings)
+        if (state.request != request) return
+        readerPayloadCache.updateSettings(settings)
+        publish(
+            state.copy(
+                cacheSettings = settings,
+                mangaPageImages = state.mangaPageImages.trimmedMangaPages(
+                    activePageIndexes = activeMangaPageIndexes,
+                    settings = settings,
+                ),
+            ),
+        )
+    }
 
     private fun publishReaderFailure(request: ReaderContentRequest, error: Throwable) {
         if (state.request == request) {
@@ -413,30 +578,6 @@ internal class ReaderContentCoordinator(
         onProgressProjectionChanged()
     }
 
-    private fun ReaderContentUiState.withSavedPosition(
-        position: ReaderPosition,
-    ): ReaderContentUiState = copy(
-        restoredPosition = position,
-        epubReader = epubReader?.copy(
-            chapters = epubReader.chapters.map { chapter ->
-                if (position.contentProgress == 1f && chapter.id == position.contentId) {
-                    chapter.copy(isCompleted = true)
-                } else {
-                    chapter
-                }
-            },
-        ),
-        mangaReader = mangaReader?.copy(
-            volumes = mangaReader.volumes.map { volume ->
-                if (position.contentProgress == 1f && volume.id == position.contentId) {
-                    volume.copy(isCompleted = true)
-                } else {
-                    volume
-                }
-            },
-        ),
-    )
-
     private fun cancelContentRequests() {
         readerJob?.cancel()
         readerJob = null
@@ -450,19 +591,4 @@ internal class ReaderContentCoordinator(
     }
 }
 
-private val DefaultMangaReaderRequestOptions = MangaReaderRequestOptions(
-    pageLayout = MangaResolvedPageLayout.Single,
-    readingDirection = MangaReadingDirection.RightToLeft,
-    includeCoverInDoublePage = false,
-)
-
-private const val MangaPageMemoryLimit = 24
 private const val MangaImageLoadConcurrency = 4
-
-private fun Map<Int, ByteArray>.nearestPages(
-    centerIndex: Int,
-    limit: Int,
-): Map<Int, ByteArray> = entries
-    .sortedBy { kotlin.math.abs(it.key - centerIndex) }
-    .take(limit)
-    .associate { it.toPair() }

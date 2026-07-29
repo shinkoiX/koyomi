@@ -25,12 +25,18 @@
   let lastReaderOffset = 0;
   let pageTransitionTimer = 0;
   let selectionController = null;
+  let layoutSignature = "";
+  let cancelPreloadTask = null;
+  let preloadGeneration = 0;
+  let preloadedPublications = new Map();
+  const layoutCache = new Map();
 
   const PAGE_SLIDE_DURATION_MS = 360;
   const PAGE_DRAG_ACTIVATION_PX = 8;
   const PAGE_TURN_SIDE_ZONE_RATIO = 0.35;
   const EDGE_PULL_TRIGGER_PX = 48;
   const EDGE_PULL_RESISTANCE = 0.78;
+  const LAYOUT_CACHE_ENTRY_LIMIT = 3;
 
   function send(message) {
     if (window.KoyomiBridge && typeof window.KoyomiBridge.postMessage === "function") {
@@ -65,7 +71,9 @@
     pendingFragment = typeof targetFragment === "string" ? targetFragment : null;
     pendingRestore = normalizePosition(restorePosition);
     resetPageTrack();
-    beginLayout();
+    if (!restoreCachedPageLayout()) {
+      beginLayout();
+    }
   }
 
   function createReaderParagraph(html, index, title) {
@@ -209,13 +217,16 @@
         `reader-content reader-page-content reader-${flow}-page-content`;
       pageMeasure.style.width = `${pageWidth}px`;
       pageMeasure.style.height = `${pageHeight}px`;
-      pages = window.KoyomiReaderPagination.paginate(
-        publicationPageNodes(),
-        pageMeasure,
-        pageWidth,
-        pageHeight,
-        flow
-      );
+      const cacheKey = currentLayoutCacheKey();
+      const cachedPages = layoutCache.get(cacheKey);
+      pages = cachedPages || window.KoyomiReaderPagination.paginate(
+          publicationPageNodes(),
+          pageMeasure,
+          pageWidth,
+          pageHeight,
+          flow
+        );
+      retainLayout(cacheKey, pages);
       pageCount = pages.length;
       pageTrack.dataset.pageCount = String(pageCount);
     } else {
@@ -244,6 +255,7 @@
       `${viewport.clientWidth}|${viewport.clientHeight}|${renderedWidth}|${renderedHeight}`
     );
     publishProgress();
+    schedulePreloadedLayouts();
   }
 
   function scheduleMeasure() {
@@ -276,6 +288,7 @@
         : normalizePosition(restorePosition));
     document.body.dataset.direction = direction;
     document.body.dataset.mode = mode;
+    layoutSignature = JSON.stringify([direction, mode, appearance]);
     applyAppearance(appearance);
     pendingRestore = preservedPosition;
     beginLayout();
@@ -322,6 +335,147 @@
       ...chapterBody.children,
       ...(emptyChapter.hidden ? [] : [emptyChapter])
     ];
+  }
+
+  function createPublicationPageNodes(title, paragraphs) {
+    const titleElement = document.createElement("h2");
+    titleElement.className = "reader-chapter-heading";
+    titleElement.textContent = title;
+    titleElement.hidden =
+      !title ||
+      (paragraphs.length > 0 && isReaderHeadingParagraph(paragraphs[0], title));
+    const bodyNodes = paragraphs.map((html, index) =>
+      createReaderParagraph(html, index, title)
+    );
+    const emptyElement = document.createElement("p");
+    emptyElement.className = "reader-paragraph";
+    emptyElement.textContent = "This chapter is empty.";
+    return [
+      ...(titleElement.hidden ? [] : [titleElement]),
+      ...bodyNodes,
+      ...(paragraphs.length > 0 ? [] : [emptyElement])
+    ];
+  }
+
+  function currentLayoutCacheKey(key = publicationKey) {
+    return [
+      key,
+      layoutSignature,
+      Math.max(pageFrame.clientWidth, 1),
+      Math.max(pageFrame.clientHeight, 1)
+    ].join(":");
+  }
+
+  function restoreCachedPageLayout() {
+    if (!isPageTurn() || !publicationKey) {
+      return false;
+    }
+    const cacheKey = currentLayoutCacheKey();
+    const cachedPages = layoutCache.get(cacheKey);
+    if (!cachedPages) {
+      return false;
+    }
+    cancelAnimationFrame(pendingMeasure);
+    layoutStartedAt = performance.now();
+    isLayoutPending = true;
+    pages = cachedPages;
+    retainLayout(cacheKey, pages);
+    pageCount = pages.length;
+    pageTrack.dataset.pageCount = String(pageCount);
+    currentPage = Math.min(currentPage, pageCount - 1);
+    restorePositionAfterLayout();
+    layoutDuration = Math.max(1, Math.round(performance.now() - layoutStartedAt));
+    isLayoutPending = false;
+    send(
+      `ready|${pageCount}|${layoutDuration}|${paragraphCount}|` +
+      `${viewport.clientWidth}|${viewport.clientHeight}|` +
+      `${pageCount * viewport.clientWidth}|${viewport.clientHeight}`
+    );
+    publishProgress();
+    schedulePreloadedLayouts();
+    return true;
+  }
+
+  function preloadPublications(publications) {
+    preloadedPublications = new Map(
+      publications.map((item) => [item.key, item])
+    );
+    trimLayoutCache();
+    schedulePreloadedLayouts();
+  }
+
+  function schedulePreloadedLayouts() {
+    preloadGeneration += 1;
+    const generation = preloadGeneration;
+    cancelPreloadTask?.();
+    cancelPreloadTask = null;
+    if (!isPageTurn() || isLayoutPending || pageFrame.clientWidth < 2 ||
+        pageFrame.clientHeight < 2) {
+      return;
+    }
+    const queue = Array.from(preloadedPublications.values())
+      .filter((item) => item.key !== publicationKey)
+      .filter((item) => !layoutCache.has(currentLayoutCacheKey(item.key)));
+
+    const paginateNext = () => {
+      cancelPreloadTask = null;
+      if (generation !== preloadGeneration || queue.length === 0) {
+        return;
+      }
+      const item = queue.shift();
+      const pageWidth = Math.max(pageFrame.clientWidth, 1);
+      const pageHeight = Math.max(pageFrame.clientHeight, 1);
+      const flow = isVerticalFlow() ? "vertical" : "horizontal";
+      pageMeasure.className =
+        `reader-content reader-page-content reader-${flow}-page-content`;
+      pageMeasure.style.width = `${pageWidth}px`;
+      pageMeasure.style.height = `${pageHeight}px`;
+      const preloadedPages = window.KoyomiReaderPagination.paginate(
+        createPublicationPageNodes(item.title, item.paragraphs),
+        pageMeasure,
+        pageWidth,
+        pageHeight,
+        flow
+      );
+      retainLayout(currentLayoutCacheKey(item.key), preloadedPages);
+      if (queue.length > 0) {
+        cancelPreloadTask = scheduleIdleTask(paginateNext);
+      }
+    };
+
+    if (queue.length > 0) {
+      cancelPreloadTask = scheduleIdleTask(paginateNext);
+    }
+  }
+
+  function scheduleIdleTask(callback) {
+    if (typeof window.requestIdleCallback === "function") {
+      const task = window.requestIdleCallback(callback, {timeout: 250});
+      return () => window.cancelIdleCallback(task);
+    }
+    const task = window.setTimeout(callback, 0);
+    return () => window.clearTimeout(task);
+  }
+
+  function retainLayout(key, cachedPages) {
+    layoutCache.delete(key);
+    layoutCache.set(key, cachedPages);
+    trimLayoutCache();
+  }
+
+  function trimLayoutCache() {
+    const retainedKeys = new Set([
+      ...(publicationKey ? [currentLayoutCacheKey()] : []),
+      ...Array.from(preloadedPublications.keys(), currentLayoutCacheKey)
+    ]);
+    for (const key of layoutCache.keys()) {
+      if (!retainedKeys.has(key)) {
+        layoutCache.delete(key);
+      }
+    }
+    while (layoutCache.size > LAYOUT_CACHE_ENTRY_LIMIT) {
+      layoutCache.delete(layoutCache.keys().next().value);
+    }
   }
 
   function normalizePosition(position) {
@@ -1067,6 +1221,7 @@
     applyConfig,
     goRelative,
     goToPage,
+    preloadPublications,
     setPublication
   };
 

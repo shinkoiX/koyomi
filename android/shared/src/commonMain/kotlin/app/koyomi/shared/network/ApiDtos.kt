@@ -90,6 +90,11 @@ data class CatalogBookDto(
 )
 
 @Serializable
+data class CurrentReadingBookDto(
+    val id: String,
+)
+
+@Serializable
 data class CollectionDto(
     val id: String,
     val name: String,
@@ -155,6 +160,28 @@ data class EpubReaderDto(
     val selectedChapterId: String,
     val selectedChapterTitle: String,
     val chapterParagraphs: List<String>,
+)
+
+@Serializable
+data class EpubChapterContentDto(
+    val chapterId: String,
+    val chapterParagraphs: List<String>,
+    val chapterTitle: String,
+)
+
+@Serializable
+data class EpubReaderChaptersDto(
+    val author: String,
+    val bookId: String,
+    val chapterContents: List<EpubChapterContentDto>,
+    val chapters: List<ReaderChapterDto>,
+    val contentRevision: String,
+    val title: String,
+)
+
+@Serializable
+data class ReaderChapterBatchRequestDto(
+    val chapterIds: List<String>,
 )
 
 @Serializable

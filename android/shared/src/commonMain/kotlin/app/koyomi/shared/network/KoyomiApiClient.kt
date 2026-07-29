@@ -5,6 +5,7 @@ import app.koyomi.shared.reader.MangaReaderAppearanceSettings
 import app.koyomi.shared.reader.MangaReaderRequestOptions
 import app.koyomi.shared.reader.MangaReadingDirection
 import app.koyomi.shared.reader.MangaResolvedPageLayout
+import app.koyomi.shared.reader.ReaderCacheSettings
 import app.koyomi.shared.reader.ReaderSelectionMenuSettings
 import app.koyomi.shared.reader.ReaderTranslationEvent
 import app.koyomi.shared.reader.ReaderTranslationRequest
@@ -85,6 +86,9 @@ class KoyomiApiClient(
     suspend fun getCatalog(): LibraryCatalogDto =
         authorizedGet("/api/catalog").checkedBody()
 
+    suspend fun getCurrentReadingBook(): CurrentReadingBookDto? =
+        authorizedGet("/api/catalog/current-reading").checkedBody()
+
     suspend fun setFavorite(bookId: String, favorite: Boolean) {
         val path = "/api/books/$bookId/favorite"
         val response = if (favorite) {
@@ -140,6 +144,16 @@ class KoyomiApiClient(
                 (chapterId?.let { "?chapter=${it.encodeURLParameter()}" } ?: ""),
         ).checkedBody()
 
+    suspend fun getEpubReaderChapters(
+        bookId: String,
+        chapterIds: List<String>,
+    ): EpubReaderChaptersDto =
+        httpClient.post(url("/api/books/$bookId/reader/chapters")) {
+            accessToken()?.let(::bearerAuth)
+            contentType(ContentType.Application.Json)
+            setBody(ReaderChapterBatchRequestDto(chapterIds))
+        }.checkedBody()
+
     suspend fun getMangaReader(
         bookId: String,
         volumeId: String? = null,
@@ -171,6 +185,9 @@ class KoyomiApiClient(
 
     suspend fun getReaderAppearanceSettings(): EpubReaderAppearanceSettings =
         authorizedGet("/api/settings/reader-appearance").checkedBody()
+
+    suspend fun getReaderCacheSettings(): ReaderCacheSettings =
+        authorizedGet("/api/settings/reader-cache").checkedBody()
 
     suspend fun getShelfReaderAppearanceSettings(
         shelfId: String,

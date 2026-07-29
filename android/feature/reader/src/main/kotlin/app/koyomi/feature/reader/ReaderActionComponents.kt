@@ -40,8 +40,6 @@ import app.koyomi.shared.reader.EpubSelection
 import app.koyomi.shared.reader.ReaderSelectionActionId
 import app.koyomi.shared.reader.ReaderSelectionMenuSettings
 import app.koyomi.shared.reader.TranslationSettingsStatus
-import java.net.URLEncoder
-import java.nio.charset.StandardCharsets
 
 @Composable
 fun ReaderSelectionActionMenu(
@@ -82,7 +80,10 @@ fun ReaderSelectionActionMenu(
                             ReaderSelectionActionId.Search ->
                                 context.searchText(selection.text)
                             ReaderSelectionActionId.ChatGpt ->
-                                context.openChatGpt(settings.chatGptPrompt, selection.text)
+                                context.sendReaderTextToChatGpt(
+                                    settings.chatGptPrompt,
+                                    selection.text,
+                                )
                             ReaderSelectionActionId.Share ->
                                 context.shareText(selection.text)
                             ReaderSelectionActionId.Translate ->
@@ -260,21 +261,4 @@ private fun Context.shareText(text: String) {
         .setType("text/plain")
         .putExtra(Intent.EXTRA_TEXT, text)
     startActivity(Intent.createChooser(share, null))
-}
-
-private fun Context.openChatGpt(prompt: String, selection: String) {
-    val combined = prompt.trim()
-        .takeIf(String::isNotEmpty)
-        ?.let { "$it\n\n$selection" }
-        ?: selection
-    val encoded = URLEncoder.encode(combined, StandardCharsets.UTF_8.name())
-    val webUri = Uri.parse("https://chatgpt.com/?prompt=$encoded")
-    val appIntent = Intent(Intent.ACTION_VIEW, webUri).setPackage("com.openai.chatgpt")
-    startActivity(
-        if (appIntent.resolveActivity(packageManager) != null) {
-            appIntent
-        } else {
-            Intent(Intent.ACTION_VIEW, webUri)
-        },
-    )
 }

@@ -1,6 +1,8 @@
 package app.koyomi.android
 
 import app.koyomi.android.data.ConnectedServices
+import app.koyomi.shared.network.EpubReaderChaptersDto
+import app.koyomi.shared.network.EpubReaderDto
 import kotlinx.coroutines.CoroutineScope
 
 internal fun createConnectedReaderContentCoordinator(
@@ -15,8 +17,16 @@ internal fun createConnectedReaderContentCoordinator(
     loadEpubReader = { bookId, chapterId ->
         checkNotNull(connectedServices()).apiClient.getEpubReader(bookId, chapterId)
     },
+    loadEpubReaders = { bookId, chapterIds ->
+        checkNotNull(connectedServices()).apiClient
+            .getEpubReaderChapters(bookId, chapterIds)
+            .toReaders()
+    },
     loadMangaReader = { bookId, volumeId, options ->
         checkNotNull(connectedServices()).apiClient.getMangaReader(bookId, volumeId, options)
+    },
+    loadReaderCacheSettings = {
+        checkNotNull(connectedServices()).apiClient.getReaderCacheSettings()
     },
     loadBytes = { pathOrUrl, onProgress ->
         checkNotNull(connectedServices()).apiClient.getBytes(pathOrUrl, onProgress)
@@ -36,3 +46,17 @@ internal fun createConnectedReaderContentCoordinator(
     mangaPageFailureMessage = mangaPageFailureMessage,
     onStateChange = onStateChange,
 )
+
+private fun EpubReaderChaptersDto.toReaders(): List<EpubReaderDto> =
+    chapterContents.map { chapter ->
+        EpubReaderDto(
+            bookId = bookId,
+            contentRevision = contentRevision,
+            title = title,
+            author = author,
+            chapters = chapters,
+            selectedChapterId = chapter.chapterId,
+            selectedChapterTitle = chapter.chapterTitle,
+            chapterParagraphs = chapter.chapterParagraphs,
+        )
+    }

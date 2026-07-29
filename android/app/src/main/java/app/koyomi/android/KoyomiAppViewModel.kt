@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import app.koyomi.android.data.ConnectedServices
 import app.koyomi.android.data.ConnectedCoverImageLoader
 import app.koyomi.android.data.ServerProfile
+import app.koyomi.feature.catalog.CatalogBook
 import app.koyomi.feature.settings.SettingsAction
 import app.koyomi.feature.settings.SettingsPanel
 import app.koyomi.shared.catalog.LocalBook
@@ -44,6 +45,12 @@ class KoyomiAppViewModel(application: Application) : AndroidViewModel(applicatio
     val password = connectionCoordinator.password
     private val connectedServices: ConnectedServices?
         get() = connectionCoordinator.services
+    private val readerStartupCoordinator = ReaderStartupCoordinator(
+        routeStore = container.readerStartupRoute,
+        loadCurrentReadingBookId = {
+            checkNotNull(connectedServices).apiClient.getCurrentReadingBook()?.id
+        },
+    )
     internal val coverImageLoader = ConnectedCoverImageLoader(
         apiClient = { connectedServices?.apiClient },
         cacheDirectory = application.cacheDir.resolve("cover-images"),
@@ -162,7 +169,6 @@ class KoyomiAppViewModel(application: Application) : AndroidViewModel(applicatio
     internal val readerActions = ReaderActions(
         content = readerContentCoordinator,
         preferences = readerPreferencesCoordinator,
-        connectedServices = { connectedServices },
         readerState = { state.value.reader },
     )
 
@@ -201,7 +207,10 @@ class KoyomiAppViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun retrySync() = refreshCatalog(reportSuccess = true)
 
-    fun startForegroundUpdates() = notificationCoordinator.startObserving()
+    fun startForegroundUpdates() {
+        notificationCoordinator.startObserving()
+        readerActions.refreshCacheSettings()
+    }
 
     fun stopForegroundUpdates() = notificationCoordinator.stopObserving()
 
@@ -248,13 +257,18 @@ class KoyomiAppViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun consumeExternalAuthUrl() = updateConnection { copy(externalAuthUrl = null) }
 
-    fun navigate(destination: AppDestination) =
+    fun navigate(destination: AppDestination) {
+        leaveReaderIfOpen()
         mutableState.update { it.navigateToPrimary(destination) }
+    }
 
-    fun openTransient(destination: AppDestination) =
+    fun openTransient(destination: AppDestination) {
+        leaveReaderIfOpen()
         mutableState.update { it.navigateToTransient(destination) }
+    }
 
     fun openBook(bookId: String) {
+        leaveReaderIfOpen()
         mutableState.update { it.selectBook(bookId).navigateToBook(bookId) }
         bookContentCoordinator.load(bookId)
     }
@@ -262,6 +276,7 @@ class KoyomiAppViewModel(application: Application) : AndroidViewModel(applicatio
     fun openShelves() = openTransient(AppDestination.Shelves)
 
     fun openSettings(panel: SettingsPanel) {
+        leaveReaderIfOpen()
         mutableState.update { it.navigateToSettings(panel) }
         if (panel == SettingsPanel.Notifications) notificationCoordinator.load()
         if (panel == SettingsPanel.Reading || panel == SettingsPanel.Menu) {
@@ -269,10 +284,15 @@ class KoyomiAppViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    fun openShelf(shelfId: String) = mutableState.update { it.navigateToShelf(shelfId) }
+    fun openShelf(shelfId: String) {
+        leaveReaderIfOpen()
+        mutableState.update { it.navigateToShelf(shelfId) }
+    }
 
-    fun openCollection(shelfId: String, collectionId: String) =
+    fun openCollection(shelfId: String, collectionId: String) {
+        leaveReaderIfOpen()
         mutableState.update { it.navigateToCollection(shelfId, collectionId) }
+    }
 
     fun continueReading(bookId: String) {
         mutableState.update { it.selectBook(bookId) }
@@ -286,19 +306,20 @@ class KoyomiAppViewModel(application: Application) : AndroidViewModel(applicatio
         val selectedBook = state.value.catalog.books.firstOrNull { it.id == selectedId }
             ?: state.value.selectedBookSnapshot
             ?: return
+        openReader(selectedBook, chapterId)
+    }
+
+    private fun openReader(selectedBook: CatalogBook, chapterId: String?) {
+        readerStartupCoordinator.readerOpened()
         mutableState.update { current ->
             current.navigateToReader(readerDestination(selectedBook.type))
         }
-        readerPreferencesCoordinator.load(selectedId, selectedBook.shelfId)
-        readerContentCoordinator.open(selectedId, selectedBook.type, chapterId)
+        readerPreferencesCoordinator.load(selectedBook.id, selectedBook.shelfId)
+        readerContentCoordinator.open(selectedBook.id, selectedBook.type, chapterId)
     }
 
     fun goBack() {
-        if (state.value.destination == AppDestination.EpubReader ||
-            state.value.destination == AppDestination.MangaReader
-        ) {
-            readerContentCoordinator.reset()
-        }
+        leaveReaderIfOpen()
         mutableState.update(AppUiState::navigateBack)
     }
 
@@ -340,6 +361,7 @@ class KoyomiAppViewModel(application: Application) : AndroidViewModel(applicatio
         val services = connectedServices ?: return
         if (signOutJob?.isActive == true) return
         signOutJob = viewModelScope.launch {
+            readerStartupCoordinator.readerClosed()
             readerContentCoordinator.flushProgress()
             val externalAuthUrl = runCatching { services.apiClient.logout() }
                 .getOrNull()
@@ -415,6 +437,7 @@ class KoyomiAppViewModel(application: Application) : AndroidViewModel(applicatio
         result.exceptionOrNull()?.let { error ->
             Log.e("KoyomiSync", "Catalog synchronization failed", error)
         }
+        resumeStartupReader()
         updateConnection {
             copy(
                 stage = ConnectionStage.Ready,
@@ -445,6 +468,34 @@ class KoyomiAppViewModel(application: Application) : AndroidViewModel(applicatio
                 ),
             )
         }
+    }
+
+    private suspend fun resumeStartupReader() {
+        val bookId = readerStartupCoordinator.resolveBookIdToResume() ?: return
+        val services = checkNotNull(connectedServices)
+        val book = container.catalogRepository.getBook(services.profile.id, bookId)
+            ?.toCatalogBook()
+        if (book == null) {
+            readerStartupCoordinator.readerClosed()
+            return
+        }
+        mutableState.update {
+            it.copy(
+                selectedBookId = book.id,
+                selectedBookSnapshot = book,
+            )
+        }
+        openReader(book, chapterId = null)
+    }
+
+    private fun leaveReaderIfOpen() {
+        if (state.value.destination != AppDestination.EpubReader &&
+            state.value.destination != AppDestination.MangaReader
+        ) {
+            return
+        }
+        readerStartupCoordinator.readerClosed()
+        readerContentCoordinator.reset()
     }
 
     private fun browseOfflineIfAvailable(error: Throwable) {

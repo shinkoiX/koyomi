@@ -24,6 +24,7 @@ import app.koyomi.feature.reader.ReaderAnimatedBottomSheet
 import app.koyomi.feature.reader.ReaderIcons
 import app.koyomi.feature.reader.ReaderSheetMotion
 import app.koyomi.feature.reader.isTranslationConfigured
+import app.koyomi.feature.reader.launchChatGptIntent
 import app.koyomi.shared.reader.ReaderSelectionActionId
 import app.koyomi.shared.reader.ReaderSelectionMenuSettings
 import app.koyomi.shared.reader.TranslationSettingsStatus
@@ -101,7 +102,7 @@ internal fun MangaImageActionSheet(
                         )
                     },
                     onClick = {
-                        context.shareMangaImageWithChatGpt(
+                        context.sendMangaImageToChatGpt(
                             imageBytes = checkNotNull(imageBytes),
                             prompt = menuSettings.chatGptPrompt,
                         )
@@ -169,29 +170,24 @@ private fun Context.openMangaImage(imageBytes: ByteArray) {
     if (intent.resolveActivity(packageManager) != null) startActivity(intent)
 }
 
-private fun Context.shareMangaImageWithChatGpt(
+private fun Context.sendMangaImageToChatGpt(
     imageBytes: ByteArray,
     prompt: String,
 ) {
-    val uri = writeReaderImage(imageBytes)
     val trimmedPrompt = prompt.trim()
     if (trimmedPrompt.isNotEmpty()) {
         val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        clipboard.setPrimaryClip(ClipData.newPlainText("ChatGPT prompt", trimmedPrompt))
+        clipboard.setPrimaryClip(
+            ClipData.newPlainText("ChatGPT prompt", trimmedPrompt),
+        )
     }
+    val uri = writeReaderImage(imageBytes)
     val shareIntent = Intent(Intent.ACTION_SEND)
         .setType("image/*")
         .putExtra(Intent.EXTRA_STREAM, uri)
         .putExtra(Intent.EXTRA_TEXT, trimmedPrompt)
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    val chatGptIntent = Intent(shareIntent).setPackage("com.openai.chatgpt")
-    startActivity(
-        if (chatGptIntent.resolveActivity(packageManager) != null) {
-            chatGptIntent
-        } else {
-            Intent.createChooser(shareIntent, null)
-        },
-    )
+    launchChatGptIntent(shareIntent)
 }
 
 private fun Context.writeReaderImage(imageBytes: ByteArray) =

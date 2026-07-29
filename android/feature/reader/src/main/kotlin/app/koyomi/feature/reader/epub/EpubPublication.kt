@@ -15,3 +15,11 @@ data class EpubPublication(
     val restoredPosition: ReaderPosition?,
     val targetFragment: String?,
 )
+
+data class EpubPreloadedPublication(
+    val bookId: String,
+    val selectedChapterId: String,
+    val chapterTitle: String,
+    val contentRevision: String,
+    val paragraphs: List<String>,
+)

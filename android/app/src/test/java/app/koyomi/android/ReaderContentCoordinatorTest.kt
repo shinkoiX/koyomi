@@ -8,7 +8,9 @@ import app.koyomi.shared.network.ReaderChapterDto
 import app.koyomi.shared.reader.MangaReaderRequestOptions
 import app.koyomi.shared.reader.MangaReadingDirection
 import app.koyomi.shared.reader.MangaResolvedPageLayout
+import app.koyomi.shared.reader.ReaderCacheSettings
 import app.koyomi.shared.reader.ReaderPosition
+import app.koyomi.shared.reader.readerCacheSettingsDefaults
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -106,6 +108,7 @@ class ReaderContentCoordinatorTest {
     @Test
     fun reusesPrefetchedAdjacentEpubChapterPayload() {
         var readerLoads = 0
+        var state = ReaderContentUiState()
         val chapters = listOf("chapter-1", "chapter-2", "chapter-3")
             .mapIndexed { index, id ->
                 ReaderChapterDto(
@@ -123,14 +126,190 @@ class ReaderContentCoordinatorTest {
                     selectedChapterTitle = chapterId ?: "chapter-2",
                 )
             },
-            onStateChange = {},
+            onStateChange = { state = it },
         )
 
         coordinator.open("book-1", CatalogBookType.Epub, "chapter-2")
         assertEquals(3, readerLoads)
+        assertEquals(
+            setOf("chapter-1", "chapter-3"),
+            state.preloadedEpubReaders.map { it.selectedChapterId }.toSet(),
+        )
 
         coordinator.open("book-1", CatalogBookType.Epub, "chapter-3")
         assertEquals(3, readerLoads)
+        assertEquals("chapter-3", state.epubReader?.selectedChapterId)
+        assertFalse(state.isLoading)
+    }
+
+    @Test
+    fun opensAnExplicitChapterWithoutCheckingReadingProgressFirst() {
+        var progressLoads = 0
+        val coordinator = coordinator(
+            loadReadingProgress = {
+                progressLoads += 1
+                position(contentProgress = 0.5f, bookProgress = 0.5f)
+            },
+            onStateChange = {},
+        )
+
+        coordinator.open("book-1", CatalogBookType.Epub, "chapter-2")
+
+        assertEquals(0, progressLoads)
+    }
+
+    @Test
+    fun reopeningAfterReaderExitRequestsFreshContent() {
+        var readerLoads = 0
+        val coordinator = coordinator(
+            loadEpubReader = { bookId, _ ->
+                readerLoads += 1
+                epubReader(bookId)
+            },
+            onStateChange = {},
+        )
+
+        coordinator.open("book-1", CatalogBookType.Epub, "chapter-2")
+        coordinator.reset()
+        coordinator.open("book-1", CatalogBookType.Epub, "chapter-2")
+
+        assertEquals(2, readerLoads)
+    }
+
+    @Test
+    fun exposesTargetChapterLoadingUntilItsPayloadIsReady() {
+        val targetChapter = CompletableDeferred<EpubReaderDto>()
+        var state = ReaderContentUiState()
+        val coordinator = coordinator(
+            loadEpubReader = { bookId, chapterId ->
+                if (chapterId == "chapter-3") {
+                    targetChapter.await()
+                } else {
+                    epubReader(bookId)
+                }
+            },
+            loadEpubReaders = { _, _ -> emptyList() },
+            onStateChange = { state = it },
+        )
+
+        coordinator.open("book-1", CatalogBookType.Epub, "chapter-2")
+        coordinator.open("book-1", CatalogBookType.Epub, "chapter-3")
+
+        assertEquals("chapter-3", state.request?.contentId)
+        assertEquals("chapter-2", state.epubReader?.selectedChapterId)
+        assertTrue(state.isLoading)
+
+        targetChapter.complete(
+            epubReader("book-1").copy(
+                selectedChapterId = "chapter-3",
+                selectedChapterTitle = "Chapter 3",
+            ),
+        )
+
+        assertEquals("chapter-3", state.epubReader?.selectedChapterId)
+        assertFalse(state.isLoading)
+    }
+
+    @Test
+    fun keepsTargetChapterFailureInsideTheExistingReaderForRetry() {
+        var targetAttempts = 0
+        var state = ReaderContentUiState()
+        val coordinator = coordinator(
+            loadEpubReader = { bookId, chapterId ->
+                if (chapterId == "chapter-3") {
+                    targetAttempts += 1
+                    if (targetAttempts == 1) error("offline")
+                    epubReader(bookId).copy(
+                        selectedChapterId = chapterId,
+                        selectedChapterTitle = "Chapter 3",
+                    )
+                } else {
+                    epubReader(bookId)
+                }
+            },
+            onStateChange = { state = it },
+        )
+
+        coordinator.open("book-1", CatalogBookType.Epub, "chapter-2")
+        coordinator.open("book-1", CatalogBookType.Epub, "chapter-3")
+
+        assertEquals("chapter-3", state.request?.contentId)
+        assertEquals("chapter-2", state.epubReader?.selectedChapterId)
+        assertEquals("Reader could not be opened.", state.error)
+        assertFalse(state.isLoading)
+
+        coordinator.retry()
+
+        assertEquals("chapter-3", state.epubReader?.selectedChapterId)
+        assertEquals(null, state.error)
+    }
+
+    @Test
+    fun loadsWebCacheSettingsOnEntryAndRefreshesThemOnlyWhenRequested() {
+        val chapters = List(8) { index ->
+            ReaderChapterDto(
+                id = "chapter-$index",
+                title = "Chapter $index",
+                order = index,
+            )
+        }
+        val initialSettings = readerCacheSettingsDefaults.copy(
+            textCacheLimitMb = -1,
+            preloadAheadChapterCount = 2,
+            preloadBehindChapterCount = 1,
+            imageCacheLimitMb = 0,
+            imageWarmAheadChapterCount = 0,
+            imageKeepBehindChapterCount = 0,
+        )
+        var serverSettings = initialSettings
+        var settingsLoads = 0
+        val batches = mutableListOf<List<String>>()
+        var state = ReaderContentUiState()
+        val coordinator = coordinator(
+            loadEpubReader = { bookId, chapterId ->
+                val selectedChapterId = chapterId ?: "chapter-3"
+                epubReader(bookId).copy(
+                    chapters = chapters,
+                    selectedChapterId = selectedChapterId,
+                    selectedChapterTitle = selectedChapterId,
+                )
+            },
+            loadEpubReaders = { bookId, chapterIds ->
+                batches += chapterIds
+                chapterIds.map { chapterId ->
+                    epubReader(bookId).copy(
+                        chapters = chapters,
+                        selectedChapterId = chapterId,
+                        selectedChapterTitle = chapterId,
+                    )
+                }
+            },
+            loadReaderCacheSettings = {
+                settingsLoads += 1
+                serverSettings
+            },
+            onStateChange = { state = it },
+        )
+
+        coordinator.open("book-1", CatalogBookType.Epub, "chapter-3")
+
+        assertEquals(serverSettings, state.cacheSettings)
+        assertEquals(1, settingsLoads)
+        assertEquals(listOf(listOf("chapter-4", "chapter-2", "chapter-5")), batches)
+
+        serverSettings = serverSettings.copy(
+            preloadAheadChapterCount = 0,
+            preloadBehindChapterCount = 0,
+        )
+        coordinator.open("book-1", CatalogBookType.Epub, "chapter-4")
+
+        assertEquals(initialSettings, state.cacheSettings)
+        assertEquals(1, settingsLoads)
+
+        coordinator.refreshCacheSettings()
+
+        assertEquals(serverSettings, state.cacheSettings)
+        assertEquals(2, settingsLoads)
     }
 
     @Test
@@ -294,9 +473,10 @@ class ReaderContentCoordinatorTest {
         )
 
         coordinator.open("manga-1", CatalogBookType.Manga, "volume-1")
+        coordinator.updateMangaCacheWindow(setOf(39))
         repeat(40, coordinator::loadMangaPage)
 
-        assertEquals(24, state.mangaPageImages.size)
+        assertEquals(3, state.mangaPageImages.size)
         assertTrue(39 in state.mangaPageImages)
         assertFalse(0 in state.mangaPageImages)
     }
@@ -305,6 +485,10 @@ class ReaderContentCoordinatorTest {
         loadEpubReader: suspend (String, String?) -> EpubReaderDto = { bookId, _ ->
             epubReader(bookId)
         },
+        loadEpubReaders: suspend (String, List<String>) -> List<EpubReaderDto> =
+            { bookId, chapterIds ->
+                chapterIds.map { chapterId -> loadEpubReader(bookId, chapterId) }
+            },
         loadMangaReader: suspend (
             String,
             String?,
@@ -318,6 +502,9 @@ class ReaderContentCoordinatorTest {
             suspend (Long, Long?) -> Unit,
         ) -> ByteArray = { path, _ -> loadBytes(path) },
         loadReadingProgress: suspend (String) -> ReaderPosition? = { null },
+        loadReaderCacheSettings: suspend () -> ReaderCacheSettings = {
+            readerCacheSettingsDefaults
+        },
         saveReadingProgress: suspend (ReaderPosition) -> ReaderPosition = { it },
         onProgressProjectionChanged: suspend () -> Unit = {},
         progressSaveDelayMillis: Long = 0,
@@ -325,7 +512,9 @@ class ReaderContentCoordinatorTest {
     ) = ReaderContentCoordinator(
         scope = CoroutineScope(Dispatchers.Unconfined),
         loadEpubReader = loadEpubReader,
+        loadEpubReaders = loadEpubReaders,
         loadMangaReader = loadMangaReader,
+        loadReaderCacheSettings = loadReaderCacheSettings,
         loadBytes = loadBytesWithProgress,
         loadReadingProgress = loadReadingProgress,
         saveReadingProgress = saveReadingProgress,

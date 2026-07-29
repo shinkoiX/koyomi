@@ -155,6 +155,13 @@ class CatalogRepository(
         }
     }
 
+    suspend fun getBook(serverId: String, bookId: String): LocalBook? =
+        withContext(dispatcher) {
+            database.catalogQueries.selectBookById(serverId, bookId)
+                .executeAsOneOrNull()
+                ?.toLocalBook()
+        }
+
     suspend fun search(serverId: String, query: String, limit: Int = 8): List<LocalBook> {
         val normalizedQuery = query.trim()
         if (normalizedQuery.length < 2) {

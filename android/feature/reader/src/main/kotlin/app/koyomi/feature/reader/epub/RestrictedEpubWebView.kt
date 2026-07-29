@@ -14,8 +14,11 @@ import android.view.ViewGroup
 import android.webkit.MimeTypeMap
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
@@ -43,28 +46,65 @@ data class EpubRendererConfig(
     val appearance: EpubReaderAppearanceSettings,
     val publication: EpubPublication?,
     val restorePosition: ReaderPosition?,
+    val preloadedPublications: List<EpubPreloadedPublication>,
 )
 
 @Composable
 internal fun RestrictedEpubWebView(
     config: EpubRendererConfig,
-    rendererReady: Boolean,
     command: EpubReaderCommand?,
     onEvent: (EpubBridgeEvent) -> Unit,
     loadResource: suspend (String) -> ByteArray,
     modifier: Modifier = Modifier,
 ) {
+    var rendererGeneration by remember { mutableIntStateOf(0) }
+
+    key(rendererGeneration) {
+        RestrictedEpubWebViewInstance(
+            config = config,
+            command = command,
+            onEvent = { event ->
+                onEvent(event)
+                if (event == EpubBridgeEvent.RendererGone) {
+                    rendererGeneration += 1
+                }
+            },
+            loadResource = loadResource,
+            modifier = modifier,
+        )
+    }
+}
+
+@Composable
+private fun RestrictedEpubWebViewInstance(
+    config: EpubRendererConfig,
+    command: EpubReaderCommand?,
+    onEvent: (EpubBridgeEvent) -> Unit,
+    loadResource: suspend (String) -> ByteArray,
+    modifier: Modifier,
+) {
+    var rendererReady by remember { mutableStateOf(false) }
     var appliedPublicationKey by remember { mutableStateOf<String?>(null) }
     var appliedLayoutKey by remember { mutableStateOf<String?>(null) }
+    var appliedPreloadKey by remember { mutableStateOf<String?>(null) }
     var appliedWhileReady by remember { mutableStateOf(false) }
-    var appliedCommandSequence by remember { mutableStateOf(0) }
+    var appliedCommandSequence by remember {
+        mutableIntStateOf(command?.sequence ?: 0)
+    }
+    val currentOnEvent by rememberUpdatedState(onEvent)
+    val currentLoadResource by rememberUpdatedState(loadResource)
 
     AndroidView(
         factory = { context ->
             createRestrictedWebView(
                 context = context,
-                onEvent = onEvent,
-                loadResource = loadResource,
+                onEvent = { event ->
+                    if (event is EpubBridgeEvent.Ready) {
+                        rendererReady = true
+                    }
+                    currentOnEvent(event)
+                },
+                loadResource = { path -> currentLoadResource(path) },
             )
         },
         modifier = modifier,
@@ -74,16 +114,28 @@ internal fun RestrictedEpubWebView(
             }
             val publicationKey = config.publication?.rendererKey()
             val layoutKey = config.appearance.toString()
+            val preloadKey = config.preloadedPublications.joinToString(
+                separator = "|",
+                transform = EpubPreloadedPublication::rendererKey,
+            )
             if (rendererReady && (!appliedWhileReady || appliedPublicationKey != publicationKey)) {
                 appliedPublicationKey = publicationKey
                 appliedLayoutKey = layoutKey
+                appliedPreloadKey = preloadKey
                 appliedWhileReady = true
                 webView.evaluateJavascript(config.toPublicationJavaScript(), null)
             } else if (rendererReady && appliedLayoutKey != layoutKey) {
                 appliedLayoutKey = layoutKey
+                appliedPreloadKey = preloadKey
                 webView.evaluateJavascript(config.toLayoutJavaScript(), null)
+            } else if (rendererReady && appliedPreloadKey != preloadKey) {
+                appliedPreloadKey = preloadKey
+                webView.evaluateJavascript(config.toPreloadJavaScript(), null)
             }
-            if (command != null && command.sequence > appliedCommandSequence) {
+            if (rendererReady &&
+                command != null &&
+                command.sequence > appliedCommandSequence
+            ) {
                 appliedCommandSequence = command.sequence
                 webView.evaluateJavascript(command.toJavaScript(), null)
             }
@@ -230,10 +282,13 @@ private fun EpubRendererConfig.toPublicationJavaScript(): String {
             "${restorePosition.toJavaScript()}," +
             "${it.targetFragment.toJavaScriptString()});"
     }.orEmpty()
-    return publicationScript + toLayoutJavaScript()
+    return toApplyConfigJavaScript() + publicationScript + toPreloadJavaScript()
 }
 
-private fun EpubRendererConfig.toLayoutJavaScript(): String {
+private fun EpubRendererConfig.toLayoutJavaScript(): String =
+    toApplyConfigJavaScript() + toPreloadJavaScript()
+
+private fun EpubRendererConfig.toApplyConfigJavaScript(): String {
     val directionValue = if (appearance.readingDirection == EpubReadingDirection.Horizontal) {
         "horizontal"
     } else {
@@ -246,10 +301,28 @@ private fun EpubRendererConfig.toLayoutJavaScript(): String {
     }
     return "window.koyomiReader?.applyConfig(" +
         "'$directionValue','$modeValue',${appearance.toJavaScript()}," +
-        "${restorePosition.toJavaScript()})"
+        "${restorePosition.toJavaScript()});"
 }
 
 private fun EpubPublication.rendererKey() = "$bookId:$contentRevision:$selectedChapterId"
+
+private fun EpubPreloadedPublication.rendererKey() =
+    "$bookId:$contentRevision:$selectedChapterId"
+
+private fun EpubRendererConfig.toPreloadJavaScript(): String {
+    val publications = JSONArray().apply {
+        preloadedPublications.forEach { publication ->
+            put(
+                JSONObject()
+                    .put("key", publication.rendererKey())
+                    .put("selectedChapterId", publication.selectedChapterId)
+                    .put("title", publication.chapterTitle)
+                    .put("paragraphs", JSONArray(publication.paragraphs)),
+            )
+        }
+    }
+    return "window.koyomiReader?.preloadPublications($publications);"
+}
 
 private fun ReaderPosition?.toJavaScript(): String = this?.let {
     JSONObject()

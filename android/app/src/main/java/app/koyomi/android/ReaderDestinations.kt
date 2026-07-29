@@ -22,6 +22,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.koyomi.core.designsystem.KoyomiAppNavigation
 import app.koyomi.feature.catalog.CatalogBookType
+import app.koyomi.feature.reader.epub.EpubPreloadedPublication
 import app.koyomi.feature.reader.epub.EpubPublication
 import app.koyomi.feature.reader.epub.EpubReaderRoute
 import app.koyomi.feature.reader.manga.MangaPublication
@@ -67,8 +68,19 @@ internal fun EpubReaderDestination(
                 contentRevision = reader.contentRevision,
                 paragraphs = reader.chapterParagraphs,
                 restoredPosition = state.reader.restoredPosition,
-                targetFragment = state.reader.request?.fragment,
+                targetFragment = state.reader.request
+                    ?.takeIf { it.contentId == reader.selectedChapterId }
+                    ?.fragment,
             ),
+            preloadedPublications = state.reader.preloadedEpubReaders.map { preloaded ->
+                EpubPreloadedPublication(
+                    bookId = preloaded.bookId,
+                    selectedChapterId = preloaded.selectedChapterId,
+                    chapterTitle = preloaded.selectedChapterTitle,
+                    contentRevision = preloaded.contentRevision,
+                    paragraphs = preloaded.chapterParagraphs,
+                )
+            },
             appearance = state.readerPreferences.epub.effectiveSettings,
             editorAppearance = state.readerPreferences.epub.editorSettings,
             settingsScope = state.readerPreferences.epub.scope,
@@ -103,6 +115,9 @@ internal fun EpubReaderDestination(
             onPositionChanged = viewModel.readerActions::updateProgress,
             onNavigateToChapter = viewModel.readerActions::navigateToChapter,
             onTargetFragmentConsumed = viewModel.readerActions::consumeTargetFragment,
+            isContentLoading = state.reader.isLoading,
+            contentError = state.reader.error,
+            onRetryContent = viewModel.readerActions::retry,
             loadResource = viewModel.readerActions::loadResource,
             modifier = Modifier.fillMaxSize(),
         )
@@ -195,10 +210,15 @@ internal fun MangaReaderDestination(
             pageProgress = state.reader.mangaPageProgress,
             loadingPageIndexes = state.reader.loadingMangaPageIndexes,
             pageErrors = state.reader.mangaPageErrors,
+            cacheSettings = state.reader.cacheSettings,
             onRequestPage = viewModel.readerActions::loadMangaPage,
+            onCacheWindowChange = viewModel.readerActions::updateMangaCacheWindow,
             onRetryPage = viewModel.readerActions::retryMangaPage,
             onPositionChanged = viewModel.readerActions::updateProgress,
             onReaderOptionsChanged = viewModel.readerActions::updateMangaOptions,
+            isContentLoading = state.reader.isLoading,
+            contentError = state.reader.error,
+            onRetryContent = viewModel.readerActions::retry,
             modifier = Modifier.fillMaxSize(),
         )
     }
@@ -304,7 +324,6 @@ private fun ReaderLoadingState(
         ) {
             if (loading) {
                 CircularProgressIndicator()
-                Text(stringResource(R.string.koyomi_opening_latest_revision))
             } else {
                 Text(error ?: stringResource(R.string.koyomi_publication_open_failed))
                 androidx.compose.material3.Button(onClick = onRetry) {

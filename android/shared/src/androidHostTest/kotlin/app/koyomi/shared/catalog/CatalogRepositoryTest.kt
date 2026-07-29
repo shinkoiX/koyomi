@@ -61,6 +61,8 @@ class CatalogRepositoryTest {
         assertEquals("Contract Book", repository.search("server-1", "press").single().title)
         assertEquals("Contract Book", repository.search("server-1", "library").single().title)
         assertEquals("Contract Book", repository.search("server-1", "series").single().title)
+        assertEquals("Contract Book", repository.getBook("server-1", "book-1")?.title)
+        assertEquals(null, repository.getBook("server-1", "missing"))
         assertTrue(repository.search("server-1", "c").isEmpty())
         assertTrue(repository.search("server-1", "%%").isEmpty())
         driver.close()
