@@ -270,6 +270,16 @@ private fun EpubReaderScreen(
                     )
                 },
                 preloadedPublications = preloadedPublications,
+                scrollNavigationLabels = EpubScrollNavigationLabels(
+                    firstChapter = stringResource(R.string.reader_pull_first_chapter),
+                    lastChapter = stringResource(R.string.reader_pull_last_chapter),
+                    pullNext = stringResource(R.string.reader_pull_next_chapter),
+                    pullPrevious = stringResource(R.string.reader_pull_previous_chapter),
+                    releaseNext = stringResource(R.string.reader_release_next_chapter),
+                    releasePrevious = stringResource(
+                        R.string.reader_release_previous_chapter,
+                    ),
+                ),
             ),
             command = state.command,
             onEvent = { event ->

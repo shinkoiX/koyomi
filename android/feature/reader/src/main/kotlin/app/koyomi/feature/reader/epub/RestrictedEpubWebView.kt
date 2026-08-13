@@ -48,6 +48,16 @@ data class EpubRendererConfig(
     val publication: EpubPublication?,
     val restorePosition: ReaderPosition?,
     val preloadedPublications: List<EpubPreloadedPublication>,
+    val scrollNavigationLabels: EpubScrollNavigationLabels,
+)
+
+data class EpubScrollNavigationLabels(
+    val firstChapter: String,
+    val lastChapter: String,
+    val pullNext: String,
+    val pullPrevious: String,
+    val releaseNext: String,
+    val releasePrevious: String,
 )
 
 @Composable
@@ -114,7 +124,10 @@ private fun RestrictedEpubWebViewInstance(
                 appliedWhileReady = false
             }
             val publicationKey = config.publication?.rendererKey()
-            val layoutKey = config.appearance.toString()
+            val layoutKey = listOf(
+                config.appearance,
+                config.scrollNavigationLabels,
+            ).joinToString("|")
             val preloadKey = config.preloadedPublications.joinToString(
                 separator = "|",
                 transform = EpubPreloadedPublication::rendererKey,
@@ -275,13 +288,18 @@ private val ReaderResourcePath = Regex("^/api/books/[^/]+/resource$")
 private fun EpubRendererConfig.toPublicationJavaScript(): String {
     val publicationScript = publication?.let {
         val paragraphs = JSONArray(it.paragraphs).toString()
+        val chapterIndex = it.chapters.indexOfFirst { chapter ->
+            chapter.id == it.selectedChapterId
+        }
         "window.koyomiReader?.setPublication(" +
             "${JSONObject.quote(it.rendererKey())}," +
             "${JSONObject.quote(it.selectedChapterId)}," +
             "${JSONObject.quote(it.chapterTitle)}," +
             "$paragraphs," +
             "${restorePosition.toJavaScript()}," +
-            "${it.navigationTarget.toJavaScript()});"
+            "${it.navigationTarget.toJavaScript()}," +
+            "${chapterIndex > 0}," +
+            "${chapterIndex < it.chapters.lastIndex});"
     }.orEmpty()
     return toApplyConfigJavaScript() + publicationScript + toPreloadJavaScript()
 }
@@ -302,7 +320,8 @@ private fun EpubRendererConfig.toApplyConfigJavaScript(): String {
     }
     return "window.koyomiReader?.applyConfig(" +
         "'$directionValue','$modeValue',${appearance.toJavaScript()}," +
-        "${restorePosition.toJavaScript()});"
+        "${restorePosition.toJavaScript()}," +
+        "${scrollNavigationLabels.toJavaScript()});"
 }
 
 private fun EpubPublication.rendererKey() = "$bookId:$contentRevision:$selectedChapterId"
@@ -342,6 +361,15 @@ private fun EpubNavigationTarget?.toJavaScript(): String = when (this) {
         .put("id", id)
         .toString()
 }
+
+private fun EpubScrollNavigationLabels.toJavaScript(): String = JSONObject()
+    .put("firstChapter", firstChapter)
+    .put("lastChapter", lastChapter)
+    .put("pullNext", pullNext)
+    .put("pullPrevious", pullPrevious)
+    .put("releaseNext", releaseNext)
+    .put("releasePrevious", releasePrevious)
+    .toString()
 
 private fun EpubReaderCommand.toJavaScript(): String = when (type) {
     EpubReaderCommandType.Previous -> "window.koyomiReader?.goRelative(-1)"
