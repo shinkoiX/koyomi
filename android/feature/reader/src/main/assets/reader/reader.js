@@ -69,7 +69,7 @@
     hasPreviousChapter,
     hasNextChapter
   ) {
-    selectionController?.clear();
+    selectionController?.reset();
     scrollNavigation?.reset(false);
     publicationKey = key;
     currentChapterId = selectedChapterId;
@@ -310,7 +310,7 @@
     scrollNavigationLabels
   ) {
     scrollNavigation?.reset(false);
-    selectionController?.clear();
+    selectionController?.reset();
     const preservedPosition =
       pendingRestore ||
       (publicationKey && !isLayoutPending
@@ -1257,7 +1257,7 @@
   });
   new ResizeObserver(() => {
     if (!isLayoutPending && publicationKey) {
-      selectionController.clear();
+      selectionController.reset();
       pendingRestore = capturePosition();
       beginLayout();
       return;
@@ -1312,6 +1312,7 @@
 
   window.koyomiReader = {
     applyConfig,
+    clearSelection: () => selectionController?.clear(),
     goRelative,
     goToPage,
     preloadPublications,

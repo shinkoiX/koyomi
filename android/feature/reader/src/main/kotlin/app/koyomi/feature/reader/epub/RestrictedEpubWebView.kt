@@ -376,6 +376,7 @@ private fun EpubReaderCommand.toJavaScript(): String = when (type) {
     EpubReaderCommandType.Next -> "window.koyomiReader?.goRelative(1)"
     EpubReaderCommandType.GoToPage ->
         "window.koyomiReader?.goToPage(${checkNotNull(pageIndex)})"
+    EpubReaderCommandType.ClearSelection -> "window.koyomiReader?.clearSelection()"
 }
 
 private fun EpubReaderAppearanceSettings.toJavaScript(): String {

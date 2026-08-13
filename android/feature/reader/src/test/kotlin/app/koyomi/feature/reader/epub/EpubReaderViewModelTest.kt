@@ -123,6 +123,32 @@ class EpubReaderViewModelTest {
     }
 
     @Test
+    fun clearsTheSelectionThroughTheRendererCommand() {
+        val viewModel = EpubReaderViewModel()
+        viewModel.onBridgeEvent(
+            EpubBridgeEvent.SelectionChanged(
+                app.koyomi.shared.reader.EpubSelection(
+                    startPage = 1,
+                    endPage = 2,
+                    text = "Across pages",
+                    leftPx = 0f,
+                    topPx = 0f,
+                    rightPx = 100f,
+                    bottomPx = 100f,
+                ),
+            ),
+        )
+
+        viewModel.clearSelection()
+
+        assertNull(viewModel.state.value.selection)
+        assertEquals(
+            EpubReaderCommandType.ClearSelection,
+            viewModel.state.value.command?.type,
+        )
+    }
+
+    @Test
     fun retainsTheEndTargetUntilTheRendererAppliesIt() {
         val viewModel = EpubReaderViewModel()
         viewModel.setPublication(
