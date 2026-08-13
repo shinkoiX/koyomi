@@ -178,6 +178,73 @@ class EpubReaderViewModelTest {
             viewModel.navigateNext(),
         )
     }
+
+    @Test
+    fun scrollPullNavigatesDirectlyBetweenChapters() {
+        val viewModel = readerWithThreeChapters()
+        viewModel.onBridgeEvent(
+            EpubBridgeEvent.Progress(
+                pageIndex = 2,
+                pageCount = 5,
+                paragraphIndex = 3,
+                paragraphOffsetPx = 0f,
+                chapterProgress = 0.6f,
+            ),
+        )
+
+        assertEquals(
+            EpubReaderNavigation.Chapter("chapter-1", EpubNavigationTarget.End),
+            viewModel.navigatePrevious(),
+        )
+        assertEquals(
+            EpubReaderNavigation.Chapter("chapter-3", EpubNavigationTarget.Start),
+            viewModel.navigateNext(),
+        )
+        assertNull(viewModel.state.value.command)
+    }
+
+    @Test
+    fun pageTurnNavigationStillMovesWithinTheChapterFirst() {
+        val viewModel = readerWithThreeChapters()
+        viewModel.setAppearance(
+            viewModel.state.value.appearance.copy(readingMode = EpubReadingMode.PageTurn),
+        )
+        viewModel.onBridgeEvent(
+            EpubBridgeEvent.Progress(
+                pageIndex = 2,
+                pageCount = 5,
+                paragraphIndex = 3,
+                paragraphOffsetPx = 0f,
+                chapterProgress = 0.5f,
+            ),
+        )
+
+        assertEquals(EpubReaderNavigation.PageTurnIssued, viewModel.navigatePrevious())
+        assertEquals(EpubReaderCommandType.Previous, viewModel.state.value.command?.type)
+        assertEquals(EpubReaderNavigation.PageTurnIssued, viewModel.navigateNext())
+        assertEquals(EpubReaderCommandType.Next, viewModel.state.value.command?.type)
+    }
+}
+
+private fun readerWithThreeChapters() = EpubReaderViewModel().apply {
+    setPublication(
+        EpubPublication(
+            bookId = "book-1",
+            title = "Book",
+            author = "Author",
+            chapters = listOf(
+                chapter("chapter-1", "Chapter 1", 0),
+                chapter("chapter-2", "Chapter 2", 1),
+                chapter("chapter-3", "Chapter 3", 2),
+            ),
+            selectedChapterId = "chapter-2",
+            chapterTitle = "Chapter 2",
+            contentRevision = "revision-1",
+            paragraphs = listOf("First", "Second"),
+            restoredPosition = null,
+            navigationTarget = null,
+        ),
+    )
 }
 
 private fun chapter(id: String, title: String, order: Int = 0) = ReaderContentItem(

@@ -28,6 +28,7 @@
   let pageTransitionSettlePage = null;
   let pageTransitionTimer = 0;
   let selectionController = null;
+  let scrollNavigation = null;
   let layoutSignature = "";
   let cancelPreloadTask = null;
   let preloadGeneration = 0;
@@ -64,9 +65,12 @@
     title,
     paragraphs,
     restorePosition,
-    navigationTarget
+    navigationTarget,
+    hasPreviousChapter,
+    hasNextChapter
   ) {
     selectionController?.clear();
+    scrollNavigation?.reset(false);
     publicationKey = key;
     currentChapterId = selectedChapterId;
     chapterTitle.textContent = title;
@@ -84,6 +88,10 @@
     currentPage = 0;
     pendingNavigationTarget = normalizeNavigationTarget(navigationTarget);
     pendingRestore = normalizePosition(restorePosition);
+    scrollNavigation?.setAvailability(
+      hasPreviousChapter,
+      hasNextChapter
+    );
     resetPageTrack();
     if (!restoreCachedPageLayout()) {
       beginLayout();
@@ -294,7 +302,14 @@
     );
   }
 
-  function applyConfig(direction, mode, appearance, restorePosition) {
+  function applyConfig(
+    direction,
+    mode,
+    appearance,
+    restorePosition,
+    scrollNavigationLabels
+  ) {
+    scrollNavigation?.reset(false);
     selectionController?.clear();
     const preservedPosition =
       pendingRestore ||
@@ -303,6 +318,8 @@
         : normalizePosition(restorePosition));
     document.body.dataset.direction = direction;
     document.body.dataset.mode = mode;
+    scrollNavigation?.setLabels(scrollNavigationLabels);
+    scrollNavigation?.reset(false);
     layoutSignature = JSON.stringify([direction, mode, appearance]);
     applyAppearance(appearance);
     pendingRestore = preservedPosition;
@@ -1026,18 +1043,6 @@
       target.closest("a,button,input,[role='button']") !== null;
   }
 
-  function pointerAxisOffset(event) {
-    return isVerticalFlow() ? event.clientX : event.clientY;
-  }
-
-  function isAtPreviousEdge() {
-    return forwardOffset() <= 2;
-  }
-
-  function isAtNextEdge() {
-    return maximumForwardOffset() - forwardOffset() <= 2;
-  }
-
   function onPointerDown(event) {
     publishReaderActivity(true);
     if (
@@ -1052,11 +1057,8 @@
       x: event.clientX,
       y: event.clientY,
       startedAt: performance.now(),
-      baseOffset: forwardOffset(),
       dragging: false,
-      boundaryDirection: null,
-      pullDirection: null,
-      pullDistance: 0
+      boundaryDirection: null
     };
   }
 
@@ -1111,26 +1113,7 @@
       return;
     }
 
-    const axisDelta = pointerAxisOffset(event) -
-      (isVerticalFlow() ? pointer.x : pointer.y);
-    const previousPull = isAtPreviousEdge() &&
-      (isVerticalFlow() ? axisDelta < 0 : axisDelta > 0);
-    const nextPull = isAtNextEdge() &&
-      (isVerticalFlow() ? axisDelta > 0 : axisDelta < 0);
-    if (!pointer.pullDirection && !previousPull && !nextPull) {
-      return;
-    }
-    pointer.pullDirection = pointer.pullDirection ||
-      (previousPull ? "previous" : "next");
-    pointer.pullDistance = Math.min(
-      Math.abs(axisDelta) * EDGE_PULL_RESISTANCE,
-      EDGE_PULL_TRIGGER_PX
-    );
-    event.preventDefault();
-    const sign = pointer.pullDirection === "previous" ? 1 : -1;
-    const axis = isVerticalFlow() ? "X" : "Y";
-    publication.style.transition = "none";
-    publication.style.transform = `translate${axis}(${sign * pointer.pullDistance}px)`;
+    return;
   }
 
   function onPointerEnd(event) {
@@ -1143,14 +1126,6 @@
       viewport.releasePointerCapture(event.pointerId);
     }
     publishReaderActivity(true);
-
-    if (pointer.pullDirection) {
-      resetPullSurface(true);
-      if (pointer.pullDistance >= EDGE_PULL_TRIGGER_PX) {
-        send(pointer.pullDirection === "previous" ? "previous-page" : "next-page");
-      }
-      return;
-    }
 
     const deltaX = event.clientX - pointer.x;
     const deltaY = event.clientY - pointer.y;
@@ -1245,6 +1220,22 @@
     }
   });
 
+  scrollNavigation = window.KoyomiReaderScrollNavigation.create({
+    viewport,
+    publication,
+    isEnabled: () => !isPageTurn() && !isLayoutPending,
+    isVerticalFlow,
+    hasSelection,
+    getForwardOffset: forwardOffset,
+    getMaximumForwardOffset: maximumForwardOffset,
+    onActivity: publishReaderActivity,
+    onPullStarted: () => {
+      pointerState = null;
+    },
+    onPreviousChapter: () => send("previous-page"),
+    onNextChapter: () => send("next-page")
+  });
+
   viewport.addEventListener("scroll", onReaderScroll, {passive: true});
   viewport.addEventListener("pointerdown", onPointerDown);
   viewport.addEventListener("pointermove", onPointerMove, {passive: false});
@@ -1259,7 +1250,7 @@
       pointer.targetPage !== undefined
     ) {
       settlePageTrack(pointer.targetPage, pointer.direction, false);
-    } else {
+    } else if (isPageTurn()) {
       resetPullSurface(true);
     }
     publishReaderActivity(true);

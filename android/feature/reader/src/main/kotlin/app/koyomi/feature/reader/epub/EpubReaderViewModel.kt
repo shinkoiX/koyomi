@@ -122,7 +122,7 @@ class EpubReaderViewModel : ViewModel() {
 
     fun navigatePrevious(): EpubReaderNavigation {
         val current = mutableState.value
-        if (current.pageIndex > 0) {
+        if (current.mode == EpubReadingMode.PageTurn && current.pageIndex > 0) {
             issue(EpubReaderCommandType.Previous)
             return EpubReaderNavigation.PageTurnIssued
         }
@@ -133,7 +133,10 @@ class EpubReaderViewModel : ViewModel() {
 
     fun navigateNext(): EpubReaderNavigation {
         val current = mutableState.value
-        if (current.pageIndex + 1 < current.pageCount) {
+        if (
+            current.mode == EpubReadingMode.PageTurn &&
+            current.pageIndex + 1 < current.pageCount
+        ) {
             issue(EpubReaderCommandType.Next)
             return EpubReaderNavigation.PageTurnIssued
         }
