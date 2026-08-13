@@ -17,6 +17,7 @@ enum class EpubReaderCommandType {
     Previous,
     Next,
     GoToPage,
+    ClearSelection,
 }
 
 data class EpubReaderCommand(
@@ -152,6 +153,18 @@ class EpubReaderViewModel : ViewModel() {
                     sequence = (current.command?.sequence ?: 0) + 1,
                     type = EpubReaderCommandType.GoToPage,
                     pageIndex = pageIndex.coerceIn(0, current.pageCount - 1),
+                ),
+            )
+        }
+    }
+
+    fun clearSelection() {
+        mutableState.update { current ->
+            current.copy(
+                selection = null,
+                command = EpubReaderCommand(
+                    sequence = (current.command?.sequence ?: 0) + 1,
+                    type = EpubReaderCommandType.ClearSelection,
                 ),
             )
         }

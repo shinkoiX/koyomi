@@ -46,6 +46,7 @@ fun ReaderSelectionActionMenu(
     settings: ReaderSelectionMenuSettings,
     translationSettings: TranslationSettingsStatus?,
     onTranslate: (String) -> Unit,
+    onActionFinished: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -88,6 +89,7 @@ fun ReaderSelectionActionMenu(
                             ReaderSelectionActionId.Translate ->
                                 onTranslate(selection.text)
                         }
+                        onActionFinished()
                     },
                     modifier = Modifier.weight(1f),
                 ) {

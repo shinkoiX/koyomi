@@ -35,11 +35,14 @@
       longPressTimer = 0;
     }
 
-    function clear() {
+    function clear(restorePagination = true) {
       stopLongPress();
       stopAutoScroll();
       cancelAnimationFrame(settleFrame);
       settleFrame = 0;
+      const targetPage = restorePagination && selectionStack
+        ? selectionStackTargetPage()
+        : null;
       candidate = null;
       dismissPointer = null;
       releaseActivePointer();
@@ -49,8 +52,12 @@
       document.body.dataset.readerTouchSelectionActive = "false";
       document.getSelection()?.removeAllRanges();
       if (selectionStack) {
-        selectionStack = null;
-        options.onSelectionPagesCleared();
+        if (targetPage === null) {
+          selectionStack = null;
+          options.onSelectionPagesCleared();
+        } else {
+          settleSelectionStack(targetPage);
+        }
       }
       options.onSelectionChange(null);
     }
@@ -223,7 +230,6 @@
       phase = isActive() ? "selected" : "idle";
       if (isActive()) {
         publish();
-        settleSelectionStack();
       } else {
         clear();
       }
@@ -368,15 +374,18 @@
       }
     }
 
-    function settleSelectionStack() {
-      if (!selectionStack) return;
-      const targetPage = Math.min(
+    function selectionStackTargetPage() {
+      return Math.min(
         Math.max(
-          options.getPointPage(points.focus) ?? selectionStack.focusPage,
+          options.getPointPage(points?.focus) ?? selectionStack.focusPage,
           selectionStack.origin
         ),
         selectionStack.mountedThrough
       );
+    }
+
+    function settleSelectionStack(targetPage) {
+      if (!selectionStack) return;
       const start = selectionStack.offset;
       const target = (targetPage - selectionStack.origin) * trackPageExtent();
       const startedAt = performance.now();
@@ -392,7 +401,8 @@
           settleFrame = 0;
           selectionStack.focusPage = targetPage;
           options.onSelectionPageCommitted(targetPage);
-          publish();
+          selectionStack = null;
+          options.onSelectionPagesCleared();
         }
       };
       settleFrame = requestAnimationFrame(step);
@@ -456,7 +466,12 @@
       passive: true
     });
 
-    return { clear, hasSelection: isActive, isCustomActive: isActive };
+    return {
+      clear,
+      hasSelection: isActive,
+      isCustomActive: isActive,
+      reset: () => clear(false)
+    };
 
     function preventTouchSelectionUi(event) {
       if (

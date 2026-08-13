@@ -119,6 +119,7 @@ fun EpubReaderRoute(
             selectionMenu = selectionMenu,
             translationSettings = translationSettings,
             onTranslate = onTranslate,
+            onSelectionActionFinished = viewModel::clearSelection,
             onBack = onBack,
             onBridgeEvent = { event ->
                 if (event is EpubBridgeEvent.InternalNavigation) {
@@ -211,6 +212,7 @@ private fun EpubReaderScreen(
     selectionMenu: ReaderSelectionMenuSettings,
     translationSettings: TranslationSettingsStatus?,
     onTranslate: (String) -> Unit,
+    onSelectionActionFinished: () -> Unit,
     onBack: () -> Unit,
     onBridgeEvent: (EpubBridgeEvent) -> Unit,
     onPrevious: () -> Unit,
@@ -388,6 +390,7 @@ private fun EpubReaderScreen(
                     settings = selectionMenu,
                     translationSettings = translationSettings,
                     onTranslate = onTranslate,
+                    onActionFinished = onSelectionActionFinished,
                 )
             }
         }
