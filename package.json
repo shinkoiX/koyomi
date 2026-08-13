@@ -58,6 +58,7 @@
     "react-router-dom": "^7.14.1",
     "sanitize-filename": "^1.6.4",
     "sharp": "^0.34.5",
+    "streamdown": "^2.5.0",
     "tsx": "^4.21.0",
     "yazl": "^3.3.1"
   },

@@ -42,6 +42,7 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.webkit)
+    implementation(libs.markdown.renderer.m3)
 
     testImplementation(libs.junit)
     debugImplementation(libs.androidx.compose.ui.tooling)
