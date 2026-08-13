@@ -7,10 +7,15 @@ internal enum class ReaderStartupRoute {
     Reader,
 }
 
-internal interface ReaderStartupRouteStore {
-    fun read(): ReaderStartupRoute
+internal data class ReaderStartupState(
+    val route: ReaderStartupRoute,
+    val bookId: String? = null,
+)
 
-    fun write(route: ReaderStartupRoute)
+internal interface ReaderStartupRouteStore {
+    fun read(): ReaderStartupState
+
+    fun write(state: ReaderStartupState)
 }
 
 internal class PreferencesReaderStartupRouteStore(
@@ -21,26 +26,31 @@ internal class PreferencesReaderStartupRouteStore(
         Context.MODE_PRIVATE,
     )
 
-    override fun read(): ReaderStartupRoute =
+    override fun read(): ReaderStartupState =
         if (preferences.getString(RouteKey, HomeValue) == ReaderValue) {
-            ReaderStartupRoute.Reader
+            ReaderStartupState(
+                route = ReaderStartupRoute.Reader,
+                bookId = preferences.getString(BookIdKey, null),
+            )
         } else {
-            ReaderStartupRoute.Home
+            ReaderStartupState(ReaderStartupRoute.Home)
         }
 
-    override fun write(route: ReaderStartupRoute) {
+    override fun write(state: ReaderStartupState) {
         preferences.edit()
             .putString(
                 RouteKey,
-                when (route) {
+                when (state.route) {
                     ReaderStartupRoute.Home -> HomeValue
                     ReaderStartupRoute.Reader -> ReaderValue
                 },
             )
+            .putString(BookIdKey, state.bookId)
             .apply()
     }
 
     private companion object {
+        const val BookIdKey = "book_id"
         const val RouteKey = "route"
         const val HomeValue = "home"
         const val ReaderValue = "reader"

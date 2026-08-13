@@ -5,6 +5,8 @@ import app.koyomi.shared.network.ReaderChapterDto
 import app.koyomi.shared.network.UpdateReadingProgressRequestDto
 import app.koyomi.shared.reader.ReaderContentItem
 import app.koyomi.shared.reader.ReaderPosition
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonPrimitive
 
 internal fun ReadingProgressDto.toReaderPosition() = ReaderPosition(
     bookId = bookId,
@@ -15,17 +17,20 @@ internal fun ReadingProgressDto.toReaderPosition() = ReaderPosition(
     anchorOffsetPx = paragraphOffsetPx,
     contentProgress = chapterProgress,
     bookProgress = bookProgress,
+    updatedAt = updatedAt,
 )
 
-internal fun ReaderPosition.toUpdateRequest() = UpdateReadingProgressRequestDto(
-    chapterId = contentId,
-    chapterTitle = contentTitle,
-    contentRevision = contentRevision,
-    paragraphIndex = anchorIndex,
-    paragraphOffsetPx = anchorOffsetPx,
-    chapterProgress = contentProgress,
-    bookProgress = bookProgress,
-)
+internal fun ReaderPosition.toUpdateRequest(expectedUpdatedAt: String?) =
+    UpdateReadingProgressRequestDto(
+        chapterId = contentId,
+        chapterTitle = contentTitle,
+        contentRevision = contentRevision,
+        paragraphIndex = anchorIndex,
+        paragraphOffsetPx = anchorOffsetPx,
+        chapterProgress = contentProgress,
+        bookProgress = bookProgress,
+        expectedUpdatedAt = expectedUpdatedAt?.let(::JsonPrimitive) ?: JsonNull,
+    )
 
 internal fun ReaderChapterDto.toReaderContentItem() = ReaderContentItem(
     id = id,

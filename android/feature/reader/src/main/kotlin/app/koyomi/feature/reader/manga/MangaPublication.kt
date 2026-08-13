@@ -14,4 +14,5 @@ data class MangaPublication(
     val selectedVolumeId: String,
     val selectedVolumeTitle: String,
     val restoredPosition: ReaderPosition?,
+    val restoreToken: String? = null,
 )

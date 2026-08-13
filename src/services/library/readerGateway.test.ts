@@ -80,6 +80,9 @@ test('reuses prefetched reading progress and publishes saved progress', async ()
     assert.equal((await readerGateway.getReadingProgress('book-1'))?.chapterId, 'chapter-1');
     assert.equal(fetchCount, 1);
 
+    assert.equal((await readerGateway.refreshReadingProgress('book-1'))?.chapterId, 'chapter-1');
+    assert.equal(fetchCount, 2);
+
     await readerGateway.updateReadingProgress('book-1', {
       bookProgress: 40,
       chapterId: 'chapter-2',
@@ -91,7 +94,7 @@ test('reuses prefetched reading progress and publishes saved progress', async ()
     });
 
     assert.equal((await readerGateway.getReadingProgress('book-1'))?.chapterId, 'chapter-2');
-    assert.equal(fetchCount, 2);
+    assert.equal(fetchCount, 3);
   } finally {
     clearRouteDataCache();
     globalThis.fetch = originalFetch;

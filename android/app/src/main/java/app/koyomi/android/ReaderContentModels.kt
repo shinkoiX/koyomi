@@ -31,6 +31,7 @@ data class ReaderContentUiState(
     val mangaPageProgress: Map<Int, MangaPageLoadProgress> = emptyMap(),
     val mangaPageErrors: Map<Int, String> = emptyMap(),
     val restoredPosition: ReaderPosition? = null,
+    val positionRestoreToken: String? = null,
     val isLoading: Boolean = false,
     val error: String? = null,
 )

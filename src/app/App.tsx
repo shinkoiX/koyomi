@@ -24,7 +24,6 @@ import {
   useBookSelection,
 } from '@/features/library/selection/BookSelectionContext';
 import {messages} from '@/i18n';
-import {libraryGateway} from '@/services/library/libraryGateway';
 import {themeClasses} from '@/theme/tokens';
 
 export default function App() {
@@ -81,6 +80,7 @@ function AuthenticatedApp({
     <BookSelectionProvider scopeKey={`${location.pathname}${location.search}`}>
       {shouldResumeReaderFromHome ? (
         <StartupReaderRouteResolver
+          bookId={startupReaderRoute.bookId}
           onComplete={completeStartupRoute}
         />
       ) : (
@@ -94,47 +94,24 @@ function AuthenticatedApp({
 }
 
 function StartupReaderRouteResolver({
+  bookId,
   onComplete,
 }: {
+  bookId: string;
   onComplete: () => void;
 }) {
   const navigate = useNavigate();
 
   useEffect(() => {
-    let isActive = true;
-
-    async function resolveStartupReaderRoute() {
-      try {
-        const currentReadingBook = await libraryGateway.getCurrentReadingBook();
-
-        if (!isActive) {
-          return;
-        }
-
-        onComplete();
-
-        if (currentReadingBook) {
-          void navigate(appRoutes.reader(currentReadingBook.id), {
-            state: {
-              backTo: appRoutes.home,
-              closeTo: appRoutes.home,
-              restoreProgress: true,
-            } satisfies BookRouteState,
-          });
-        }
-      } catch {
-        if (isActive) {
-          onComplete();
-        }
-      }
-    }
-
-    void resolveStartupReaderRoute();
-
-    return () => {
-      isActive = false;
-    };
-  }, [navigate, onComplete]);
+    void navigate(appRoutes.reader(bookId), {
+      state: {
+        backTo: appRoutes.home,
+        closeTo: appRoutes.home,
+        restoreProgress: true,
+      } satisfies BookRouteState,
+    });
+    onComplete();
+  }, [bookId, navigate, onComplete]);
 
   return <LoadingAppShell />;
 }

@@ -15,6 +15,7 @@ data class AppNoticeUiState(
 data class AppUiState(
     val connection: ConnectionUiState = ConnectionUiState(),
     val destination: AppDestination = AppDestination.Home,
+    val isStartupReaderResumePending: Boolean = false,
     val backStack: List<AppDestination> = emptyList(),
     val selectedBookId: String? = null,
     val selectedBookSnapshot: CatalogBook? = null,

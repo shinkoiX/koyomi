@@ -3,11 +3,13 @@ import {matchPath, type Location} from 'react-router-dom';
 const startupRouteStorageKey = 'koyomi.startupRoute';
 
 interface StoredStartupRouteState {
+  bookId?: string;
   route: 'home' | 'reader';
   updatedAt: string;
 }
 
 export interface StartupReaderRouteState {
+  bookId: string;
   route: 'reader';
 }
 
@@ -31,6 +33,7 @@ export function readStartupReaderRouteState(): StartupReaderRouteState | null {
   }
 
   return {
+    bookId: parsedValue.bookId,
     route: 'reader',
   };
 }
@@ -41,6 +44,7 @@ export function writeStartupRouteState(location: Location) {
 
   if (bookId) {
     writeStoredStartupRouteState({
+      bookId,
       route: 'reader',
       updatedAt: new Date().toISOString(),
     });
@@ -62,6 +66,9 @@ function isStartupReaderRouteState(value: unknown): value is StoredStartupRouteS
     typeof value === 'object' &&
     value !== null &&
     'route' in value &&
-    value.route === 'reader'
+    value.route === 'reader' &&
+    'bookId' in value &&
+    typeof value.bookId === 'string' &&
+    value.bookId.length > 0
   );
 }

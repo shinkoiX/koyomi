@@ -106,6 +106,7 @@ export function listRecentReadingProgress(limit: number) {
 }
 
 export function upsertReadingProgress(input: UpdateReadingProgressInput) {
+  const previousUpdatedAt = getReadingProgress(input.bookId)?.updatedAt;
   const progress: ReadingProgressRecord = {
     bookId: input.bookId,
     bookProgress: clampProgress(input.bookProgress),
@@ -115,7 +116,7 @@ export function upsertReadingProgress(input: UpdateReadingProgressInput) {
     chapterProgress: clampProgress(input.chapterProgress),
     paragraphIndex: Math.max(0, Math.trunc(input.paragraphIndex)),
     paragraphOffsetPx: Number.isFinite(input.paragraphOffsetPx) ? input.paragraphOffsetPx : 0,
-    updatedAt: new Date().toISOString(),
+    updatedAt: getNextUpdatedAt(previousUpdatedAt),
   };
 
   upsertReadingProgressStatement.run({
@@ -131,6 +132,13 @@ export function upsertReadingProgress(input: UpdateReadingProgressInput) {
   });
 
   return progress;
+}
+
+function getNextUpdatedAt(previousUpdatedAt: string | undefined) {
+  const now = Date.now();
+  const previous = previousUpdatedAt ? Date.parse(previousUpdatedAt) : Number.NaN;
+
+  return new Date(Number.isFinite(previous) && previous >= now ? previous + 1 : now).toISOString();
 }
 
 export function updateReadingProgressContentRevision(

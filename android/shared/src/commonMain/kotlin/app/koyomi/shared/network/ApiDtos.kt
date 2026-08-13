@@ -1,6 +1,7 @@
 package app.koyomi.shared.network
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
 
 @Serializable
 data class CompatibilityDto(
@@ -227,4 +228,5 @@ data class UpdateReadingProgressRequestDto(
     val paragraphOffsetPx: Float,
     val chapterProgress: Float,
     val bookProgress: Float,
+    val expectedUpdatedAt: JsonElement,
 )

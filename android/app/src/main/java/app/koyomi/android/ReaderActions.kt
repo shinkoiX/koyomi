@@ -33,6 +33,8 @@ internal class ReaderActions(
 
     fun refreshCacheSettings() = content.refreshCacheSettings()
 
+    fun refreshProgress() = content.refreshProgress()
+
     fun updateProgress(position: ReaderPosition) = content.updateProgress(position)
 
     fun updateMangaOptions(

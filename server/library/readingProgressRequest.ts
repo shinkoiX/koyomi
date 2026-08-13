@@ -14,6 +14,7 @@ export function parseReadingProgressInput(bookId: string, body: unknown):
   const paragraphOffsetPx = parseFiniteNumber(body.paragraphOffsetPx);
   const chapterProgress = parseUnitInterval(body.chapterProgress);
   const bookProgress = parseUnitInterval(body.bookProgress);
+  const expectedUpdatedAt = parseExpectedUpdatedAt(body.expectedUpdatedAt);
 
   if (!chapterId || !contentRevision) {
     return {success: false, error: 'Chapter id and content revision are required.'};
@@ -23,7 +24,8 @@ export function parseReadingProgressInput(bookId: string, body: unknown):
     paragraphIndex === null ||
     paragraphOffsetPx === null ||
     chapterProgress === null ||
-    bookProgress === null
+    bookProgress === null ||
+    expectedUpdatedAt === invalidExpectedUpdatedAt
   ) {
     return {success: false, error: 'Reading progress values are invalid.'};
   }
@@ -39,8 +41,22 @@ export function parseReadingProgressInput(bookId: string, body: unknown):
       chapterProgress,
       paragraphIndex,
       paragraphOffsetPx,
+      ...(expectedUpdatedAt === undefined ? {} : {expectedUpdatedAt}),
     },
   };
+}
+
+const invalidExpectedUpdatedAt = Symbol('invalid-expected-updated-at');
+
+function parseExpectedUpdatedAt(
+  value: unknown,
+): string | null | undefined | typeof invalidExpectedUpdatedAt {
+  if (value === undefined) return undefined;
+  if (value === null) return null;
+
+  return typeof value === 'string' && value.length > 0
+    ? value
+    : invalidExpectedUpdatedAt;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

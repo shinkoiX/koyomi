@@ -35,10 +35,10 @@ internal fun createConnectedReaderContentCoordinator(
         checkNotNull(connectedServices()).apiClient.getReadingProgress(bookId)
             ?.toReaderPosition()
     },
-    saveReadingProgress = { position ->
+    saveReadingProgress = { position, expectedUpdatedAt ->
         checkNotNull(connectedServices()).apiClient.updateReadingProgress(
             bookId = position.bookId,
-            request = position.toUpdateRequest(),
+            request = position.toUpdateRequest(expectedUpdatedAt),
         ).toReaderPosition()
     },
     onProgressProjectionChanged = onProgressProjectionChanged,

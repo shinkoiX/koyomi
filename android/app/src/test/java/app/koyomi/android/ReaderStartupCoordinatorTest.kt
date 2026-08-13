@@ -2,63 +2,60 @@ package app.koyomi.android
 
 import app.koyomi.android.data.ReaderStartupRoute
 import app.koyomi.android.data.ReaderStartupRouteStore
-import kotlinx.coroutines.runBlocking
+import app.koyomi.android.data.ReaderStartupState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
 class ReaderStartupCoordinatorTest {
     @Test
-    fun resumesTheServerCurrentBookOnlyWhenThePreviousRouteWasReader() = runBlocking {
-        val store = FakeReaderStartupRouteStore(ReaderStartupRoute.Reader)
-        var currentBookLoads = 0
-        val coordinator = ReaderStartupCoordinator(store) {
-            currentBookLoads += 1
-            "book-1"
-        }
+    fun resumesTheLocallyStoredBookOnlyWhenThePreviousRouteWasReader() {
+        val store = FakeReaderStartupRouteStore(
+            ReaderStartupState(ReaderStartupRoute.Reader, "book-1"),
+        )
+        val coordinator = ReaderStartupCoordinator(store)
 
+        assertEquals(true, coordinator.hasPendingReaderResume)
         assertEquals("book-1", coordinator.resolveBookIdToResume())
-        assertEquals(ReaderStartupRoute.Reader, store.route)
+        assertEquals(false, coordinator.hasPendingReaderResume)
+        assertEquals(ReaderStartupRoute.Reader, store.state.route)
         assertNull(coordinator.resolveBookIdToResume())
-        assertEquals(1, currentBookLoads)
     }
 
     @Test
-    fun skipsStartupResolutionAfterTheReaderWasClosedNormally() = runBlocking {
-        val store = FakeReaderStartupRouteStore(ReaderStartupRoute.Home)
-        var currentBookLoads = 0
-        val coordinator = ReaderStartupCoordinator(store) {
-            currentBookLoads += 1
-            "book-1"
-        }
+    fun skipsStartupResolutionAfterTheReaderWasClosedNormally() {
+        val store = FakeReaderStartupRouteStore(ReaderStartupState(ReaderStartupRoute.Home))
+        val coordinator = ReaderStartupCoordinator(store)
 
+        assertEquals(false, coordinator.hasPendingReaderResume)
         assertNull(coordinator.resolveBookIdToResume())
-        assertEquals(0, currentBookLoads)
 
-        coordinator.readerOpened()
-        assertEquals(ReaderStartupRoute.Reader, store.route)
+        coordinator.readerOpened("book-2")
+        assertEquals(
+            ReaderStartupState(ReaderStartupRoute.Reader, "book-2"),
+            store.state,
+        )
         coordinator.readerClosed()
-        assertEquals(ReaderStartupRoute.Home, store.route)
+        assertEquals(ReaderStartupState(ReaderStartupRoute.Home), store.state)
     }
 
     @Test
-    fun consumesTheReaderMarkerWhenStartupResolutionFails() = runBlocking {
-        val store = FakeReaderStartupRouteStore(ReaderStartupRoute.Reader)
-        val coordinator = ReaderStartupCoordinator(store) {
-            error("server unavailable")
-        }
+    fun ignoresAReaderMarkerWithoutABookId() {
+        val store = FakeReaderStartupRouteStore(ReaderStartupState(ReaderStartupRoute.Reader))
+        val coordinator = ReaderStartupCoordinator(store)
 
+        assertEquals(false, coordinator.hasPendingReaderResume)
         assertNull(coordinator.resolveBookIdToResume())
-        assertEquals(ReaderStartupRoute.Home, store.route)
+        assertEquals(ReaderStartupState(ReaderStartupRoute.Home), store.state)
     }
 }
 
 private class FakeReaderStartupRouteStore(
-    var route: ReaderStartupRoute,
+    var state: ReaderStartupState,
 ) : ReaderStartupRouteStore {
-    override fun read(): ReaderStartupRoute = route
+    override fun read(): ReaderStartupState = state
 
-    override fun write(route: ReaderStartupRoute) {
-        this.route = route
+    override fun write(state: ReaderStartupState) {
+        this.state = state
     }
 }
