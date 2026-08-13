@@ -114,6 +114,39 @@ class MangaReaderViewModelTest {
     }
 
     @Test
+    fun appliesANewerForegroundRestoreToTheSameVolume() {
+        val viewModel = MangaReaderViewModel()
+        val initial = ReaderPosition(
+            bookId = "book-1",
+            contentId = "volume-1",
+            contentTitle = "Volume 1",
+            contentRevision = "revision",
+            anchorIndex = 1,
+            anchorOffsetPx = 0f,
+            contentProgress = 0.25f,
+            bookProgress = 0.25f,
+        )
+        viewModel.setPublication(
+            publication(
+                pages = pages(10),
+                restoredPosition = initial,
+                restoreToken = "2026-08-13T08:00:00.000Z",
+            ),
+        )
+        viewModel.goToSpread(5)
+
+        viewModel.setPublication(
+            publication(
+                pages = pages(10),
+                restoredPosition = initial.copy(anchorIndex = 8),
+                restoreToken = "2026-08-13T09:00:00.000Z",
+            ),
+        )
+
+        assertEquals(8, viewModel.state.value.spreadIndex)
+    }
+
+    @Test
     fun appliesTheCompleteAppearanceAndReturnsResolvedServerOptions() {
         val viewModel = MangaReaderViewModel()
         viewModel.setViewportWidth(1_200f)
@@ -145,6 +178,7 @@ private fun publication(
     pages: List<MangaPage>,
     pageCount: Int = pages.size,
     restoredPosition: ReaderPosition? = null,
+    restoreToken: String? = null,
 ) = MangaPublication(
     bookId = "book-1",
     title = "Book",
@@ -155,6 +189,7 @@ private fun publication(
     selectedVolumeId = "volume-1",
     selectedVolumeTitle = "Volume 1",
     restoredPosition = restoredPosition,
+    restoreToken = restoreToken,
 )
 
 private fun volume(pageCount: Int = 24) = ReaderContentItem(

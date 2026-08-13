@@ -51,109 +51,113 @@ class CatalogRepository(
         }
     }
 
-    fun replace(serverId: String, payload: LibraryCatalogDto, synchronizedAt: String) {
-        val queries = database.catalogQueries
-        val currentId = payload.currentlyReading?.id
-        val recentReadingOrder = payload.recentlyReading
-            .mapIndexed { index, book -> book.id to index.toLong() }
-            .toMap()
-        val recentlyAdded = payload.recentlyAdded
-            .mapIndexed { index, book -> book.id to (book.added to index.toLong()) }
-            .toMap()
-        val standaloneBookIds = payload.shelfStandaloneBooksByShelfId.values
-            .flatten()
-            .mapTo(mutableSetOf()) { it.id }
-        val shelfCardsById = payload.shelfCards.associateBy { it.id }
+    suspend fun replace(serverId: String, payload: LibraryCatalogDto, synchronizedAt: String) =
+        withContext(dispatcher) {
+            val queries = database.catalogQueries
+            val currentId = payload.currentlyReading?.id
+            val recentReadingOrder = payload.recentlyReading
+                .mapIndexed { index, book -> book.id to index.toLong() }
+                .toMap()
+            val recentlyAdded = payload.recentlyAdded
+                .mapIndexed { index, book -> book.id to (book.added to index.toLong()) }
+                .toMap()
+            val standaloneBookIds = payload.shelfStandaloneBooksByShelfId.values
+                .flatten()
+                .mapTo(mutableSetOf()) { it.id }
+            val shelfCardsById = payload.shelfCards.associateBy { it.id }
 
-        database.transaction {
-            queries.deleteCollections(serverId)
-            queries.deleteBooks(serverId)
-            queries.deleteShelves(serverId)
+            database.transaction {
+                queries.deleteCollections(serverId)
+                queries.deleteBooks(serverId)
+                queries.deleteShelves(serverId)
 
-            payload.shelves.forEachIndexed { shelfIndex, shelf ->
-                val shelfBooks = payload.shelfBooksByShelfId[shelf.id].orEmpty()
-                val collectionNamesByBookId = buildMap<String, MutableList<String>> {
-                    payload.shelfCollectionsByShelfId[shelf.id].orEmpty().forEach { collection ->
-                        payload.shelfCollectionBookIdsByShelfId[shelf.id]
-                            ?.get(collection.id)
-                            .orEmpty()
-                            .forEach { bookId ->
-                                getOrPut(bookId, ::mutableListOf).add(collection.name)
-                            }
+                payload.shelves.forEachIndexed { shelfIndex, shelf ->
+                    val shelfBooks = payload.shelfBooksByShelfId[shelf.id].orEmpty()
+                    val collectionNamesByBookId = buildMap<String, MutableList<String>> {
+                        payload.shelfCollectionsByShelfId[shelf.id].orEmpty().forEach { collection ->
+                            payload.shelfCollectionBookIdsByShelfId[shelf.id]
+                                ?.get(collection.id)
+                                .orEmpty()
+                                .forEach { bookId ->
+                                    getOrPut(bookId, ::mutableListOf).add(collection.name)
+                                }
+                        }
                     }
-                }
-                queries.insertShelf(
-                    server_id = serverId,
-                    id = shelf.id,
-                    name = shelf.name,
-                    book_type = shelf.bookType,
-                    book_count = shelfBooks.size.toLong(),
-                    cover_urls = Json.encodeToString(
-                        shelfCardsById[shelf.id]?.covers.orEmpty(),
-                    ),
-                    sort_order = shelfIndex.toLong(),
-                )
-
-                shelfBooks.forEachIndexed { bookIndex, book ->
-                    val added = recentlyAdded[book.id]
-                    queries.insertBook(
+                    queries.insertShelf(
                         server_id = serverId,
-                        id = book.id,
-                        shelf_id = book.shelfId,
-                        book_type = book.bookType,
-                        title = book.title,
-                        author = book.author,
-                        description = book.description.orEmpty(),
-                        publisher = book.publisher.orEmpty(),
-                        language = book.language.orEmpty(),
-                        published_at = book.publishedAt.orEmpty(),
-                        isbn = book.isbn.orEmpty(),
-                        serial_url = book.serialUrl.orEmpty(),
-                        serial_started_at = book.serialStartedAt.orEmpty(),
-                        serial_updated_at = book.serialUpdatedAt.orEmpty(),
-                        subjects_json = Json.encodeToString(book.subjects),
-                        collection_names = Json.encodeToString(collectionNamesByBookId[book.id].orEmpty()),
-                        cover_url = book.cover,
-                        cover_thumbnail_url = book.coverThumbnail.orEmpty(),
-                        is_favorite = book.isFavorite.toSqlLong(),
-                        is_completed = book.isCompleted.toSqlLong(),
-                        is_standalone = (book.id in standaloneBookIds).toSqlLong(),
-                        progress = book.progress?.let { progress ->
-                            if (progress <= 1.0) (progress * 100).toLong() else progress.toLong()
-                        },
-                        chapter = book.chapter.orEmpty(),
-                        last_read = book.lastRead.orEmpty(),
-                        added = added?.first.orEmpty(),
-                        is_currently_reading = (book.id == currentId).toSqlLong(),
-                        recent_reading_order = recentReadingOrder[book.id],
-                        recently_added_order = added?.second,
-                        sort_order = shelfIndex * 100_000L + bookIndex,
+                        id = shelf.id,
+                        name = shelf.name,
+                        book_type = shelf.bookType,
+                        book_count = shelfBooks.size.toLong(),
+                        cover_urls = Json.encodeToString(
+                            shelfCardsById[shelf.id]?.covers.orEmpty(),
+                        ),
+                        sort_order = shelfIndex.toLong(),
                     )
-                }
 
-                payload.shelfCollectionsByShelfId[shelf.id].orEmpty()
-                    .forEachIndexed { collectionIndex, collection ->
-                        queries.insertCollection(
+                    shelfBooks.forEachIndexed { bookIndex, book ->
+                        val added = recentlyAdded[book.id]
+                        queries.insertBook(
                             server_id = serverId,
-                            id = collection.id,
-                            shelf_id = shelf.id,
-                            name = collection.name,
-                            book_count = collection.bookCount.toLong(),
-                            book_ids = Json.encodeToString(
-                                payload.shelfCollectionBookIdsByShelfId[shelf.id]
-                                    ?.get(collection.id)
-                                    .orEmpty(),
+                            id = book.id,
+                            shelf_id = book.shelfId,
+                            book_type = book.bookType,
+                            title = book.title,
+                            author = book.author,
+                            description = book.description.orEmpty(),
+                            publisher = book.publisher.orEmpty(),
+                            language = book.language.orEmpty(),
+                            published_at = book.publishedAt.orEmpty(),
+                            isbn = book.isbn.orEmpty(),
+                            serial_url = book.serialUrl.orEmpty(),
+                            serial_started_at = book.serialStartedAt.orEmpty(),
+                            serial_updated_at = book.serialUpdatedAt.orEmpty(),
+                            subjects_json = Json.encodeToString(book.subjects),
+                            collection_names = Json.encodeToString(
+                                collectionNamesByBookId[book.id].orEmpty(),
                             ),
-                            cover_urls = Json.encodeToString(collection.covers),
-                            source_type = collection.sourceType,
-                            sort_order = shelfIndex * 10_000L + collectionIndex,
+                            cover_url = book.cover,
+                            cover_thumbnail_url = book.coverThumbnail.orEmpty(),
+                            is_favorite = book.isFavorite.toSqlLong(),
+                            is_completed = book.isCompleted.toSqlLong(),
+                            is_standalone = (book.id in standaloneBookIds).toSqlLong(),
+                            progress = book.progress?.let { progress ->
+                                if (progress <= 1.0) (progress * 100).toLong()
+                                else progress.toLong()
+                            },
+                            chapter = book.chapter.orEmpty(),
+                            last_read = book.lastRead.orEmpty(),
+                            added = added?.first.orEmpty(),
+                            is_currently_reading = (book.id == currentId).toSqlLong(),
+                            recent_reading_order = recentReadingOrder[book.id],
+                            recently_added_order = added?.second,
+                            sort_order = shelfIndex * 100_000L + bookIndex,
                         )
                     }
-            }
 
-            queries.upsertSyncState(serverId, synchronizedAt)
+                    payload.shelfCollectionsByShelfId[shelf.id].orEmpty()
+                        .forEachIndexed { collectionIndex, collection ->
+                            queries.insertCollection(
+                                server_id = serverId,
+                                id = collection.id,
+                                shelf_id = shelf.id,
+                                name = collection.name,
+                                book_count = collection.bookCount.toLong(),
+                                book_ids = Json.encodeToString(
+                                    payload.shelfCollectionBookIdsByShelfId[shelf.id]
+                                        ?.get(collection.id)
+                                        .orEmpty(),
+                                ),
+                                cover_urls = Json.encodeToString(collection.covers),
+                                source_type = collection.sourceType,
+                                sort_order = shelfIndex * 10_000L + collectionIndex,
+                            )
+                        }
+                }
+
+                queries.upsertSyncState(serverId, synchronizedAt)
+            }
         }
-    }
 
     suspend fun getBook(serverId: String, bookId: String): LocalBook? =
         withContext(dispatcher) {

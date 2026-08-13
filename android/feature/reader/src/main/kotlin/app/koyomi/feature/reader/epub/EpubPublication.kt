@@ -15,6 +15,7 @@ data class EpubPublication(
     val paragraphs: List<String>,
     val restoredPosition: ReaderPosition?,
     val navigationTarget: EpubNavigationTarget?,
+    val restoreToken: String? = null,
 )
 
 data class EpubPreloadedPublication(

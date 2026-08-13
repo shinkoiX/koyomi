@@ -75,6 +75,7 @@ export function useMangaReaderRouteViewModel({
     enabled: book !== null,
     restoreProgress: restoreProgress && !initialVolumeId,
   });
+  const refreshInitialProgress = initialProgressRestore.refresh;
   const mangaReaderAppearance = useMangaReaderAppearanceSettings(bookId, book?.shelfId ?? null, book !== null);
   const resolvedPageLayout = useMangaReaderResolvedPageLayout(
     mangaReaderAppearance.settings.pageLayoutMode,
@@ -121,6 +122,12 @@ export function useMangaReaderRouteViewModel({
   currentPageIndexRef.current = visiblePageIndex;
   isReaderLoadingRef.current = isReaderLoading;
   readerDataRef.current = reader.readerData;
+
+  useEffect(() => {
+    if (initialProgressRestore.hasLoadedProgress) {
+      progressSaveQueue.setServerProgress(bookId, initialProgressRestore.progress);
+    }
+  }, [bookId, initialProgressRestore.hasLoadedProgress, initialProgressRestore.progress, progressSaveQueue]);
 
   useEffect(() => {
     clearScheduledProgressSave();
@@ -221,7 +228,11 @@ export function useMangaReaderRouteViewModel({
     const flushOnVisibilityChange = () => {
       if (document.visibilityState === 'hidden') {
         flushProgress();
+        return;
       }
+
+      clearScheduledProgressSave();
+      void refreshInitialProgress();
     };
 
     document.addEventListener('visibilitychange', flushOnVisibilityChange);
@@ -231,7 +242,7 @@ export function useMangaReaderRouteViewModel({
       flushProgress();
       clearScheduledProgressSave();
     };
-  }, [book, bookId]);
+  }, [book, bookId, refreshInitialProgress]);
 
   const closeReader = () => {
     if (!book) {

@@ -4,13 +4,20 @@ import {database} from '../database.js';
 import {markMangaVolumeCompletedFromProgress} from '../manga/mangaVolumeCompletionService.js';
 import type {UpdateReadingProgressInput} from '../types.js';
 import {markBookCompleted} from './completedBookRepository.js';
-import {upsertReadingProgress} from './readingProgressRepository.js';
+import {getReadingProgress, upsertReadingProgress} from './readingProgressRepository.js';
 
 const saveReadingProgressTransaction = database.transaction((input: UpdateReadingProgressInput) => {
   const currentContentRevision = getBookContentRevision(input.bookId);
 
   if (input.contentRevision !== currentContentRevision) {
     throw new ReadingProgressRevisionConflictError();
+  }
+
+  if (
+    input.expectedUpdatedAt !== undefined &&
+    input.expectedUpdatedAt !== (getReadingProgress(input.bookId)?.updatedAt ?? null)
+  ) {
+    throw new ReadingProgressWriteConflictError();
   }
 
   const progress = upsertReadingProgress(input);
@@ -38,5 +45,12 @@ export class ReadingProgressRevisionConflictError extends Error {
   constructor() {
     super('The book content changed before this reading position was saved.');
     this.name = 'ReadingProgressRevisionConflictError';
+  }
+}
+
+export class ReadingProgressWriteConflictError extends Error {
+  constructor() {
+    super('The reading position was updated by another reader.');
+    this.name = 'ReadingProgressWriteConflictError';
   }
 }

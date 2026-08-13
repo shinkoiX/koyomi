@@ -11,6 +11,7 @@ import {toAuthenticatedReaderResourceHtml} from '@/features/auth/models/authSess
 import {apiRequest} from '@/services/http/apiClient';
 import {
   loadStaleWhileRevalidateRouteData,
+  revalidateRouteData,
   writeRouteDataCache,
 } from '@/services/library/routeDataCache';
 
@@ -32,6 +33,7 @@ export interface ReaderGateway extends ReaderDocumentGateway {
     volumeId?: string;
   }): Promise<MangaReaderPayload>;
   getReadingProgress(bookId: string): Promise<ReadingProgress | null>;
+  refreshReadingProgress(bookId: string): Promise<ReadingProgress | null>;
   updateReadingProgress(bookId: string, input: UpdateReadingProgressRequest): Promise<ReadingProgress>;
 }
 
@@ -90,6 +92,13 @@ export const readerGateway: ReaderGateway = {
 
   async getReadingProgress(bookId) {
     return loadStaleWhileRevalidateRouteData(
+      getReadingProgressCacheKey(bookId),
+      () => apiRequest<ReadingProgress | null>(`/api/books/${bookId}/progress`),
+    );
+  },
+
+  async refreshReadingProgress(bookId) {
+    return revalidateRouteData(
       getReadingProgressCacheKey(bookId),
       () => apiRequest<ReadingProgress | null>(`/api/books/${bookId}/progress`),
     );

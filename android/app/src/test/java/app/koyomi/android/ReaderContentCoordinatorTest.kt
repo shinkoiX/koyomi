@@ -382,9 +382,14 @@ class ReaderContentCoordinatorTest {
 
     @Test
     fun restoresTheRevisionMatchedContentAndSavesTerminalProgress() {
-        val restored = position(contentProgress = 0.4f, bookProgress = 0.7f)
+        val restored = position(
+            contentProgress = 0.4f,
+            bookProgress = 0.7f,
+            updatedAt = "2026-08-13T08:00:00.000Z",
+        )
         var requestedChapterId: String? = null
         var saved: ReaderPosition? = null
+        var expectedUpdatedAt: String? = null
         var completionRefreshes = 0
         var state = ReaderContentUiState()
         val coordinator = coordinator(
@@ -393,9 +398,10 @@ class ReaderContentCoordinatorTest {
                 epubReader(bookId)
             },
             loadReadingProgress = { restored },
-            saveReadingProgress = {
-                saved = it
-                it
+            saveReadingProgress = { position, expectedVersion ->
+                saved = position
+                expectedUpdatedAt = expectedVersion
+                position
             },
             onProgressProjectionChanged = { completionRefreshes += 1 },
             onStateChange = { state = it },
@@ -411,7 +417,34 @@ class ReaderContentCoordinatorTest {
         coordinator.flushProgress()
 
         assertEquals(completed, saved)
+        assertEquals(restored.updatedAt, expectedUpdatedAt)
         assertEquals(1, completionRefreshes)
+    }
+
+    @Test
+    fun appliesNewerServerProgressWhenTheReaderReturnsToTheForeground() {
+        var remote = position(
+            contentProgress = 0.4f,
+            bookProgress = 0.7f,
+            updatedAt = "2026-08-13T08:00:00.000Z",
+        )
+        var state = ReaderContentUiState()
+        val coordinator = coordinator(
+            loadReadingProgress = { remote },
+            onStateChange = { state = it },
+        )
+
+        coordinator.open("book-1", CatalogBookType.Epub, null)
+        remote = remote.copy(
+            anchorIndex = 9,
+            contentProgress = 0.8f,
+            updatedAt = "2026-08-13T09:00:00.000Z",
+        )
+
+        coordinator.refreshProgress()
+
+        assertEquals(9, state.restoredPosition?.anchorIndex)
+        assertEquals(remote.updatedAt, state.positionRestoreToken)
     }
 
     @Test
@@ -419,9 +452,9 @@ class ReaderContentCoordinatorTest {
         var saved: ReaderPosition? = null
         var projectionRefreshes = 0
         val coordinator = coordinator(
-            saveReadingProgress = {
-                saved = it
-                it
+            saveReadingProgress = { position, _ ->
+                saved = position
+                position
             },
             onProgressProjectionChanged = { projectionRefreshes += 1 },
             progressSaveDelayMillis = 60_000,
@@ -525,7 +558,8 @@ class ReaderContentCoordinatorTest {
         loadReaderCacheSettings: suspend () -> ReaderCacheSettings = {
             readerCacheSettingsDefaults
         },
-        saveReadingProgress: suspend (ReaderPosition) -> ReaderPosition = { it },
+        saveReadingProgress: suspend (ReaderPosition, String?) -> ReaderPosition =
+            { position, _ -> position },
         onProgressProjectionChanged: suspend () -> Unit = {},
         progressSaveDelayMillis: Long = 0,
         onStateChange: (ReaderContentUiState) -> Unit,
@@ -578,6 +612,7 @@ class ReaderContentCoordinatorTest {
     private fun position(
         contentProgress: Float,
         bookProgress: Float,
+        updatedAt: String? = null,
     ) = ReaderPosition(
         bookId = "book-1",
         contentId = "chapter-2",
@@ -587,5 +622,6 @@ class ReaderContentCoordinatorTest {
         anchorOffsetPx = 12f,
         contentProgress = contentProgress,
         bookProgress = bookProgress,
+        updatedAt = updatedAt,
     )
 }

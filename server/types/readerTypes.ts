@@ -164,4 +164,5 @@ export interface UpdateReadingProgressInput {
   paragraphOffsetPx: number;
   chapterProgress: number;
   bookProgress: number;
+  expectedUpdatedAt?: string | null;
 }

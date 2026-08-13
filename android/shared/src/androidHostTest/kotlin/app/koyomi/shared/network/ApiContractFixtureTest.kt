@@ -1,12 +1,17 @@
 package app.koyomi.shared.network
 
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.jsonObject
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class ApiContractFixtureTest {
-    private val json = Json { ignoreUnknownKeys = true }
+    private val json = Json {
+        explicitNulls = false
+        ignoreUnknownKeys = true
+    }
 
     @Test
     fun decodesConnectedAlphaContracts() {
@@ -57,6 +62,24 @@ class ApiContractFixtureTest {
     fun normalizesExplicitHouseholdServerAddresses() {
         assertEquals("http://192.168.1.20:3000", normalizeServerUrl("192.168.1.20:3000/"))
         assertEquals("https://reader.example.test", normalizeServerUrl("https://reader.example.test/"))
+    }
+
+    @Test
+    fun encodesMissingProgressVersionAsAnExplicitNull() {
+        val requestJson = json.encodeToString(
+            UpdateReadingProgressRequestDto(
+                chapterId = "chapter-1",
+                chapterTitle = "Chapter 1",
+                contentRevision = "revision-1",
+                paragraphIndex = 0,
+                paragraphOffsetPx = 0f,
+                chapterProgress = 0f,
+                bookProgress = 0f,
+                expectedUpdatedAt = JsonNull,
+            ),
+        )
+
+        assertEquals(JsonNull, Json.parseToJsonElement(requestJson).jsonObject["expectedUpdatedAt"])
     }
 
     private fun fixture(name: String): String =

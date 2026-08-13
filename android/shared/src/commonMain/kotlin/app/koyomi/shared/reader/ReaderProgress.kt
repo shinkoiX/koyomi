@@ -19,4 +19,5 @@ data class ReaderPosition(
     val anchorOffsetPx: Float,
     val contentProgress: Float,
     val bookProgress: Float,
+    val updatedAt: String? = null,
 )

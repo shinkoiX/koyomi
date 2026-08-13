@@ -21,8 +21,11 @@ import kotlinx.coroutines.launch
 
 class KoyomiAppViewModel(application: Application) : AndroidViewModel(application) {
     private val container = (application as KoyomiApplication).container
+    private val readerStartupCoordinator = ReaderStartupCoordinator(container.readerStartupRoute)
     private val mutableState = MutableStateFlow(
-        AppUiState().let { state ->
+        AppUiState(
+            isStartupReaderResumePending = readerStartupCoordinator.hasPendingReaderResume,
+        ).let { state ->
             val appVersion = application.packageManager
                 .getPackageInfo(application.packageName, 0)
                 .versionName
@@ -48,12 +51,6 @@ class KoyomiAppViewModel(application: Application) : AndroidViewModel(applicatio
     val password = connectionCoordinator.password
     private val connectedServices: ConnectedServices?
         get() = connectionCoordinator.services
-    private val readerStartupCoordinator = ReaderStartupCoordinator(
-        routeStore = container.readerStartupRoute,
-        loadCurrentReadingBookId = {
-            checkNotNull(connectedServices).apiClient.getCurrentReadingBook()?.id
-        },
-    )
     internal val coverImageLoader = ConnectedCoverImageLoader(
         apiClient = { connectedServices?.apiClient },
         cacheDirectory = application.cacheDir.resolve("cover-images"),
@@ -178,6 +175,7 @@ class KoyomiAppViewModel(application: Application) : AndroidViewModel(applicatio
 
     init {
         connectionCoordinator.bootstrap()
+        viewModelScope.launch { resumeStartupReader() }
         state.value.connection
             .takeIf { it.stage == ConnectionStage.Ready && it.username.isNotEmpty() }
             ?.let { restored ->
@@ -228,6 +226,7 @@ class KoyomiAppViewModel(application: Application) : AndroidViewModel(applicatio
     fun startForegroundUpdates() {
         notificationCoordinator.startObserving()
         readerActions.refreshCacheSettings()
+        readerActions.refreshProgress()
     }
 
     fun stopForegroundUpdates() = notificationCoordinator.stopObserving()
@@ -330,9 +329,10 @@ class KoyomiAppViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     private fun openReader(selectedBook: CatalogBook, chapterId: String?) {
-        readerStartupCoordinator.readerOpened()
+        readerStartupCoordinator.readerOpened(selectedBook.id)
         mutableState.update { current ->
-            current.navigateToReader(readerDestination(selectedBook.type))
+            current.copy(isStartupReaderResumePending = false)
+                .navigateToReader(readerDestination(selectedBook.type))
         }
         readerPreferencesCoordinator.load(selectedBook.id, selectedBook.shelfId)
         readerContentCoordinator.open(selectedBook.id, selectedBook.type, chapterId)
@@ -459,7 +459,6 @@ class KoyomiAppViewModel(application: Application) : AndroidViewModel(applicatio
         result.exceptionOrNull()?.let { error ->
             Log.e("KoyomiSync", "Catalog synchronization failed", error)
         }
-        resumeStartupReader()
         authenticatedSynchronizationInProgress = false
         mutableState.update { current ->
             current.copy(
@@ -508,12 +507,21 @@ class KoyomiAppViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     private suspend fun resumeStartupReader() {
-        val bookId = readerStartupCoordinator.resolveBookIdToResume() ?: return
-        val services = checkNotNull(connectedServices)
+        val bookId = readerStartupCoordinator.resolveBookIdToResume()
+        if (bookId == null) {
+            completeStartupReaderResume()
+            return
+        }
+        val services = connectedServices
+        if (services == null) {
+            completeStartupReaderResume()
+            return
+        }
         val book = container.catalogRepository.getBook(services.profile.id, bookId)
             ?.toCatalogBook()
         if (book == null) {
             readerStartupCoordinator.readerClosed()
+            completeStartupReaderResume()
             return
         }
         mutableState.update {
@@ -523,6 +531,10 @@ class KoyomiAppViewModel(application: Application) : AndroidViewModel(applicatio
             )
         }
         openReader(book, chapterId = null)
+    }
+
+    private fun completeStartupReaderResume() {
+        mutableState.update { it.copy(isStartupReaderResumePending = false) }
     }
 
     private fun leaveReaderIfOpen() {

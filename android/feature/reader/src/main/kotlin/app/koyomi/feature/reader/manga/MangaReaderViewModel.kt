@@ -24,6 +24,7 @@ data class MangaReaderUiState(
     val title: String = "",
     val author: String = "",
     val contentRevision: String = "",
+    val restoreToken: String? = null,
     val volumes: List<ReaderContentItem> = emptyList(),
     val selectedVolumeId: String = "",
     val selectedVolumeTitle: String = "",
@@ -57,7 +58,10 @@ class MangaReaderViewModel : ViewModel() {
             val isSameContent = current.bookId == publication.bookId &&
                 current.contentRevision == publication.contentRevision &&
                 current.selectedVolumeId == publication.selectedVolumeId
-            val restorePosition = if (isSameContent) {
+            val shouldApplyRestore = !isSameContent ||
+                publication.restoreToken != null &&
+                publication.restoreToken != current.restoreToken
+            val restorePosition = if (!shouldApplyRestore) {
                 current.currentPositionAnchor()
             } else {
                 publication.restoredPosition
@@ -74,6 +78,7 @@ class MangaReaderViewModel : ViewModel() {
                 title = publication.title,
                 author = publication.author,
                 contentRevision = publication.contentRevision,
+                restoreToken = publication.restoreToken,
                 volumes = publication.volumes,
                 selectedVolumeId = publication.selectedVolumeId,
                 selectedVolumeTitle = publication.selectedVolumeTitle,
@@ -83,7 +88,7 @@ class MangaReaderViewModel : ViewModel() {
                 pageCount = publication.pages.size,
                 spreads = spreads,
                 spreadIndex = spreads.findSpreadIndex(publication.pages, restorePosition),
-                position = if (isSameContent) current.position else publication.restoredPosition,
+                position = if (shouldApplyRestore) publication.restoredPosition else current.position,
             )
         }
     }

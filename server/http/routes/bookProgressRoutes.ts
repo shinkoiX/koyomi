@@ -6,6 +6,7 @@ import {getCurrentReadingProgress} from '../../library/readingProgressQueryServi
 import {parseReadingProgressInput} from '../../library/readingProgressRequest.js';
 import {
   ReadingProgressRevisionConflictError,
+  ReadingProgressWriteConflictError,
   saveReadingProgress,
 } from '../../library/readingProgressService.js';
 import {getRequestLogger} from '../../logger.js';
@@ -41,6 +42,12 @@ export function registerBookProgressRoutes(app: Express) {
     } catch (error) {
       if (error instanceof ReadingProgressRevisionConflictError) {
         requestLogger.warn('Rejected reading progress for an outdated content revision');
+        response.status(409).json({error: error.message});
+        return;
+      }
+
+      if (error instanceof ReadingProgressWriteConflictError) {
+        requestLogger.warn('Rejected reading progress because a newer position exists');
         response.status(409).json({error: error.message});
         return;
       }

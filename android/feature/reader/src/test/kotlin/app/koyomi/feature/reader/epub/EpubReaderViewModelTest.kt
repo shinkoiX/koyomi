@@ -97,6 +97,53 @@ class EpubReaderViewModelTest {
     }
 
     @Test
+    fun appliesANewerForegroundRestoreToTheSameChapter() {
+        val viewModel = EpubReaderViewModel()
+        val initial = ReaderPosition(
+            bookId = "book-1",
+            contentId = "chapter-2",
+            contentTitle = "Chapter 2",
+            contentRevision = "revision-1",
+            anchorIndex = 2,
+            anchorOffsetPx = 0f,
+            contentProgress = 0.2f,
+            bookProgress = 0.2f,
+        )
+        val publication = EpubPublication(
+            bookId = "book-1",
+            title = "Book",
+            author = "Author",
+            chapters = listOf(chapter("chapter-2", "Chapter 2")),
+            selectedChapterId = "chapter-2",
+            chapterTitle = "Chapter 2",
+            contentRevision = "revision-1",
+            paragraphs = listOf("First", "Second"),
+            restoredPosition = initial,
+            navigationTarget = null,
+            restoreToken = "2026-08-13T08:00:00.000Z",
+        )
+        viewModel.setPublication(publication)
+        viewModel.onBridgeEvent(
+            EpubBridgeEvent.Progress(
+                pageIndex = 3,
+                pageCount = 6,
+                paragraphIndex = 5,
+                paragraphOffsetPx = 0f,
+                chapterProgress = 0.5f,
+            ),
+        )
+
+        viewModel.setPublication(
+            publication.copy(
+                restoredPosition = initial.copy(anchorIndex = 8),
+                restoreToken = "2026-08-13T09:00:00.000Z",
+            ),
+        )
+
+        assertEquals(8, viewModel.state.value.position?.anchorIndex)
+    }
+
+    @Test
     fun appliesAppearanceAndIssuesClampedPageCommands() {
         val viewModel = EpubReaderViewModel()
         val appearance = epubReaderAppearanceDefaults.copy(

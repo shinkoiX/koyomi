@@ -257,6 +257,7 @@ private fun EpubReaderScreen(
                 restorePosition = state.position.takeIf {
                     state.paragraphCount > 0
                 },
+                restoreToken = state.restoreToken,
                 publication = state.paragraphs?.let {
                     EpubPublication(
                         bookId = state.bookId,
@@ -269,6 +270,7 @@ private fun EpubReaderScreen(
                         paragraphs = it,
                         restoredPosition = null,
                         navigationTarget = state.navigationTarget,
+                        restoreToken = state.restoreToken,
                     )
                 },
                 preloadedPublications = preloadedPublications,

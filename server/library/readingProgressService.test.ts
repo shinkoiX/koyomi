@@ -23,6 +23,7 @@ test('rejects stale progress before it overwrites the current reading position',
       const {getReadingProgress} = await import('./readingProgressRepository.js');
       const {
         ReadingProgressRevisionConflictError,
+        ReadingProgressWriteConflictError,
         saveReadingProgress,
       } = await import('./readingProgressService.js');
       const {createShelf} = await import('./shelfRepository.js');
@@ -71,7 +72,21 @@ test('rejects stale progress before it overwrites the current reading position',
         paragraphOffsetPx: 12,
       };
 
-      saveReadingProgress({...progressInput, contentRevision: initialRevision});
+      const initialProgress = saveReadingProgress({
+        ...progressInput,
+        contentRevision: initialRevision,
+      }).progress;
+      assert.throws(
+        () => saveReadingProgress({
+          ...progressInput,
+          bookProgress: 0.9,
+          contentRevision: initialRevision,
+          expectedUpdatedAt: '2020-01-01T00:00:00.000Z',
+        }),
+        ReadingProgressWriteConflictError,
+      );
+      assert.equal(getReadingProgress(book.id)?.updatedAt, initialProgress.updatedAt);
+      assert.equal(getReadingProgress(book.id)?.bookProgress, 0.25);
       updateBookFileFromScan(bookFile.id, {
         bookId: book.id,
         contentFingerprint: 'updated-fingerprint',

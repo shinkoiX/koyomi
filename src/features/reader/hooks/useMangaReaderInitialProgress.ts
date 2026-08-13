@@ -1,4 +1,4 @@
-import {useEffect, useState} from 'react';
+import {useCallback, useEffect, useState} from 'react';
 
 import type {ReadingProgress} from '@/features/library/models/types';
 import {libraryGateway} from '@/services/library/libraryGateway';
@@ -7,6 +7,7 @@ interface MangaReaderInitialProgressState {
   bookId: string;
   enabled: boolean;
   isReady: boolean;
+  progress: ReadingProgress | null;
   restoreProgress: boolean;
   target: MangaReaderInitialProgressTarget | null;
 }
@@ -32,6 +33,7 @@ export function useMangaReaderInitialProgress({
     bookId,
     enabled,
     isReady: !enabled || !restoreProgress,
+    progress: null,
     restoreProgress,
     target: null,
   }));
@@ -39,6 +41,26 @@ export function useMangaReaderInitialProgress({
     state.bookId === bookId &&
     state.enabled === enabled &&
     state.restoreProgress === restoreProgress;
+  const refresh = useCallback(async () => {
+    if (!enabled || !restoreProgress) {
+      return;
+    }
+
+    try {
+      const progress = await libraryGateway.refreshReadingProgress(bookId);
+
+      setState({
+        bookId,
+        enabled,
+        isReady: true,
+        progress,
+        restoreProgress,
+        target: progress ? toInitialProgressTarget(progress) : null,
+      });
+    } catch {
+      // Keep the active reader position when a foreground refresh cannot reach the server.
+    }
+  }, [bookId, enabled, restoreProgress]);
 
   useEffect(() => {
     if (!enabled || !restoreProgress) {
@@ -46,6 +68,7 @@ export function useMangaReaderInitialProgress({
         bookId,
         enabled,
         isReady: true,
+        progress: null,
         restoreProgress,
         target: null,
       });
@@ -58,19 +81,21 @@ export function useMangaReaderInitialProgress({
       bookId,
       enabled,
       isReady: false,
+      progress: null,
       restoreProgress,
       target: null,
     });
 
     async function loadInitialProgress() {
       try {
-        const progress = await libraryGateway.getReadingProgress(bookId);
+        const progress = await libraryGateway.refreshReadingProgress(bookId);
 
         if (!isCancelled) {
           setState({
             bookId,
             enabled,
             isReady: true,
+            progress,
             restoreProgress,
             target: progress ? toInitialProgressTarget(progress) : null,
           });
@@ -81,6 +106,7 @@ export function useMangaReaderInitialProgress({
             bookId,
             enabled,
             isReady: true,
+            progress: null,
             restoreProgress,
             target: null,
           });
@@ -96,7 +122,10 @@ export function useMangaReaderInitialProgress({
   }, [bookId, enabled, restoreProgress]);
 
   return {
+    hasLoadedProgress: enabled && restoreProgress && isCurrentState && state.isReady,
     isReady: !enabled || !restoreProgress || (isCurrentState && state.isReady),
+    progress: isCurrentState ? state.progress : null,
+    refresh,
     target: isCurrentState ? state.target : null,
   };
 }

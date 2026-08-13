@@ -71,6 +71,7 @@ internal fun EpubReaderDestination(
                 navigationTarget = state.reader.request
                     ?.takeIf { it.contentId == reader.selectedChapterId }
                     ?.epubNavigationTarget,
+                restoreToken = state.reader.positionRestoreToken,
             ),
             preloadedPublications = state.reader.preloadedEpubReaders.map { preloaded ->
                 EpubPreloadedPublication(
@@ -165,6 +166,7 @@ internal fun MangaReaderDestination(
                 selectedVolumeId = reader.selectedVolumeId,
                 selectedVolumeTitle = reader.selectedVolumeTitle,
                 restoredPosition = state.reader.restoredPosition,
+                restoreToken = state.reader.positionRestoreToken,
             ),
             appearance = state.readerPreferences.manga.effectiveSettings,
             editorAppearance = state.readerPreferences.manga.editorSettings,

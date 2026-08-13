@@ -47,6 +47,7 @@ data class EpubRendererConfig(
     val appearance: EpubReaderAppearanceSettings,
     val publication: EpubPublication?,
     val restorePosition: ReaderPosition?,
+    val restoreToken: String?,
     val preloadedPublications: List<EpubPreloadedPublication>,
     val scrollNavigationLabels: EpubScrollNavigationLabels,
 )
@@ -127,6 +128,7 @@ private fun RestrictedEpubWebViewInstance(
             val layoutKey = listOf(
                 config.appearance,
                 config.scrollNavigationLabels,
+                config.restoreToken,
             ).joinToString("|")
             val preloadKey = config.preloadedPublications.joinToString(
                 separator = "|",

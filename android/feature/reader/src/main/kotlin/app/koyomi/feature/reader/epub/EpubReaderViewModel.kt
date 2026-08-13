@@ -45,6 +45,7 @@ data class EpubReaderUiState(
     val nextChapterId: String? = null,
     val chapterTitle: String = "",
     val contentRevision: String = "",
+    val restoreToken: String? = null,
     val paragraphs: List<String>? = null,
     val appearance: EpubReaderAppearanceSettings = epubReaderAppearanceDefaults,
     val pageIndex: Int = 0,
@@ -87,6 +88,9 @@ class EpubReaderViewModel : ViewModel() {
                     it.contentRevision == publication.contentRevision &&
                     it.contentId == publication.selectedChapterId
             }
+            val shouldApplyRestore = !isSameContent ||
+                publication.restoreToken != null &&
+                publication.restoreToken != current.restoreToken
             current.copy(
                 bookId = publication.bookId,
                 title = publication.title,
@@ -97,10 +101,11 @@ class EpubReaderViewModel : ViewModel() {
                 nextChapterId = publication.chapters.getOrNull(chapterIndex + 1)?.id,
                 chapterTitle = publication.chapterTitle,
                 contentRevision = publication.contentRevision,
+                restoreToken = publication.restoreToken,
                 paragraphs = publication.paragraphs,
                 paragraphCount = publication.paragraphs.size,
-                pageIndex = if (isSameContent) current.pageIndex else 0,
-                position = if (isSameContent) current.position else restoredPosition,
+                pageIndex = if (shouldApplyRestore) 0 else current.pageIndex,
+                position = if (shouldApplyRestore) restoredPosition else current.position,
                 navigationTarget = publication.navigationTarget,
                 selection = null,
             )

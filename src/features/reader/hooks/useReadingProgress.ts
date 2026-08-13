@@ -74,17 +74,19 @@ export function useReadingProgress({
 
     async function loadProgress() {
       try {
-        const progress = await libraryGateway.getReadingProgress(bookId);
+        const progress = await libraryGateway.refreshReadingProgress(bookId);
 
         if (isCancelled) {
           return;
         }
 
         if (!progress) {
+          progressSaveQueue.setServerProgress(bookId, null);
           completeProgressRestore();
           return;
         }
 
+        progressSaveQueue.setServerProgress(bookId, progress);
         setPendingRestoreProgress(progress);
         onRestoreChapter(progress.chapterId);
       } catch {
@@ -137,8 +139,36 @@ export function useReadingProgress({
     const flushOnVisibilityChange = () => {
       if (document.visibilityState === 'hidden') {
         flushProgress();
+        return;
       }
+
+      clearScheduledSave();
+      isRestoringProgressRef.current = true;
+      setIsRestoringProgress(true);
+      void refreshProgressAfterForeground();
     };
+
+    async function refreshProgressAfterForeground() {
+      try {
+        const progress = await libraryGateway.refreshReadingProgress(bookId);
+        progressSaveQueue.setServerProgress(bookId, progress);
+        const currentProgress = captureReaderProgress(
+          readerRef.current,
+          latestReaderDataRef.current,
+          progressModeRef.current,
+        );
+
+        if (!progress || isSameReaderPosition(progress, currentProgress)) {
+          completeProgressRestore();
+          return;
+        }
+
+        setPendingRestoreProgress(progress);
+        onRestoreChapter(progress.chapterId);
+      } catch {
+        completeProgressRestore();
+      }
+    }
 
     document.addEventListener('visibilitychange', flushOnVisibilityChange);
 
@@ -147,7 +177,7 @@ export function useReadingProgress({
       flushProgress();
       clearScheduledSave();
     };
-  }, [bookId, enabled]);
+  }, [bookId, enabled, onRestoreChapter, readerRef]);
 
   function scheduleProgressSave() {
     if (shouldSkipProgressSave()) {
@@ -206,6 +236,18 @@ export function useReadingProgress({
     isRestoringProgress,
     scheduleProgressSave,
   };
+}
+
+function isSameReaderPosition(
+  progress: ReadingProgress,
+  current: ReturnType<typeof captureReaderProgress>,
+) {
+  return current !== null &&
+    progress.contentRevision === current.contentRevision &&
+    progress.chapterId === current.chapterId &&
+    progress.paragraphIndex === current.paragraphIndex &&
+    progress.paragraphOffsetPx === current.paragraphOffsetPx &&
+    progress.chapterProgress === current.chapterProgress;
 }
 
 function restoreProgressAfterLayout(
