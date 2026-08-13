@@ -40,6 +40,9 @@ class KoyomiAppViewModel(application: Application) : AndroidViewModel(applicatio
         observeCatalog = ::observeCatalog,
         onAuthenticated = ::synchronizeAndOpen,
         onConnectionFailure = ::browseOfflineIfAvailable,
+        oidcCallbackFailureMessage = {
+            application.getString(R.string.koyomi_unified_sign_in_incomplete)
+        },
     )
     val username = connectionCoordinator.username
     val password = connectionCoordinator.password
@@ -202,9 +205,15 @@ class KoyomiAppViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun login() = connectionCoordinator.login()
 
-    fun oidcLoginUrl(): String? = connectionCoordinator.oidcLoginUrl()
+    fun beginOidcLogin(): String? = connectionCoordinator.beginOidcLogin()
 
     fun handleOidcCallback(uri: String) = connectionCoordinator.handleOidcCallback(uri)
+
+    fun handleOidcCanceled() = connectionCoordinator.handleOidcCanceled()
+
+    fun handleOidcBrowserUnavailable() = connectionCoordinator.handleOidcBrowserUnavailable(
+        getApplication<Application>().getString(R.string.koyomi_unified_sign_in_unavailable),
+    )
 
     fun browseOffline() {
         updateConnection { copy(stage = ConnectionStage.Ready, isBusy = false, error = null) }

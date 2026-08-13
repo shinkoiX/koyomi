@@ -89,7 +89,13 @@ internal fun LoginForm(
                 )
                 Spacer(Modifier.size(8.dp))
                 Text(
-                    stringResource(R.string.koyomi_continue_unified_sign_in),
+                    stringResource(
+                        if (state.isBusy) {
+                            R.string.koyomi_signing_in
+                        } else {
+                            R.string.koyomi_continue_unified_sign_in
+                        },
+                    ),
                     color = KoyomiColors.Surface,
                 )
             }

@@ -16,7 +16,6 @@ import app.koyomi.shared.catalog.LocalBook
 import app.koyomi.shared.catalog.LocalCatalog
 import app.koyomi.shared.network.KoyomiApiException
 import app.koyomi.shared.network.ReaderChapterDto
-import java.net.URLDecoder
 import java.security.MessageDigest
 
 internal fun LocalCatalog.toCatalogUiState() = CatalogUiState(
@@ -128,17 +127,6 @@ internal fun profileId(baseUrl: String): String =
         .digest(baseUrl.encodeToByteArray())
         .take(16)
         .joinToString("") { "%02x".format(it) }
-
-internal fun readQueryParameter(uri: String, name: String): String? {
-    val query = uri.substringAfter('?', missingDelimiterValue = "")
-    return query.split('&')
-        .mapNotNull { part ->
-            val key = part.substringBefore('=')
-            val value = part.substringAfter('=', missingDelimiterValue = "")
-            if (key == name) URLDecoder.decode(value, Charsets.UTF_8.name()) else null
-        }
-        .firstOrNull()
-}
 
 private fun String.toCoverPalette(): KoyomiCoverPalette {
     return defaultBookCoverPalette(this)

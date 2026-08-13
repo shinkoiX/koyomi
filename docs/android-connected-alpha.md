@@ -17,9 +17,11 @@ work forward.
   server time, and authentication mode before credentials are requested.
 - Local-password login issues a mobile Bearer session through the existing
   authentication service and rate limiter.
-- OIDC remains in the system browser. The callback redirects only a five-minute,
-  single-use exchange code to `koyomi://auth`; the app exchanges that code for
-  the session.
+- OIDC opens in an Android Auth Tab backed by the user's browser. The callback
+  redirects only a five-minute, single-use exchange code to `koyomi://auth`;
+  the Auth Tab returns that URI directly to the app, which exchanges the code
+  for the session. The manifest deep link remains as a compatibility path for
+  browsers without Auth Tab support.
 - Android encrypts session tokens with an AES-GCM key stored in Android
   Keystore. Server addresses are excluded from diagnostics.
 - Browser Cookie/CSRF behavior remains unchanged. Native Bearer requests are
