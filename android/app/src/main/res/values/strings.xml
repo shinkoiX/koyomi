@@ -13,6 +13,8 @@
     <string name="koyomi_connect">Connect</string>
     <string name="koyomi_server_entry_description">Enter the address directly. Koyomi never scans your local network.</string>
     <string name="koyomi_continue_unified_sign_in">Continue to unified sign-in</string>
+    <string name="koyomi_unified_sign_in_incomplete">Unified sign-in was not completed.</string>
+    <string name="koyomi_unified_sign_in_unavailable">Unified sign-in could not be opened on this device.</string>
     <string name="koyomi_browse_cached_offline">Browse cached library offline</string>
     <string name="koyomi_username">Username</string>
     <string name="koyomi_enter_username">Enter your username</string>

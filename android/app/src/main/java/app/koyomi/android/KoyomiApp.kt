@@ -40,8 +40,7 @@ import app.koyomi.shared.navigation.AppDestination
 
 @Composable
 fun KoyomiApp(
-    authCallbackUri: String? = null,
-    onAuthCallbackConsumed: () -> Unit = {},
+    onLaunchOidc: (String) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: KoyomiAppViewModel = viewModel(),
 ) {
@@ -52,13 +51,6 @@ fun KoyomiApp(
     var readerChromeVisible by rememberSaveable { mutableStateOf(false) }
     val isReaderDestination = state.destination == AppDestination.EpubReader ||
         state.destination == AppDestination.MangaReader
-
-    LaunchedEffect(authCallbackUri) {
-        authCallbackUri?.let {
-            viewModel.handleOidcCallback(it)
-            onAuthCallbackConsumed()
-        }
-    }
 
     LaunchedEffect(state.connection.externalAuthUrl) {
         state.connection.externalAuthUrl?.let { url ->
@@ -118,9 +110,7 @@ fun KoyomiApp(
             onDismissSecurityWarning = viewModel::dismissSecurityWarning,
             onLogin = viewModel::login,
             onOpenOidc = {
-                viewModel.oidcLoginUrl()?.let { url ->
-                    context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)))
-                }
+                viewModel.beginOidcLogin()?.let(onLaunchOidc)
             },
             onBrowseOffline = viewModel::browseOffline,
             modifier = modifier,

@@ -19,6 +19,7 @@ internal class AppConnectionCoordinator(
     private val observeCatalog: (ServerProfile) -> Unit,
     private val onAuthenticated: suspend (AuthSessionDto) -> Unit,
     private val onConnectionFailure: (Throwable) -> Unit,
+    private val oidcCallbackFailureMessage: () -> String,
 ) {
     private val mutableUsername = MutableStateFlow("")
     val username = mutableUsername.asStateFlow()
@@ -101,18 +102,22 @@ internal class AppConnectionCoordinator(
         }
     }
 
-    fun oidcLoginUrl(): String? = services?.apiClient?.oidcLoginUrl()
+    fun beginOidcLogin(): String? = services?.apiClient?.oidcLoginUrl()?.also {
+        updateConnection { copy(isBusy = true, error = null) }
+    }
 
     fun handleOidcCallback(uri: String) {
-        val code = readQueryParameter(uri, "code")
-        if (code.isNullOrBlank()) {
-            updateConnection { copy(error = "Browser sign-in did not complete.") }
+        val callback = parseOidcCallback(uri)
+        if (callback !is OidcCallback.ExchangeCode) {
+            updateConnection {
+                copy(isBusy = false, error = oidcCallbackFailureMessage())
+            }
             return
         }
         val connected = services ?: return
         scope.launch {
             updateConnection { copy(isBusy = true, error = null) }
-            runCatching { connected.apiClient.exchangeOidcCode(code) }
+            runCatching { connected.apiClient.exchangeOidcCode(callback.value) }
                 .onSuccess { auth ->
                     container.sessions.save(
                         serverId = connected.profile.id,
@@ -127,6 +132,14 @@ internal class AppConnectionCoordinator(
                     }
                 }
         }
+    }
+
+    fun handleOidcCanceled() {
+        updateConnection { copy(isBusy = false) }
+    }
+
+    fun handleOidcBrowserUnavailable(message: String) {
+        updateConnection { copy(isBusy = false, error = message) }
     }
 
     fun bootstrap() {

@@ -5,23 +5,27 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
+import androidx.activity.viewModels
 import app.koyomi.core.designsystem.KoyomiTheme
 
 class MainActivity : ComponentActivity() {
-    private var authCallbackUri by mutableStateOf<String?>(null)
+    private val viewModel by viewModels<KoyomiAppViewModel>()
+    private val oidcAuthTab = OidcAuthTabLauncher(
+        activity = this,
+        onCallback = { viewModel.handleOidcCallback(it) },
+        onCanceled = { viewModel.handleOidcCanceled() },
+        onUnavailable = { viewModel.handleOidcBrowserUnavailable() },
+    )
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        authCallbackUri = intent.dataString
+        handleAuthCallback(intent)
         enableEdgeToEdge()
         setContent {
             KoyomiTheme {
                 KoyomiApp(
-                    authCallbackUri = authCallbackUri,
-                    onAuthCallbackConsumed = { authCallbackUri = null },
+                    onLaunchOidc = oidcAuthTab::launch,
+                    viewModel = viewModel,
                 )
             }
         }
@@ -29,6 +33,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        authCallbackUri = intent.dataString
+        handleAuthCallback(intent)
+    }
+
+    private fun handleAuthCallback(intent: Intent) {
+        intent.dataString?.let(viewModel::handleOidcCallback)
     }
 }
