@@ -15,8 +15,11 @@ test('registers Syosetu tracking and downloads only new chapters during updates'
       process.chdir(tempDirectoryPath);
 
       const {database} = await import('../database.js');
+      const {getBookContentRevision} = await import('../books/bookFileRepository.js');
       const {createShelf} = await import('../library/shelfRepository.js');
       const {isBookCompleted, markBookCompleted} = await import('../library/completedBookRepository.js');
+      const {getCurrentReadingProgress} = await import('../library/readingProgressQueryService.js');
+      const {saveReadingProgress} = await import('../library/readingProgressService.js');
       const {listNotifications} = await import('../notifications/notificationRepository.js');
       const {updatePluginSettings} = await import('../settings/pluginSettingsRepository.js');
       const {
@@ -83,7 +86,17 @@ test('registers Syosetu tracking and downloads only new chapters during updates'
       assert.ok(downloadedBook);
       assert.equal(completedSubscription?.bookId, downloadedBook.id);
       assert.equal(downloadCompletedNotification?.title, 'Syosetu downloaded: Syosetu Work');
-      assert.equal(markBookCompleted(downloadedBook.id), true);
+      const originalContentRevision = getBookContentRevision(downloadedBook.id);
+      const originalProgress = saveReadingProgress({
+        bookId: downloadedBook.id,
+        bookProgress: 1,
+        chapterId: '1',
+        chapterProgress: 1,
+        chapterTitle: 'Episode 1',
+        contentRevision: originalContentRevision,
+        paragraphIndex: 7,
+        paragraphOffsetPx: 12,
+      });
       assert.equal(isBookCompleted(downloadedBook.id), true);
 
       let oldChapterRequestCount = 0;
@@ -131,6 +144,15 @@ test('registers Syosetu tracking and downloads only new chapters during updates'
 
       assert.equal(incrementalJob.status, 'completed');
       assert.equal(isBookCompleted(downloadedBook.id), false);
+      const updatedProgress = getCurrentReadingProgress(downloadedBook.id);
+      assert.deepEqual(updatedProgress, {
+        ...originalProgress.progress,
+        contentRevision: getBookContentRevision(downloadedBook.id),
+      });
+      assert.notEqual(
+        updatedProgress?.contentRevision,
+        originalContentRevision,
+      );
       assert.equal(oldChapterRequestCount, 0);
       assert.equal(newChapterRequestCount, 1);
       assert.deepEqual(updatedManifest.chapters.map((chapter) => chapter.id), ['1', '2']);

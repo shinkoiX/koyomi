@@ -13,7 +13,12 @@ test('persists and lists reading progress for active books', async () => {
 
       const {createBook} = await import('../books/bookRepository.js');
       const {createBookFile, markBookFileMissing} = await import('../books/bookFileRepository.js');
-      const {getReadingProgress, listRecentReadingProgress, upsertReadingProgress} = await import('./readingProgressRepository.js');
+      const {
+        getReadingProgress,
+        listRecentReadingProgress,
+        updateReadingProgressContentRevision,
+        upsertReadingProgress,
+      } = await import('./readingProgressRepository.js');
       const {createShelf} = await import('./shelfRepository.js');
       const shelf = createShelf({
         bookType: 'NovelPublished',
@@ -123,6 +128,21 @@ test('persists and lists reading progress for active books', async () => {
       const savedProgress = getReadingProgress(activeBook.id);
       assert.equal(savedProgress?.chapterId, 'chapter-2');
       assert.equal(savedProgress?.bookProgress, 0.75);
+      assert.equal(
+        updateReadingProgressContentRevision(activeBook.id, 'updated-revision'),
+        true,
+      );
+      assert.deepEqual(
+        getReadingProgress(activeBook.id),
+        {
+          ...savedProgress,
+          contentRevision: 'updated-revision',
+        },
+      );
+      assert.equal(
+        updateReadingProgressContentRevision(activeBook.id, 'updated-revision'),
+        false,
+      );
       assert.deepEqual(listRecentReadingProgress(10).map((progress) => progress.bookId), [activeBook.id]);
 
       markBookFileMissing(activeFile.id, new Date().toISOString());

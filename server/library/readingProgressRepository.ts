@@ -85,6 +85,13 @@ const upsertReadingProgressStatement = database.prepare(`
     updated_at = excluded.updated_at
 `);
 
+const updateReadingProgressContentRevisionStatement = database.prepare(`
+  UPDATE reading_progress
+  SET content_revision = ?
+  WHERE book_id = ?
+    AND content_revision <> ?
+`);
+
 export function getReadingProgress(bookId: string) {
   const row = selectReadingProgressByBookIdStatement.get(bookId) as ReadingProgressRow | undefined;
 
@@ -124,6 +131,15 @@ export function upsertReadingProgress(input: UpdateReadingProgressInput) {
   });
 
   return progress;
+}
+
+export function updateReadingProgressContentRevision(
+  bookId: string,
+  contentRevision: string,
+) {
+  return updateReadingProgressContentRevisionStatement
+    .run(contentRevision, bookId, contentRevision)
+    .changes > 0;
 }
 
 function mapReadingProgressRow(row: ReadingProgressRow): ReadingProgressRecord {
