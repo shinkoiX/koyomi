@@ -21,6 +21,12 @@ enum class EpubReadingMode {
     PageTurn,
 }
 
+sealed interface EpubNavigationTarget {
+    data object Start : EpubNavigationTarget
+    data object End : EpubNavigationTarget
+    data class Fragment(val id: String) : EpubNavigationTarget
+}
+
 data class EpubLayoutMode(
     val direction: EpubReadingDirection,
     val mode: EpubReadingMode,

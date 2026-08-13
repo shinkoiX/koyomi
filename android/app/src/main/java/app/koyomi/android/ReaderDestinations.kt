@@ -68,9 +68,9 @@ internal fun EpubReaderDestination(
                 contentRevision = reader.contentRevision,
                 paragraphs = reader.chapterParagraphs,
                 restoredPosition = state.reader.restoredPosition,
-                targetFragment = state.reader.request
+                navigationTarget = state.reader.request
                     ?.takeIf { it.contentId == reader.selectedChapterId }
-                    ?.fragment,
+                    ?.epubNavigationTarget,
             ),
             preloadedPublications = state.reader.preloadedEpubReaders.map { preloaded ->
                 EpubPreloadedPublication(
@@ -114,7 +114,7 @@ internal fun EpubReaderDestination(
             onChromeVisibilityChanged = onChromeVisibilityChanged,
             onPositionChanged = viewModel.readerActions::updateProgress,
             onNavigateToChapter = viewModel.readerActions::navigateToChapter,
-            onTargetFragmentConsumed = viewModel.readerActions::consumeTargetFragment,
+            onNavigationTargetConsumed = viewModel.readerActions::consumeEpubNavigationTarget,
             isContentLoading = state.reader.isLoading,
             contentError = state.reader.error,
             onRetryContent = viewModel.readerActions::retry,

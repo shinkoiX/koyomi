@@ -115,7 +115,7 @@ private val epubPublication = EpubPublication(
     contentRevision = "internal-epub-reader-lab",
     paragraphs = epubParagraphs,
     restoredPosition = null,
-    targetFragment = null,
+    navigationTarget = null,
 )
 
 private val mangaPageImage = Base64.decode(

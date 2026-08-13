@@ -5,6 +5,7 @@ import app.koyomi.shared.network.EpubReaderDto
 import app.koyomi.shared.network.MangaPageDto
 import app.koyomi.shared.network.MangaReaderDto
 import app.koyomi.shared.network.ReaderChapterDto
+import app.koyomi.shared.reader.EpubNavigationTarget
 import app.koyomi.shared.reader.MangaReaderRequestOptions
 import app.koyomi.shared.reader.MangaReadingDirection
 import app.koyomi.shared.reader.MangaResolvedPageLayout
@@ -156,6 +157,25 @@ class ReaderContentCoordinatorTest {
         coordinator.open("book-1", CatalogBookType.Epub, "chapter-2")
 
         assertEquals(0, progressLoads)
+    }
+
+    @Test
+    fun retainsTheChapterNavigationTargetUntilTheRendererConsumesIt() {
+        var state = ReaderContentUiState()
+        val coordinator = coordinator(onStateChange = { state = it })
+
+        coordinator.open(
+            bookId = "book-1",
+            bookType = CatalogBookType.Epub,
+            contentId = "chapter-1",
+            epubNavigationTarget = EpubNavigationTarget.End,
+        )
+
+        assertEquals(EpubNavigationTarget.End, state.request?.epubNavigationTarget)
+
+        coordinator.consumeEpubNavigationTarget()
+
+        assertEquals(null, state.request?.epubNavigationTarget)
     }
 
     @Test

@@ -3,6 +3,7 @@ package app.koyomi.android
 import app.koyomi.feature.catalog.CatalogBookType
 import app.koyomi.shared.network.EpubReaderDto
 import app.koyomi.shared.network.MangaReaderDto
+import app.koyomi.shared.reader.EpubNavigationTarget
 import app.koyomi.shared.reader.MangaPageLoadProgress
 import app.koyomi.shared.reader.MangaReaderRequestOptions
 import app.koyomi.shared.reader.MangaReadingDirection
@@ -15,7 +16,7 @@ data class ReaderContentRequest(
     val bookId: String,
     val bookType: CatalogBookType,
     val contentId: String?,
-    val fragment: String? = null,
+    val epubNavigationTarget: EpubNavigationTarget? = null,
     val mangaOptions: MangaReaderRequestOptions = DefaultMangaReaderRequestOptions,
 )
 

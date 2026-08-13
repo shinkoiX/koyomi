@@ -1,6 +1,7 @@
 package app.koyomi.feature.reader.epub
 
 import androidx.lifecycle.ViewModel
+import app.koyomi.shared.reader.EpubNavigationTarget
 import app.koyomi.shared.reader.EpubReadingDirection
 import app.koyomi.shared.reader.EpubReadingMode
 import app.koyomi.shared.reader.EpubReaderAppearanceSettings
@@ -23,6 +24,15 @@ data class EpubReaderCommand(
     val type: EpubReaderCommandType,
     val pageIndex: Int? = null,
 )
+
+sealed interface EpubReaderNavigation {
+    data object PageTurnIssued : EpubReaderNavigation
+    data class Chapter(
+        val chapterId: String,
+        val target: EpubNavigationTarget,
+    ) : EpubReaderNavigation
+    data object BookBoundary : EpubReaderNavigation
+}
 
 data class EpubReaderUiState(
     val bookId: String = "",
@@ -47,7 +57,7 @@ data class EpubReaderUiState(
     val selection: EpubSelection? = null,
     val blockedNavigation: String? = null,
     val position: ReaderPosition? = null,
-    val targetFragment: String? = null,
+    val navigationTarget: EpubNavigationTarget? = null,
     val isContentsOpen: Boolean = false,
     val isSettingsOpen: Boolean = false,
     val command: EpubReaderCommand? = null,
@@ -90,7 +100,7 @@ class EpubReaderViewModel : ViewModel() {
                 paragraphCount = publication.paragraphs.size,
                 pageIndex = if (isSameContent) current.pageIndex else 0,
                 position = if (isSameContent) current.position else restoredPosition,
-                targetFragment = publication.targetFragment,
+                navigationTarget = publication.navigationTarget,
                 selection = null,
             )
         }
@@ -110,9 +120,27 @@ class EpubReaderViewModel : ViewModel() {
         mutableState.update { current -> current.copy(isContentsOpen = show) }
     }
 
-    fun previousPage() = issue(EpubReaderCommandType.Previous)
+    fun navigatePrevious(): EpubReaderNavigation {
+        val current = mutableState.value
+        if (current.pageIndex > 0) {
+            issue(EpubReaderCommandType.Previous)
+            return EpubReaderNavigation.PageTurnIssued
+        }
+        return current.previousChapterId
+            ?.let { EpubReaderNavigation.Chapter(it, EpubNavigationTarget.End) }
+            ?: EpubReaderNavigation.BookBoundary
+    }
 
-    fun nextPage() = issue(EpubReaderCommandType.Next)
+    fun navigateNext(): EpubReaderNavigation {
+        val current = mutableState.value
+        if (current.pageIndex + 1 < current.pageCount) {
+            issue(EpubReaderCommandType.Next)
+            return EpubReaderNavigation.PageTurnIssued
+        }
+        return current.nextChapterId
+            ?.let { EpubReaderNavigation.Chapter(it, EpubNavigationTarget.Start) }
+            ?: EpubReaderNavigation.BookBoundary
+    }
 
     fun goToPage(pageIndex: Int) {
         mutableState.update { current ->
@@ -153,7 +181,7 @@ class EpubReaderViewModel : ViewModel() {
                 )
                 EpubBridgeEvent.SelectionCleared -> current.copy(selection = null)
                 is EpubBridgeEvent.InternalNavigation -> current
-                EpubBridgeEvent.TargetFragmentApplied -> current.copy(targetFragment = null)
+                EpubBridgeEvent.NavigationTargetApplied -> current.copy(navigationTarget = null)
                 EpubBridgeEvent.ReaderUiToggleRequested -> current
                 EpubBridgeEvent.ReaderActivity -> current
                 EpubBridgeEvent.ReaderUiHideRequested -> current

@@ -27,6 +27,7 @@ import androidx.webkit.WebMessageCompat
 import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
+import app.koyomi.shared.reader.EpubNavigationTarget
 import app.koyomi.shared.reader.EpubReadingDirection
 import app.koyomi.shared.reader.EpubReadingMode
 import app.koyomi.shared.reader.EpubReaderAppearanceSettings
@@ -280,7 +281,7 @@ private fun EpubRendererConfig.toPublicationJavaScript(): String {
             "${JSONObject.quote(it.chapterTitle)}," +
             "$paragraphs," +
             "${restorePosition.toJavaScript()}," +
-            "${it.targetFragment.toJavaScriptString()});"
+            "${it.navigationTarget.toJavaScript()});"
     }.orEmpty()
     return toApplyConfigJavaScript() + publicationScript + toPreloadJavaScript()
 }
@@ -332,8 +333,15 @@ private fun ReaderPosition?.toJavaScript(): String = this?.let {
         .toString()
 } ?: "null"
 
-private fun String?.toJavaScriptString(): String =
-    this?.let(JSONObject::quote) ?: "null"
+private fun EpubNavigationTarget?.toJavaScript(): String = when (this) {
+    null -> "null"
+    EpubNavigationTarget.Start -> JSONObject().put("type", "start").toString()
+    EpubNavigationTarget.End -> JSONObject().put("type", "end").toString()
+    is EpubNavigationTarget.Fragment -> JSONObject()
+        .put("type", "fragment")
+        .put("id", id)
+        .toString()
+}
 
 private fun EpubReaderCommand.toJavaScript(): String = when (type) {
     EpubReaderCommandType.Previous -> "window.koyomiReader?.goRelative(-1)"
