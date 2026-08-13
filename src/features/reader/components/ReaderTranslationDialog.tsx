@@ -3,6 +3,7 @@ import {Bot, Copy, X} from 'lucide-react';
 import {messages} from '@/i18n';
 
 import {ReaderSelectionMarkdown} from './ReaderSelectionMarkdown';
+import {useReaderTranslationAutoFollow} from './useReaderTranslationAutoFollow';
 
 export interface ReaderTranslationDialogState {
   errorMessage: string | null;
@@ -35,6 +36,8 @@ export function ReaderTranslationDialog({
   onModelChange: (model: string) => void;
   selectedModel: string;
 }) {
+  const autoFollow = useReaderTranslationAutoFollow({isStreaming, text});
+
   return (
     <div className="fixed inset-0 z-[220] flex items-center justify-center bg-overlay/40 p-4 backdrop-blur-sm">
       <div className="flex max-h-[calc(100vh-2rem)] w-full max-w-xl flex-col rounded-2xl bg-surface shadow-2xl">
@@ -85,7 +88,13 @@ export function ReaderTranslationDialog({
             </button>
           </div>
         </div>
-        <div className="min-h-48 overflow-y-auto px-5 py-5 text-sm text-fg-primary">
+        <div
+          ref={autoFollow.containerRef}
+          className="min-h-48 overflow-y-auto px-5 py-5 text-sm text-fg-primary"
+          onScroll={autoFollow.onScroll}
+          onTouchMove={autoFollow.onTouchMove}
+          onWheel={autoFollow.onWheel}
+        >
           {text ? <ReaderSelectionMarkdown isStreaming={isStreaming} text={text} /> : null}
           {errorMessage ? <p className="mt-4 text-sm text-danger">{errorMessage}</p> : null}
         </div>

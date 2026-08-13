@@ -14,6 +14,7 @@ import app.koyomi.shared.reader.ReaderTranslationRequest
 import app.koyomi.shared.reader.TranslationSettingsStatus
 import app.koyomi.shared.reader.epubReaderAppearanceDefaults
 import app.koyomi.shared.reader.mangaReaderAppearanceDefaults
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -64,6 +65,15 @@ internal class ReaderPreferencesCoordinator(
     private var loadJob: Job? = null
     private var translationJob: Job? = null
     private var translationRequest: ReaderTranslationRequest? = null
+    private val translationStreamBuffer = ReaderTranslationStreamBuffer(scope) { text ->
+        publish(
+            state.copy(
+                translation = state.translation.copy(
+                    text = state.translation.text + text,
+                ),
+            ),
+        )
+    }
     private val epubSaveMutex = Mutex()
     private val mangaSaveMutex = Mutex()
     private val menuSaveMutex = Mutex()
@@ -308,6 +318,7 @@ internal class ReaderPreferencesCoordinator(
 
     fun translate(request: ReaderTranslationRequest) {
         translationJob?.cancel()
+        translationStreamBuffer.clear()
         val selectedModel = request.model
             ?: state.translationSettings
                 ?.takeIf { it.provider == "openai" }
@@ -328,29 +339,32 @@ internal class ReaderPreferencesCoordinator(
             runCatching {
                 translate(effectiveRequest) { event ->
                     when (event) {
-                        is ReaderTranslationEvent.Text -> publish(
-                            state.copy(
-                                translation = state.translation.copy(
-                                    text = state.translation.text + event.value,
+                        is ReaderTranslationEvent.Text ->
+                            translationStreamBuffer.append(event.value)
+                        is ReaderTranslationEvent.Done -> {
+                            translationStreamBuffer.flush()
+                            publish(
+                                state.copy(
+                                    translation = state.translation.copy(isStreaming = false),
                                 ),
-                            ),
-                        )
-                        is ReaderTranslationEvent.Done -> publish(
-                            state.copy(
-                                translation = state.translation.copy(isStreaming = false),
-                            ),
-                        )
-                        is ReaderTranslationEvent.Error -> publish(
-                            state.copy(
-                                translation = state.translation.copy(
-                                    isStreaming = false,
-                                    error = event.message,
+                            )
+                        }
+                        is ReaderTranslationEvent.Error -> {
+                            translationStreamBuffer.flush()
+                            publish(
+                                state.copy(
+                                    translation = state.translation.copy(
+                                        isStreaming = false,
+                                        error = event.message,
+                                    ),
                                 ),
-                            ),
-                        )
+                            )
+                        }
                     }
                 }
             }.onFailure { error ->
+                if (error is CancellationException) return@onFailure
+                translationStreamBuffer.flush()
                 publish(
                     state.copy(
                         translation = state.translation.copy(
@@ -371,6 +385,7 @@ internal class ReaderPreferencesCoordinator(
     fun closeTranslation() {
         translationJob?.cancel()
         translationJob = null
+        translationStreamBuffer.clear()
         translationRequest = null
         publish(state.copy(translation = ReaderTranslationUiState()))
     }
