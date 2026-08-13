@@ -8,6 +8,7 @@ import kotlinx.coroutines.CoroutineScope
 internal fun createConnectedReaderContentCoordinator(
     scope: CoroutineScope,
     connectedServices: () -> ConnectedServices?,
+    snapshotRepository: ReaderSnapshotRepository,
     onProgressProjectionChanged: suspend () -> Unit,
     readerFailureMessage: () -> String,
     mangaPageFailureMessage: () -> String,
@@ -41,6 +42,8 @@ internal fun createConnectedReaderContentCoordinator(
             request = position.toUpdateRequest(expectedUpdatedAt),
         ).toReaderPosition()
     },
+    snapshotServerId = { connectedServices()?.profile?.id },
+    snapshotRepository = snapshotRepository,
     onProgressProjectionChanged = onProgressProjectionChanged,
     readerFailureMessage = readerFailureMessage,
     mangaPageFailureMessage = mangaPageFailureMessage,

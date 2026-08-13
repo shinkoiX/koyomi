@@ -19,6 +19,7 @@ import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -422,7 +423,7 @@ class ReaderContentCoordinatorTest {
     }
 
     @Test
-    fun appliesNewerServerProgressWhenTheReaderReturnsToTheForeground() {
+    fun offersNewerServerProgressBeforeJumpingWhenTheReaderReturnsToTheForeground() {
         var remote = position(
             contentProgress = 0.4f,
             bookProgress = 0.7f,
@@ -443,8 +444,49 @@ class ReaderContentCoordinatorTest {
 
         coordinator.refreshProgress()
 
+        assertEquals(4, state.restoredPosition?.anchorIndex)
+        assertEquals(remote, state.remoteProgressSuggestion)
+
+        coordinator.acceptRemoteProgress()
+
         assertEquals(9, state.restoredPosition?.anchorIndex)
         assertEquals(remote.updatedAt, state.positionRestoreToken)
+        assertNull(state.remoteProgressSuggestion)
+    }
+
+    @Test
+    fun opensPersistedEpubContentBeforeRequestingReaderContent() {
+        val restored = position(
+            contentProgress = 0.6f,
+            bookProgress = 0.8f,
+        )
+        var readerLoads = 0
+        var state = ReaderContentUiState()
+        val snapshotRepository = FakeReaderSnapshotRepository(
+            snapshot = ReaderDiskSnapshot(
+                bookId = "book-1",
+                bookType = CatalogBookType.Epub,
+                position = restored,
+                serverUpdatedAt = "2026-08-13T08:00:00.000Z",
+                savedAtMillis = 42,
+                epubReaders = listOf(epubReader("book-1")),
+            ),
+        )
+        val coordinator = coordinator(
+            loadEpubReader = { bookId, _ ->
+                readerLoads += 1
+                epubReader(bookId)
+            },
+            snapshotServerId = { "server-1" },
+            snapshotRepository = snapshotRepository,
+            onStateChange = { state = it },
+        )
+
+        coordinator.open("book-1", CatalogBookType.Epub, null)
+
+        assertEquals(0, readerLoads)
+        assertEquals(restored, state.restoredPosition)
+        assertEquals("42", state.positionRestoreToken)
     }
 
     @Test
@@ -561,6 +603,8 @@ class ReaderContentCoordinatorTest {
         saveReadingProgress: suspend (ReaderPosition, String?) -> ReaderPosition =
             { position, _ -> position },
         onProgressProjectionChanged: suspend () -> Unit = {},
+        snapshotServerId: () -> String? = { null },
+        snapshotRepository: ReaderSnapshotRepository = NoOpReaderSnapshotRepository,
         progressSaveDelayMillis: Long = 0,
         onStateChange: (ReaderContentUiState) -> Unit,
     ) = ReaderContentCoordinator(
@@ -572,6 +616,8 @@ class ReaderContentCoordinatorTest {
         loadBytes = loadBytesWithProgress,
         loadReadingProgress = loadReadingProgress,
         saveReadingProgress = saveReadingProgress,
+        snapshotServerId = snapshotServerId,
+        snapshotRepository = snapshotRepository,
         onProgressProjectionChanged = onProgressProjectionChanged,
         readerFailureMessage = { "Reader could not be opened." },
         mangaPageFailureMessage = { "Manga page could not be loaded." },
@@ -624,4 +670,51 @@ class ReaderContentCoordinatorTest {
         bookProgress = bookProgress,
         updatedAt = updatedAt,
     )
+}
+
+private class FakeReaderSnapshotRepository(
+    private val snapshot: ReaderDiskSnapshot?,
+) : ReaderSnapshotRepository {
+    override suspend fun prepare(serverId: String, bookId: String, bookType: CatalogBookType) = Unit
+
+    override suspend fun read(serverId: String, bookId: String): ReaderDiskSnapshot? = snapshot
+
+    override suspend fun savePosition(
+        serverId: String,
+        bookType: CatalogBookType,
+        position: ReaderPosition,
+        serverUpdatedAt: String?,
+    ) = Unit
+
+    override suspend fun saveEpubContent(
+        serverId: String,
+        readers: List<EpubReaderDto>,
+        resources: Map<String, ByteArray>,
+        retainedResourcePaths: Set<String>,
+    ) = Unit
+
+    override suspend fun saveMangaContent(
+        serverId: String,
+        reader: MangaReaderDto,
+        options: MangaReaderRequestOptions,
+        images: Map<Int, ByteArray>,
+        retainedPageIndexes: Set<Int>,
+    ) = Unit
+
+    override suspend fun loadMangaPage(
+        serverId: String,
+        bookId: String,
+        contentRevision: String,
+        volumeId: String,
+        pageIndex: Int,
+    ): ByteArray? = null
+
+    override suspend fun loadEpubResource(
+        serverId: String,
+        bookId: String,
+        contentRevision: String,
+        path: String,
+    ): ByteArray? = null
+
+    override suspend fun clear() = Unit
 }

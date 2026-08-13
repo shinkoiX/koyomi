@@ -75,41 +75,20 @@ class EpubReaderViewModel : ViewModel() {
     private val mutableState = MutableStateFlow(EpubReaderUiState())
     val state = mutableState.asStateFlow()
 
-    fun setPublication(publication: EpubPublication?) {
-        if (publication == null) return
+    fun setReader(
+        publication: EpubPublication?,
+        appearance: EpubReaderAppearanceSettings,
+    ) {
         mutableState.update { current ->
-            val chapterIndex = publication.chapters
-                .indexOfFirst { it.id == publication.selectedChapterId }
-            val isSameContent = current.bookId == publication.bookId &&
-                current.contentRevision == publication.contentRevision &&
-                current.selectedChapterId == publication.selectedChapterId
-            val restoredPosition = publication.restoredPosition?.takeIf {
-                it.bookId == publication.bookId &&
-                    it.contentRevision == publication.contentRevision &&
-                    it.contentId == publication.selectedChapterId
-            }
-            val shouldApplyRestore = !isSameContent ||
-                publication.restoreToken != null &&
-                publication.restoreToken != current.restoreToken
-            current.copy(
-                bookId = publication.bookId,
-                title = publication.title,
-                author = publication.author,
-                chapters = publication.chapters,
-                selectedChapterId = publication.selectedChapterId,
-                previousChapterId = publication.chapters.getOrNull(chapterIndex - 1)?.id,
-                nextChapterId = publication.chapters.getOrNull(chapterIndex + 1)?.id,
-                chapterTitle = publication.chapterTitle,
-                contentRevision = publication.contentRevision,
-                restoreToken = publication.restoreToken,
-                paragraphs = publication.paragraphs,
-                paragraphCount = publication.paragraphs.size,
-                pageIndex = if (shouldApplyRestore) 0 else current.pageIndex,
-                position = if (shouldApplyRestore) restoredPosition else current.position,
-                navigationTarget = publication.navigationTarget,
+            current.withPublication(publication).copy(
+                appearance = appearance,
                 selection = null,
             )
         }
+    }
+
+    fun setPublication(publication: EpubPublication?) {
+        mutableState.update { current -> current.withPublication(publication) }
     }
 
     fun setAppearance(appearance: EpubReaderAppearanceSettings) {
@@ -228,6 +207,42 @@ class EpubReaderViewModel : ViewModel() {
             )
         }
     }
+}
+
+private fun EpubReaderUiState.withPublication(
+    publication: EpubPublication?,
+): EpubReaderUiState {
+    if (publication == null) return this
+    val chapterIndex = publication.chapters
+        .indexOfFirst { it.id == publication.selectedChapterId }
+    val isSameContent = bookId == publication.bookId &&
+        contentRevision == publication.contentRevision &&
+        selectedChapterId == publication.selectedChapterId
+    val restoredPosition = publication.restoredPosition?.takeIf {
+        it.bookId == publication.bookId &&
+            it.contentRevision == publication.contentRevision &&
+            it.contentId == publication.selectedChapterId
+    }
+    val shouldApplyRestore = !isSameContent ||
+        publication.restoreToken != null && publication.restoreToken != restoreToken
+    return copy(
+        bookId = publication.bookId,
+        title = publication.title,
+        author = publication.author,
+        chapters = publication.chapters,
+        selectedChapterId = publication.selectedChapterId,
+        previousChapterId = publication.chapters.getOrNull(chapterIndex - 1)?.id,
+        nextChapterId = publication.chapters.getOrNull(chapterIndex + 1)?.id,
+        chapterTitle = publication.chapterTitle,
+        contentRevision = publication.contentRevision,
+        restoreToken = publication.restoreToken,
+        paragraphs = publication.paragraphs,
+        paragraphCount = publication.paragraphs.size,
+        pageIndex = if (shouldApplyRestore) 0 else pageIndex,
+        position = if (shouldApplyRestore) restoredPosition else position,
+        navigationTarget = publication.navigationTarget,
+        selection = null,
+    )
 }
 
 private fun EpubReaderUiState.toReaderPosition(

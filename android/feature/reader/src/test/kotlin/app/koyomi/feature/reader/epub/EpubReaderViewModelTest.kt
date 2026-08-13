@@ -13,6 +13,29 @@ import org.junit.Test
 
 class EpubReaderViewModelTest {
     @Test
+    fun appliesInitialPublicationAndAppearanceTogether() {
+        val viewModel = EpubReaderViewModel()
+        val appearance = epubReaderAppearanceDefaults.copy(fontSize = 23f, lineHeight = 2f)
+        val publication = EpubPublication(
+            bookId = "book-1",
+            title = "Book",
+            author = "Author",
+            chapters = listOf(chapter("chapter-2", "Chapter 2")),
+            selectedChapterId = "chapter-2",
+            chapterTitle = "Chapter 2",
+            contentRevision = "revision-1",
+            paragraphs = listOf("First", "Second"),
+            restoredPosition = null,
+            navigationTarget = null,
+        )
+
+        viewModel.setReader(publication, appearance)
+
+        assertEquals(publication.paragraphs, viewModel.state.value.paragraphs)
+        assertEquals(appearance, viewModel.state.value.appearance)
+    }
+
+    @Test
     fun startsWithoutFixtureContentAndPublishesTheServerChapter() {
         val viewModel = EpubReaderViewModel()
 

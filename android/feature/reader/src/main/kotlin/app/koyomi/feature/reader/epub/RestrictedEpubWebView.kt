@@ -98,6 +98,7 @@ private fun RestrictedEpubWebViewInstance(
     var rendererReady by remember { mutableStateOf(false) }
     var appliedPublicationKey by remember { mutableStateOf<String?>(null) }
     var appliedLayoutKey by remember { mutableStateOf<String?>(null) }
+    var appliedRestoreToken by remember { mutableStateOf<String?>(null) }
     var appliedPreloadKey by remember { mutableStateOf<String?>(null) }
     var appliedWhileReady by remember { mutableStateOf(false) }
     var appliedCommandSequence by remember {
@@ -137,13 +138,19 @@ private fun RestrictedEpubWebViewInstance(
             if (rendererReady && (!appliedWhileReady || appliedPublicationKey != publicationKey)) {
                 appliedPublicationKey = publicationKey
                 appliedLayoutKey = layoutKey
+                appliedRestoreToken = config.restoreToken
                 appliedPreloadKey = preloadKey
                 appliedWhileReady = true
                 webView.evaluateJavascript(config.toPublicationJavaScript(), null)
             } else if (rendererReady && appliedLayoutKey != layoutKey) {
+                val forceRestore = shouldForceRendererRestore(
+                    previousToken = appliedRestoreToken,
+                    nextToken = config.restoreToken,
+                )
                 appliedLayoutKey = layoutKey
+                appliedRestoreToken = config.restoreToken
                 appliedPreloadKey = preloadKey
-                webView.evaluateJavascript(config.toLayoutJavaScript(), null)
+                webView.evaluateJavascript(config.toLayoutJavaScript(forceRestore), null)
             } else if (rendererReady && appliedPreloadKey != preloadKey) {
                 appliedPreloadKey = preloadKey
                 webView.evaluateJavascript(config.toPreloadJavaScript(), null)
@@ -159,6 +166,11 @@ private fun RestrictedEpubWebViewInstance(
         onRelease = WebView::destroy,
     )
 }
+
+internal fun shouldForceRendererRestore(
+    previousToken: String?,
+    nextToken: String?,
+): Boolean = previousToken != nextToken
 
 @SuppressLint("SetJavaScriptEnabled")
 private fun createRestrictedWebView(
@@ -303,13 +315,15 @@ private fun EpubRendererConfig.toPublicationJavaScript(): String {
             "${chapterIndex > 0}," +
             "${chapterIndex < it.chapters.lastIndex});"
     }.orEmpty()
-    return toApplyConfigJavaScript() + publicationScript + toPreloadJavaScript()
+    return toApplyConfigJavaScript(forceRestore = false) +
+        publicationScript +
+        toPreloadJavaScript()
 }
 
-private fun EpubRendererConfig.toLayoutJavaScript(): String =
-    toApplyConfigJavaScript() + toPreloadJavaScript()
+internal fun EpubRendererConfig.toLayoutJavaScript(forceRestore: Boolean): String =
+    toApplyConfigJavaScript(forceRestore) + toPreloadJavaScript()
 
-private fun EpubRendererConfig.toApplyConfigJavaScript(): String {
+private fun EpubRendererConfig.toApplyConfigJavaScript(forceRestore: Boolean): String {
     val directionValue = if (appearance.readingDirection == EpubReadingDirection.Horizontal) {
         "horizontal"
     } else {
@@ -323,6 +337,7 @@ private fun EpubRendererConfig.toApplyConfigJavaScript(): String {
     return "window.koyomiReader?.applyConfig(" +
         "'$directionValue','$modeValue',${appearance.toJavaScript()}," +
         "${restorePosition.toJavaScript()}," +
+        "$forceRestore," +
         "${scrollNavigationLabels.toJavaScript()});"
 }
 

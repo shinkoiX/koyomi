@@ -137,6 +137,7 @@ class KoyomiAppViewModel(application: Application) : AndroidViewModel(applicatio
     private val readerContentCoordinator = createConnectedReaderContentCoordinator(
         scope = viewModelScope,
         connectedServices = { connectedServices },
+        snapshotRepository = container.readerSnapshots,
         onProgressProjectionChanged = {
             runCatching {
                 checkNotNull(connectedServices).syncService.synchronize()
@@ -383,6 +384,8 @@ class KoyomiAppViewModel(application: Application) : AndroidViewModel(applicatio
         signOutJob = viewModelScope.launch {
             readerStartupCoordinator.readerClosed()
             readerContentCoordinator.flushProgress()
+            container.readerSnapshots.clear()
+            container.readerBookAppearance.clearEffectiveEpub()
             val externalAuthUrl = runCatching { services.apiClient.logout() }
                 .getOrNull()
                 ?.redirectTo

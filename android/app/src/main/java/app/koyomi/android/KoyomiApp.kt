@@ -356,12 +356,21 @@ fun KoyomiApp(
                     modifier = modifier,
                 )
             }
-            AppStatusNotice(
-                notice = state.notice,
-                onRetry = viewModel::retrySync,
-                onDismiss = viewModel::dismissNotice,
-                modifier = Modifier.align(Alignment.TopCenter),
-            )
+            if (isReaderDestination && state.reader.remoteProgressSuggestion != null) {
+                ReaderProgressUpdateNotice(
+                    progress = state.reader.remoteProgressSuggestion,
+                    onJump = viewModel.readerActions::acceptRemoteProgress,
+                    onKeepHere = viewModel.readerActions::keepLocalProgress,
+                    modifier = Modifier.align(Alignment.TopCenter),
+                )
+            } else {
+                AppStatusNotice(
+                    notice = state.notice,
+                    onRetry = viewModel::retrySync,
+                    onDismiss = viewModel::dismissNotice,
+                    modifier = Modifier.align(Alignment.TopCenter),
+                )
+            }
         }
     }
 }

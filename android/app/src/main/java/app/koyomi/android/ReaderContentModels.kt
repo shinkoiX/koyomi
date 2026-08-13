@@ -32,6 +32,7 @@ data class ReaderContentUiState(
     val mangaPageErrors: Map<Int, String> = emptyMap(),
     val restoredPosition: ReaderPosition? = null,
     val positionRestoreToken: String? = null,
+    val remoteProgressSuggestion: ReaderPosition? = null,
     val isLoading: Boolean = false,
     val error: String? = null,
 )

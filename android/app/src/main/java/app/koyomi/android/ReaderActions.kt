@@ -35,6 +35,10 @@ internal class ReaderActions(
 
     fun refreshProgress() = content.refreshProgress()
 
+    fun acceptRemoteProgress() = content.acceptRemoteProgress()
+
+    fun keepLocalProgress() = content.keepLocalProgress()
+
     fun updateProgress(position: ReaderPosition) = content.updateProgress(position)
 
     fun updateMangaOptions(

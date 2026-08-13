@@ -57,6 +57,15 @@ internal fun createConnectedReaderPreferencesCoordinator(
         val profileId = checkNotNull(connectedServices()).profile.id
         bookAppearanceStore.writeEpub("$profileId:$bookId", override)
     },
+    readEffectiveEpub = { bookId ->
+        connectedServices()?.profile?.id?.let { profileId ->
+            bookAppearanceStore.readEffectiveEpub("$profileId:$bookId")
+        }
+    },
+    writeEffectiveEpub = { bookId, settings ->
+        val profileId = checkNotNull(connectedServices()).profile.id
+        bookAppearanceStore.writeEffectiveEpub("$profileId:$bookId", settings)
+    },
     readBookManga = { bookId ->
         connectedServices()?.profile?.id?.let { profileId ->
             bookAppearanceStore.readManga("$profileId:$bookId")

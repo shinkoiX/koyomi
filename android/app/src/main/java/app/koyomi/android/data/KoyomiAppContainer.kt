@@ -2,6 +2,7 @@ package app.koyomi.android.data
 
 import android.content.Context
 import app.cash.sqldelight.driver.android.AndroidSqliteDriver
+import app.koyomi.android.ReaderSnapshotRepository
 import app.koyomi.shared.catalog.CatalogRepository
 import app.koyomi.shared.database.KoyomiDatabase
 import app.koyomi.shared.network.KoyomiApiClient
@@ -15,6 +16,8 @@ class KoyomiAppContainer(context: Context) {
     val readerBookAppearance = ReaderBookAppearanceStore(context)
     internal val readerStartupRoute: ReaderStartupRouteStore =
         PreferencesReaderStartupRouteStore(context)
+    internal val readerSnapshots: ReaderSnapshotRepository =
+        FileReaderSnapshotRepository(context)
     val catalogRepository = CatalogRepository(
         database = KoyomiDatabase(
             AndroidSqliteDriver(

@@ -50,6 +50,9 @@
     <string name="koyomi_manga_page_failed">A manga page could not be loaded.</string>
     <string name="koyomi_publication_open_failed">This publication could not be opened.</string>
     <string name="koyomi_back_to_book">Back to book</string>
+    <string name="koyomi_remote_progress_available">Read elsewhere up to %1$s · %2$d%%. Jump to that position?</string>
+    <string name="koyomi_keep_current_position">Keep here</string>
+    <string name="koyomi_jump_to_remote_progress">Jump</string>
     <string name="koyomi_configured">Configured</string>
     <string name="koyomi_connected">Connected</string>
     <string name="koyomi_connected_refresh_later">Connected · catalog refresh will retry later.</string>

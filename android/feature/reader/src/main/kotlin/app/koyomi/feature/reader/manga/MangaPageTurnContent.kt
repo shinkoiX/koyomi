@@ -3,8 +3,8 @@ package app.koyomi.feature.reader.manga
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -23,11 +23,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -54,6 +56,7 @@ import app.koyomi.feature.reader.updateReaderZoom
 import app.koyomi.shared.reader.MangaReadingDirection
 import app.koyomi.shared.reader.MangaPageLoadProgress
 import app.koyomi.shared.reader.MangaSpread
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 private val ReaderPageEasing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
@@ -74,15 +77,25 @@ internal fun MangaPageTurnContent(
     readerUiVisible: Boolean,
     modifier: Modifier = Modifier,
 ) {
+    val latestState by rememberUpdatedState(state)
+    val latestOnPrevious by rememberUpdatedState(onPrevious)
+    val latestOnNext by rememberUpdatedState(onNext)
     val nextWhenDraggingRight =
         state.readingDirection == MangaReadingDirection.RightToLeft
     val flowSign = if (nextWhenDraggingRight) 1 else -1
-    val dragOffset = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
     var viewportSize by remember { mutableStateOf(IntSize.Zero) }
     var totalDrag by remember { mutableStateOf(Offset.Zero) }
     var dragDirection by remember { mutableIntStateOf(0) }
+    var dragOffsetPx by remember { mutableFloatStateOf(0f) }
+    var gestureBaseIndex by remember { mutableIntStateOf(0) }
+    var gestureActive by remember { mutableStateOf(false) }
+    var visualBaseIndexOverride by remember { mutableStateOf<Int?>(null) }
+    var transitionBaseIndex by remember { mutableIntStateOf(0) }
+    var transitionDirection by remember { mutableIntStateOf(0) }
+    var transitionCommits by remember { mutableStateOf(false) }
     var transitionActive by remember { mutableStateOf(false) }
+    var transitionJob by remember { mutableStateOf<Job?>(null) }
     var zoomState by remember { mutableStateOf(ReaderZoomState()) }
     var zoomViewport by remember { mutableStateOf(IntSize.Zero) }
 
@@ -95,12 +108,40 @@ internal fun MangaPageTurnContent(
         zoomState = ReaderZoomState()
     }
 
+    fun interruptPageTurn(): Int? {
+        if (!transitionActive) return null
+        transitionJob?.cancel()
+        transitionJob = null
+        val settledIndex = if (transitionCommits) {
+            transitionBaseIndex + transitionDirection
+        } else {
+            transitionBaseIndex
+        }
+        if (transitionCommits) {
+            visualBaseIndexOverride = settledIndex
+            zoomState = ReaderZoomState()
+            if (transitionDirection > 0) latestOnNext() else latestOnPrevious()
+        }
+        dragOffsetPx = 0f
+        totalDrag = Offset.Zero
+        transitionDirection = 0
+        transitionCommits = false
+        transitionActive = false
+        return settledIndex
+    }
+
     fun settleDrag(commit: Boolean) {
         if (dragDirection == 0 || transitionActive) return
         val direction = dragDirection
+        transitionBaseIndex = gestureBaseIndex
+        dragDirection = 0
+        gestureActive = false
+        transitionDirection = direction
+        transitionCommits = commit
         transitionActive = true
-        scope.launch {
-            dragOffset.animateTo(
+        transitionJob = scope.launch {
+            animate(
+                initialValue = dragOffsetPx,
                 targetValue = if (commit) {
                     direction * flowSign * viewportSize.width.toFloat()
                 } else {
@@ -110,42 +151,77 @@ internal fun MangaPageTurnContent(
                     durationMillis = ReaderPageSlideDurationMs,
                     easing = ReaderPageEasing,
                 ),
-            )
-            if (commit) {
-                zoomState = ReaderZoomState()
-                if (direction > 0) onNext() else onPrevious()
+            ) { value, _ ->
+                dragOffsetPx = value
             }
-            dragOffset.snapTo(0f)
+            if (commit) {
+                visualBaseIndexOverride = transitionBaseIndex + direction
+                zoomState = ReaderZoomState()
+                if (direction > 0) latestOnNext() else latestOnPrevious()
+            }
+            dragOffsetPx = 0f
             totalDrag = Offset.Zero
-            dragDirection = 0
+            transitionDirection = 0
+            transitionCommits = false
             transitionActive = false
+            transitionJob = null
         }
     }
 
     fun requestPageTurn(direction: Int) {
-        if (transitionActive) return
-        if (state.spreads.getOrNull(state.spreadIndex + direction) == null) {
-            if (direction > 0) onNext() else onPrevious()
+        val interruptedIndex = interruptPageTurn()
+        val baseIndex = visualBaseIndexOverride
+            ?: interruptedIndex
+            ?: latestState.spreadIndex
+        if (
+            latestState.spreads.getOrNull(
+                baseIndex + direction,
+            ) == null
+        ) {
+            if (direction > 0) latestOnNext() else latestOnPrevious()
             return
         }
+        gestureBaseIndex = baseIndex
+        gestureActive = true
         dragDirection = direction
         settleDrag(true)
+    }
+
+    LaunchedEffect(
+        state.spreadIndex,
+        gestureActive,
+        transitionActive,
+        visualBaseIndexOverride,
+    ) {
+        if (
+            !gestureActive &&
+            !transitionActive &&
+            visualBaseIndexOverride == state.spreadIndex
+        ) {
+            visualBaseIndexOverride = null
+        }
     }
 
     BoxWithConstraints(
         modifier = modifier
             .onSizeChanged { viewportSize = it }
             .pointerInput(
-                state.spreadIndex,
+                state.bookId,
+                state.contentRevision,
+                state.selectedVolumeId,
                 state.readingDirection,
                 zoomState.scale,
-                transitionActive,
             ) {
                 detectTapGestures(
+                    onPress = {
+                        interruptPageTurn()?.let { interruptedIndex ->
+                            visualBaseIndexOverride = interruptedIndex
+                        }
+                    },
                     onTap = { position ->
                         onReaderActivity()
-                        if (zoomState.scale > 1f || transitionActive) {
-                            if (zoomState.scale > 1f) onToggleReaderUi()
+                        if (zoomState.scale > 1f) {
+                            onToggleReaderUi()
                             return@detectTapGestures
                         }
                         when (readerTapZone(position.x, size.width.toFloat())) {
@@ -173,26 +249,33 @@ internal fun MangaPageTurnContent(
                     onLongPress = {
                         if (zoomState.scale <= 1f && !transitionActive) {
                             onImageLongPress(
-                                state.spreads[state.spreadIndex].pages.first().index,
+                                latestState.spreads[
+                                    latestState.spreadIndex
+                                ].pages.first().index,
                             )
                         }
                     },
                 )
             }
             .pointerInput(
-                state.spreadIndex,
+                state.bookId,
+                state.contentRevision,
+                state.selectedVolumeId,
                 state.readingDirection,
                 zoomState.scale,
-                transitionActive,
             ) {
                 detectDragGestures(
                     onDragStart = {
+                        gestureBaseIndex = visualBaseIndexOverride
+                            ?: interruptPageTurn()
+                            ?: latestState.spreadIndex
+                        gestureActive = true
                         totalDrag = Offset.Zero
                         dragDirection = 0
                         onReaderActivity()
                     },
                     onDrag = { change, amount ->
-                        if (zoomState.scale > 1f || transitionActive) return@detectDragGestures
+                        if (zoomState.scale > 1f) return@detectDragGestures
                         totalDrag += amount
                         if (
                             dragDirection == 0 &&
@@ -206,25 +289,32 @@ internal fun MangaPageTurnContent(
                         if (dragDirection != 0) {
                             change.consume()
                             onReaderActivity()
-                            scope.launch {
-                                dragOffset.snapTo(
-                                    totalDrag.x.coerceIn(
-                                        -viewportSize.width.toFloat(),
-                                        viewportSize.width.toFloat(),
-                                    ),
-                                )
-                            }
+                            dragOffsetPx = totalDrag.x.coerceIn(
+                                -viewportSize.width.toFloat(),
+                                viewportSize.width.toFloat(),
+                            )
                         }
                     },
-                    onDragCancel = { settleDrag(false) },
+                    onDragCancel = {
+                        if (dragDirection == 0) {
+                            gestureActive = false
+                            totalDrag = Offset.Zero
+                        } else {
+                            settleDrag(false)
+                        }
+                    },
                     onDragEnd = {
-                        settleDrag(
-                            shouldCommitReaderPageDrag(
-                                deltaX = totalDrag.x,
-                                deltaY = totalDrag.y,
-                                viewportWidth = viewportSize.width.toFloat(),
-                            ),
+                        val shouldCommit = shouldCommitReaderPageDrag(
+                            deltaX = totalDrag.x,
+                            deltaY = totalDrag.y,
+                            viewportWidth = viewportSize.width.toFloat(),
                         )
+                        if (dragDirection == 0) {
+                            gestureActive = false
+                            totalDrag = Offset.Zero
+                        } else {
+                            settleDrag(shouldCommit)
+                        }
                     },
                 )
             }
@@ -245,53 +335,63 @@ internal fun MangaPageTurnContent(
             },
     ) {
         val tablet = maxWidth >= 768.dp
-        val currentSpread = state.spreads[state.spreadIndex]
-        val targetIndex = state.spreadIndex + dragDirection
-        val targetSpread = state.spreads.getOrNull(targetIndex)
-        val targetSurfaceOffset = when {
-            dragDirection == 0 -> 0f
-            flowSign * dragDirection == 1 -> -viewportSize.width.toFloat()
-            else -> viewportSize.width.toFloat()
+        val visualBaseIndex = when {
+            transitionActive -> transitionBaseIndex
+            gestureActive -> gestureBaseIndex
+            else -> visualBaseIndexOverride ?: state.spreadIndex
         }
+        val warmSpreadIndexes = listOf(
+            visualBaseIndex,
+            visualBaseIndex - 1,
+            visualBaseIndex + 1,
+        ).filter(state.spreads.indices::contains)
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .graphicsLayer { translationX = dragOffset.value },
+                .graphicsLayer { translationX = dragOffsetPx },
         ) {
-            MangaPageSurface(
-                spread = currentSpread,
-                pageImages = pageImages,
-                pageProgress = pageProgress,
-                loadingPageIndexes = loadingPageIndexes,
-                pageErrors = pageErrors,
-                onRetryPage = onRetryPage,
-                pageScale = state.pageScale,
-                tablet = tablet,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .onSizeChanged { zoomViewport = it }
-                    .graphicsLayer {
-                        transformOrigin = TransformOrigin(0f, 0f)
-                        scaleX = zoomState.scale
-                        scaleY = zoomState.scale
-                        translationX = zoomState.offsetX
-                        translationY = zoomState.offsetY
-                    },
-            )
-            targetSpread?.let {
-                MangaPageSurface(
-                    spread = it,
-                    pageImages = pageImages,
-                    pageProgress = pageProgress,
-                    loadingPageIndexes = loadingPageIndexes,
-                    pageErrors = pageErrors,
-                    onRetryPage = onRetryPage,
-                    pageScale = state.pageScale,
-                    tablet = tablet,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .graphicsLayer { translationX = targetSurfaceOffset },
-                )
+            warmSpreadIndexes.forEach { spreadIndex ->
+                val spread = state.spreads[spreadIndex]
+                val relativeDirection = spreadIndex.compareTo(visualBaseIndex)
+                val surfaceOffset = when {
+                    relativeDirection == 0 -> 0f
+                    flowSign * relativeDirection == 1 ->
+                        -viewportSize.width.toFloat()
+                    else -> viewportSize.width.toFloat()
+                }
+                key(
+                    state.contentRevision,
+                    state.selectedVolumeId,
+                    spread.pages.first().index,
+                ) {
+                    val surfaceModifier = if (relativeDirection == 0) {
+                        Modifier
+                            .fillMaxSize()
+                            .onSizeChanged { zoomViewport = it }
+                            .graphicsLayer {
+                                transformOrigin = TransformOrigin(0f, 0f)
+                                scaleX = zoomState.scale
+                                scaleY = zoomState.scale
+                                translationX = zoomState.offsetX
+                                translationY = zoomState.offsetY
+                            }
+                    } else {
+                        Modifier
+                            .fillMaxSize()
+                            .graphicsLayer { translationX = surfaceOffset }
+                    }
+                    MangaPageSurface(
+                        spread = spread,
+                        pageImages = pageImages,
+                        pageProgress = pageProgress,
+                        loadingPageIndexes = loadingPageIndexes,
+                        pageErrors = pageErrors,
+                        onRetryPage = onRetryPage,
+                        pageScale = state.pageScale,
+                        tablet = tablet,
+                        modifier = surfaceModifier,
+                    )
+                }
             }
         }
         ReaderZoomControl(

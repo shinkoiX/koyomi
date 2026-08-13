@@ -307,15 +307,18 @@
     mode,
     appearance,
     restorePosition,
+    forceRestore,
     scrollNavigationLabels
   ) {
     scrollNavigation?.reset(false);
     selectionController?.reset();
-    const preservedPosition =
-      pendingRestore ||
-      (publicationKey && !isLayoutPending
-        ? capturePosition()
-        : normalizePosition(restorePosition));
+    const requestedRestore = normalizePosition(restorePosition);
+    const preservedPosition = forceRestore && requestedRestore
+      ? requestedRestore
+      : pendingRestore ||
+        (publicationKey && !isLayoutPending
+          ? capturePosition()
+          : requestedRestore);
     document.body.dataset.direction = direction;
     document.body.dataset.mode = mode;
     scrollNavigation?.setLabels(scrollNavigationLabels);
