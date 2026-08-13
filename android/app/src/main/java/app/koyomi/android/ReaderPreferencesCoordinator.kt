@@ -47,6 +47,8 @@ internal class ReaderPreferencesCoordinator(
     private val deleteShelfManga: suspend (String) -> Unit,
     private val readBookEpub: (String) -> EpubBookAppearanceOverride?,
     private val writeBookEpub: (String, EpubBookAppearanceOverride?) -> Unit,
+    private val readEffectiveEpub: (String) -> EpubReaderAppearanceSettings?,
+    private val writeEffectiveEpub: (String, EpubReaderAppearanceSettings) -> Unit,
     private val readBookManga: (String) -> MangaBookAppearanceOverride?,
     private val writeBookManga: (String, MangaBookAppearanceOverride?) -> Unit,
     private val loadSelectionMenu: suspend () -> ReaderSelectionMenuSettings,
@@ -82,12 +84,14 @@ internal class ReaderPreferencesCoordinator(
         loadJob?.cancel()
         val bookKey = bookId?.let(::bookKey)
         val epubBookOverride = bookKey?.let(readBookEpub)
+        val cachedEffectiveEpub = bookKey?.let(readEffectiveEpub)
         val mangaBookOverride = bookKey?.let(readBookManga)
         publish(
             ReaderPreferencesUiState(
                 bookId = bookId,
                 shelfId = shelfId,
                 epub = EpubPreferencesState(
+                    globalSettings = cachedEffectiveEpub ?: epubReaderAppearanceDefaults,
                     bookOverride = epubBookOverride,
                     scope = effectiveScope(epubBookOverride != null, false),
                 ),
@@ -103,8 +107,7 @@ internal class ReaderPreferencesCoordinator(
                 loadPreferences(shelfId)
             }.onSuccess { loaded ->
                 if (state.bookId == bookId && state.shelfId == shelfId) {
-                    publish(
-                        state.copy(
+                    val nextState = state.copy(
                             epub = state.epub.copy(
                                 globalSettings = loaded.globalEpub,
                                 shelfSettings = loaded.shelfEpub,
@@ -124,8 +127,11 @@ internal class ReaderPreferencesCoordinator(
                             selectionMenu = loaded.selectionMenu,
                             translationSettings = loaded.translationSettings,
                             isLoading = false,
-                        ),
-                    )
+                        )
+                    bookKey?.let { key ->
+                        writeEffectiveEpub(key, nextState.epub.effectiveSettings)
+                    }
+                    publish(nextState)
                 }
             }.onFailure(::publishFailure)
         }
@@ -482,6 +488,16 @@ internal class ReaderPreferencesCoordinator(
     private fun bookKey(bookId: String): String = bookId
 
     private fun publish(nextState: ReaderPreferencesUiState) {
+        if (
+            state.bookId == nextState.bookId &&
+            !state.isLoading &&
+            !nextState.isLoading &&
+            state.epub.effectiveSettings != nextState.epub.effectiveSettings
+        ) {
+            nextState.bookId?.let { bookId ->
+                writeEffectiveEpub(bookKey(bookId), nextState.epub.effectiveSettings)
+            }
+        }
         state = nextState
         onStateChange(nextState)
     }

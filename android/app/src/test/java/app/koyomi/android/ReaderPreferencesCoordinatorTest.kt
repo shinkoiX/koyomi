@@ -62,6 +62,22 @@ class ReaderPreferencesCoordinatorTest {
     }
 
     @Test
+    fun publishesCachedEffectiveEpubSettingsBeforeServerSettings() {
+        val cached = epubReaderAppearanceDefaults.copy(fontSize = 23f, lineHeight = 2.1f)
+        val remote = epubReaderAppearanceDefaults.copy(fontSize = 19f, lineHeight = 1.8f)
+        val environment = ReaderPreferencesEnvironment(
+            globalEpub = remote,
+            cachedEffectiveEpub = cached,
+        )
+
+        environment.coordinator().load("book-1", "shelf-1")
+
+        assertEquals(cached, environment.publishedStates.first().epub.effectiveSettings)
+        assertEquals(remote, environment.state.epub.effectiveSettings)
+        assertEquals(remote, environment.cachedEffectiveEpub)
+    }
+
+    @Test
     fun confirmsDestructiveScopeChangeBeforeClearingSpecificSettings() {
         val environment = ReaderPreferencesEnvironment(
             shelfManga = mangaReaderAppearanceDefaults.copy(
@@ -127,6 +143,7 @@ private class ReaderPreferencesEnvironment(
     var globalManga: app.koyomi.shared.reader.MangaReaderAppearanceSettings =
         mangaReaderAppearanceDefaults,
     var shelfManga: app.koyomi.shared.reader.MangaReaderAppearanceSettings? = null,
+    var cachedEffectiveEpub: app.koyomi.shared.reader.EpubReaderAppearanceSettings? = null,
 ) {
     var bookManga: app.koyomi.shared.reader.MangaBookAppearanceOverride? = null
     var state = ReaderPreferencesUiState()
@@ -134,6 +151,7 @@ private class ReaderPreferencesEnvironment(
     var deletedMangaShelf = false
     var savedMenu: ReaderSelectionMenuSettings? = null
     val translationRequests = mutableListOf<ReaderTranslationRequest>()
+    val publishedStates = mutableListOf<ReaderPreferencesUiState>()
 
     fun coordinator() = ReaderPreferencesCoordinator(
         scope = CoroutineScope(Dispatchers.Unconfined),
@@ -149,6 +167,8 @@ private class ReaderPreferencesEnvironment(
         deleteShelfManga = { deletedMangaShelf = true; shelfManga = null },
         readBookEpub = { bookEpub },
         writeBookEpub = { _, override -> bookEpub = override },
+        readEffectiveEpub = { cachedEffectiveEpub },
+        writeEffectiveEpub = { _, settings -> cachedEffectiveEpub = settings },
         readBookManga = { bookManga },
         writeBookManga = { _, override -> bookManga = override },
         loadSelectionMenu = { readerSelectionMenuDefaults },
@@ -161,7 +181,10 @@ private class ReaderPreferencesEnvironment(
             onEvent(ReaderTranslationEvent.Done(cacheHit = false))
         },
         failureMessage = { "Reader settings could not be loaded." },
-        onStateChange = { state = it },
+        onStateChange = {
+            state = it
+            publishedStates += it
+        },
     )
 }
 

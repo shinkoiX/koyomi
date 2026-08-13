@@ -49,6 +49,7 @@ internal class ReaderPayloadCache(
 ) {
     private val epubChapters = linkedMapOf<ReaderPayloadCacheKey, CachedEpubChapter>()
     private val warmedEpubChapters = ConcurrentHashMap<String, WarmedEpubChapter>()
+    private val onDemandEpubResources = ConcurrentHashMap<String, ByteArray>()
     private val mangaVolumes = linkedMapOf<ReaderPayloadCacheKey, CachedMangaVolume>()
     private val preloadJobs = mutableMapOf<ReaderPayloadCacheKey, Job>()
     private var epubPreloadJob: Job? = null
@@ -105,6 +106,11 @@ internal class ReaderPayloadCache(
     }
 
     fun loadedEpub(reader: EpubReaderDto) {
+        if (epubChapters.values.any { it.reader.contentRevision != reader.contentRevision }) {
+            epubChapters.clear()
+            warmedEpubChapters.clear()
+            onDemandEpubResources.clear()
+        }
         val chapterIndex = reader.chapters.indexOfFirst {
             it.id == reader.selectedChapterId
         }
@@ -132,11 +138,33 @@ internal class ReaderPayloadCache(
         }
     }
 
+    fun restoreEpub(readers: List<EpubReaderDto>) {
+        readers.forEach { reader -> cacheEpubChapter(reader, alwaysRetain = true) }
+    }
+
+    fun snapshotEpubReaders(bookId: String): List<EpubReaderDto> =
+        epubChapters.entries
+            .filter { it.key.bookId == bookId }
+            .map { it.value.reader }
+
+    fun snapshotEpubResources(): Map<String, ByteArray> = buildMap {
+        warmedEpubChapters.values.forEach { chapter -> putAll(chapter.images) }
+        putAll(onDemandEpubResources)
+    }
+
+    fun snapshotEpubResourcePaths(bookId: String): Set<String> = buildSet {
+        snapshotEpubReaders(bookId).forEach { reader ->
+            addAll(reader.chapterParagraphs.readerImagePaths())
+        }
+        addAll(onDemandEpubResources.keys)
+    }
+
     suspend fun loadEpubResource(path: String): ByteArray {
         warmedEpubChapters.values.forEach { chapter ->
             chapter.images[path]?.let { return it }
         }
-        return loadBytes(path) { _, _ -> }
+        onDemandEpubResources[path]?.let { return it }
+        return loadBytes(path) { _, _ -> }.also { onDemandEpubResources[path] = it }
     }
 
     suspend fun loadManga(
@@ -222,6 +250,7 @@ internal class ReaderPayloadCache(
     fun clear() {
         epubChapters.clear()
         warmedEpubChapters.clear()
+        onDemandEpubResources.clear()
         mangaVolumes.clear()
         epubPreloadJob?.cancel()
         epubPreloadJob = null

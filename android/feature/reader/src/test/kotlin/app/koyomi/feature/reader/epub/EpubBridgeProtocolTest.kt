@@ -7,6 +7,13 @@ import org.junit.Test
 
 class EpubBridgeProtocolTest {
     @Test
+    fun marksExplicitRestoreTokensAsForcedRendererJumps() {
+        assertTrue(shouldForceRendererRestore("local-version", "remote-version"))
+        assertTrue(shouldForceRendererRestore(null, "remote-version"))
+        assertEquals(false, shouldForceRendererRestore("remote-version", "remote-version"))
+    }
+
+    @Test
     fun parsesTypedReadyAndProgressMessages() {
         assertEquals(
             EpubBridgeEvent.Ready(14, 8, 72, 393, 873, 5_502, 873),

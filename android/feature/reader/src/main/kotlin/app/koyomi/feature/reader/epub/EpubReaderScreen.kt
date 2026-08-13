@@ -102,8 +102,9 @@ fun EpubReaderRoute(
     var boundaryMessage by remember { mutableStateOf<String?>(null) }
     val startMessage = stringResource(R.string.reader_start_of_book)
     val endMessage = stringResource(R.string.reader_end_of_book)
-    LaunchedEffect(publication) { viewModel.setPublication(publication) }
-    LaunchedEffect(appearance) { viewModel.setAppearance(appearance) }
+    LaunchedEffect(publication, appearance) {
+        viewModel.setReader(publication, appearance)
+    }
     LaunchedEffect(boundaryMessage) {
         if (boundaryMessage != null) {
             delay(2_400)
