@@ -4,6 +4,7 @@ import app.koyomi.feature.catalog.CatalogBookType
 import app.koyomi.feature.settings.ReaderSettingsKind
 import app.koyomi.feature.settings.SettingsAction
 import app.koyomi.shared.reader.EpubAppearanceSettingKey
+import app.koyomi.shared.reader.EpubNavigationTarget
 import app.koyomi.shared.reader.EpubReaderAppearanceSettings
 import app.koyomi.shared.reader.MangaAppearanceSettingKey
 import app.koyomi.shared.reader.MangaReaderAppearanceSettings
@@ -39,14 +40,14 @@ internal class ReaderActions(
         position: ReaderPosition?,
     ) = content.updateMangaOptions(options, position)
 
-    fun navigateToChapter(chapterId: String, fragment: String?) {
+    fun navigateToChapter(chapterId: String, target: EpubNavigationTarget) {
         val request = readerState().request ?: return
         if (request.bookType != CatalogBookType.Epub) return
         content.open(
             bookId = request.bookId,
             bookType = CatalogBookType.Epub,
             contentId = chapterId,
-            fragment = fragment,
+            epubNavigationTarget = target,
         )
     }
 
@@ -64,7 +65,7 @@ internal class ReaderActions(
         )
     }
 
-    fun consumeTargetFragment() = content.consumeTargetFragment()
+    fun consumeEpubNavigationTarget() = content.consumeEpubNavigationTarget()
 
     fun flushProgress() = content.flushProgress()
 

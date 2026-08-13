@@ -16,13 +16,16 @@
   let lastSelectionMessage = "";
   let pendingMeasure = 0;
   let pendingRestore = null;
-  let pendingFragment = null;
+  let pendingNavigationTarget = null;
   let layoutStartedAt = performance.now();
   let layoutDuration = 0;
   let isLayoutPending = true;
   let isPageTransitionActive = false;
   let pointerState = null;
   let lastReaderOffset = 0;
+  let lastReaderActivityAt = Number.NEGATIVE_INFINITY;
+  let pageTransitionFrame = 0;
+  let pageTransitionSettlePage = null;
   let pageTransitionTimer = 0;
   let selectionController = null;
   let layoutSignature = "";
@@ -30,6 +33,7 @@
   let preloadGeneration = 0;
   let preloadedPublications = new Map();
   const layoutCache = new Map();
+  const pageSurfaceCache = new Map();
 
   const PAGE_SLIDE_DURATION_MS = 360;
   const PAGE_DRAG_ACTIVATION_PX = 8;
@@ -37,11 +41,21 @@
   const EDGE_PULL_TRIGGER_PX = 48;
   const EDGE_PULL_RESISTANCE = 0.78;
   const LAYOUT_CACHE_ENTRY_LIMIT = 3;
+  const READER_ACTIVITY_THROTTLE_MS = 250;
 
   function send(message) {
     if (window.KoyomiBridge && typeof window.KoyomiBridge.postMessage === "function") {
       window.KoyomiBridge.postMessage(message);
     }
+  }
+
+  function publishReaderActivity(force = false) {
+    const now = performance.now();
+    if (!force && now - lastReaderActivityAt < READER_ACTIVITY_THROTTLE_MS) {
+      return;
+    }
+    lastReaderActivityAt = now;
+    send("reader-activity");
   }
 
   function setPublication(
@@ -50,7 +64,7 @@
     title,
     paragraphs,
     restorePosition,
-    targetFragment
+    navigationTarget
   ) {
     selectionController?.clear();
     publicationKey = key;
@@ -68,7 +82,7 @@
       (paragraphs.length > 0 && isReaderHeadingParagraph(paragraphs[0], title));
     emptyChapter.hidden = paragraphs.length > 0;
     currentPage = 0;
-    pendingFragment = typeof targetFragment === "string" ? targetFragment : null;
+    pendingNavigationTarget = normalizeNavigationTarget(navigationTarget);
     pendingRestore = normalizePosition(restorePosition);
     resetPageTrack();
     if (!restoreCachedPageLayout()) {
@@ -229,6 +243,7 @@
       retainLayout(cacheKey, pages);
       pageCount = pages.length;
       pageTrack.dataset.pageCount = String(pageCount);
+      clearPageSurfaceCache();
     } else {
       const extent = pageExtent();
       const contentExtent = isVerticalFlow()
@@ -494,6 +509,16 @@
     };
   }
 
+  function normalizeNavigationTarget(target) {
+    if (!target || !["start", "end", "fragment"].includes(target.type)) {
+      return null;
+    }
+    return {
+      type: target.type,
+      id: typeof target.id === "string" ? target.id : ""
+    };
+  }
+
   function capturePosition() {
     const viewportRect = viewport.getBoundingClientRect();
     const fragments = Array.from(
@@ -556,18 +581,26 @@
   }
 
   function restorePositionAfterLayout() {
-    if (pendingFragment !== null) {
-      const fragment = pendingFragment;
-      pendingFragment = null;
+    if (pendingNavigationTarget !== null) {
+      const target = pendingNavigationTarget;
+      pendingNavigationTarget = null;
       pendingRestore = null;
-      const target = fragment ? document.getElementById(fragment) : publication;
-      if (target) {
-        scrollTargetIntoView(target, 0);
+      if (target.type === "end") {
+        scrollToPage(pageCount - 1, "auto");
+      } else if (target.type === "fragment") {
+        const fragmentTarget = target.id
+          ? document.getElementById(target.id)
+          : publication;
+        if (fragmentTarget) {
+          scrollTargetIntoView(fragmentTarget, 0);
+        } else {
+          scrollToPage(0, "auto");
+          currentPage = 0;
+        }
       } else {
         scrollToPage(0, "auto");
-        currentPage = 0;
       }
-      send("fragment-applied");
+      send("navigation-applied");
       return;
     }
 
@@ -655,6 +688,9 @@
   }
 
   function goToPage(pageIndex) {
+    if (isPageTurn()) {
+      completePageTransition();
+    }
     const targetPage = Math.min(pageCount - 1, Math.max(0, pageIndex));
     if (isPageTurn() && targetPage !== currentPage) {
       animatePageTurn(targetPage, targetPage > currentPage ? 1 : -1);
@@ -775,9 +811,10 @@
   }
 
   function requestPageTurn(direction) {
-    if (isPageTransitionActive || hasSelection()) {
+    if (hasSelection()) {
       return;
     }
+    completePageTransition();
     const targetPage = currentPage + direction;
     if (targetPage < 0) {
       send("previous-page");
@@ -791,32 +828,58 @@
   }
 
   function animatePageTurn(targetPage, direction) {
+    clearPageTransition();
     mountPageTrack(currentPage, targetPage, direction);
     pageTrack.style.transition = "none";
     pageTrack.style.transform = "translate3d(0, 0, 0)";
     pageTrack.getBoundingClientRect();
     isPageTransitionActive = true;
-    requestAnimationFrame(() => {
+    pageTransitionSettlePage = targetPage;
+    pageTransitionFrame = requestAnimationFrame(() => {
+      pageTransitionFrame = 0;
+      if (!isPageTransitionActive || pageTransitionSettlePage !== targetPage) {
+        return;
+      }
       settlePageTrack(targetPage, direction, true);
     });
   }
 
   function settlePageTrack(targetPage, direction, shouldCommit) {
     clearTimeout(pageTransitionTimer);
+    pageTransitionSettlePage = shouldCommit ? targetPage : currentPage;
     pageTrack.style.transition =
       `transform ${PAGE_SLIDE_DURATION_MS}ms cubic-bezier(0.22, 1, 0.36, 1)`;
     pageTrack.style.transform = shouldCommit
       ? `translate3d(${pageSettleOffset(direction)}px, 0, 0)`
       : "translate3d(0, 0, 0)";
     isPageTransitionActive = true;
-    pageTransitionTimer = setTimeout(() => {
-      if (shouldCommit) {
-        currentPage = targetPage;
-      }
-      isPageTransitionActive = false;
-      mountPageTrack(currentPage);
-      publishProgress();
-    }, PAGE_SLIDE_DURATION_MS);
+    pageTransitionTimer = setTimeout(
+      completePageTransition,
+      PAGE_SLIDE_DURATION_MS
+    );
+  }
+
+  function completePageTransition() {
+    if (!isPageTransitionActive) {
+      return false;
+    }
+    const settlePage = pageTransitionSettlePage;
+    clearPageTransition();
+    if (settlePage !== null) {
+      currentPage = settlePage;
+    }
+    mountPageTrack(currentPage);
+    publishProgress();
+    return true;
+  }
+
+  function clearPageTransition() {
+    cancelAnimationFrame(pageTransitionFrame);
+    clearTimeout(pageTransitionTimer);
+    pageTransitionFrame = 0;
+    pageTransitionTimer = 0;
+    pageTransitionSettlePage = null;
+    isPageTransitionActive = false;
   }
 
   function pageSettleOffset(direction) {
@@ -824,27 +887,35 @@
   }
 
   function mountPageTrack(basePage, targetPage = null, direction = 0) {
-    clearTimeout(pageTransitionTimer);
     clearSelectionTrackStyles();
     pageTrack.style.transition = "none";
     pageTrack.style.transform = "translate3d(0, 0, 0)";
-    pageTrack.replaceChildren(createPageSurface(basePage, 0));
+    pageTrack.replaceChildren(getPageSurface(basePage, 0, false));
     if (targetPage !== null && targetPage !== basePage) {
       pageTrack.appendChild(
-        createPageSurface(
+        getPageSurface(
           targetPage,
-          pageTurnFlowSign() * direction === 1 ? -100 : 100
+          pageTurnFlowSign() * direction === 1 ? -100 : 100,
+          false
         )
       );
     }
+    warmAdjacentPageSurfaces(basePage, targetPage);
     pageTrack.setAttribute("aria-hidden", "false");
   }
 
-  function createPageSurface(pageIndex, offsetPercent) {
+  function getPageSurface(pageIndex, offsetPercent, ariaHidden) {
+    const cachedSurface = pageSurfaceCache.get(pageIndex);
+    if (cachedSurface) {
+      cachedSurface.style.transform = `translate3d(${offsetPercent}%, 0, 0)`;
+      cachedSurface.setAttribute("aria-hidden", String(ariaHidden));
+      return cachedSurface;
+    }
     const surface = document.createElement("section");
     surface.className = "reader-page-surface";
     surface.dataset.pageIndex = String(pageIndex);
     surface.style.transform = `translate3d(${offsetPercent}%, 0, 0)`;
+    surface.setAttribute("aria-hidden", String(ariaHidden));
     const content = document.createElement("div");
     content.className =
       `reader-content reader-page-content ` +
@@ -853,7 +924,39 @@
       ...pages[pageIndex].map((node) => node.cloneNode(true))
     );
     surface.appendChild(content);
+    pageSurfaceCache.set(pageIndex, surface);
     return surface;
+  }
+
+  function warmAdjacentPageSurfaces(basePage, targetPage) {
+    const retainedPageIndexes = new Set([
+      basePage - 1,
+      basePage,
+      basePage + 1,
+      targetPage
+    ]);
+    retainedPageIndexes.delete(null);
+    retainedPageIndexes.forEach((pageIndex) => {
+      if (
+        pageIndex !== basePage &&
+        pageIndex !== targetPage &&
+        pageIndex >= 0 &&
+        pageIndex < pageCount
+      ) {
+        const direction = pageIndex < basePage ? -1 : 1;
+        const offset = pageTurnFlowSign() * direction === 1 ? -100 : 100;
+        pageTrack.appendChild(getPageSurface(pageIndex, offset, true));
+      }
+    });
+    for (const pageIndex of pageSurfaceCache.keys()) {
+      if (!retainedPageIndexes.has(pageIndex)) {
+        pageSurfaceCache.delete(pageIndex);
+      }
+    }
+  }
+
+  function clearPageSurfaceCache() {
+    pageSurfaceCache.clear();
   }
 
   function activePageSurface() {
@@ -863,8 +966,8 @@
   }
 
   function resetPageTrack() {
-    clearTimeout(pageTransitionTimer);
-    isPageTransitionActive = false;
+    clearPageTransition();
+    clearPageSurfaceCache();
     clearSelectionTrackStyles();
     pageTrack.style.transition = "none";
     pageTrack.style.transform = "translate3d(0, 0, 0)";
@@ -874,8 +977,7 @@
   }
 
   function mountSelectionPages(originPage, mountedThroughPage) {
-    clearTimeout(pageTransitionTimer);
-    isPageTransitionActive = false;
+    clearPageTransition();
     pageTrack.style.transition = "none";
     pageTrack.style.transform = "translate3d(0, 0, 0)";
     pageTrack.classList.add(
@@ -884,11 +986,11 @@
         ? "reader-selection-vertical"
         : "reader-selection-horizontal"
     );
+    const selectionSurfaces = [];
     for (let pageIndex = originPage; pageIndex <= mountedThroughPage; pageIndex += 1) {
-      if (!pageTrack.querySelector(`[data-page-index="${pageIndex}"]`)) {
-        pageTrack.appendChild(createPageSurface(pageIndex, 0));
-      }
+      selectionSurfaces.push(getPageSurface(pageIndex, 0, false));
     }
+    pageTrack.replaceChildren(...selectionSurfaces);
     pageTrack.setAttribute("aria-hidden", "false");
   }
 
@@ -937,14 +1039,14 @@
   }
 
   function onPointerDown(event) {
-    send("reader-activity");
+    publishReaderActivity(true);
     if (
       event.pointerType === "mouse" ||
-      isInteractiveTarget(event.target) ||
-      isPageTransitionActive
+      isInteractiveTarget(event.target)
     ) {
       return;
     }
+    completePageTransition();
     pointerState = {
       id: event.pointerId,
       x: event.clientX,
@@ -963,7 +1065,7 @@
     if (!pointer || pointer.id !== event.pointerId || hasSelection()) {
       return;
     }
-    send("reader-activity");
+    publishReaderActivity();
     const deltaX = event.clientX - pointer.x;
     const deltaY = event.clientY - pointer.y;
 
@@ -1040,7 +1142,7 @@
     if (viewport.hasPointerCapture(event.pointerId)) {
       viewport.releasePointerCapture(event.pointerId);
     }
-    send("reader-activity");
+    publishReaderActivity(true);
 
     if (pointer.pullDirection) {
       resetPullSurface(true);
@@ -1112,7 +1214,7 @@
     if (nextOffset < lastReaderOffset - 20) {
       lastReaderOffset = nextOffset;
     }
-    send("reader-activity");
+    publishReaderActivity();
   }
 
   selectionController = window.KoyomiReaderSelection.create({
@@ -1128,7 +1230,7 @@
     isPageTurn,
     isVerticalFlow,
     mountSelectionPages,
-    onActivity: () => send("reader-activity"),
+    onActivity: publishReaderActivity,
     onSelectionChange: publishCustomSelection,
     onSelectionInteractionStarted: clearReaderPointerForSelection,
     onSelectionPageCommitted: (pageIndex) => {
@@ -1160,7 +1262,7 @@
     } else {
       resetPullSurface(true);
     }
-    send("reader-activity");
+    publishReaderActivity(true);
   });
   new ResizeObserver(() => {
     if (!isLayoutPending && publicationKey) {
@@ -1213,7 +1315,7 @@
       (isVerticalFlow() ? event.key === "ArrowRight" : event.key === "ArrowLeft");
     if (!next && !previous) return;
     event.preventDefault();
-    send("reader-activity");
+    publishReaderActivity(true);
     requestPageTurn(next ? 1 : -1);
   });
 

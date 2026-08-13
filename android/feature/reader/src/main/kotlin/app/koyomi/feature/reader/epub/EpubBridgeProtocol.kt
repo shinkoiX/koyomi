@@ -29,7 +29,7 @@ sealed interface EpubBridgeEvent {
         val chapterId: String,
         val fragment: String?,
     ) : EpubBridgeEvent
-    data object TargetFragmentApplied : EpubBridgeEvent
+    data object NavigationTargetApplied : EpubBridgeEvent
     data object ReaderUiToggleRequested : EpubBridgeEvent
     data object ReaderActivity : EpubBridgeEvent
     data object ReaderUiHideRequested : EpubBridgeEvent
@@ -77,7 +77,7 @@ fun parseEpubBridgeMessage(message: String): EpubBridgeEvent? {
                 ?.takeIf(String::isNotEmpty)
                 ?.decodeComponent(),
         )
-        "fragment-applied" -> EpubBridgeEvent.TargetFragmentApplied
+        "navigation-applied" -> EpubBridgeEvent.NavigationTargetApplied
         "ui-toggle" -> EpubBridgeEvent.ReaderUiToggleRequested
         "reader-activity" -> EpubBridgeEvent.ReaderActivity
         "ui-hide" -> EpubBridgeEvent.ReaderUiHideRequested

@@ -44,6 +44,7 @@ import app.koyomi.feature.reader.ReaderSelectionActionMenu
 import app.koyomi.feature.reader.ReaderTranslationDialog
 import app.koyomi.feature.reader.rememberReaderChromeState
 import app.koyomi.shared.reader.EpubAppearanceSettingKey
+import app.koyomi.shared.reader.EpubNavigationTarget
 import app.koyomi.shared.reader.EpubReaderAppearanceSettings
 import app.koyomi.shared.reader.EpubReadingDirection
 import app.koyomi.shared.reader.EpubReadingMode
@@ -85,8 +86,8 @@ fun EpubReaderRoute(
     onCloseTranslation: () -> Unit = {},
     onChromeVisibilityChanged: (Boolean) -> Unit = {},
     onPositionChanged: (ReaderPosition) -> Unit = {},
-    onNavigateToChapter: (String, String?) -> Unit = { _, _ -> },
-    onTargetFragmentConsumed: () -> Unit = {},
+    onNavigateToChapter: (String, EpubNavigationTarget) -> Unit = { _, _ -> },
+    onNavigationTargetConsumed: () -> Unit = {},
     isContentLoading: Boolean = false,
     contentError: String? = null,
     onRetryContent: () -> Unit = {},
@@ -121,27 +122,32 @@ fun EpubReaderRoute(
             onBack = onBack,
             onBridgeEvent = { event ->
                 if (event is EpubBridgeEvent.InternalNavigation) {
-                    onNavigateToChapter(event.chapterId, event.fragment)
+                    onNavigateToChapter(
+                        event.chapterId,
+                        event.fragment
+                            ?.let(EpubNavigationTarget::Fragment)
+                            ?: EpubNavigationTarget.Start,
+                    )
                 }
-                if (event == EpubBridgeEvent.TargetFragmentApplied) {
-                    onTargetFragmentConsumed()
+                if (event == EpubBridgeEvent.NavigationTargetApplied) {
+                    onNavigationTargetConsumed()
                 }
                 viewModel.onBridgeEvent(event)?.let(onPositionChanged)
             },
             onPrevious = {
-                when {
-                    state.pageIndex > 0 -> viewModel.previousPage()
-                    state.previousChapterId != null ->
-                        onNavigateToChapter(checkNotNull(state.previousChapterId), null)
-                    else -> boundaryMessage = startMessage
+                when (val navigation = viewModel.navigatePrevious()) {
+                    EpubReaderNavigation.PageTurnIssued -> Unit
+                    is EpubReaderNavigation.Chapter ->
+                        onNavigateToChapter(navigation.chapterId, navigation.target)
+                    EpubReaderNavigation.BookBoundary -> boundaryMessage = startMessage
                 }
             },
             onNext = {
-                when {
-                    state.pageIndex + 1 < state.pageCount -> viewModel.nextPage()
-                    state.nextChapterId != null ->
-                        onNavigateToChapter(checkNotNull(state.nextChapterId), null)
-                    else -> boundaryMessage = endMessage
+                when (val navigation = viewModel.navigateNext()) {
+                    EpubReaderNavigation.PageTurnIssued -> Unit
+                    is EpubReaderNavigation.Chapter ->
+                        onNavigateToChapter(navigation.chapterId, navigation.target)
+                    EpubReaderNavigation.BookBoundary -> boundaryMessage = endMessage
                 }
             },
             onGoToPage = viewModel::goToPage,
@@ -165,7 +171,7 @@ fun EpubReaderRoute(
             selectedId = state.selectedChapterId,
             onSelect = {
                 viewModel.showContents(false)
-                onNavigateToChapter(it, null)
+                onNavigateToChapter(it, EpubNavigationTarget.Start)
             },
             onDismiss = { viewModel.showContents(false) },
         )
@@ -260,7 +266,7 @@ private fun EpubReaderScreen(
                         contentRevision = state.contentRevision,
                         paragraphs = it,
                         restoredPosition = null,
-                        targetFragment = state.targetFragment,
+                        navigationTarget = state.navigationTarget,
                     )
                 },
                 preloadedPublications = preloadedPublications,

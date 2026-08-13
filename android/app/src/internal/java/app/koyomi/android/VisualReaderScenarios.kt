@@ -39,7 +39,7 @@ internal fun VisualEpubReaderScenario(
             contentRevision = fixture.contentRevision,
             paragraphs = fixture.paragraphs,
             restoredPosition = null,
-            targetFragment = null,
+            navigationTarget = null,
         )
     }
     val viewModel = remember(publication, appearance) {

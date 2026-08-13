@@ -53,8 +53,8 @@ class EpubBridgeProtocolTest {
             parseEpubBridgeMessage("internal|chapter-2|note%204"),
         )
         assertEquals(
-            EpubBridgeEvent.TargetFragmentApplied,
-            parseEpubBridgeMessage("fragment-applied"),
+            EpubBridgeEvent.NavigationTargetApplied,
+            parseEpubBridgeMessage("navigation-applied"),
         )
     }
 

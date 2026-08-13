@@ -2,6 +2,7 @@ package app.koyomi.feature.reader.epub
 
 import app.koyomi.shared.reader.ReaderContentItem
 import app.koyomi.shared.reader.ReaderPosition
+import app.koyomi.shared.reader.EpubNavigationTarget
 import app.koyomi.shared.reader.EpubReadingMode
 import app.koyomi.shared.reader.EpubReadingDirection
 import app.koyomi.shared.reader.epubReaderAppearanceDefaults
@@ -29,7 +30,7 @@ class EpubReaderViewModelTest {
                 contentRevision = "revision-1",
                 paragraphs = listOf("First", "Second"),
                 restoredPosition = null,
-                targetFragment = null,
+                navigationTarget = null,
             ),
         )
 
@@ -66,7 +67,7 @@ class EpubReaderViewModelTest {
                 contentRevision = "revision-1",
                 paragraphs = listOf("First", "Second"),
                 restoredPosition = restored,
-                targetFragment = null,
+                navigationTarget = null,
             ),
         )
 
@@ -119,6 +120,63 @@ class EpubReaderViewModelTest {
         assertEquals(appearance, viewModel.state.value.appearance)
         assertEquals(EpubReaderCommandType.GoToPage, viewModel.state.value.command?.type)
         assertEquals(4, viewModel.state.value.command?.pageIndex)
+    }
+
+    @Test
+    fun retainsTheEndTargetUntilTheRendererAppliesIt() {
+        val viewModel = EpubReaderViewModel()
+        viewModel.setPublication(
+            EpubPublication(
+                bookId = "book-1",
+                title = "Book",
+                author = "Author",
+                chapters = listOf(chapter("chapter-1", "Chapter 1")),
+                selectedChapterId = "chapter-1",
+                chapterTitle = "Chapter 1",
+                contentRevision = "revision-1",
+                paragraphs = listOf("First", "Second"),
+                restoredPosition = null,
+                navigationTarget = EpubNavigationTarget.End,
+            ),
+        )
+
+        assertEquals(EpubNavigationTarget.End, viewModel.state.value.navigationTarget)
+
+        viewModel.onBridgeEvent(EpubBridgeEvent.NavigationTargetApplied)
+
+        assertNull(viewModel.state.value.navigationTarget)
+    }
+
+    @Test
+    fun entersThePreviousChapterAtTheEndAndTheNextChapterAtTheStart() {
+        val viewModel = EpubReaderViewModel()
+        viewModel.setPublication(
+            EpubPublication(
+                bookId = "book-1",
+                title = "Book",
+                author = "Author",
+                chapters = listOf(
+                    chapter("chapter-1", "Chapter 1", 0),
+                    chapter("chapter-2", "Chapter 2", 1),
+                    chapter("chapter-3", "Chapter 3", 2),
+                ),
+                selectedChapterId = "chapter-2",
+                chapterTitle = "Chapter 2",
+                contentRevision = "revision-1",
+                paragraphs = listOf("First", "Second"),
+                restoredPosition = null,
+                navigationTarget = null,
+            ),
+        )
+
+        assertEquals(
+            EpubReaderNavigation.Chapter("chapter-1", EpubNavigationTarget.End),
+            viewModel.navigatePrevious(),
+        )
+        assertEquals(
+            EpubReaderNavigation.Chapter("chapter-3", EpubNavigationTarget.Start),
+            viewModel.navigateNext(),
+        )
     }
 }
 

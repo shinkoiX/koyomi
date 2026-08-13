@@ -1,5 +1,6 @@
 package app.koyomi.feature.reader.epub
 
+import app.koyomi.shared.reader.EpubNavigationTarget
 import app.koyomi.shared.reader.ReaderContentItem
 import app.koyomi.shared.reader.ReaderPosition
 
@@ -13,7 +14,7 @@ data class EpubPublication(
     val contentRevision: String,
     val paragraphs: List<String>,
     val restoredPosition: ReaderPosition?,
-    val targetFragment: String?,
+    val navigationTarget: EpubNavigationTarget?,
 )
 
 data class EpubPreloadedPublication(
