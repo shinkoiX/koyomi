@@ -297,11 +297,11 @@ test('reads default app settings and persists updates in the database', async ()
         apiKeyConfigured: false,
         apiKeyMasked: '',
         baseUrl: '',
-        defaultModel: 'gpt-5.5',
+        defaultModel: '',
         deeplxApiKeyConfigured: false,
         deeplxApiKeyMasked: '',
         deeplxBaseUrl: '',
-        models: ['gpt-5.5'],
+        models: [],
         openAiApiKeyConfigured: false,
         openAiApiKeyMasked: '',
         openAiBaseUrl: '',
@@ -411,6 +411,30 @@ test('reads default app settings and persists updates in the database', async ()
       });
 
       process.env.KOYOMI_SECRET_KEY = 'translation-settings-test-secret';
+      const emptyTranslationInput = {
+        apiKey: 'sk-test',
+        baseUrl: 'https://api.example/v1',
+        defaultModel: '',
+        models: [],
+        provider: 'openai' as const,
+        targetLang: 'ZH',
+      };
+      assert.throws(() => updateTranslationSettings(emptyTranslationInput), /At least one translation model is required/);
+      assert.throws(() => updateTranslationSettings({
+        ...emptyTranslationInput,
+        models: ['my-model@high'],
+      }), /Default translation model is required/);
+      const disabledSettings = updateTranslationSettings({...emptyTranslationInput, provider: 'none'});
+      assert.equal(disabledSettings.defaultModel, '');
+      assert.deepEqual(disabledSettings.models, []);
+
+      const firstDeepLxSettings = updateTranslationSettings({...emptyTranslationInput, provider: 'deeplx'});
+      assert.equal(firstDeepLxSettings.provider, 'deeplx');
+      assert.equal(firstDeepLxSettings.defaultModel, '');
+      assert.deepEqual(firstDeepLxSettings.models, []);
+      assert.deepEqual(getTranslationSettingsStatus(), firstDeepLxSettings);
+      upsertAppSettingJson('translation_settings', {});
+
       const updatedTranslationSettings = updateTranslationSettings({
         apiKey: 'sk-test',
         baseUrl: 'https://api.openai.example/v1/',

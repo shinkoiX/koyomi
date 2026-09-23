@@ -55,6 +55,33 @@ test('sends manga images and prompts through the OpenAI Responses API', async ()
   }
 });
 
+test('sends the base model and reasoning effort separately for text translation', async (context) => {
+  for (const effort of ['none', 'low', 'medium', 'high', 'xhigh', 'max']) {
+    context.mock.method(globalThis, 'fetch', async (_input: Parameters<typeof fetch>[0], init?: RequestInit) => {
+      assert.deepEqual(JSON.parse(String(init?.body)), {
+        input: 'Translate to English\n\nBonjour',
+        model: 'gpt-5.5',
+        reasoning: {effort},
+        stream: true,
+      });
+      return new Response(toReadableStream([
+        'data: {"type":"response.output_text.delta","delta":"Hello"}\n\n',
+        'data: [DONE]\n\n',
+      ]));
+    });
+
+    assert.equal(await streamOpenAiTranslation({
+      apiKey: 'sk-test',
+      baseUrl: 'https://api.openai.example/v1',
+      model: `gpt-5.5@${effort}`,
+      onDelta: () => {},
+      prompt: 'Translate to English',
+      selectedText: 'Bonjour',
+    }), 'Hello');
+    context.mock.restoreAll();
+  }
+});
+
 function toReadableStream(chunks: string[]) {
   const encoder = new TextEncoder();
 

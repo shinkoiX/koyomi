@@ -13,8 +13,8 @@ export function getDefaultTranslationSettingsDraft(): TranslationSettingsDraft {
   return {
     apiKey: '',
     baseUrl: '',
-    defaultModel: 'gpt-5.5',
-    models: ['gpt-5.5'],
+    defaultModel: '',
+    models: [''],
     provider: 'openai',
     targetLang: 'ZH',
   };
@@ -25,11 +25,11 @@ export function getDefaultTranslationSettings(): TranslationSettings {
     apiKeyConfigured: false,
     apiKeyMasked: '',
     baseUrl: '',
-    defaultModel: 'gpt-5.5',
+    defaultModel: '',
     deeplxApiKeyConfigured: false,
     deeplxApiKeyMasked: '',
     deeplxBaseUrl: '',
-    models: ['gpt-5.5'],
+    models: [],
     openAiApiKeyConfigured: false,
     openAiApiKeyMasked: '',
     openAiBaseUrl: '',
@@ -66,7 +66,7 @@ export function getProviderTranslationDraft(
     apiKey: '',
     baseUrl: settings.openAiBaseUrl,
     defaultModel: settings.defaultModel,
-    models: settings.models,
+    models: settings.models.length > 0 ? settings.models : [''],
     targetLang: settings.targetLang,
   };
 }
@@ -81,7 +81,7 @@ export function updateTranslationDraftModel(
 
   return {
     ...draft,
-    defaultModel: previousModel === draft.defaultModel ? value : draft.defaultModel,
+    defaultModel: previousModel !== '' && previousModel === draft.defaultModel ? value : draft.defaultModel,
     models,
   };
 }
