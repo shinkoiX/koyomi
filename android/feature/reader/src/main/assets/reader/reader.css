@@ -384,7 +384,8 @@ body[data-mode="pageTurn"] #page-measure {
 .reader-page-content img,
 .reader-page-content svg,
 .reader-page-content img.reader-image-block {
-  max-height: 100%;
+  /* Illustration wrappers have auto height, so a percentage cannot cap images. */
+  max-height: calc(100vh - var(--reader-margin-top) - var(--reader-margin-bottom));
   max-width: 100%;
 }
 
@@ -393,6 +394,11 @@ body[data-mode="pageTurn"] #page-measure {
   display: flex;
   inline-size: 100%;
   justify-content: center;
+}
+
+.reader-page-content .reader-illustration-block .reader-anchor-target {
+  /* Preserve navigation targets without adding a text line above the image. */
+  position: absolute;
 }
 
 #reader-selection-overlay {

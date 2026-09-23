@@ -106,9 +106,12 @@
       template.content.firstElementChild?.classList.contains("reader-heading-source")
         ? template.content.firstElementChild
         : null;
+    const isIllustration = isStandaloneBlockImageParagraph(headingSource || template.content);
     const isHeading =
-      headingSource !== null ||
-      (index === 0 && hasMatchingReaderHeadingText(html, title));
+      !isIllustration && (
+        headingSource !== null ||
+        (index === 0 && hasMatchingReaderHeadingText(html, title))
+      );
     const element = document.createElement(isHeading ? "h2" : "p");
     element.dataset.readerParagraphIndex = String(index);
     element.className = isHeading
@@ -122,7 +125,7 @@
     } else {
       element.append(template.content);
     }
-    if (!isHeading && isStandaloneBlockImageParagraph(element)) {
+    if (isIllustration) {
       element.classList.add("reader-illustration-block");
     }
     return element;

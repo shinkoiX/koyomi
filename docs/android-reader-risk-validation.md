@@ -62,6 +62,40 @@ adb shell am start -n app.koyomi.android.internal/app.koyomi.android.ReaderLabAc
 The APK was installed and exercised on an Android 36 emulator using phone
 portrait, phone landscape, and 1600×2560 tablet-sized windows.
 
+## Illustration and pagination regression checks
+
+Run `npm run test:android-reader:browser` from the repository root. It serves the
+bundled Android reader assets from a temporary local test server in headless Chromium.
+Screenshots are written to `build/android-reader-regressions/`.
+
+To run the same checks in an Android WebView, build and launch the internal
+`ReaderLabActivity` above, forward its WebView DevTools socket with ADB, and set
+`ANDROID_READER_DEBUG_URL` to the page's `webSocketDebuggerUrl` from the forwarded
+`/json/list` endpoint. This test replaces the lab's bridge with an event collector;
+run it only in the internal lab, then close the activity when finished.
+
+The checks cover tall illustrations with and without explicit dimensions, nested
+image markup, and aspect ratio preservation in horizontal and vertical page-turn
+layouts. Chromium also exercises a landscape viewport with custom margins and
+delayed image responses, including reopening on the text page after an illustration.
+
+Images without dimensions previously resolved `max-height: 100%` against an
+auto-height wrapper and overflowed the page. Their height limit now uses the
+viewport height minus the configured top and bottom page margins.
+
+An image-only EPUB heading must also use the illustration pagination path. Treating
+it as a text heading measured an unloaded image at zero height, packed the chapter
+opening onto that page, and clipped the opening after the image loaded. It also
+restored the saved opening paragraph onto the illustration page on a later launch.
+Image-only headings now reserve fitted image dimensions before pagination, and
+their empty anchor spans stay out of the layout so they cannot add a blank line
+above a full-height image. The saved-position lookup remains unchanged.
+
+This was also reproduced on a physical phone in the debug app: a cold reopen
+changed the chapter from 40 pages to 39 and hid the opening text below the image.
+After the fix, three consecutive illustration → text → close → reopen cycles
+kept 40 pages, showed the correct opening, and resumed on the second page.
+
 ## Deferred work
 
 - Reading real EPUB/CBZ files and serving unpacked publication resources.

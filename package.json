@@ -27,6 +27,7 @@
     "test:performance:browser": "npm run build:client && node --import tsx server/benchmarks/clientBrowserPerformance.ts",
     "test:performance:cache": "node --import tsx --test src/services/library/routeDataCache.performance.test.ts src/features/reader/models/readerPaginationScheduler.test.ts",
     "test:reader-selection:browser": "npm run build:client && node --import tsx server/browserTests/readerSelectionBrowserTest.ts",
+    "test:android-reader:browser": "node --import tsx server/browserTests/androidReaderBrowserTest.ts",
     "visual:reader:web": "vite build --config scripts/visualContract/vite.config.ts && node --import tsx scripts/visualContract/captureWebReaderVisualContract.ts",
     "visual:reader:android": "node --import tsx scripts/visualContract/captureAndroidReaderVisualContract.ts",
     "visual:reader:compare": "node --import tsx scripts/visualContract/compareReaderVisualContract.ts",
