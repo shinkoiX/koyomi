@@ -1,5 +1,6 @@
 import {fetchWithTimeout, readTimeoutEnvironmentVariable} from '../http/upstreamRequest.js';
 import {parseSseStream} from './sseEvents.js';
+import {parseTranslationModel} from './translationModel.js';
 
 const defaultTranslationTimeoutMs = 120_000;
 
@@ -22,10 +23,12 @@ export async function streamOpenAiTranslation({
   selectedText: string;
   signal?: AbortSignal;
 }) {
+  const {model: modelName, reasoning} = parseTranslationModel(model)!;
   const upstreamResponse = await fetchWithTimeout(`${baseUrl}/responses`, {
     body: JSON.stringify({
       input: buildOpenAiTranslationInput(prompt, selectedText, imageDataUrl),
-      model,
+      model: modelName,
+      ...(reasoning ? {reasoning} : {}),
       stream: true,
     }),
     headers: {

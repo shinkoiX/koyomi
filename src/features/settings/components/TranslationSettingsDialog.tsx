@@ -149,6 +149,7 @@ function TranslationModelsField({
                     models: nextDraft.models,
                   });
                 }}
+                placeholder={messages.settings.menuForm.openAiModelPlaceholder}
                 spellCheck={false}
                 type="text"
                 value={model}
@@ -188,6 +189,7 @@ function TranslationModelsField({
           disabled={disabled || defaultModelOptions.length === 0}
           onChange={(defaultModel) => onChange({defaultModel})}
           options={defaultModelOptions}
+          placeholder={messages.settings.menuForm.selectDefaultModel}
           value={draft.defaultModel}
         />
       </div>

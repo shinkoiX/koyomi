@@ -572,7 +572,7 @@ test('preserves ruby markup in reader paragraphs', async () => {
               <body>
                 <nav epub:type="toc">
                   <ol>
-                    <li><a href="chapter-1.xhtml">插图页</a></li>
+                    <li><a href="chapter-1.xhtml">Illustration Page</a></li>
                   </ol>
                 </nav>
               </body>
@@ -580,7 +580,7 @@ test('preserves ruby markup in reader paragraphs', async () => {
           `,
           'chapter-1.xhtml': `
             <html xmlns="http://www.w3.org/1999/xhtml">
-              <head><title>插图页</title></head>
+              <head><title>Illustration Page</title></head>
               <body><p><img class="calibre3" src="images/cover.jpeg" alt="Cover"/></p></body>
             </html>
           `,

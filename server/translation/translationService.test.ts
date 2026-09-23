@@ -25,7 +25,7 @@ test('streams reader selection translations and caches results through the share
 
       const {database} = await import('../database.js');
       const {updateReaderSelectionMenuSettings} = await import('../settings/readerSelectionMenuSettingsRepository.js');
-      const {updateTranslationSettings} = await import('../settings/translationSettingsRepository.js');
+      const {InvalidTranslationSettingsError, updateTranslationSettings} = await import('../settings/translationSettingsRepository.js');
       const {streamReaderSelectionTranslation} = await import('../translationService.js');
       closeDatabase = () => database.close();
 
@@ -33,27 +33,41 @@ test('streams reader selection translations and caches results through the share
         actions: [
           {enabled: true, id: 'translate'},
         ],
-        chatGptPrompt: 'Translate to ZH',
+        chatGptPrompt: 'Translate to EN',
       });
-      updateTranslationSettings({
+      assert.throws(() => updateTranslationSettings({
         apiKey: 'sk-test',
         baseUrl: 'https://api.openai.example/v1',
-        defaultModel: 'gpt-5.5',
-        models: ['gpt-5.5', 'gpt-5.5-mini'],
+        defaultModel: 'gpt-5.5@invalid',
+        models: ['gpt-5.5@invalid'],
         provider: 'openai',
-        targetLang: 'ZH',
+        targetLang: 'EN',
+      }), InvalidTranslationSettingsError);
+
+      const savedSettings = updateTranslationSettings({
+        apiKey: 'sk-test',
+        baseUrl: 'https://api.openai.example/v1',
+        defaultModel: 'gpt-5.5@low',
+        models: ['gpt-5.5@low', 'gpt-5.5@high'],
+        provider: 'openai',
+        targetLang: 'EN',
       });
+      assert.equal(savedSettings.defaultModel, 'gpt-5.5@low');
+      assert.deepEqual(savedSettings.models, ['gpt-5.5@low', 'gpt-5.5@high']);
 
       let upstreamRequestCount = 0;
       globalThis.fetch = (async (_input: Parameters<typeof fetch>[0], init?: RequestInit) => {
         upstreamRequestCount += 1;
         assert.equal(init?.method, 'POST');
         assert.equal((init?.headers as Record<string, string>)?.Authorization, 'Bearer sk-test');
-        const body = JSON.parse(String(init?.body)) as {input: string; model: string; stream: boolean};
-        assert.equal(body.input, 'Translate to ZH\n\nHello');
+        const body = JSON.parse(String(init?.body)) as {
+          input: string; model: string; reasoning: {effort: string}; stream: boolean;
+        };
+        assert.equal(body.input, 'Translate to EN\n\nGood morning');
         assert.equal(body.stream, true);
-        assert.ok(body.model === 'gpt-5.5' || body.model === 'gpt-5.5-mini');
-        const translatedText = body.model === 'gpt-5.5-mini' ? '您好' : '你好';
+        assert.equal(body.model, 'gpt-5.5');
+        assert.equal(body.reasoning.effort, upstreamRequestCount === 1 ? 'low' : 'high');
+        const translatedText = body.reasoning.effort === 'high' ? 'Good morning!' : 'Good morning';
 
         return new Response(toReadableStream([
           'event: response.output_text.delta\n',
@@ -66,42 +80,42 @@ test('streams reader selection translations and caches results through the share
       }) as typeof fetch;
 
       const firstResponse = createFakeResponse();
-      await streamReaderSelectionTranslation({bookId: 'book-1', selectedText: 'Hello'}, firstResponse.response);
+      await streamReaderSelectionTranslation({bookId: 'book-1', selectedText: 'Good morning'}, firstResponse.response);
       assert.equal(upstreamRequestCount, 1);
       assert.deepEqual(parseSseEvents(firstResponse.output), [
-        {event: 'delta', data: {text: '你好'}},
+        {event: 'delta', data: {text: 'Good morning'}},
         {event: 'done', data: {cacheHit: false}},
       ]);
 
       const secondResponse = createFakeResponse();
-      await streamReaderSelectionTranslation({bookId: 'book-1', selectedText: 'Hello'}, secondResponse.response);
+      await streamReaderSelectionTranslation({bookId: 'book-1', selectedText: 'Good morning'}, secondResponse.response);
       assert.equal(upstreamRequestCount, 1);
       assert.deepEqual(parseSseEvents(secondResponse.output), [
-        {event: 'delta', data: {text: '你好'}},
+        {event: 'delta', data: {text: 'Good morning'}},
         {event: 'done', data: {cacheHit: true}},
       ]);
 
       const alternateModelResponse = createFakeResponse();
       await streamReaderSelectionTranslation({
         bookId: 'book-1',
-        model: 'gpt-5.5-mini',
-        selectedText: 'Hello',
+        model: 'gpt-5.5@high',
+        selectedText: 'Good morning',
       }, alternateModelResponse.response);
       assert.equal(upstreamRequestCount, 2);
       assert.deepEqual(parseSseEvents(alternateModelResponse.output), [
-        {event: 'delta', data: {text: '您好'}},
+        {event: 'delta', data: {text: 'Good morning!'}},
         {event: 'done', data: {cacheHit: false}},
       ]);
 
       const cachedAlternateModelResponse = createFakeResponse();
       await streamReaderSelectionTranslation({
         bookId: 'book-1',
-        model: 'gpt-5.5-mini',
-        selectedText: 'Hello',
+        model: 'gpt-5.5@high',
+        selectedText: 'Good morning',
       }, cachedAlternateModelResponse.response);
       assert.equal(upstreamRequestCount, 2);
       assert.deepEqual(parseSseEvents(cachedAlternateModelResponse.output), [
-        {event: 'delta', data: {text: '您好'}},
+        {event: 'delta', data: {text: 'Good morning!'}},
         {event: 'done', data: {cacheHit: true}},
       ]);
 
@@ -109,7 +123,7 @@ test('streams reader selection translations and caches results through the share
       await streamReaderSelectionTranslation({
         bookId: 'book-1',
         model: 'gpt-unconfigured',
-        selectedText: 'Hello',
+        selectedText: 'Good morning',
       }, unconfiguredModelResponse.response);
       assert.equal(upstreamRequestCount, 2);
       assert.deepEqual(parseSseEvents(unconfiguredModelResponse.output), [

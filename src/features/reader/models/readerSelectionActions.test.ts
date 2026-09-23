@@ -22,11 +22,11 @@ test('builds an Android ChatGPT intent with an explicit package and web fallback
 });
 
 test('keeps the ChatGPT custom scheme for iOS', () => {
-  const launchUrls = createChatGptLaunchUrls('解释：你好');
+  const launchUrls = createChatGptLaunchUrls('Explain: café');
 
   assert.equal(
     launchUrls.ios,
-    'chatgpt://?prompt=%E8%A7%A3%E9%87%8A%EF%BC%9A%E4%BD%A0%E5%A5%BD',
+    'chatgpt://?prompt=Explain%3A%20caf%C3%A9',
   );
 });
 

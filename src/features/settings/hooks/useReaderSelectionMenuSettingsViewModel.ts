@@ -209,8 +209,8 @@ export function useReaderSelectionMenuSettingsViewModel() {
     try {
       const savedSettings = await libraryGateway.updateTranslationSettings({
         baseUrl: translationSettings?.baseUrl ?? '',
-        defaultModel: translationSettings?.defaultModel ?? 'gpt-5.5',
-        models: translationSettings?.models ?? ['gpt-5.5'],
+        defaultModel: translationSettings?.defaultModel ?? '',
+        models: translationSettings?.models ?? [],
         provider: 'none',
         targetLang: translationSettings?.targetLang ?? 'ZH',
       });

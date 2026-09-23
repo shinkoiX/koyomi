@@ -1,4 +1,5 @@
 import {createLogger} from '../logger.js';
+import {invalidTranslationModelMessage, parseTranslationModel} from '../translation/translationModel.js';
 import {getAppSettingJson, upsertAppSettingJson} from './appSettingsStore.js';
 import {
   decryptSecret,
@@ -25,7 +26,6 @@ interface StoredTranslationSettings {
 }
 
 const translationSettingsKey = 'translation_settings';
-const defaultTranslationModel = 'gpt-5.5';
 const defaultTranslationTargetLang = 'ZH';
 const translationSettingsLogger = createLogger({component: 'translationSettingsRepository'});
 
@@ -106,7 +106,9 @@ export function updateTranslationSettings(input: TranslationSettingsInputRecord)
     targetLang: input.targetLang.trim().toUpperCase() || defaultTranslationTargetLang,
   };
 
-  validateTranslationModels(normalizedInput.models, normalizedInput.defaultModel);
+  if (normalizedInput.provider === 'openai') {
+    validateTranslationModels(normalizedInput.models, normalizedInput.defaultModel);
+  }
 
   if (normalizedInput.provider === 'none') {
     const storedSettings: StoredTranslationSettings = {
@@ -200,7 +202,7 @@ function readStoredTranslationSettings(): StoredTranslationSettings {
   const defaultModel = typeof parsedValue.defaultModel === 'string'
     && models.includes(parsedValue.defaultModel.trim())
     ? parsedValue.defaultModel.trim()
-    : models[0];
+    : models[0] ?? '';
 
   return {
     defaultModel,
@@ -230,9 +232,9 @@ function saveTranslationSettings(settings: StoredTranslationSettings) {
 
 function getDefaultTranslationSettings(): StoredTranslationSettings {
   return {
-    defaultModel: defaultTranslationModel,
+    defaultModel: '',
     deeplxBaseUrl: '',
-    models: [defaultTranslationModel],
+    models: [],
     openAiBaseUrl: '',
     provider: 'none',
     targetLang: defaultTranslationTargetLang,
@@ -280,8 +282,16 @@ function validateTranslationModels(models: string[], defaultModel: string) {
     throw new InvalidTranslationSettingsError('Translation model names cannot be empty.');
   }
 
+  if (models.some((model) => !parseTranslationModel(model))) {
+    throw new InvalidTranslationSettingsError(invalidTranslationModelMessage);
+  }
+
   if (new Set(models).size !== models.length) {
     throw new InvalidTranslationSettingsError('Translation model names must be unique.');
+  }
+
+  if (!defaultModel) {
+    throw new InvalidTranslationSettingsError('Default translation model is required.');
   }
 
   if (!models.includes(defaultModel)) {
@@ -306,5 +316,5 @@ function normalizeStoredTranslationModels(models: unknown, legacyModel: unknown)
     return [legacyModel.trim()];
   }
 
-  return [defaultTranslationModel];
+  return [];
 }
