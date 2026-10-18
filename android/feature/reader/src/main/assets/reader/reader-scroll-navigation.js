@@ -1,6 +1,7 @@
 (() => {
   const CHAPTER_PULL_TRIGGER_PX = 48;
-  const CHAPTER_PULL_CANCEL_THRESHOLD_PX = 8;
+  const CHAPTER_PULL_INDICATOR_WIDTH_PX = 208;
+  const CHAPTER_PULL_INDICATOR_HEIGHT_PX = 88;
   const EDGE_TOLERANCE_PX = 2;
   const PULL_RESISTANCE_FACTOR = 0.78;
 
@@ -37,7 +38,6 @@
       gesture = {
         direction: null,
         edgeTouchOffset: null,
-        furthestTouchOffset: null,
         latestTouchOffset: touchOffset,
         startTouchOffset: touchOffset
       };
@@ -108,27 +108,14 @@
 
     function updateActivePull(event, currentTouchOffset) {
       const direction = gesture.direction;
-      const isPositive = isPositivePull(direction);
-      const furthestTouchOffset = isPositive
-        ? Math.max(gesture.furthestTouchOffset ?? currentTouchOffset, currentTouchOffset)
-        : Math.min(gesture.furthestTouchOffset ?? currentTouchOffset, currentTouchOffset);
-      gesture.furthestTouchOffset = furthestTouchOffset;
-      const rollbackDistance = isPositive
-        ? Math.max(furthestTouchOffset - currentTouchOffset, 0)
-        : Math.max(currentTouchOffset - furthestTouchOffset, 0);
-      if (rollbackDistance >= CHAPTER_PULL_CANCEL_THRESHOLD_PX) {
+      const rawDistance = rawPullDistance(direction, gesture.edgeTouchOffset, currentTouchOffset);
+      if (rawDistance === 0) {
         releasePull(currentTouchOffset);
         return;
       }
 
       event.preventDefault();
-      const distance = resistedPullDistance(
-        rawPullDistance(
-          direction,
-          gesture.edgeTouchOffset ?? currentTouchOffset,
-          currentTouchOffset
-        )
-      );
+      const distance = resistedPullDistance(rawDistance);
       applyPullTransform(direction, distance);
     }
 
@@ -137,7 +124,6 @@
       onPullStarted();
       gesture.direction = direction;
       gesture.edgeTouchOffset = currentTouchOffset;
-      gesture.furthestTouchOffset = currentTouchOffset;
       applyPullTransform(direction, 0);
     }
 
@@ -146,7 +132,6 @@
       gesture = {
         direction: null,
         edgeTouchOffset: null,
-        furthestTouchOffset: null,
         latestTouchOffset: currentTouchOffset,
         startTouchOffset: currentTouchOffset
       };
@@ -163,10 +148,14 @@
     }
 
     function applyPullTransform(direction, distance) {
-      const sign = direction === "previous" ? 1 : -1;
+      const sign = isPositivePull(direction) ? 1 : -1;
       const axis = isVerticalFlow() ? "X" : "Y";
+      const offsetDistance = Math.min(distance, CHAPTER_PULL_TRIGGER_PX);
+      const contentDistance = isVerticalFlow()
+        ? CHAPTER_PULL_INDICATOR_WIDTH_PX * offsetDistance / CHAPTER_PULL_TRIGGER_PX
+        : offsetDistance;
       publication.style.transition = "none";
-      publication.style.transform = `translate${axis}(${sign * distance}px)`;
+      publication.style.transform = `translate${axis}(${sign * contentDistance}px)`;
       applyIndicatorTransform(direction, distance);
     }
 
@@ -180,13 +169,21 @@
 
     function applyIndicatorTransform(direction, distance) {
       const indicator = indicators[direction];
-      const isReady = distance >= CHAPTER_PULL_TRIGGER_PX;
+      const isReady = canNavigate(direction) && distance >= CHAPTER_PULL_TRIGGER_PX;
+      const progress = Math.min(distance / CHAPTER_PULL_TRIGGER_PX, 1);
       const offset = hiddenIndicatorOffset(direction) *
-        (1 - distance / CHAPTER_PULL_TRIGGER_PX);
+        (1 - progress);
       indicator.root.style.transitionDuration = "0ms";
       indicator.root.style.transform = indicatorTransform(offset);
-      indicator.root.setAttribute("aria-hidden", "false");
+      indicator.root.setAttribute("aria-hidden", String(distance === 0));
+      indicator.root.setAttribute("aria-label", indicatorLabel(direction, isReady));
+      indicator.root.dataset.ready = String(isReady);
+      indicator.root.dataset.boundary = String(!canNavigate(direction));
+      indicator.root.style.setProperty("--reader-pull-scale", String(1 + progress * 0.1));
       indicator.label.textContent = indicatorLabel(direction, isReady);
+      indicator.progress.style.strokeDashoffset = String(
+        100 * (1 - (canNavigate(direction) ? progress : 0))
+      );
     }
 
     function resetIndicatorTransforms(animate) {
@@ -197,18 +194,22 @@
           hiddenIndicatorOffset(direction)
         );
         indicator.root.setAttribute("aria-hidden", "true");
+        indicator.root.dataset.ready = "false";
+        indicator.root.dataset.boundary = "false";
+        indicator.root.style.setProperty("--reader-pull-scale", "1");
+        indicator.progress.style.strokeDashoffset = "100";
       }
     }
 
     function hiddenIndicatorOffset(direction) {
       if (isVerticalFlow()) {
         return direction === "previous"
-          ? CHAPTER_PULL_TRIGGER_PX
-          : -CHAPTER_PULL_TRIGGER_PX;
+          ? CHAPTER_PULL_INDICATOR_WIDTH_PX
+          : -CHAPTER_PULL_INDICATOR_WIDTH_PX;
       }
       return direction === "previous"
-        ? -CHAPTER_PULL_TRIGGER_PX
-        : CHAPTER_PULL_TRIGGER_PX;
+        ? -CHAPTER_PULL_INDICATOR_HEIGHT_PX
+        : CHAPTER_PULL_INDICATOR_HEIGHT_PX;
     }
 
     function indicatorTransform(offset) {
@@ -288,11 +289,62 @@
       root.className =
         `reader-pull-indicator reader-pull-indicator-${direction}`;
       root.setAttribute("aria-hidden", "true");
+      root.setAttribute("role", "status");
+      root.dataset.ready = "false";
+      root.dataset.boundary = "false";
+      const icon = document.createElement("div");
+      icon.classList.add("reader-pull-icon");
+      root.appendChild(icon);
+      const svgNamespace = "http://www.w3.org/2000/svg";
+      const ring = document.createElementNS(svgNamespace, "svg");
+      ring.setAttribute("aria-hidden", "true");
+      ring.setAttribute("viewBox", "0 0 48 48");
+      ring.classList.add("reader-pull-ring");
+      const circles = ["track", "progress"].map((part) => {
+        const circle = document.createElementNS(svgNamespace, "circle");
+        circle.classList.add(`reader-pull-${part}`);
+        circle.setAttribute("cx", "24");
+        circle.setAttribute("cy", "24");
+        circle.setAttribute("r", "20");
+        circle.setAttribute("pathLength", "100");
+        ring.appendChild(circle);
+        return circle;
+      });
+      icon.appendChild(ring);
+      const arrow = document.createElementNS(svgNamespace, "svg");
+      arrow.setAttribute("aria-hidden", "true");
+      arrow.setAttribute("viewBox", "0 0 24 24");
+      arrow.classList.add("reader-pull-arrow");
+      const arrowBackground = document.createElementNS(svgNamespace, "circle");
+      arrowBackground.setAttribute("cx", "12");
+      arrowBackground.setAttribute("cy", "12");
+      arrowBackground.setAttribute("r", "12");
+      arrowBackground.setAttribute("fill", "currentColor");
+      arrow.appendChild(arrowBackground);
+      const arrowPath = document.createElementNS(svgNamespace, "path");
+      arrowPath.setAttribute("d", "M12 6v12m-6-6 6-6 6 6");
+      arrow.appendChild(arrowPath);
+      icon.appendChild(arrow);
+      const boundary = document.createElementNS(svgNamespace, "svg");
+      boundary.setAttribute("aria-hidden", "true");
+      boundary.setAttribute("viewBox", "0 0 24 24");
+      boundary.classList.add("reader-pull-boundary");
+      const boundaryBackground = document.createElementNS(svgNamespace, "circle");
+      boundaryBackground.setAttribute("cx", "12");
+      boundaryBackground.setAttribute("cy", "12");
+      boundaryBackground.setAttribute("r", "12");
+      boundaryBackground.setAttribute("fill", "currentColor");
+      boundaryBackground.setAttribute("opacity", "0.12");
+      boundary.appendChild(boundaryBackground);
+      const boundaryPath = document.createElementNS(svgNamespace, "path");
+      boundaryPath.setAttribute("d", "M7 12h10");
+      boundary.appendChild(boundaryPath);
+      icon.appendChild(boundary);
       const label = document.createElement("span");
-      label.className = "reader-pull-indicator-label";
+      label.classList.add("reader-pull-label");
       root.appendChild(label);
       viewport.appendChild(root);
-      return {label, root};
+      return {label, progress: circles[1], root};
     };
     return {
       previous: createIndicator("previous"),
@@ -301,17 +353,13 @@
   }
 
   function resistedPullDistance(distance) {
-    return Math.min(
-      distance * PULL_RESISTANCE_FACTOR,
-      CHAPTER_PULL_TRIGGER_PX
-    );
+    return distance * PULL_RESISTANCE_FACTOR;
   }
 
   function emptyGesture() {
     return {
       direction: null,
       edgeTouchOffset: null,
-      furthestTouchOffset: null,
       latestTouchOffset: null,
       startTouchOffset: null
     };

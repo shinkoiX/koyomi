@@ -93,15 +93,15 @@ export function ReaderOverlay({
   } = useReaderDesktopSidebar(showReaderUI, onReaderActivity);
   const {
     bottomPullIndicatorRef,
-    bottomPullLabelRef,
     handleReaderTouchEnd,
-    handleReaderTouchMove,
     handleReaderTouchStart,
     resetEdgePull,
     topPullIndicatorRef,
-    topPullLabelRef,
   } = useReaderPullNavigation({
     axis: readerPullAxis,
+    contentRef: contentContainerRef,
+    viewportRef: readerRef,
+    isEnabled: isOpen && !hasPageTurnMode,
     isLoading,
     isNextChapterAvailable,
     isPreviousChapterAvailable,
@@ -164,7 +164,6 @@ export function ReaderOverlay({
           onWheel={hasPageTurnMode ? undefined : handleReaderWheel}
           onTouchCancel={hasPageTurnMode ? undefined : () => resetEdgePull(true)}
           onTouchEnd={hasPageTurnMode ? undefined : handleReaderTouchEnd}
-          onTouchMove={hasPageTurnMode ? undefined : handleReaderTouchMove}
           onTouchStart={hasPageTurnMode ? undefined : handleReaderTouchStart}
           transition={{duration: 0.15}}
         >
@@ -213,11 +212,10 @@ export function ReaderOverlay({
           </AnimatePresence>
 
           {!hasPageTurnMode && (
-            <ReaderPreviousPullIndicator
-              axis={readerPullAxis}
-              indicatorRef={topPullIndicatorRef}
-              labelRef={topPullLabelRef}
-            />
+            <>
+              <ReaderPreviousPullIndicator axis={readerPullAxis} indicatorRef={topPullIndicatorRef} />
+              <ReaderNextPullIndicator axis={readerPullAxis} indicatorRef={bottomPullIndicatorRef} />
+            </>
           )}
 
           <motion.div
@@ -414,23 +412,7 @@ export function ReaderOverlay({
                 </button>
               </div>
               )}
-
-              {!isVerticalScroll && !hasPageTurnMode && (
-              <ReaderNextPullIndicator
-                axis={readerPullAxis}
-                indicatorRef={bottomPullIndicatorRef}
-                labelRef={bottomPullLabelRef}
-              />
-              )}
             </div>
-          )}
-
-          {isVerticalScroll && !hasPageTurnMode && (
-            <ReaderNextPullIndicator
-              axis={readerPullAxis}
-              indicatorRef={bottomPullIndicatorRef}
-              labelRef={bottomPullLabelRef}
-            />
           )}
 
           <ReaderSelectionContextMenu
