@@ -490,6 +490,56 @@ class ReaderContentCoordinatorTest {
     }
 
     @Test
+    fun refetchesSnapshotsSavedWithoutTheBookStylesheet() {
+        var readerLoads = 0
+        var state = ReaderContentUiState()
+        val coordinator = coordinator(
+            loadEpubReader = { bookId, _ ->
+                readerLoads += 1
+                epubReader(bookId)
+            },
+            snapshotServerId = { "server-1" },
+            snapshotRepository = FakeReaderSnapshotRepository(
+                snapshot = legacyEpubSnapshot(),
+            ),
+            onStateChange = { state = it },
+        )
+
+        coordinator.open("book-1", CatalogBookType.Epub, null)
+
+        assertEquals(1, readerLoads)
+        assertNotNull(state.epubReader?.bookStylesheet)
+    }
+
+    @Test
+    fun opensSnapshotsSavedWithoutTheBookStylesheetWhenOffline() {
+        var state = ReaderContentUiState()
+        val coordinator = coordinator(
+            loadEpubReader = { _, _ -> error("Server unreachable") },
+            snapshotServerId = { "server-1" },
+            snapshotRepository = FakeReaderSnapshotRepository(
+                snapshot = legacyEpubSnapshot(),
+            ),
+            onStateChange = { state = it },
+        )
+
+        coordinator.open("book-1", CatalogBookType.Epub, null)
+
+        assertNull(state.error)
+        assertEquals("chapter-2", state.epubReader?.selectedChapterId)
+        assertNull(state.epubReader?.bookStylesheet)
+    }
+
+    private fun legacyEpubSnapshot() = ReaderDiskSnapshot(
+        bookId = "book-1",
+        bookType = CatalogBookType.Epub,
+        position = position(contentProgress = 0.6f, bookProgress = 0.8f),
+        serverUpdatedAt = "2026-08-13T08:00:00.000Z",
+        savedAtMillis = 42,
+        epubReaders = listOf(epubReader("book-1").copy(bookStylesheet = null)),
+    )
+
+    @Test
     fun flushesTheLatestPositionAndRefreshesCatalogProjectionOnClose() {
         var saved: ReaderPosition? = null
         var projectionRefreshes = 0
@@ -634,6 +684,7 @@ class ReaderContentCoordinatorTest {
         selectedChapterId = "chapter-2",
         selectedChapterTitle = "Chapter 2",
         chapterParagraphs = listOf("Paragraph"),
+        bookStylesheet = ".reader-content .reader-epub-block { display: block; }",
     )
 
     private fun mangaReader(bookId: String) = MangaReaderDto(

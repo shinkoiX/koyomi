@@ -67,6 +67,7 @@ internal fun EpubReaderDestination(
                 chapterTitle = reader.selectedChapterTitle,
                 contentRevision = reader.contentRevision,
                 paragraphs = reader.chapterParagraphs,
+                bookStylesheet = reader.bookStylesheet,
                 restoredPosition = state.reader.restoredPosition,
                 navigationTarget = state.reader.request
                     ?.takeIf { it.contentId == reader.selectedChapterId }
@@ -80,6 +81,7 @@ internal fun EpubReaderDestination(
                     chapterTitle = preloaded.selectedChapterTitle,
                     contentRevision = preloaded.contentRevision,
                     paragraphs = preloaded.chapterParagraphs,
+                    bookStylesheet = preloaded.bookStylesheet,
                 )
             },
             appearance = state.readerPreferences.epub.effectiveSettings,
