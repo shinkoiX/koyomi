@@ -1,77 +1,28 @@
 import {XMLParser} from 'fast-xml-parser';
 
+import {wrapStyledBlock, type EpubStyledElement} from '../../shared/epubBookStyles/epubStyledMarkup.js';
+
 import {
-  findTagNode,
-  getOrderedNodeAttributes,
-  getOrderedNodeChildren,
-  getOrderedNodeTagName,
-} from './epubHtmlNodeUtils.js';
-import {
-  renderAnchorNode,
-  renderImageNode,
-  renderNodeAnchorTargets,
-} from './readerHtmlLinks.js';
+  containerTags,
+  ignoredTags,
+  paragraphHeadingTags,
+  paragraphTags,
+} from './epubChapterTags.js';
+import {findTagNode, getOrderedNodeChildren, getOrderedNodeTagName} from './epubHtmlNodeUtils.js';
 import type {OrderedXmlNode} from './epubReaderTypes.js';
-import {sanitizeStructuredEpubInlineStyle} from './epubStructuredStylePolicy.js';
 import {
-  escapeHtml,
-  escapeHtmlAttribute,
-  stripMarkupToText,
-} from './epubXmlUtils.js';
+  renderStyledInlineNodes,
+  toStyledElement,
+  type ChapterHtmlContext,
+} from './epubStyledInlineHtml.js';
+import {escapeHtml, escapeHtmlAttribute, stripMarkupToText} from './epubXmlUtils.js';
+import {renderNodeAnchorTargets} from './readerHtmlLinks.js';
 
 const preserveOrderXmlParser = new XMLParser({
   ignoreAttributes: false,
   preserveOrder: true,
   trimValues: false,
 });
-
-const paragraphTags = new Set(['p', 'blockquote', 'pre', 'li', 'figcaption', 'dt', 'dd', 'caption', 'td', 'th']);
-const paragraphHeadingTags = new Set(['h1', 'h2', 'h3', 'h4', 'h5', 'h6']);
-const containerTags = new Set([
-  'html',
-  'body',
-  'section',
-  'article',
-  'div',
-  'main',
-  'aside',
-  'nav',
-  'ol',
-  'ul',
-  'table',
-  'tbody',
-  'thead',
-  'tfoot',
-  'tr',
-  'figure',
-]);
-const inlineTags = new Set([
-  'ruby',
-  'rb',
-  'rt',
-  'rp',
-  'span',
-  'em',
-  'strong',
-  'b',
-  'i',
-  'u',
-  'small',
-  'sup',
-  'sub',
-  'cite',
-  'code',
-  'mark',
-  's',
-  'del',
-  'ins',
-  'kbd',
-  'samp',
-  'var',
-  'br',
-  'wbr',
-]);
-const ignoredTags = new Set(['script', 'style', 'math', 'iframe', 'object']);
 
 export function extractDocumentTitle(markup: string) {
   const titleMatch = markup.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i);
@@ -80,17 +31,26 @@ export function extractDocumentTitle(markup: string) {
   return stripMarkupToText(titleMatch?.[1] ?? headingMatch?.[1] ?? '');
 }
 
+// Splits a spine document into reader paragraphs. Each paragraph keeps the book's markup and its
+// ancestor chain (see shared/epubBookStyles) so the scoped book stylesheet applies.
 export function extractParagraphsFromMarkup(
   bookId: string,
   documentPath: string,
   markup: string,
   chapterIdByTarget: Map<string, string>,
   resourceVersion: string,
+  embeddedFontFamilies: ReadonlySet<string> = new Set(),
 ) {
+  const context: ChapterHtmlContext = {bookId, chapterIdByTarget, documentPath, embeddedFontFamilies, resourceVersion};
   const document = preserveOrderXmlParser.parse(markup) as OrderedXmlNode[];
+  const htmlNode = findTagNode(document, 'html', ignoredTags);
   const bodyNode = findTagNode(document, 'body', ignoredTags);
   const bodyNodes = bodyNode ? getOrderedNodeChildren(bodyNode, 'body') : document;
-  const paragraphs = collectParagraphHtml(bookId, documentPath, bodyNodes, chapterIdByTarget, resourceVersion);
+  const ancestors: EpubStyledElement[] = [
+    htmlNode ? toStyledElement(htmlNode, 'html') : {attributes: {}, tagName: 'html'},
+    ...(bodyNode ? [toStyledElement(bodyNode, 'body')] : []),
+  ];
+  const paragraphs = collectParagraphHtml(context, bodyNodes, ancestors);
   const bodyAnchorTargets = bodyNode ? renderNodeAnchorTargets(bodyNode) : '';
 
   if (bodyAnchorTargets) {
@@ -119,23 +79,18 @@ export function markLeadingChapterTitleParagraph(paragraphs: string[], chapterTi
 }
 
 function collectParagraphHtml(
-  bookId: string,
-  documentPath: string,
+  context: ChapterHtmlContext,
   nodes: OrderedXmlNode[],
-  chapterIdByTarget: Map<string, string>,
-  resourceVersion: string,
-  inheritedStyle = '',
+  ancestors: EpubStyledElement[],
 ) {
   const paragraphs: string[] = [];
   let inlineBuffer = '';
 
   const flushInlineBuffer = () => {
-    if (!hasRenderableHtml(inlineBuffer)) {
-      inlineBuffer = '';
-      return;
+    if (hasRenderableHtml(inlineBuffer)) {
+      paragraphs.push(toReaderParagraph(context, ancestors, null, inlineBuffer.trim()));
     }
 
-    paragraphs.push(wrapStructuredEpubStyleSource(inheritedStyle, inlineBuffer.trim()));
     inlineBuffer = '';
   };
 
@@ -164,21 +119,14 @@ function collectParagraphHtml(
       const inlinePrefix = takeAnchorOnlyInlineBuffer();
 
       flushInlineBuffer();
-      const html = `${inlinePrefix}${renderNodeAnchorTargets(node)}${renderInlineNodes(
-        bookId,
-        documentPath,
+      const html = `${inlinePrefix}${renderNodeAnchorTargets(node)}${renderStyledInlineNodes(
+        context,
         getOrderedNodeChildren(node, tagName),
-        chapterIdByTarget,
-        resourceVersion,
-      )}`;
-      const styledHtml = wrapStructuredEpubStyle(node, html, inheritedStyle);
+      )}`.trim();
 
-      if (hasRenderableHtml(styledHtml)) {
-        paragraphs.push(
-          paragraphHeadingTags.has(tagName)
-            ? renderReaderHeadingBlock(tagName, styledHtml)
-            : styledHtml.trim(),
-        );
+      if (hasRenderableHtml(html)) {
+        const paragraph = toReaderParagraph(context, ancestors, toStyledElement(node, tagName), html);
+        paragraphs.push(paragraphHeadingTags.has(tagName) ? renderReaderHeadingBlock(tagName, paragraph) : paragraph);
       }
 
       continue;
@@ -189,12 +137,9 @@ function collectParagraphHtml(
 
       flushInlineBuffer();
       const nestedParagraphs = collectParagraphHtml(
-        bookId,
-        documentPath,
+        context,
         getOrderedNodeChildren(node, tagName),
-        chapterIdByTarget,
-        resourceVersion,
-        mergeStructuredEpubStyles(inheritedStyle, getStructuredEpubStyle(node)),
+        [...ancestors, toStyledElement(node, tagName)],
       );
 
       if (inlinePrefix) {
@@ -209,7 +154,7 @@ function collectParagraphHtml(
       continue;
     }
 
-    inlineBuffer += renderInlineNode(bookId, documentPath, node, chapterIdByTarget, resourceVersion);
+    inlineBuffer += renderStyledInlineNodes(context, [node]);
   }
 
   flushInlineBuffer();
@@ -224,6 +169,23 @@ function collectParagraphHtml(
     inlineBuffer = '';
     return anchorPrefix;
   }
+}
+
+function toReaderParagraph(
+  context: ChapterHtmlContext,
+  ancestors: EpubStyledElement[],
+  block: EpubStyledElement | null,
+  html: string,
+) {
+  // Illustration-only paragraphs keep Koyomi's image layout so pagination can size them.
+  return isStandaloneBlockImageHtml(html)
+    ? html
+    : wrapStyledBlock(ancestors, block, html, context.embeddedFontFamilies);
+}
+
+function isStandaloneBlockImageHtml(html: string) {
+  return /<img\b[^>]*\bclass="[^"]*\breader-image-block\b/i.test(html)
+    && stripMarkupToText(html).length === 0;
 }
 
 function renderReaderHeadingBlock(tagName: string, html: string) {
@@ -251,105 +213,6 @@ function stripRubyAnnotationHtml(value: string) {
 
 function isReaderHeadingBlock(value: string) {
   return /^<span class="reader-heading-source" data-reader-heading-level="[1-6]">[\s\S]*<\/span>$/.test(value.trim());
-}
-
-function renderInlineNodes(
-  bookId: string,
-  documentPath: string,
-  nodes: OrderedXmlNode[],
-  chapterIdByTarget: Map<string, string>,
-  resourceVersion: string,
-) {
-  return nodes
-    .map((node) => renderInlineNode(bookId, documentPath, node, chapterIdByTarget, resourceVersion))
-    .join('');
-}
-
-function renderInlineNode(
-  bookId: string,
-  documentPath: string,
-  node: OrderedXmlNode,
-  chapterIdByTarget: Map<string, string>,
-  resourceVersion: string,
-): string {
-  const tagName = getOrderedNodeTagName(node);
-
-  if (!tagName) {
-    return '';
-  }
-
-  if (tagName === '#text') {
-    return renderTextNode(String(node['#text'] ?? ''));
-  }
-
-  if (ignoredTags.has(tagName)) {
-    return '';
-  }
-
-  if (tagName === 'br') {
-    return '<br />';
-  }
-
-  const children = getOrderedNodeChildren(node, tagName);
-  const renderedChildren = renderInlineNodes(bookId, documentPath, children, chapterIdByTarget, resourceVersion);
-
-  if (tagName === 'img' || tagName === 'image') {
-    return renderImageNode(bookId, documentPath, node, resourceVersion);
-  }
-
-  if (tagName === 'a') {
-    return renderAnchorNode(
-      documentPath,
-      node,
-      wrapStructuredEpubStyle(node, renderedChildren),
-      chapterIdByTarget,
-    );
-  }
-
-  if (inlineTags.has(tagName)) {
-    if (tagName === 'wbr') {
-      return '<wbr />';
-    }
-
-    return `${renderNodeAnchorTargets(node)}<${tagName}${renderStructuredEpubStyleAttribute(node)}>${renderedChildren}</${tagName}>`;
-  }
-
-  if (paragraphTags.has(tagName) || paragraphHeadingTags.has(tagName) || containerTags.has(tagName)) {
-    return `${renderNodeAnchorTargets(node)}${wrapStructuredEpubStyle(node, renderedChildren)}`;
-  }
-
-  return wrapStructuredEpubStyle(node, renderedChildren);
-}
-
-function wrapStructuredEpubStyle(
-  node: OrderedXmlNode,
-  html: string,
-  inheritedStyle = '',
-) {
-  return wrapStructuredEpubStyleSource(
-    mergeStructuredEpubStyles(inheritedStyle, getStructuredEpubStyle(node)),
-    html,
-  );
-}
-
-function renderStructuredEpubStyleAttribute(node: OrderedXmlNode) {
-  const style = getStructuredEpubStyle(node);
-  return style ? ` style="${escapeHtmlAttribute(style)}"` : '';
-}
-
-function getStructuredEpubStyle(node: OrderedXmlNode) {
-  const attributes = getOrderedNodeAttributes(node);
-  return sanitizeStructuredEpubInlineStyle(attributes['@_style']);
-}
-
-function mergeStructuredEpubStyles(...styles: string[]) {
-  return styles.filter(Boolean).join('; ');
-}
-
-function wrapStructuredEpubStyleSource(style: string, html: string) {
-  return style
-    ? `<span style="${escapeHtmlAttribute(style)}">${html}</span>`
-    : html;
 }
 
 function renderTextNode(value: string) {

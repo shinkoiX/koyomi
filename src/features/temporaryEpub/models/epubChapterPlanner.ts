@@ -22,20 +22,24 @@ interface PlannedBrowserEpubDocument {
   starts: PlannedBrowserEpubChapterStart[];
 }
 
-export function buildBrowserEpubChapters(input: {
+interface BrowserEpubChapterPlanInput {
+  embeddedFontFamilies?: ReadonlySet<string>;
   fallbackTitle: string;
   navigationEntries: BrowserEpubNavigationEntry[];
   resourceUrls: Map<string, string>;
   spineDocuments: BrowserEpubSpineDocument[];
-}) {
+}
+
+export function buildBrowserEpubChapters(input: BrowserEpubChapterPlanInput) {
   return input.navigationEntries.length > 0
     ? buildNavigationChapters(input)
-    : buildSpineChapters(input.spineDocuments, input.resourceUrls);
+    : buildSpineChapters(input.spineDocuments, input.resourceUrls, input.embeddedFontFamilies);
 }
 
 function buildSpineChapters(
   documents: BrowserEpubSpineDocument[],
   resourceUrls: Map<string, string>,
+  embeddedFontFamilies?: ReadonlySet<string>,
 ) {
   const chapterIdByTarget = new Map(documents.map((document) => [
     buildBrowserEpubTargetKey(document.path),
@@ -46,6 +50,7 @@ function buildSpineChapters(
     const paragraphs = renderBrowserEpubChapterParagraphs({
       chapterIdByTarget,
       documentPath: document.path,
+      embeddedFontFamilies,
       markup: document.markup,
       resourceUrls,
     });
@@ -63,12 +68,7 @@ function buildSpineChapters(
   });
 }
 
-function buildNavigationChapters(input: {
-  fallbackTitle: string;
-  navigationEntries: BrowserEpubNavigationEntry[];
-  resourceUrls: Map<string, string>;
-  spineDocuments: BrowserEpubSpineDocument[];
-}) {
+function buildNavigationChapters(input: BrowserEpubChapterPlanInput) {
   const plans = buildNavigationDocumentPlans(
     input.spineDocuments,
     input.navigationEntries,
@@ -87,6 +87,7 @@ function buildNavigationChapters(input: {
     const paragraphs = renderBrowserEpubChapterParagraphs({
       chapterIdByTarget,
       documentPath: plan.document.path,
+      embeddedFontFamilies: input.embeddedFontFamilies,
       markup: plan.document.markup,
       resourceUrls: input.resourceUrls,
     });
@@ -105,7 +106,7 @@ function buildNavigationChapters(input: {
   pushCurrentChapter();
   return chapters.length > 0
     ? chapters
-    : buildSpineChapters(input.spineDocuments, input.resourceUrls);
+    : buildSpineChapters(input.spineDocuments, input.resourceUrls, input.embeddedFontFamilies);
 
   function appendParagraphs(paragraphs: string[]) {
     if (currentChapter) {

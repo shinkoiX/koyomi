@@ -2,13 +2,13 @@ import path from 'node:path';
 
 import JSZip from 'jszip';
 
+import {buildEpubBookStylesheet} from './epubBookStylesheet.js';
 import {
   extractDocumentTitle,
   extractParagraphsFromMarkup,
   markLeadingChapterTitleParagraph,
 } from './epubChapterHtml.js';
 import {createEpubDocumentImageDimensionResolver} from './epubDocumentImageDimensions.js';
-import {createStructuredEpubStyleResolver} from './epubStructuredDocumentStyles.js';
 import {readTocGroupedChapters} from './epubTocChapterReader.js';
 import type {
   ManifestItem,
@@ -27,6 +27,7 @@ import {
   resolveZipHref,
   stripFragment,
 } from './epubXmlUtils.js';
+import {buildReaderResourceUrl} from './readerHtmlLinks.js';
 import {ReaderBookUnavailableError} from '../readerErrors.js';
 
 export async function readEpubChapters(
@@ -35,6 +36,16 @@ export async function readEpubChapters(
   fallbackTitle: string,
   resourceVersion: string,
 ): Promise<ParsedChapter[]> {
+  return (await readEpubReaderDocument(bookId, zip, fallbackTitle, resourceVersion)).chapters;
+}
+
+// Chapters plus the book's stylesheets scoped to the reader content.
+export async function readEpubReaderDocument(
+  bookId: string,
+  zip: JSZip,
+  fallbackTitle: string,
+  resourceVersion: string,
+): Promise<{bookStylesheet: string; chapters: ParsedChapter[]}> {
   const opfPath = await findPackageDocumentPath(zip);
   const opfDocument = await readZipText(zip, opfPath);
   const opf = parseXmlRecord(opfDocument);
@@ -60,24 +71,30 @@ export async function readEpubChapters(
   const opfDirectoryPath = path.posix.dirname(opfPath);
   const tocEntries = await buildTocEntries(zip, opfDirectoryPath, manifestItems, spine);
   const documents = await readSpineDocuments(zip, opfDirectoryPath, manifestById, spineItems);
-
-  if (tocEntries.length === 0) {
-    return readSpineAsStandaloneChapters(
+  const bookStylesheet = await buildEpubBookStylesheet({
+    documents,
+    resolveResourceUrl: (resourcePath) => buildReaderResourceUrl(bookId, resourcePath, resourceVersion),
+    zip,
+  });
+  const chapters = tocEntries.length === 0
+    ? await readSpineAsStandaloneChapters(
       bookId,
       documents,
       fallbackTitle,
       buildStandaloneChapterIdByPath(documents),
       resourceVersion,
-    );
-  }
+      bookStylesheet.embeddedFontFamilies,
+    )
+    : await readTocGroupedChapters({
+      bookId,
+      documents,
+      embeddedFontFamilies: bookStylesheet.embeddedFontFamilies,
+      fallbackTitle,
+      tocEntries,
+      resourceVersion,
+    });
 
-  return readTocGroupedChapters({
-    bookId,
-    documents,
-    fallbackTitle,
-    tocEntries,
-    resourceVersion,
-  });
+  return {bookStylesheet: bookStylesheet.css, chapters};
 }
 
 export function selectChapter(chapters: ParsedChapter[], chapterId?: string) {
@@ -98,6 +115,7 @@ async function readSpineAsStandaloneChapters(
   fallbackTitle: string,
   chapterIdByPath: Map<string, string>,
   resourceVersion: string,
+  embeddedFontFamilies: ReadonlySet<string>,
 ) {
   const chapters: ParsedChapter[] = [];
 
@@ -108,6 +126,7 @@ async function readSpineAsStandaloneChapters(
       document.markup,
       chapterIdByPath,
       resourceVersion,
+      embeddedFontFamilies,
     );
     const title = extractDocumentTitle(document.markup) || `Chapter ${chapters.length + 1}`;
 
@@ -134,7 +153,6 @@ async function readSpineDocuments(
 ) {
   const documents: ReadableSpineDocument[] = [];
   const resolveImageDimensions = createEpubDocumentImageDimensionResolver(zip);
-  const resolveDocumentStyles = createStructuredEpubStyleResolver(zip);
 
   for (const [index, spineItem] of spineItems.entries()) {
     const manifestItem = manifestById.get(spineItem.itemIdRef);
@@ -145,11 +163,10 @@ async function readSpineDocuments(
 
     const documentPath = stripFragment(resolveZipHref(opfDirectoryPath, manifestItem.href));
     const markup = await readZipText(zip, documentPath);
-    const styledMarkup = await resolveDocumentStyles(documentPath, markup);
     documents.push({
       index,
       manifestItem,
-      markup: await resolveImageDimensions(documentPath, styledMarkup),
+      markup: await resolveImageDimensions(documentPath, markup),
       path: documentPath,
     });
   }

@@ -1,0 +1,48 @@
+// Element groups that decide how EPUB markup is split into reader paragraphs.
+export const paragraphTags = new Set(['p', 'blockquote', 'pre', 'li', 'figcaption', 'dt', 'dd', 'caption', 'td', 'th']);
+export const paragraphHeadingTags = new Set(['h1', 'h2', 'h3', 'h4', 'h5', 'h6']);
+export const containerTags = new Set([
+  'html',
+  'body',
+  'section',
+  'article',
+  'div',
+  'main',
+  'aside',
+  'nav',
+  'ol',
+  'ul',
+  'table',
+  'tbody',
+  'thead',
+  'tfoot',
+  'tr',
+  'figure',
+]);
+export const inlineTags = new Set([
+  'ruby',
+  'rb',
+  'rt',
+  'rp',
+  'span',
+  'em',
+  'strong',
+  'b',
+  'i',
+  'u',
+  'small',
+  'sup',
+  'sub',
+  'cite',
+  'code',
+  'mark',
+  's',
+  'del',
+  'ins',
+  'kbd',
+  'samp',
+  'var',
+  'br',
+  'wbr',
+]);
+export const ignoredTags = new Set(['script', 'style', 'math', 'iframe', 'object']);

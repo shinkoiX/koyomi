@@ -202,6 +202,7 @@ function createCachedChapterEntryFromContent(
     selectedChapterId: chapterContent.chapterId,
     selectedChapterTitle: chapterContent.chapterTitle,
     title: readerBook.title,
+    bookStylesheet: readerBook.bookStylesheet,
   };
 
   return createCachedChapterEntry(payload);

@@ -17,6 +17,8 @@ export interface ReaderBookPayload {
   selectedChapterId: string;
   selectedChapterTitle: string;
   chapterParagraphs: string[];
+  // The book's stylesheets scoped to the reader content; paragraphs carry the matching markup.
+  bookStylesheet: string;
 }
 
 export interface ReaderChapterContentRecord {
@@ -32,6 +34,8 @@ export interface ReaderBookChaptersPayload {
   author: string;
   chapters: ReaderChapterRecord[];
   chapterContents: ReaderChapterContentRecord[];
+  // Repeated so preloaded chapters carry the stylesheet too.
+  bookStylesheet: string;
 }
 
 export interface BookChaptersPayload {
@@ -114,6 +118,7 @@ export interface ReaderAppearanceSettingsRecord {
   verticalPageTurnMargins: ReaderPageTurnMarginsRecord;
   verticalScrollMargins: ReaderVerticalScrollMarginsRecord;
 }
+
 
 export type MangaReaderBackgroundColor = 'white' | 'gray' | 'black';
 export type MangaReaderReadingMode = 'scroll' | 'pageTurn';
