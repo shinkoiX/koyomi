@@ -153,6 +153,14 @@ Rules for backend structure:
 - Prefer explicit error classes for expected failures that routes need to map to `4xx` responses.
 - Log unexpected backend failures with the request logger before returning `500`.
 
+## Shared Code
+
+`shared/` holds framework-free modules used by both the Express server and the Vite client, such as EPUB book-style policy and selector scoping in `shared/epubBookStyles/`.
+
+- Keep shared modules pure: no Node, DOM, React, or Express imports.
+- Import sibling shared files with `.js` extensions so both NodeNext and the Vite bundler resolve them.
+- Put tests beside the module as `*.test.ts`; `npm run test:server` runs them.
+
 ## Plugin Development Rules
 
 - Put each plugin in one direct child folder under `server/plugins/`, such as `server/plugins/rakutenBooks/`. Do not create capability buckets like `server/plugins/metadata/` or `server/plugins/readers/`.

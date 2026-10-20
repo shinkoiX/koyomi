@@ -21,8 +21,8 @@ test('preserves sanitized direct typography on inline and paragraph content', ()
   );
 
   assert.equal(paragraphs.length, 1);
-  assert.match(paragraphs[0] ?? '', /<span style="font-size: 1\.2em">/);
-  assert.match(paragraphs[0] ?? '', /<span style="font-style: italic">Styled text<\/span>/);
+  assert.match(paragraphs[0] ?? '', /data-epub-tag="p" style="font-size: 1\.2em">/);
+  assert.match(paragraphs[0] ?? '', /<span data-epub-tag="span" style="font-style: italic">Styled text<\/span>/);
   assert.doesNotMatch(paragraphs[0] ?? '', /transform:|color:/);
 });
 
@@ -41,7 +41,7 @@ test('preserves stable image dimensions for client pagination', () => {
 
   assert.match(
     paragraphs[0] ?? '',
-    /<img src="[^"]+" alt="" width="320" height="180" class="reader-image-block" \/>/,
+    /<img src="[^"]+" alt="" width="320" height="180" class="reader-image-block[^"]*"[^>]*\/>/,
   );
 });
 
@@ -62,9 +62,13 @@ test('preserves br-only paragraphs and consecutive inline line breaks', () => {
     'revision-1',
   );
 
-  assert.deepEqual(paragraphs, [
+  assert.deepEqual(paragraphs.map(readBlockContent), [
     '<br />',
     '<br /><br />',
     'Before<br /><br />After',
   ]);
 });
+
+function readBlockContent(paragraph: string) {
+  return /<span class="reader-epub-block"[^>]*>([\s\S]*?)<\/span><\/span>/.exec(paragraph)?.[1] ?? paragraph;
+}

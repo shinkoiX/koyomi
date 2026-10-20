@@ -20,6 +20,8 @@ export interface ReaderBookPayload {
   selectedChapterId: string;
   selectedChapterTitle: string;
   chapterParagraphs: string[];
+  // The book's stylesheets scoped to the reader content; paragraphs carry the matching markup.
+  bookStylesheet: string;
 }
 
 export interface ReaderChapterContent {
@@ -35,6 +37,8 @@ export interface ReaderBookChaptersPayload {
   author: string;
   chapters: ReaderBookPayload['chapters'];
   chapterContents: ReaderChapterContent[];
+  // Repeated so preloaded chapters carry the stylesheet too.
+  bookStylesheet: string;
 }
 
 export interface BookChapter {

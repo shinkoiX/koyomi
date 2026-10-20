@@ -148,7 +148,7 @@ function renderAnchorTargets(attributes: Record<string, unknown>) {
     .join('');
 }
 
-function buildReaderResourceUrl(bookId: string, resourcePath: string, resourceVersion: string) {
+export function buildReaderResourceUrl(bookId: string, resourcePath: string, resourceVersion: string) {
   const searchParams = new URLSearchParams({path: resourcePath, v: resourceVersion});
   return `/api/books/${encodeURIComponent(bookId)}/resource?${searchParams.toString()}`;
 }

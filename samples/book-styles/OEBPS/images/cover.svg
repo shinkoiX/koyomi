@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="900" viewBox="0 0 600 900">
+  <rect width="600" height="900" fill="#1f2a44"/>
+  <rect x="0" y="560" width="600" height="340" fill="#16203a"/>
+  <g fill="none" stroke="#f4ecd8" stroke-width="3" opacity="0.5">
+    <line x1="60" y1="640" x2="540" y2="640"/>
+    <line x1="60" y1="700" x2="540" y2="700"/>
+  </g>
+  <g transform="translate(300 470)">
+    <circle r="120" fill="#f6c86b" opacity="0.18"/>
+    <circle r="70" fill="#f6c86b" opacity="0.25"/>
+    <line x1="0" y1="-120" x2="0" y2="-70" stroke="#f4ecd8" stroke-width="4"/>
+    <rect x="-38" y="-70" width="76" height="110" rx="30" fill="#f6c86b"/>
+    <rect x="-44" y="-76" width="88" height="12" rx="4" fill="#5b4636"/>
+    <rect x="-44" y="34" width="88" height="12" rx="4" fill="#5b4636"/>
+  </g>
+  <text x="300" y="170" fill="#f4ecd8" font-family="Georgia, serif" font-size="64" text-anchor="middle">Reading with</text>
+  <text x="300" y="250" fill="#f4ecd8" font-family="Georgia, serif" font-size="64" text-anchor="middle">Book Styles</text>
+  <text x="300" y="320" fill="#f6c86b" font-family="Georgia, serif" font-size="24" letter-spacing="6" text-anchor="middle">A KOYOMI READER SAMPLE</text>
+  <text x="300" y="820" fill="#f4ecd8" font-family="Georgia, serif" font-size="22" opacity="0.8" text-anchor="middle">The book’s styles · Your reading settings</text>
+</svg>

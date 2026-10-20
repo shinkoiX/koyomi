@@ -45,6 +45,14 @@ function guessContentType(resourcePath: string) {
       return 'image/svg+xml';
     case '.webp':
       return 'image/webp';
+    case '.otf':
+      return 'font/otf';
+    case '.ttf':
+      return 'font/ttf';
+    case '.woff':
+      return 'font/woff';
+    case '.woff2':
+      return 'font/woff2';
     default:
       return 'application/octet-stream';
   }

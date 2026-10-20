@@ -103,6 +103,7 @@ function createReaderBookPayload(overrides: Partial<ReaderBookPayload> = {}): Re
   return {
     author: 'Author',
     bookId: 'book-id',
+    bookStylesheet: '',
     chapterParagraphs: ['Paragraph'],
     chapters: [{id: 'chapter-1', order: 0, title: 'Chapter One'}],
     contentRevision: 'current-revision',

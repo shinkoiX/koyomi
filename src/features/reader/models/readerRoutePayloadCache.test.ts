@@ -79,6 +79,7 @@ function createTextPayload(selectedChapterId: string): ReaderBookPayload {
   return {
     author: 'Reader',
     bookId: 'book-1',
+    bookStylesheet: '',
     chapterParagraphs: ['Paragraph'],
     chapters: [{
       id: selectedChapterId,

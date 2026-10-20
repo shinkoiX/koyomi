@@ -6,6 +6,8 @@ export interface ParsedChapter extends ReaderChapterRecord {
 
 export interface CachedReaderDocument {
   author: string;
+  // The book's stylesheets scoped to the reader content.
+  bookStylesheet: string;
   cacheKey: string;
   chapters: ParsedChapter[];
   title: string;

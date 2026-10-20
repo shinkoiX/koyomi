@@ -133,6 +133,7 @@ function createCachedChapterEntry(
     payload: {
       author: 'Reader',
       bookId: 'book-1',
+      bookStylesheet: '',
       chapterParagraphs: [`Paragraph ${chapterIndex}`],
       chapters,
       contentRevision: 'revision-1',
