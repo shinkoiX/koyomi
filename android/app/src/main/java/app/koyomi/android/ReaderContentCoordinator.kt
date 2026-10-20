@@ -444,15 +444,20 @@ internal class ReaderContentCoordinator(
         val progress = loadRestorableProgress(request, restorePosition, snapshot)
         val snapshotReaderTarget = request.contentId ?: progress?.contentId
             ?: snapshot?.epubReaders?.firstOrNull()?.selectedChapterId
-        val snapshotReader = snapshot
+        val snapshotReaders = snapshot
             ?.takeIf { it.bookType == CatalogBookType.Epub }
             ?.epubReaders
-            ?.firstOrNull { reader ->
+            .orEmpty()
+            .filter { reader ->
                 reader.selectedChapterId == snapshotReaderTarget &&
                     (progress == null || reader.contentRevision == progress.contentRevision)
             }
-        if (snapshotReader != null) {
-            readerPayloadCache.restoreEpub(snapshot.epubReaders)
+        // Snapshots saved before chapters carried the book's stylesheet are only a fallback for
+        // when the server is unreachable.
+        val snapshotReader = snapshotReaders.firstOrNull { it.bookStylesheet != null }
+        val legacySnapshotReader = snapshotReaders.firstOrNull()
+        if (snapshot != null && snapshotReader != null) {
+            readerPayloadCache.restoreEpub(snapshot.epubReaders.filter { it.bookStylesheet != null })
             progressSync.restoreBaseline(progress, snapshot.serverUpdatedAt)
             publishCachedEpub(
                 request = request,
@@ -490,7 +495,19 @@ internal class ReaderContentCoordinator(
                     persistLatestLocalPosition()
                 }
             }
-            .onFailure { error -> publishReaderFailure(request, error) }
+            .onFailure { error ->
+                if (snapshot != null && legacySnapshotReader != null && state.request == request) {
+                    progressSync.restoreBaseline(progress, snapshot.serverUpdatedAt)
+                    publishCachedEpub(
+                        request = request,
+                        reader = legacySnapshotReader,
+                        restorePosition = progress,
+                        restoreToken = snapshot.savedAtMillis.toString(),
+                    )
+                } else {
+                    publishReaderFailure(request, error)
+                }
+            }
     }
 
     private fun publishCachedEpub(
