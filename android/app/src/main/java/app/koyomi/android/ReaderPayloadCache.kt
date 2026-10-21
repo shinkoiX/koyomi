@@ -155,6 +155,11 @@ internal class ReaderPayloadCache(
     fun snapshotEpubResourcePaths(bookId: String): Set<String> = buildSet {
         snapshotEpubReaders(bookId).forEach { reader ->
             addAll(reader.chapterParagraphs.readerImagePaths())
+            reader.bookStylesheet?.let { stylesheet ->
+                ReaderStylesheetResourcePattern.findAll(stylesheet).forEach { match ->
+                    add(match.groupValues[1])
+                }
+            }
         }
         addAll(onDemandEpubResources.keys)
     }
@@ -454,6 +459,7 @@ internal class ReaderPayloadCache(
 }
 
 private const val ReaderChapterBatchLimit = 50
+private val ReaderStylesheetResourcePattern = Regex("""url\(["']?(/api/books/[^\s"')]+)["']?\)""")
 private const val MangaPayloadCacheLimit = 3
 private const val BytesPerMegabyte = 1_024L * 1_024L
 
@@ -502,13 +508,13 @@ private fun List<app.koyomi.shared.network.ReaderChapterDto>.retainedIds(
     aheadCount: Int,
     behindCount: Int,
 ): Set<String> = buildSet {
-    getOrNull(currentIndex)?.id?.let(::add)
+    this@retainedIds.getOrNull(currentIndex)?.id?.let(::add)
     buildReaderPreloadIndexSequence(
-        totalCount = size,
+        totalCount = this@retainedIds.size,
         currentIndex = currentIndex,
         aheadLimit = aheadCount,
         behindLimit = behindCount,
-    ).mapNotNullTo(this) { index -> getOrNull(index)?.id }
+    ).mapNotNullTo(this) { index -> this@retainedIds.getOrNull(index)?.id }
 }
 
 private fun List<app.koyomi.shared.network.MangaPageDto>.configuredEdge(

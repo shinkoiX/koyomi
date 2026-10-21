@@ -131,8 +131,9 @@ internal class ReaderContentCoordinator(
             CatalogBookType.Epub -> {
                 readerPayloadCache.takeCachedEpub(bookId, contentId)
                     ?.takeIf { reader ->
-                        restorePosition == null ||
-                            reader.contentRevision == restorePosition.contentRevision
+                        reader.bookStylesheet != null &&
+                            (restorePosition == null ||
+                                reader.contentRevision == restorePosition.contentRevision)
                     }
                     ?.let { reader ->
                     progressSync.restoreBaseline(
@@ -444,20 +445,16 @@ internal class ReaderContentCoordinator(
         val progress = loadRestorableProgress(request, restorePosition, snapshot)
         val snapshotReaderTarget = request.contentId ?: progress?.contentId
             ?: snapshot?.epubReaders?.firstOrNull()?.selectedChapterId
-        val snapshotReaders = snapshot
+        val snapshotReader = snapshot
             ?.takeIf { it.bookType == CatalogBookType.Epub }
             ?.epubReaders
             .orEmpty()
-            .filter { reader ->
+            .firstOrNull { reader ->
                 reader.selectedChapterId == snapshotReaderTarget &&
                     (progress == null || reader.contentRevision == progress.contentRevision)
             }
-        // Snapshots saved before chapters carried the book's stylesheet are only a fallback for
-        // when the server is unreachable.
-        val snapshotReader = snapshotReaders.firstOrNull { it.bookStylesheet != null }
-        val legacySnapshotReader = snapshotReaders.firstOrNull()
         if (snapshot != null && snapshotReader != null) {
-            readerPayloadCache.restoreEpub(snapshot.epubReaders.filter { it.bookStylesheet != null })
+            readerPayloadCache.restoreEpub(snapshot.epubReaders)
             progressSync.restoreBaseline(progress, snapshot.serverUpdatedAt)
             publishCachedEpub(
                 request = request,
@@ -466,15 +463,15 @@ internal class ReaderContentCoordinator(
                 restoreToken = snapshot.savedAtMillis.toString(),
             )
             refreshProgress()
-            return
         }
         runCatching {
             val chapterId = request.contentId ?: progress?.contentId
-            readerPayloadCache.loadEpub(request.bookId, chapterId)
+            if (snapshotReader != null) loadEpubReader(request.bookId, chapterId)
+            else readerPayloadCache.loadEpub(request.bookId, chapterId)
         }
             .onSuccess { reader ->
                 if (state.request == request) {
-                    val restoredPosition = progress?.takeIf {
+                    val restoredPosition = (progressSync.latestPosition ?: progress)?.takeIf {
                         it.contentRevision == reader.contentRevision &&
                             it.contentId == reader.selectedChapterId
                     }
@@ -496,15 +493,7 @@ internal class ReaderContentCoordinator(
                 }
             }
             .onFailure { error ->
-                if (snapshot != null && legacySnapshotReader != null && state.request == request) {
-                    progressSync.restoreBaseline(progress, snapshot.serverUpdatedAt)
-                    publishCachedEpub(
-                        request = request,
-                        reader = legacySnapshotReader,
-                        restorePosition = progress,
-                        restoreToken = snapshot.savedAtMillis.toString(),
-                    )
-                } else {
+                if (snapshotReader == null) {
                     publishReaderFailure(request, error)
                 }
             }

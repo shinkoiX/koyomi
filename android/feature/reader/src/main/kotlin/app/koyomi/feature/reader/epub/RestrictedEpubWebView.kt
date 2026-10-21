@@ -342,15 +342,14 @@ private fun EpubRendererConfig.toApplyConfigJavaScript(forceRestore: Boolean): S
         "${scrollNavigationLabels.toJavaScript()});"
 }
 
-// A chapter restored from an older snapshot (without the book's stylesheet) and the same chapter
-// from the server differ in markup, so the stylesheet's presence is part of the key.
+// A refreshed stylesheet can change layout without changing the underlying EPUB revision.
 private fun EpubPublication.rendererKey() =
     "$bookId:$contentRevision:$selectedChapterId:${stylesheetKey(bookStylesheet)}"
 
 private fun EpubPreloadedPublication.rendererKey() =
     "$bookId:$contentRevision:$selectedChapterId:${stylesheetKey(bookStylesheet)}"
 
-private fun stylesheetKey(bookStylesheet: String?) = if (bookStylesheet == null) "plain" else "styled"
+private fun stylesheetKey(bookStylesheet: String?) = bookStylesheet?.hashCode()?.toString() ?: "plain"
 
 private fun EpubRendererConfig.toPreloadJavaScript(): String {
     val publications = JSONArray().apply {
