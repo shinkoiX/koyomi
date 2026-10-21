@@ -12,6 +12,7 @@ test('invalidates reader page layouts when frame dimensions or typography change
   const originalKey = getReaderPageLayoutKey(input);
 
   assert.notEqual(getReaderPageLayoutKey({...input, pageWidth: input.pageWidth + 1}), originalKey);
+  assert.notEqual(getReaderPageLayoutKey({...input, fontRevision: 1}), originalKey);
   assert.notEqual(getReaderPageLayoutKey({
     ...input,
     readerAppearanceSettings: {
