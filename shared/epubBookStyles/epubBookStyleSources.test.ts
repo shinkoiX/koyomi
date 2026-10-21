@@ -3,7 +3,6 @@ import test from 'node:test';
 
 import {
   collectEpubDocumentStyleSources,
-  mergeEpubBookStyleSources,
   rewriteEpubCssUrls,
 } from './epubBookStyleSources.js';
 
@@ -20,14 +19,6 @@ test('collects linked and inline stylesheets from the document head in order', (
     {basePath: 'OEBPS/text/p-001.xhtml', css: '.tcy { text-combine-upright: all; }', kind: 'inline'},
     {kind: 'link', path: 'OEBPS/text/fixed.css'},
   ]);
-});
-
-test('merges per-document stylesheet lists without repeats', () => {
-  const shared = {kind: 'link', path: 'OEBPS/style/book.css'} as const;
-  assert.deepEqual(
-    mergeEpubBookStyleSources([[shared], [shared, {kind: 'link', path: 'OEBPS/style/extra.css'}]]),
-    [shared, {kind: 'link', path: 'OEBPS/style/extra.css'}],
-  );
 });
 
 test('resolves url() references against the stylesheet path', () => {

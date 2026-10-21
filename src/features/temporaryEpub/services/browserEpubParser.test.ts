@@ -2,8 +2,26 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import JSZip from 'jszip';
+import {readEpubReaderDocument} from '../../../../server/epub/epubChapterReader.js';
 
 import {parseBrowserEpub} from './browserEpubParser';
+
+test('matches library CSS filtering for imported book styles without a browser CSS parser', async () => {
+  const zip = await JSZip.loadAsync(await (await createEpubFile({chapters: [{
+    href: 'text/chapter.xhtml',
+    markup: '<html><head><link rel="stylesheet" href="../styles/main.css"/></head><body><p class="indent">Text</p></body></html>',
+  }]})).arrayBuffer());
+  zip.file('OEBPS/styles/main.css', '@import "glyph.css"; .indent{margin:0 5pt}');
+  zip.file('OEBPS/styles/glyph.css', '.indent{text-indent:2em}');
+  const bytes = await zip.generateAsync({type: 'uint8array'});
+  const temporary = await parseBrowserEpub({
+    documentId: 'book-1', file: new File([bytes], 'book.epub'), createObjectUrl: () => 'memory:cover',
+  });
+  const library = await readEpubReaderDocument('book-1', zip, 'Book', '1');
+  assert.equal(temporary.document.bookStylesheet, library.bookStylesheet);
+  assert.match(library.bookStylesheet, /text-indent: 2em/);
+  assert.doesNotMatch(library.bookStylesheet, /margin-top|5pt/);
+});
 
 test('parses metadata, navigation, chapters, cover images, and chapter links in browser memory', async () => {
   const file = await createEpubFile({

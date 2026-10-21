@@ -5,6 +5,7 @@ import {
   bookStyleTagAttribute,
 } from './epubBookStyleMarkup.js';
 import {sanitizeBookInlineStyle} from './epubBookStylePolicy.js';
+import {bookAttributeName, bookDocumentAttribute} from './epubBookStyleIdentity.js';
 
 export interface EpubStyledElement {
   attributes: Record<string, unknown>;
@@ -17,16 +18,25 @@ export function renderBookStyleAttributes(
   element: EpubStyledElement,
   embeddedFontFamilies: ReadonlySet<string>,
   extraClassNames: string[] = [],
+  documentPath?: string,
 ) {
   const classNames = [...extraClassNames, ...readClassNames(element.attributes)];
   const rawStyle = element.attributes['@_style'];
   const style = typeof rawStyle === 'string'
-    ? sanitizeBookInlineStyle(rawStyle, embeddedFontFamilies)
+    ? sanitizeBookInlineStyle(rawStyle, embeddedFontFamilies, extraClassNames.includes(bookStyleAncestorClassName))
     : '';
 
   return [
     classNames.length > 0 ? ` class="${escapeStyledAttribute(classNames.join(' '))}"` : '',
     ` ${bookStyleTagAttribute}="${escapeStyledAttribute(element.tagName)}"`,
+    documentPath ? ` ${bookDocumentAttribute}="${encodeURIComponent(documentPath)}"` : '',
+    ...Object.entries(element.attributes).flatMap(([key, value]) => {
+      const name = key.replace(/^@_/, '');
+      return !key.startsWith('@_') || /^(?:class|style|xmlns)(?::|$)/.test(name)
+        ? [] : [` ${bookAttributeName(name)}="${escapeStyledAttribute(String(value))}"`];
+    }),
+    typeof (element.attributes['@_lang'] ?? element.attributes['@_xml:lang']) === 'string'
+      ? ` lang="${escapeStyledAttribute(String(element.attributes['@_lang'] ?? element.attributes['@_xml:lang']))}"` : '',
     style ? ` style="${escapeStyledAttribute(style)}"` : '',
   ].join('');
 }
@@ -43,11 +53,13 @@ export function wrapStyledBlock(
   block: EpubStyledElement | null,
   innerHtml: string,
   embeddedFontFamilies: ReadonlySet<string>,
+  documentPath: string,
 ) {
   const opening = ancestors.map((ancestor, index) => `<span${renderBookStyleAttributes(
     ancestor,
     embeddedFontFamilies,
     index === 0 ? [bookStyleRootClassName, bookStyleAncestorClassName] : [bookStyleAncestorClassName],
+    index === 0 ? documentPath : undefined,
   )}>`).join('');
   const blockHtml = block
     ? `<span${renderBookStyleAttributes(block, embeddedFontFamilies, [bookStyleBlockClassName])}>${innerHtml}</span>`

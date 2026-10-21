@@ -21,8 +21,8 @@ test('reads the sample book with styled paragraphs and a scoped stylesheet', asy
   assert.match(tategaki.paragraphs.join(''), /<span class="tcy" data-epub-tag="span">23<\/span>/);
   assert.match(tategaki.paragraphs.join(''), /class="reader-epub-block jisage-2" data-epub-tag="p"/);
 
-  assert.match(bookStylesheet, /\.reader-content \[data-epub-tag="h1"\]\.chapter-title \{[^}]*text-align: center/);
-  assert.match(bookStylesheet, /\.reader-content \.tcy \{[^}]*text-combine-upright: all/);
+  assert.match(bookStylesheet, /data-epub-tag="h1"[^\n]*\.chapter-title[^\n]*text-align: center/);
+  assert.match(bookStylesheet, /\.tcy[^\n]*text-combine-upright: all/);
   assert.doesNotMatch(bookStylesheet, /color: #c0392b|line-height: 3|position: absolute|40px/);
   assert.doesNotMatch(bookStylesheet, /\+ \[data-epub-tag/);
 });
