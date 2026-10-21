@@ -27,6 +27,10 @@ app.get('/test-font.woff2', async (_request, response) => {
   await fontReady;
   response.type('font/woff2').send(font);
 });
+app.get('/slow-title.svg', async (_request, response) => {
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  response.type('image/svg+xml').send('<svg xmlns="http://www.w3.org/2000/svg" width="267" height="2048" viewBox="0 0 267 2048"><rect width="267" height="2048"/></svg>');
+});
 app.use(express.static(output));
 const server = app.listen(0, '127.0.0.1');
 await new Promise<void>((resolve) => server.once('listening', resolve));
@@ -66,8 +70,24 @@ try {
       '<span class="reader-heading-source" data-reader-heading-level="1"><img class="reader-image-block" width="10" height="10" src="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2210%22 height=%2210%22/%3E"></span>',
     ],
   })})`);
-  await waitForExpression(client, sessionId, 'document.querySelector("#reader-result h2[data-reader-paragraph-index] img") !== null');
-  assert.notEqual(await evaluate(client, sessionId, 'getComputedStyle(document.querySelector("#reader-result h2[data-reader-paragraph-index]")).display'), 'none');
+  await waitForExpression(client, sessionId, 'document.querySelector("#reader-result .reader-illustration-block[data-reader-paragraph-index] img") !== null');
+  assert.notEqual(await evaluate(client, sessionId, 'getComputedStyle(document.querySelector("#reader-result [data-reader-paragraph-index]")).display'), 'none');
+  // An image-only title heading must keep its page to itself: when its image
+  // loads after pagination, it must not push the following text off the page.
+  await evaluate(client, sessionId, `window.loadBookStyleFixture(${JSON.stringify({
+    css: bookStyleBaseCss + '.reader-content img.reader-image-block{display:block;width:auto;height:auto;max-width:100%;max-height:min(80vh,42rem)}',
+    flow: 'horizontal', paragraphs: [
+      '<span class="reader-heading-source" data-reader-heading-level="1"><img alt="" class="reader-image-block" width="267" height="2048" src="/slow-title.svg"></span>',
+      ...Array.from({length: 8}, (_, index) => `Paragraph ${index} after the title illustration.`),
+    ],
+  })})`);
+  await waitForExpression(client, sessionId, 'document.querySelector("#reader-result img[src=\\"/slow-title.svg\\"]")?.complete === true && document.querySelector("#reader-result img").naturalHeight > 0');
+  const titlePage = await evaluate<{text: string; height: number; scrollHeight: number}>(client, sessionId, `(() => {
+    const el=document.getElementById('reader-result');
+    return {text:el.textContent,height:el.clientHeight,scrollHeight:el.scrollHeight};
+  })()`);
+  assert.ok(titlePage.scrollHeight <= titlePage.height + 1, `title page overflow: ${JSON.stringify(titlePage)}`);
+  assert.doesNotMatch(titlePage.text, /Paragraph 0/);
   const zip = new JSZip();
   zip.file('META-INF/container.xml', '<container><rootfiles><rootfile full-path="content.opf"/></rootfiles></container>');
   zip.file('content.opf', '<package><manifest><item id="one" href="one.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="one"/></spine></package>');
