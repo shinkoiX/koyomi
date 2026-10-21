@@ -461,6 +461,7 @@ class ReaderContentCoordinatorTest {
             bookProgress = 0.8f,
         )
         var readerLoads = 0
+        val refreshedReader = CompletableDeferred<EpubReaderDto>()
         var state = ReaderContentUiState()
         val snapshotRepository = FakeReaderSnapshotRepository(
             snapshot = ReaderDiskSnapshot(
@@ -473,9 +474,9 @@ class ReaderContentCoordinatorTest {
             ),
         )
         val coordinator = coordinator(
-            loadEpubReader = { bookId, _ ->
+            loadEpubReader = { _, _ ->
                 readerLoads += 1
-                epubReader(bookId)
+                refreshedReader.await()
             },
             snapshotServerId = { "server-1" },
             snapshotRepository = snapshotRepository,
@@ -484,9 +485,11 @@ class ReaderContentCoordinatorTest {
 
         coordinator.open("book-1", CatalogBookType.Epub, null)
 
-        assertEquals(0, readerLoads)
+        assertEquals(1, readerLoads)
         assertEquals(restored, state.restoredPosition)
         assertEquals("42", state.positionRestoreToken)
+        refreshedReader.completeExceptionally(IllegalStateException("Offline"))
+        assertNull(state.error)
     }
 
     @Test
