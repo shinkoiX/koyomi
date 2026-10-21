@@ -29,6 +29,7 @@
   },
   "exclude": [
     "dist",
+    "build",
     "example-reader",
     "node_modules"
   ]

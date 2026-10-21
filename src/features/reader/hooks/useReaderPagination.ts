@@ -1,6 +1,7 @@
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 
 import type {ReaderAppearanceSettings} from '@/features/reader/config/appearanceSettings';
+import {useReaderFontRevision} from '@/features/reader/hooks/useReaderFontRevision';
 import type {CachedChapterEntry} from '@/features/reader/models/readerChapterCache';
 import {
   createReaderPageLayoutCache,
@@ -56,6 +57,7 @@ export function useReaderPagination({
   previousChapterId,
   readerAppearanceSettings,
 }: UseReaderPaginationInput) {
+  const fontRevision = useReaderFontRevision();
   const [currentPage, setCurrentPage] = useState(0);
   const [frameSize, setFrameSize] = useState<PageFrameSize | null>(null);
   const [isPaginationComplete, setIsPaginationComplete] = useState(true);
@@ -135,19 +137,22 @@ export function useReaderPagination({
     flow,
     frameSize,
     readerAppearanceSettings,
-  ), [currentChapter, flow, frameSize, readerAppearanceSettings]);
+    fontRevision,
+  ), [currentChapter, flow, fontRevision, frameSize, readerAppearanceSettings]);
   const previousInput = useMemo(() => createLayoutInput(
     previousChapter,
     flow,
     frameSize,
     readerAppearanceSettings,
-  ), [flow, frameSize, previousChapter, readerAppearanceSettings]);
+    fontRevision,
+  ), [flow, fontRevision, frameSize, previousChapter, readerAppearanceSettings]);
   const nextInput = useMemo(() => createLayoutInput(
     nextChapter,
     flow,
     frameSize,
     readerAppearanceSettings,
-  ), [flow, frameSize, nextChapter, readerAppearanceSettings]);
+    fontRevision,
+  ), [flow, fontRevision, frameSize, nextChapter, readerAppearanceSettings]);
 
   useEffect(() => {
     if (!currentInput) {
@@ -338,6 +343,7 @@ function createLayoutInput(
   flow: ReaderPageFlow,
   frameSize: PageFrameSize | null,
   readerAppearanceSettings: ReaderAppearanceSettings,
+  fontRevision: number,
 ): ReaderPageLayoutInput | null {
   if (!chapter || !frameSize) {
     return null;
@@ -346,6 +352,7 @@ function createLayoutInput(
   return {
     chapter,
     flow,
+    fontRevision,
     pageHeight: frameSize.height,
     pageWidth: frameSize.width,
     readerAppearanceSettings,

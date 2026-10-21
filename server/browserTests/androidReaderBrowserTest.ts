@@ -15,7 +15,7 @@ import {
   type AndroidReaderSnapshot,
 } from './androidReaderBrowserFixture.js';
 import {startAndroidReaderBrowserHost, type AndroidReaderBrowserHost} from './androidReaderBrowserHost.js';
-import {verifyBookStyleRegressions} from './androidBookStyleRegressions.js';
+import {verifyBookStyleRegressions, verifyDelayedBookFont} from './androidBookStyleRegressions.js';
 
 const repositoryDirectory = path.resolve(import.meta.dirname, '../..');
 const webViewDebugUrl = process.env.ANDROID_READER_DEBUG_URL?.trim();
@@ -62,6 +62,10 @@ try {
       openPublication(key, paragraphs, null, css)};
     await verifyBookStyleRegressions(flow, harness);
     results.push(`${flow}: imports, document scopes, specificity, IDs, namespaces and ancestor display`);
+    if (browserHost) {
+      await verifyDelayedBookFont(flow, browserHost, harness);
+      results.push(`${flow}: delayed embedded fonts invalidate pagination without clipped text`);
+    }
   }
   if (chrome) {
     await setViewport(844, 390);

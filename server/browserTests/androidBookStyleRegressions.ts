@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {buildEpubBookStylesheet} from '../../shared/epubBookStyles/epubBookStylesheet.js';
 import {extractParagraphsFromMarkup} from '../epub/epubChapterHtml.js';
 import {androidReaderTestAppearance} from './androidReaderBrowserFixture.js';
+import type {AndroidReaderBrowserHost} from './androidReaderBrowserHost.js';
 
 interface ReaderHarness {
   evaluate: <T>(expression: string) => Promise<T>;
@@ -83,3 +84,29 @@ export async function verifyBookStyleRegressions(flow: string, harness: ReaderHa
   if (flow === 'horizontal') assert.equal(result.paragraphSpacing, '32px');
 }
 
+export async function verifyDelayedBookFont(flow: string, host: AndroidReaderBrowserHost, harness: ReaderHarness) {
+  const font = host.deferFont();
+  try {
+    const text = 'iiii iiii iiii iiii iiii iiii iiii iiii '.repeat(20);
+    const paragraphs = Array.from({length: 6}, () =>
+      '<span class="reader-epub-root reader-epub-ancestor" data-epub-tag="html">'
+      + `<span class="reader-epub-block" data-epub-tag="p">${text}</span></span>`);
+    const css = `@font-face{font-family:ReaderTestWide;src:url("${font.url}");font-display:swap}`
+      + '.reader-content .reader-epub-ancestor{display:contents}'
+      + '.reader-content .reader-epub-block{display:block;font-family:ReaderTestWide}';
+    await harness.open(`${flow}-font-loading`, paragraphs, css);
+    await harness.waitUntil('document.fonts.status === "loading"');
+    const initial = await harness.evaluate<number>('window.__readerTestSnapshot().pageCount');
+    font.release();
+    await harness.waitUntil('document.fonts.status === "loaded" && window.__readerTestMessages.filter(x=>x.startsWith("ready|")).length >= 2');
+    const loaded = await harness.evaluate<number>('window.__readerTestSnapshot().pageCount');
+    assert.ok(loaded > initial, `${flow}: font metrics did not repaginate: ${initial} -> ${loaded}`);
+    const bounds = await harness.evaluate<{width: number; height: number; scrollWidth: number; scrollHeight: number}>(`(() => {
+      const el=document.querySelector('.reader-page-surface[data-page-index="0"] .reader-page-content');
+      return {width:el.clientWidth,height:el.clientHeight,scrollWidth:el.scrollWidth,scrollHeight:el.scrollHeight};
+    })()`);
+    assert.ok(bounds.scrollWidth <= bounds.width + 1 && bounds.scrollHeight <= bounds.height + 1, JSON.stringify(bounds));
+  } finally {
+    font.release();
+  }
+}

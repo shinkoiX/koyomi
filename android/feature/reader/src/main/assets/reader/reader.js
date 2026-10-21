@@ -232,6 +232,13 @@
     scheduleMeasure();
   }
 
+  document.fonts.addEventListener("loadingdone", () => {
+    pendingRestore = pendingRestore || capturePosition();
+    layoutCache.clear();
+    clearPageSurfaceCache();
+    beginLayout();
+  });
+
   function measure() {
     if (viewport.clientWidth < 2 || viewport.clientHeight < 2) {
       scheduleMeasure();
