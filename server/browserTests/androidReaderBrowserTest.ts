@@ -15,6 +15,7 @@ import {
   type AndroidReaderSnapshot,
 } from './androidReaderBrowserFixture.js';
 import {startAndroidReaderBrowserHost, type AndroidReaderBrowserHost} from './androidReaderBrowserHost.js';
+import {verifyBookStyleRegressions} from './androidBookStyleRegressions.js';
 
 const repositoryDirectory = path.resolve(import.meta.dirname, '../..');
 const webViewDebugUrl = process.env.ANDROID_READER_DEBUG_URL?.trim();
@@ -57,6 +58,10 @@ try {
     if (browserHost) await verifyDelayedIllustratedHeading(browserHost, flow);
     await verifyIllustrations(flow);
     await verifyBookStyles(flow);
+    const harness = {evaluate, waitUntil, open: (key: string, paragraphs: string[], css: string) =>
+      openPublication(key, paragraphs, null, css)};
+    await verifyBookStyleRegressions(flow, harness);
+    results.push(`${flow}: imports, document scopes, specificity, IDs, namespaces and ancestor display`);
   }
   if (chrome) {
     await setViewport(844, 390);

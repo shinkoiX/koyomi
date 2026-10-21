@@ -4,8 +4,7 @@ export interface BookStyleDeclaration {
   value: string;
 }
 
-// Text presentation the book may control inside the Koyomi reader. Shorthands are listed for the
-// server, which reads declarations as written; browsers expand them into longhands first.
+// Both reader paths filter declarations as written, including complete shorthands.
 const textProperties = new Set([
   'font-feature-settings', 'font-kerning', 'font-language-override', 'font-optical-sizing',
   'font-stretch', 'font-style', 'font-synthesis', 'font-variant', 'font-variant-alternates',
@@ -85,9 +84,12 @@ export function parseBookInlineStyle(style: string): BookStyleDeclaration[] {
   });
 }
 
-export function sanitizeBookInlineStyle(style: string, embeddedFontFamilies?: ReadonlySet<string>) {
+export function sanitizeBookInlineStyle(style: string, embeddedFontFamilies?: ReadonlySet<string>, ancestor = false) {
   return serializeBookStyleDeclarations(parseBookInlineStyle(style).flatMap((declaration) => {
     const sanitized = sanitizeBookStyleDeclaration(normalizeEpubDeclarationValue(declaration), embeddedFontFamilies);
+    if (sanitized && ancestor && sanitized.property === 'display' && sanitized.value.toLowerCase() !== 'none') {
+      return [{...sanitized, value: 'contents'}];
+    }
     return sanitized ? [sanitized] : [];
   }));
 }
@@ -136,20 +138,6 @@ function normalizeEpubDeclarationValue(declaration: BookStyleDeclaration): BookS
   }
 
   return declaration;
-}
-
-// Browsers drop unknown -epub- properties while parsing, so rename them in the source first.
-export function normalizeEpubCssPrefixes(css: string) {
-  return css.replace(/(^|[{;\s])(-(?:epub|webkit)-[a-z-]+)(\s*:\s*)([^;}]*)/gi, (match, prefix: string, property: string, separator: string, value: string) => {
-    const normalized = normalizeEpubPropertyName(property.toLowerCase());
-
-    if (normalized === property.toLowerCase()) {
-      return match;
-    }
-
-    const normalizedValue = normalized === 'text-combine-upright' && /^\s*horizontal\s*$/i.test(value) ? 'all' : value;
-    return `${prefix}${normalized}${separator}${normalizedValue}`;
-  });
 }
 
 function referencesEmbeddedFont(value: string, embeddedFontFamilies: ReadonlySet<string>) {

@@ -1,124 +1,76 @@
-import {bookStyleScopeSelector, bookStyleTagAttribute} from './epubBookStyleMarkup.js';
+import {parse, stringify, SelectorType, type Selector} from 'css-what';
+import {list} from 'postcss';
 
-// Styled paragraphs repeat their ancestors for every block, so selectors that depend on sibling
-// position would match every paragraph. Those selectors are dropped instead of misapplied.
-const unsupportedPseudoClassPattern = /:(?:first-child|last-child|only-child|nth-child|nth-last-child|first-of-type|last-of-type|only-of-type|nth-of-type|nth-last-of-type|empty|hover|active|focus|focus-visible|focus-within|visited|target)\b/i;
+import {bookAttributeName, bookDocumentSelector} from './epubBookStyleIdentity.js';
 
-export function scopeBookSelectorList(selectorText: string, scope = bookStyleScopeSelector) {
-  const scoped = splitTopLevel(selectorText, ',')
-    .map((selector) => selector.trim())
-    .filter(Boolean)
-    .flatMap((selector) => {
-      const rewritten = rewriteBookSelector(selector);
-      return rewritten ? [`${scope} ${rewritten}`] : [];
-    });
+const unsupportedPseudos = new Set([
+  'first-child', 'last-child', 'only-child', 'nth-child', 'nth-last-child',
+  'first-of-type', 'last-of-type', 'only-of-type', 'nth-of-type', 'nth-last-of-type',
+  'empty', 'hover', 'active', 'focus', 'focus-visible', 'focus-within', 'visited', 'target',
+]);
+const unsupportedCombinators: ReadonlySet<SelectorType> = new Set([
+  SelectorType.Adjacent, SelectorType.Sibling, SelectorType.Parent, SelectorType.ColumnCombinator,
+]);
 
-  return scoped.length > 0 ? scoped.join(', ') : null;
+// Separate rules keep a selector unsupported by the browser from invalidating its neighbors.
+export function scopeBookSelectors(selectorText: string, documentScope: string, ancestors?: 'only' | 'exclude') {
+  const document = bookDocumentSelector(documentScope);
+  const guard = `:where(${document}, ${document} *)`
+    + (ancestors === 'only' ? ':where(.reader-epub-ancestor)'
+      : ancestors === 'exclude' ? ':where(:not(.reader-epub-ancestor))' : '');
+  return list.comma(selectorText).flatMap((selector) => {
+    try {
+      const rewritten = rewriteTokens(parse(selector)[0]);
+      if (rewritten === null) return [];
+      const pseudoElement = rewritten.findIndex((part) => part.startsWith('::'));
+      rewritten.splice(pseudoElement < 0 ? rewritten.length : pseudoElement, 0, guard);
+      return [`:where(.reader-content) ${rewritten.join('')}`];
+    } catch {
+      // EPUB selectors are external input; keep valid neighboring selectors when parsing fails.
+      return [];
+    }
+  });
 }
 
 export function rewriteBookSelector(selector: string) {
-  if (unsupportedPseudoClassPattern.test(selector) || hasSiblingCombinator(selector)) {
+  try {
+    return rewriteTokens(parse(selector)[0])?.join('') ?? null;
+  } catch {
     return null;
   }
-
-  let result = '';
-  let index = 0;
-  let atCompoundStart = true;
-  let bracketDepth = 0;
-  let quote = '';
-
-  while (index < selector.length) {
-    const character = selector[index];
-
-    if (quote) {
-      result += character;
-      quote = character === quote ? '' : quote;
-      index += 1;
-      continue;
-    }
-
-    if (character === '"' || character === "'") {
-      quote = character;
-    } else if (character === '[') {
-      bracketDepth += 1;
-    } else if (character === ']') {
-      bracketDepth = Math.max(0, bracketDepth - 1);
-    }
-
-    if (bracketDepth === 0 && atCompoundStart) {
-      const typeMatch = /^(?:([a-z_][\w-]*|\*)\|)?([a-z_][\w-]*)/i.exec(selector.slice(index));
-
-      if (typeMatch) {
-        result += `[${bookStyleTagAttribute}="${typeMatch[2].toLowerCase()}"]`;
-        index += typeMatch[0].length;
-        atCompoundStart = false;
-        continue;
-      }
-
-      if (selector.startsWith(':root', index)) {
-        result += `[${bookStyleTagAttribute}="html"]`;
-        index += ':root'.length;
-        atCompoundStart = false;
-        continue;
-      }
-    }
-
-    result += character;
-    index += 1;
-
-    if (bracketDepth === 0 && character !== '[') {
-      atCompoundStart = /[\s>(,]/.test(character);
-    }
-  }
-
-  return result.trim() || null;
 }
 
-function hasSiblingCombinator(selector: string) {
-  let bracketDepth = 0;
-  let quote = '';
-
-  for (const character of selector) {
-    if (quote) {
-      quote = character === quote ? '' : quote;
-    } else if (character === '"' || character === "'") {
-      quote = character;
-    } else if (character === '[') {
-      bracketDepth += 1;
-    } else if (character === ']') {
-      bracketDepth -= 1;
-    } else if (bracketDepth === 0 && (character === '+' || character === '~')) {
-      return true;
-    }
-  }
-
-  return false;
-}
-
-function splitTopLevel(value: string, separator: string) {
+function rewriteTokens(tokens: Selector[]): string[] | null {
   const parts: string[] = [];
-  let depth = 0;
-  let quote = '';
-  let current = '';
-
-  for (const character of value) {
-    if (quote) {
-      quote = character === quote ? '' : quote;
-    } else if (character === '"' || character === "'") {
-      quote = character;
-    } else if (character === '(' || character === '[') {
-      depth += 1;
-    } else if (character === ')' || character === ']') {
-      depth = Math.max(0, depth - 1);
-    } else if (character === separator && depth === 0) {
-      parts.push(current);
-      current = '';
-      continue;
+  for (const token of tokens) {
+    if (unsupportedCombinators.has(token.type)) return null;
+    if (token.type === SelectorType.Tag) {
+      // The always-false branch contributes exactly one type selector's specificity.
+      parts.push(`:is(:where([data-epub-tag="${escapeValue(token.name.toLowerCase())}"]), span:not(*))`);
+    } else if (token.type === SelectorType.Attribute) {
+      const rewritten = {...token, name: bookAttributeName(token.name, token.namespace), namespace: null};
+      const attribute = stringify([[{...rewritten, ignoreCase: token.ignoreCase === 'quirks' ? null : token.ignoreCase}]]);
+      parts.push(token.name === 'id' && token.ignoreCase === 'quirks'
+        ? `:is(:where(${attribute}), #_:not(*))`
+        : token.name === 'class' && token.namespace === null ? stringify([[token]]) : attribute);
+    } else if (token.type === SelectorType.Pseudo) {
+      if (unsupportedPseudos.has(token.name)) return null;
+      if (token.name === 'root') {
+        parts.push('[data-epub-tag="html"]');
+      } else if (Array.isArray(token.data)) {
+        const nested = token.data.map(rewriteTokens);
+        if (nested.some((part) => part === null)) return null;
+        parts.push(`:${token.name}(${nested.map((part) => part!.join('')).join(', ')})`);
+      } else {
+        parts.push(stringify([[token]]));
+      }
+    } else {
+      parts.push(stringify([[token]]));
     }
-
-    current += character;
   }
-
-  parts.push(current);
   return parts;
+}
+
+function escapeValue(value: string) {
+  return value.replaceAll('\\', '\\\\').replaceAll('"', '\\"');
 }

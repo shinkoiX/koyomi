@@ -1,6 +1,7 @@
 import {XMLParser} from 'fast-xml-parser';
 
 import {wrapStyledBlock, type EpubStyledElement} from '../../shared/epubBookStyles/epubStyledMarkup.js';
+import {bookStyleScopeId} from '../../shared/epubBookStyles/epubBookStyleIdentity.js';
 
 import {
   containerTags,
@@ -41,7 +42,10 @@ export function extractParagraphsFromMarkup(
   resourceVersion: string,
   embeddedFontFamilies: ReadonlySet<string> = new Set(),
 ) {
-  const context: ChapterHtmlContext = {bookId, chapterIdByTarget, documentPath, embeddedFontFamilies, resourceVersion};
+  const context: ChapterHtmlContext = {
+    bookId, chapterIdByTarget, documentPath, embeddedFontFamilies, resourceVersion,
+    styleScope: bookStyleScopeId(documentPath, markup),
+  };
   const document = preserveOrderXmlParser.parse(markup) as OrderedXmlNode[];
   const htmlNode = findTagNode(document, 'html', ignoredTags);
   const bodyNode = findTagNode(document, 'body', ignoredTags);
@@ -180,7 +184,7 @@ function toReaderParagraph(
   // Illustration-only paragraphs keep Koyomi's image layout so pagination can size them.
   return isStandaloneBlockImageHtml(html)
     ? html
-    : wrapStyledBlock(ancestors, block, html, context.embeddedFontFamilies);
+    : wrapStyledBlock(ancestors, block, html, context.embeddedFontFamilies, context.styleScope);
 }
 
 function isStandaloneBlockImageHtml(html: string) {

@@ -6,6 +6,7 @@ window.KoyomiBookStyles = (() => {
   const sheet = new CSSStyleSheet();
   let activeCss = null;
   let classNameByInlineStyle = new Map();
+  let inlineSpecificity = "#_";
 
   document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
 
@@ -19,6 +20,10 @@ window.KoyomiBookStyles = (() => {
     activeCss = nextCss;
     classNameByInlineStyle = new Map();
     sheet.replaceSync(nextCss ?? "");
+    const countIds = (rules) => Array.from(rules).reduce((maximum, rule) =>
+      Math.max(maximum, rule.selectorText?.match(/#/g)?.length ?? 0,
+        rule.cssRules ? countIds(rule.cssRules) : 0), 0);
+    inlineSpecificity = "#_".repeat(countIds(sheet.cssRules) + 1);
   }
 
   function hoistInlineStyles(root) {
@@ -39,10 +44,10 @@ window.KoyomiBookStyles = (() => {
       if (!className) {
         className = `koyomi-inline-style-${classNameByInlineStyle.size + 1}`;
         classNameByInlineStyle.set(style, className);
-        // :is() with an id gives inline declarations priority over the book's class rules.
+        // Inline declarations outrank every book selector, including selectors with multiple IDs.
         try {
           sheet.insertRule(
-            `.reader-content :is(.${className}, #koyomi-inline-style) { ${style} }`,
+            `.reader-content :is(.${className}, ${inlineSpecificity}:not(*)) { ${style} }`,
             sheet.cssRules.length
           );
         } catch {

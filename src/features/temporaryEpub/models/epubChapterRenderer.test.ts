@@ -14,7 +14,8 @@ test('keeps the book markup and ancestor chain in every paragraph', () => {
   const paragraphs = render(`<html xmlns="http://www.w3.org/1999/xhtml" class="vrtl"><body class="p-text"><div class="main"><p class="indent" style="text-indent: 1em; color: red">本文<span class="tcy">12</span></p></div>
   </body></html>`);
 
-  assert.deepEqual(paragraphs, [
+  assert.match(paragraphs[0], /data-epub-document="[a-z0-9]+"/);
+  assert.deepEqual(paragraphs.map((paragraph) => paragraph.replace(/ data-epub-document="[^"]*"/g, '')), [
     [
       '<span class="reader-epub-root reader-epub-ancestor vrtl" data-epub-tag="html">',
       '<span class="reader-epub-ancestor p-text" data-epub-tag="body">',
@@ -39,7 +40,8 @@ test('leaves illustration-only paragraphs in the Koyomi image layout', () => {
     new Map([['OEBPS/image/i-001.jpg', 'blob:image']]),
   );
 
-  assert.match(image, /^<img src="blob:image" alt="" class="reader-image-block fit" data-epub-tag="img" \/>$/);
+  assert.match(image, /^<img src="blob:image" alt="" class="reader-image-block fit" data-epub-tag="img"[^>]* \/>$/);
+  assert.match(image, /data-epub-document="[a-z0-9]+"/);
 });
 
 test('wraps unknown inline elements so book selectors still match them', () => {

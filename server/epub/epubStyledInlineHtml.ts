@@ -12,6 +12,7 @@ export interface ChapterHtmlContext {
   documentPath: string;
   embeddedFontFamilies: ReadonlySet<string>;
   resourceVersion: string;
+  styleScope: string;
 }
 
 // Inline content of a reader paragraph, keeping the book's classes, original tag names, and the
@@ -42,7 +43,8 @@ function renderStyledInlineNode(context: ChapterHtmlContext, node: OrderedXmlNod
   const element = toStyledElement(node, tagName);
   const children = renderStyledInlineNodes(context, getOrderedNodeChildren(node, tagName));
   const attributes = (extraClassNames: string[] = []) =>
-    renderBookStyleAttributes(element, context.embeddedFontFamilies, extraClassNames);
+    renderBookStyleAttributes(element, context.embeddedFontFamilies, extraClassNames,
+      tagName === 'img' || tagName === 'image' ? context.styleScope : undefined);
   // Empty elements get no wrapper, so anchor-only content (such as <a id="p1"/>) still attaches
   // to the next paragraph instead of becoming markup of its own.
   const wrapChildren = () => children ? `<span${attributes()}>${children}</span>` : '';

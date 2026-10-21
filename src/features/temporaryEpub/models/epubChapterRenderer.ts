@@ -4,6 +4,7 @@ import {isStandaloneBlockImageParagraph} from '@/features/reader/models/readerPa
 
 import {isExternalEpubHref, resolveEpubHref, splitEpubHref} from './epubPath';
 import {renderBookStyleAttributes, wrapStyledBlock, type EpubStyledElement} from '@shared/epubBookStyles/epubStyledMarkup.js';
+import {bookStyleScopeId} from '@shared/epubBookStyles/epubBookStyleIdentity.js';
 import type {OrderedEpubXmlNode} from './epubXml';
 
 const orderedXmlParser = new XMLParser({
@@ -41,12 +42,16 @@ interface BrowserEpubChapterRenderInput {
 
 interface RenderContext extends BrowserEpubChapterRenderInput {
   fonts: ReadonlySet<string>;
+  styleScope: string;
 }
 
 // Splits a spine document into reader paragraphs. Each paragraph keeps the book's markup and its
 // ancestor chain (see shared/epubBookStyles) so the scoped book stylesheet applies.
 export function renderBrowserEpubChapterParagraphs(input: BrowserEpubChapterRenderInput) {
-  const context: RenderContext = {...input, fonts: input.embeddedFontFamilies ?? new Set()};
+  const context: RenderContext = {
+    ...input, fonts: input.embeddedFontFamilies ?? new Set(),
+    styleScope: bookStyleScopeId(input.documentPath, input.markup),
+  };
   const document = orderedXmlParser.parse(input.markup) as OrderedEpubXmlNode[];
   const htmlNode = findNode(document, 'html');
   const body = findNode(document, 'body');
@@ -162,7 +167,7 @@ function toReaderParagraph(
   // Illustration-only paragraphs keep Koyomi's image layout so pagination can size them.
   return isStandaloneBlockImageParagraph(html)
     ? html
-    : wrapStyledBlock(ancestors, block, html, context.fonts);
+    : wrapStyledBlock(ancestors, block, html, context.fonts, context.styleScope);
 }
 
 function renderInlineNodes(nodes: OrderedEpubXmlNode[], context: RenderContext) {
@@ -212,7 +217,7 @@ function renderInlineNode(node: OrderedEpubXmlNode, context: RenderContext): str
     const imageClass = originalClass.split(/\s+/).includes('gaiji')
       ? 'reader-image-inline'
       : 'reader-image-block';
-    return `<img src="${escapeAttribute(source)}" alt="${escapeAttribute(alt)}"${renderBookStyleAttributes(element, context.fonts, [imageClass])} />`;
+    return `<img src="${escapeAttribute(source)}" alt="${escapeAttribute(alt)}"${renderBookStyleAttributes(element, context.fonts, [imageClass], context.styleScope)} />`;
   }
 
   if (tagName === 'a') {

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
-  normalizeEpubCssPrefixes,
+  normalizeBookStyleDeclaration,
   sanitizeBookInlineStyle,
   sanitizeBookStyleDeclaration,
 } from './epubBookStylePolicy.js';
@@ -56,9 +56,11 @@ test('sanitizes inline style attributes and EPUB-prefixed properties', () => {
   );
 });
 
-test('renames EPUB-prefixed properties in stylesheet source', () => {
-  assert.equal(
-    normalizeEpubCssPrefixes('.tcy{-epub-text-combine:horizontal}.em{-epub-text-emphasis-style: sesame; color: red}'),
-    '.tcy{text-combine-upright:all}.em{text-emphasis-style: sesame; color: red}',
+test('normalizes EPUB declarations before shared stylesheet filtering', () => {
+  assert.deepEqual(
+    normalizeBookStyleDeclaration(declaration('-epub-text-combine', 'horizontal')),
+    declaration('text-combine-upright', 'all'),
   );
+  assert.equal(sanitizeBookInlineStyle('display:block;text-indent:1em', undefined, true), 'display: contents; text-indent: 1em');
+  assert.equal(sanitizeBookInlineStyle('display:none', undefined, true), 'display: none');
 });

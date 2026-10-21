@@ -6,10 +6,7 @@ import type {
   BrowserEpubOpenPhase,
   BrowserEpubSession,
 } from '../models/browserEpubTypes';
-import {
-  collectEpubDocumentStyleSources,
-  mergeEpubBookStyleSources,
-} from '@shared/epubBookStyles/epubBookStyleSources.js';
+import {buildEpubBookStylesheet} from '@shared/epubBookStyles/epubBookStylesheet.js';
 import {buildBrowserEpubChapters} from '../models/epubChapterPlanner';
 import {
   readBrowserEpubNavigationEntries,
@@ -23,7 +20,6 @@ import {
   readEpubZipText,
   type EpubXmlRecord,
 } from '../models/epubXml';
-import {buildEpubBookStylesheet, type EpubBookStylesheetSource} from './epubBookStylesheet';
 
 const containerParser = new XMLParser({
   attributeNamePrefix: '',
@@ -86,10 +82,11 @@ export async function parseBrowserEpub(input: {
       resourceUrls.set(resourcePath, url);
     }
 
-    const bookStylesheet = buildEpubBookStylesheet(
-      await readBookStyleSources(spineDocuments, zip),
-      (path) => resourceUrls.get(path) ?? null,
-    );
+    const bookStylesheet = await buildEpubBookStylesheet({
+      documents: spineDocuments,
+      readStylesheet: async (path) => zip.file(path)?.async('text') ?? null,
+      resolveResourceUrl: (path) => resourceUrls.get(path) ?? null,
+    });
     const chapters = buildBrowserEpubChapters({
       embeddedFontFamilies: bookStylesheet.embeddedFontFamilies,
       fallbackTitle: title,
@@ -203,27 +200,6 @@ function isBrowserEpubResourceType(mediaType: string) {
   return mediaType.startsWith('image/')
     || mediaType.startsWith('font/')
     || /^application\/(?:font-|x-font-|vnd\.ms-opentype)/.test(mediaType);
-}
-
-async function readBookStyleSources(
-  spineDocuments: Array<{markup: string; path: string}>,
-  zip: JSZip,
-): Promise<EpubBookStylesheetSource[]> {
-  const sources = mergeEpubBookStyleSources(spineDocuments.map((document) =>
-    collectEpubDocumentStyleSources(document.markup, document.path)));
-  const stylesheets = await Promise.all(sources.map(async (source) => {
-    if (source.kind === 'inline') {
-      return {basePath: source.basePath, css: source.css};
-    }
-
-    try {
-      return {basePath: source.path, css: await readEpubZipText(zip, source.path)};
-    } catch {
-      return null;
-    }
-  }));
-
-  return stylesheets.filter((stylesheet): stylesheet is EpubBookStylesheetSource => stylesheet !== null);
 }
 
 function isReadableBrowserDocument(mediaType: string) {
