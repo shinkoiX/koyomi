@@ -25,6 +25,24 @@ test('marks a standalone block image for stable illustration pagination', () => 
   );
 });
 
+test('paginates an image-only chapter heading as a measurable illustration', () => {
+  const html = buildReaderPageChapterHtml(
+    'horizontal',
+    'Chapter 3',
+    [
+      '<span class="reader-heading-source" data-reader-heading-level="1"><span id="toc-004" class="reader-anchor-target"></span><img src="title.jpeg" width="267" height="2048" class="reader-image-block" /></span>',
+      'Text after the title illustration.',
+    ],
+    readerAppearanceSettingsDefaults,
+  );
+
+  assert.doesNotMatch(html, /<h2/);
+  assert.match(
+    html,
+    /^<p data-reader-paragraph-index="0" class="reader-paragraph reader-illustration-block reader-illustration-measurable" style="[^"]*"><span id="toc-004" class="reader-anchor-target"><\/span><img /,
+  );
+});
+
 test('does not isolate inline images or block images with caption text', () => {
   assert.equal(
     isStandaloneBlockImageParagraph('<img src="glyph.gif" class="reader-image-inline" />'),
