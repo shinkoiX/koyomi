@@ -1,4 +1,4 @@
-export const brandAssetVersion = 'v3';
+export const brandAssetVersion = 'v4';
 
 export const brandAssets = {
   appleTouchIcon: `/icons/apple-touch-icon-${brandAssetVersion}.png`,

@@ -10,7 +10,7 @@ import {designTokens} from '../src/theme/generatedTokens.ts';
 const projectRoot = process.cwd();
 const masterArtworkPath = path.join(projectRoot, 'design/branding/koyomi-mark.png');
 const iconsDirectoryPath = path.join(projectRoot, 'public/icons');
-const adaptiveIconBackground = designTokens.colors.accent;
+const adaptiveIconBackground = designTokens.colors.surface;
 
 type IconKind = 'transparent' | 'adaptive';
 
