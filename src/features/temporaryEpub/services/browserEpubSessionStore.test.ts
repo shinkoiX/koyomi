@@ -62,6 +62,7 @@ function createSession(): BrowserEpubSession {
         paragraphs: ['Text'],
         title: 'Chapter 1',
       }],
+      bookStylesheet: '.reader-content .book {}',
       contentRevision: 'document-1',
       documentId: 'document-1',
       title: 'Book',

@@ -161,6 +161,8 @@ data class EpubReaderDto(
     val selectedChapterId: String,
     val selectedChapterTitle: String,
     val chapterParagraphs: List<String>,
+    /** The book's stylesheet scoped to the reader content; null from servers that predate it. */
+    val bookStylesheet: String? = null,
 )
 
 @Serializable
@@ -178,6 +180,7 @@ data class EpubReaderChaptersDto(
     val chapters: List<ReaderChapterDto>,
     val contentRevision: String,
     val title: String,
+    val bookStylesheet: String? = null,
 )
 
 @Serializable

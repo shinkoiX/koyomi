@@ -1,0 +1,188 @@
+@charset "UTF-8";
+
+/*
+ * Reading with Book Styles: sample stylesheet.
+ * Each block is labelled with the chapter that demonstrates it.
+ * "KEPT" rules show up in the Koyomi reader; "IGNORED" rules are left to the reading settings.
+ */
+
+/* ---------- Base (KEPT: indent and spacing; IGNORED: line-height, font-family) ---------- */
+html {
+  font-family: "Courier New", monospace; /* IGNORED: Koyomi's font setting wins */
+}
+
+body {
+  line-height: 3; /* IGNORED: Koyomi's line spacing setting wins */
+  margin: 0 5%;
+}
+
+p {
+  margin: 0;
+  text-indent: 1em; /* KEPT: novel-style first-line indent */
+}
+
+/* ---------- 1. Headings and alignment ---------- */
+h1.chapter-title {
+  font-size: 1.6em;
+  font-weight: normal;
+  letter-spacing: 0.3em; /* IGNORED: Koyomi's letter spacing setting wins */
+  margin: 1em 0 0.25em;
+  text-align: center;
+  text-indent: 0;
+}
+
+p.chapter-number {
+  font-size: 0.8em;
+  font-variant: small-caps;
+  letter-spacing: 0.2em;
+  margin-top: 2em;
+  text-align: center;
+  text-indent: 0;
+  text-transform: uppercase;
+}
+
+p.subtitle {
+  font-size: 0.9em;
+  font-style: italic;
+  margin-bottom: 2em;
+  text-align: center;
+  text-indent: 0;
+}
+
+h2.section {
+  border-bottom-style: solid;
+  border-bottom-width: 0.08em;
+  font-size: 1.15em;
+  margin: 1.5em 0 0.5em;
+  padding-bottom: 0.2em;
+  text-indent: 0;
+}
+
+.center { text-align: center; text-indent: 0; }
+.right { text-align: right; text-indent: 0; }
+.justify { text-align: justify; }
+
+p.scene-break {
+  letter-spacing: 1em;
+  margin: 1.5em 0;
+  text-align: center;
+  text-indent: 0;
+}
+
+/* ---------- 2. Indents and blocks ---------- */
+p.noindent { text-indent: 0; }
+
+p.hanging {
+  margin-inline-start: 2em;
+  text-indent: -2em; /* KEPT: hanging indent for list-like entries */
+}
+
+p.dropcap::first-letter {
+  float: left; /* IGNORED: floats would break pagination */
+  font-size: 2.4em;
+  font-weight: bold;
+  line-height: 1;
+  padding-inline-end: 0.1em;
+}
+
+blockquote.epigraph {
+  font-size: 0.9em;
+  font-style: italic;
+  margin: 1.5em 3em;
+}
+
+blockquote.epigraph p { text-indent: 0; }
+
+/* Rules on the letter's paragraphs draw a continuous edge, because each paragraph is a block. */
+div.letter p {
+  border-inline-start-style: solid;
+  border-inline-start-width: 0.2em;
+  font-style: italic;
+  margin-inline: 1.5em;
+  padding-inline-start: 1em;
+  text-indent: 0;
+}
+
+div.letter p.signature {
+  padding-top: 0.5em;
+  text-align: right;
+}
+
+div.poem p {
+  margin-inline-start: 4em;
+  text-indent: 0;
+}
+
+div.poem p.indent-line { margin-inline-start: 6em; }
+
+p.note {
+  border-inline-start-style: solid;
+  border-inline-start-width: 0.25em;
+  font-size: 0.85em;
+  margin: 1em 0;
+  padding-inline-start: 0.8em;
+  text-indent: 0;
+}
+
+/* ---------- 3. Inline styling ---------- */
+.bold { font-weight: bold; }
+.italic { font-style: italic; }
+.underline { text-decoration: underline; }
+.strike { text-decoration: line-through; }
+.smallcaps { font-variant: small-caps; }
+.small { font-size: 0.75em; }
+.large { font-size: 1.4em; }
+.upper { text-transform: uppercase; }
+.sup { font-size: 0.7em; vertical-align: super; }
+
+img.gaiji {
+  height: 1em;
+  vertical-align: -0.1em;
+  width: 1em;
+}
+
+/* ---------- 4. Japanese typesetting (best viewed with vertical reading direction) ---------- */
+.em-sesame {
+  -epub-text-emphasis-style: filled sesame; /* EPUB-prefixed, renamed for the browser */
+  text-emphasis-style: filled sesame;
+}
+
+.em-dot {
+  -webkit-text-emphasis-style: filled dot;
+}
+
+.tcy {
+  -epub-text-combine: horizontal; /* becomes text-combine-upright: all */
+  text-combine-upright: all;
+}
+
+.upright { text-orientation: upright; }
+
+.jisage-2 { margin-inline-start: 2em; text-indent: 0; }
+.jisage-4 { margin-inline-start: 4em; text-indent: 0; }
+.chitsuki { text-align: end; text-indent: 0; }
+.chitsuki-2 { margin-inline-end: 2em; text-align: end; text-indent: 0; }
+
+/* ---------- 5. What Koyomi keeps (all IGNORED) ---------- */
+.red { color: #c0392b; }
+.highlight { background-color: #fff3a0; }
+.huge-px { font-size: 40px; }
+.fixed-box {
+  height: 300px;
+  position: absolute;
+  top: 0;
+  width: 300px;
+}
+.vertical-block { writing-mode: vertical-rl; }
+.wide-spacing { letter-spacing: 0.5em; line-height: 4; }
+
+/* Boxes around a group of paragraphs are not drawn: Koyomi pages paragraph by paragraph. */
+div.boxed {
+  border-style: solid;
+  border-width: 0.1em;
+  padding: 1em;
+}
+
+/* Sibling and position selectors are skipped because Koyomi lays out one paragraph at a time. */
+p.sibling + p.sibling { text-indent: 6em; }
+div.position-test p:first-child { font-size: 2em; }

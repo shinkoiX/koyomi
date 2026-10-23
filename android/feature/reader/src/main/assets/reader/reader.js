@@ -67,8 +67,10 @@
     restorePosition,
     navigationTarget,
     hasPreviousChapter,
-    hasNextChapter
+    hasNextChapter,
+    bookStylesheet
   ) {
+    window.KoyomiBookStyles?.apply(bookStylesheet);
     selectionController?.reset();
     scrollNavigation?.reset(false);
     publicationKey = key;
@@ -101,6 +103,7 @@
   function createReaderParagraph(html, index, title) {
     const template = document.createElement("template");
     template.innerHTML = html.trim();
+    window.KoyomiBookStyles?.hoistInlineStyles(template.content);
     const headingSource =
       template.content.childElementCount === 1 &&
       template.content.firstElementChild?.classList.contains("reader-heading-source")
@@ -228,6 +231,13 @@
     isLayoutPending = true;
     scheduleMeasure();
   }
+
+  document.fonts.addEventListener("loadingdone", () => {
+    pendingRestore = pendingRestore || capturePosition();
+    layoutCache.clear();
+    clearPageSurfaceCache();
+    beginLayout();
+  });
 
   function measure() {
     if (viewport.clientWidth < 2 || viewport.clientHeight < 2) {

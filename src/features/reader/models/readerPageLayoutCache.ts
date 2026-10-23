@@ -30,6 +30,7 @@ export interface ReaderPageLayoutChapter {
 export interface ReaderPageLayoutInput {
   chapter: ReaderPageLayoutChapter;
   flow: ReaderPageFlow;
+  fontRevision?: number;
   pageHeight: number;
   pageWidth: number;
   readerAppearanceSettings: ReaderAppearanceSettings;
@@ -276,6 +277,7 @@ export function getReaderPageLayoutKey(input: ReaderPageLayoutInput) {
     input.chapter.bookId,
     input.chapter.chapterId,
     input.flow,
+    input.fontRevision ?? 0,
     hashText([
       input.chapter.chapterTitle,
       ...input.chapter.chapterParagraphs,

@@ -12,6 +12,7 @@ import {useBookDetailRouteData} from '@/app/router/useCatalogRouteData';
 import {useMangaReaderRouteViewModel} from '@/app/router/useMangaReaderRouteViewModel';
 import {useReaderRouteViewModel} from '@/app/router/useReaderRouteViewModel';
 import {MangaReaderOverlay} from '@/features/reader/components/MangaReaderOverlay';
+import {ReaderBookStylesheet} from '@/features/reader/components/ReaderBookStylesheet';
 import {ReaderOverlay} from '@/features/reader/components/ReaderOverlay';
 
 export default function ReaderRoute({refreshVersion}: RefreshableRouteProps) {
@@ -66,5 +67,10 @@ export default function ReaderRoute({refreshVersion}: RefreshableRouteProps) {
     return <MangaReaderOverlay {...mangaReaderRouteViewModel.mangaReaderOverlayProps} />;
   }
 
-  return <ReaderOverlay {...readerRouteViewModel.readerOverlayProps} />;
+  return (
+    <>
+      <ReaderBookStylesheet css={readerRouteViewModel.bookStylesheet} />
+      <ReaderOverlay {...readerRouteViewModel.readerOverlayProps} />
+    </>
+  );
 }

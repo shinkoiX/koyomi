@@ -1,6 +1,10 @@
 import {XMLParser} from 'fast-xml-parser';
 
+import {isStandaloneBlockImageParagraph} from '@/features/reader/models/readerPageHtml';
+
 import {isExternalEpubHref, resolveEpubHref, splitEpubHref} from './epubPath';
+import {renderBookStyleAttributes, wrapStyledBlock, type EpubStyledElement} from '@shared/epubBookStyles/epubStyledMarkup.js';
+import {bookStyleScopeId} from '@shared/epubBookStyles/epubBookStyleIdentity.js';
 import type {OrderedEpubXmlNode} from './epubXml';
 
 const orderedXmlParser = new XMLParser({
@@ -28,16 +32,35 @@ export function extractBrowserEpubChapterTitle(markup: string) {
   return stripMarkup(titleMatch?.[1] ?? headingMatch?.[1] ?? '');
 }
 
-export function renderBrowserEpubChapterParagraphs(input: {
+interface BrowserEpubChapterRenderInput {
   chapterIdByTarget: Map<string, string>;
   documentPath: string;
+  embeddedFontFamilies?: ReadonlySet<string>;
   markup: string;
   resourceUrls: Map<string, string>;
-}) {
+}
+
+interface RenderContext extends BrowserEpubChapterRenderInput {
+  fonts: ReadonlySet<string>;
+  styleScope: string;
+}
+
+// Splits a spine document into reader paragraphs. Each paragraph keeps the book's markup and its
+// ancestor chain (see shared/epubBookStyles) so the scoped book stylesheet applies.
+export function renderBrowserEpubChapterParagraphs(input: BrowserEpubChapterRenderInput) {
+  const context: RenderContext = {
+    ...input, fonts: input.embeddedFontFamilies ?? new Set(),
+    styleScope: bookStyleScopeId(input.documentPath, input.markup),
+  };
   const document = orderedXmlParser.parse(input.markup) as OrderedEpubXmlNode[];
+  const htmlNode = findNode(document, 'html');
   const body = findNode(document, 'body');
   const bodyNodes = body ? getChildren(body, 'body') : document;
-  const paragraphs = collectParagraphs(bodyNodes, input);
+  const ancestors: EpubStyledElement[] = [
+    {attributes: htmlNode ? getAttributes(htmlNode) : {}, tagName: 'html'},
+    ...(body ? [{attributes: getAttributes(body), tagName: 'body'}] : []),
+  ];
+  const paragraphs = collectParagraphs(bodyNodes, context, ancestors);
   const bodyAnchors = body ? renderAnchorTargets(getAttributes(body)) : '';
 
   if (bodyAnchors) {
@@ -53,14 +76,15 @@ export function renderBrowserEpubChapterParagraphs(input: {
 
 function collectParagraphs(
   nodes: OrderedEpubXmlNode[],
-  context: Parameters<typeof renderBrowserEpubChapterParagraphs>[0],
+  context: RenderContext,
+  ancestors: EpubStyledElement[],
 ) {
   const paragraphs: string[] = [];
   let inlineBuffer = '';
 
   const flushInline = () => {
     if (hasRenderableHtml(inlineBuffer)) {
-      paragraphs.push(inlineBuffer.trim());
+      paragraphs.push(toReaderParagraph(inlineBuffer.trim(), ancestors, null, context));
     }
     inlineBuffer = '';
   };
@@ -85,23 +109,26 @@ function collectParagraphs(
     if (paragraphTags.has(tagName) || headingTags.has(tagName)) {
       const anchorPrefix = takeAnchorOnlyBuffer();
       flushInline();
-      const html = `${anchorPrefix}${renderAnchorTargets(getAttributes(node))}${renderInlineNodes(
+      const attributes = getAttributes(node);
+      const html = `${anchorPrefix}${renderAnchorTargets(attributes)}${renderInlineNodes(
         getChildren(node, tagName),
         context,
-      )}`;
+      )}`.trim();
 
       if (hasRenderableHtml(html)) {
+        const paragraph = toReaderParagraph(html, ancestors, {attributes, tagName}, context);
         paragraphs.push(headingTags.has(tagName)
-          ? `<span class="reader-heading-source" data-reader-heading-level="${tagName.slice(1)}">${html.trim()}</span>`
-          : html.trim());
+          ? `<span class="reader-heading-source" data-reader-heading-level="${tagName.slice(1)}">${paragraph}</span>`
+          : paragraph);
       }
       continue;
     }
 
     if (containerTags.has(tagName)) {
-      const anchorPrefix = `${takeAnchorOnlyBuffer()}${renderAnchorTargets(getAttributes(node))}`;
+      const attributes = getAttributes(node);
+      const anchorPrefix = `${takeAnchorOnlyBuffer()}${renderAnchorTargets(attributes)}`;
       flushInline();
-      const nested = collectParagraphs(getChildren(node, tagName), context);
+      const nested = collectParagraphs(getChildren(node, tagName), context, [...ancestors, {attributes, tagName}]);
 
       if (anchorPrefix) {
         if (nested.length > 0) {
@@ -131,17 +158,25 @@ function collectParagraphs(
   }
 }
 
-function renderInlineNodes(
-  nodes: OrderedEpubXmlNode[],
-  context: Parameters<typeof renderBrowserEpubChapterParagraphs>[0],
+function toReaderParagraph(
+  html: string,
+  ancestors: EpubStyledElement[],
+  block: EpubStyledElement | null,
+  context: RenderContext,
 ) {
+  // Illustration-only paragraphs keep Koyomi's image layout so pagination can size them.
+  return isStandaloneBlockImageParagraph(html)
+    ? html
+    : wrapStyledBlock(ancestors, block, html, context.fonts, context.styleScope);
+}
+
+function renderInlineNodes(nodes: OrderedEpubXmlNode[], context: RenderContext) {
   return nodes.map((node) => renderInlineNode(node, context)).join('');
 }
 
-function renderInlineNode(
-  node: OrderedEpubXmlNode,
-  context: Parameters<typeof renderBrowserEpubChapterParagraphs>[0],
-): string {
+// Inline content keeps the book's classes, original tag names, and the allowed part of inline
+// styles so the scoped book stylesheet can match it.
+function renderInlineNode(node: OrderedEpubXmlNode, context: RenderContext): string {
   const tagName = getTagName(node);
 
   if (!tagName || ignoredTags.has(tagName)) {
@@ -156,6 +191,12 @@ function renderInlineNode(
 
   const attributes = getAttributes(node);
   const children = renderInlineNodes(getChildren(node, tagName), context);
+  const element = {attributes, tagName};
+  // Empty elements get no wrapper, so anchor-only content (such as <a id="p1"/>) still attaches
+  // to the next paragraph instead of becoming markup of its own.
+  const wrapChildren = () => children
+    ? `<span${renderBookStyleAttributes(element, context.fonts)}>${children}</span>`
+    : '';
 
   if (tagName === 'img' || tagName === 'image') {
     const rawSource = firstString(attributes['@_src'], attributes['@_href'], attributes['@_xlink:href']);
@@ -176,11 +217,11 @@ function renderInlineNode(
     const imageClass = originalClass.split(/\s+/).includes('gaiji')
       ? 'reader-image-inline'
       : 'reader-image-block';
-    return `<img src="${escapeAttribute(source)}" alt="${escapeAttribute(alt)}" class="${imageClass}" />`;
+    return `<img src="${escapeAttribute(source)}" alt="${escapeAttribute(alt)}"${renderBookStyleAttributes(element, context.fonts, [imageClass], context.styleScope)} />`;
   }
 
   if (tagName === 'a') {
-    return renderAnchor(attributes, children, context);
+    return renderAnchor(attributes, wrapChildren(), context);
   }
 
   if (inlineTags.has(tagName)) {
@@ -190,16 +231,16 @@ function renderInlineNode(
       return `${anchors}<wbr />`;
     }
 
-    return `${anchors}<${tagName}>${children}</${tagName}>`;
+    return `${anchors}<${tagName}${renderBookStyleAttributes(element, context.fonts)}>${children}</${tagName}>`;
   }
 
-  return `${renderAnchorTargets(attributes)}${children}`;
+  return `${renderAnchorTargets(attributes)}${wrapChildren()}`;
 }
 
 function renderAnchor(
   attributes: Record<string, unknown>,
   children: string,
-  context: Parameters<typeof renderBrowserEpubChapterParagraphs>[0],
+  context: RenderContext,
 ) {
   const anchors = renderAnchorTargets(attributes);
   const rawHref = firstString(attributes['@_href'], attributes['@_xlink:href']);

@@ -13,6 +13,8 @@ data class EpubPublication(
     val chapterTitle: String,
     val contentRevision: String,
     val paragraphs: List<String>,
+    /** The book's stylesheet scoped to the reader content; null from servers that predate it. */
+    val bookStylesheet: String? = null,
     val restoredPosition: ReaderPosition?,
     val navigationTarget: EpubNavigationTarget?,
     val restoreToken: String? = null,
@@ -24,4 +26,5 @@ data class EpubPreloadedPublication(
     val chapterTitle: String,
     val contentRevision: String,
     val paragraphs: List<String>,
+    val bookStylesheet: String? = null,
 )

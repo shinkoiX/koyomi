@@ -19,6 +19,9 @@
     "paths": {
       "@/*": [
         "./src/*"
+      ],
+      "@shared/*": [
+        "./shared/*"
       ]
     },
     "allowImportingTsExtensions": true,
@@ -26,6 +29,7 @@
   },
   "exclude": [
     "dist",
+    "build",
     "example-reader",
     "node_modules"
   ]

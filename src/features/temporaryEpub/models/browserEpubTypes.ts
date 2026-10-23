@@ -19,6 +19,8 @@ export interface BrowserEpubChapter {
 
 export interface BrowserEpubDocument {
   author: string;
+  // The book's stylesheets scoped to the reader content.
+  bookStylesheet: string;
   chapters: BrowserEpubChapter[];
   contentRevision: string;
   documentId: string;

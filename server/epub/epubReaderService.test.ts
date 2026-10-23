@@ -84,8 +84,8 @@ test('preserves ruby markup in reader paragraphs', async () => {
       const readerBook = await getReaderBook(book.id);
       assert.ok(readerBook);
       assert.equal(readerBook.chapterParagraphs.length, 1);
-      assert.match(readerBook.chapterParagraphs[0], /<ruby>恥<rt>はじ<\/rt><\/ruby>/);
-      assert.match(readerBook.chapterParagraphs[0], /<ruby>生<rt>しょう<\/rt><\/ruby><ruby>涯<rt>がい<\/rt><\/ruby>/);
+      assert.match(readerBook.chapterParagraphs[0], /<ruby[^>]*>恥<rt[^>]*>はじ<\/rt><\/ruby>/);
+      assert.match(readerBook.chapterParagraphs[0], /<ruby[^>]*>生<rt[^>]*>しょう<\/rt><\/ruby><ruby[^>]*>涯<rt[^>]*>がい<\/rt><\/ruby>/);
       assert.doesNotMatch(readerBook.chapterParagraphs[0], /script/i);
 
       const mergedUploadsDirectoryPath = path.join(tempDirectoryPath, 'uploads');
@@ -172,7 +172,7 @@ test('preserves ruby markup in reader paragraphs', async () => {
       assert.equal(mergedBookChapters.bookId, mergedBook.id);
       assert.deepEqual(mergedBookChapters.chapters, mergedReaderBook.chapters);
       assert.equal(mergedReaderBook.chapterParagraphs.length, 3);
-      assert.match(mergedReaderBook.chapterParagraphs[1], /<img src="\/api\/books\/.+\/resource\?path=images%2Fscene-1\.jpeg&amp;v=[^"]+" alt="Scene 1" class="reader-image-inline" \/>/);
+      assert.match(mergedReaderBook.chapterParagraphs[1], /<img src="\/api\/books\/.+\/resource\?path=images%2Fscene-1\.jpeg&amp;v=[^"]+" alt="Scene 1" class="reader-image-inline[^"]*"[^>]*\/>/);
       assert.match(mergedReaderBook.chapterParagraphs[0], /First chapter opening/);
       assert.match(mergedReaderBook.chapterParagraphs[2], /First chapter continuation/);
 
@@ -506,11 +506,11 @@ test('preserves ruby markup in reader paragraphs', async () => {
       );
       assert.match(
         linkedNotesReaderBook.chapterParagraphs[0],
-        /<a href="#note-1" class="reader-link" data-reader-target-chapter="chapter-1" data-reader-target-fragment="note-1">Jump to note<\/a>/,
+        /<a href="#note-1" class="reader-link" data-reader-target-chapter="chapter-1" data-reader-target-fragment="note-1">(?:<span[^>]*>)?Jump to note(?:<\/span>)?<\/a>/,
       );
       assert.match(
         linkedNotesReaderBook.chapterParagraphs[1],
-        /<a href="#part-2" class="reader-link" data-reader-target-chapter="chapter-2" data-reader-target-fragment="part-2">Jump to next chapter<\/a>/,
+        /<a href="#part-2" class="reader-link" data-reader-target-chapter="chapter-2" data-reader-target-fragment="part-2">(?:<span[^>]*>)?Jump to next chapter(?:<\/span>)?<\/a>/,
       );
       assert.match(
         linkedNotesReaderBook.chapterParagraphs[2],
@@ -525,7 +525,7 @@ test('preserves ruby markup in reader paragraphs', async () => {
       );
       assert.match(
         linkedNotesSecondChapter.chapterParagraphs[0],
-        /<span id="part-2" class="reader-anchor-target"><\/span>Part Two/,
+        /<span id="part-2" class="reader-anchor-target"><\/span>(?:<span[^>]*>)?Part Two/,
       );
 
       const linkedNotesThirdChapter = await getReaderBook(linkedNotesBook.id, 'chapter-3');
@@ -536,7 +536,7 @@ test('preserves ruby markup in reader paragraphs', async () => {
       );
       assert.match(
         linkedNotesThirdChapter.chapterParagraphs[0],
-        /<span id="part-3" class="reader-anchor-target"><\/span>Chapter Three/,
+        /<span id="part-3" class="reader-anchor-target"><\/span>(?:<span[^>]*>)?Chapter Three/,
       );
 
       const linkedNotesFourthChapter = await getReaderBook(linkedNotesBook.id, 'chapter-4');
@@ -547,7 +547,7 @@ test('preserves ruby markup in reader paragraphs', async () => {
       );
       assert.match(
         linkedNotesFourthChapter.chapterParagraphs[0],
-        /<ruby>ruby<rt>annotation<\/rt><\/ruby> title\./,
+        /<ruby[^>]*>ruby<rt[^>]*>annotation<\/rt><\/ruby> title\./,
       );
 
       const linkedNotesBatch = await getReaderBookChapters(linkedNotesBook.id, [
@@ -621,7 +621,7 @@ test('preserves ruby markup in reader paragraphs', async () => {
       assert.equal(fullPageImageReaderBook.chapterParagraphs.length, 1);
       assert.match(
         fullPageImageReaderBook.chapterParagraphs[0],
-        /<img src="\/api\/books\/.+\/resource\?path=images%2Fcover\.jpeg&amp;v=[^"]+" alt="Cover" class="reader-image-block" \/>/,
+        /<img src="\/api\/books\/.+\/resource\?path=images%2Fcover\.jpeg&amp;v=[^"]+" alt="Cover" class="reader-image-block[^"]*"[^>]*\/>/,
       );
 
       const svgWrappedImageEpubPath = path.join(mergedUploadsDirectoryPath, 'svg-images.epub');
@@ -700,7 +700,7 @@ test('preserves ruby markup in reader paragraphs', async () => {
       assert.equal(svgWrappedImageReaderBook.chapterParagraphs.length, 1);
       assert.match(
         svgWrappedImageReaderBook.chapterParagraphs[0],
-        /<img src="\/api\/books\/.+\/resource\?path=images%2Ffront\.jpg&amp;v=[^"]+" alt="" width="1200" height="1800" class="reader-image-block" \/>/,
+        /<img src="\/api\/books\/.+\/resource\?path=images%2Ffront\.jpg&amp;v=[^"]+" alt="" width="1200" height="1800" class="reader-image-block[^"]*"[^>]*\/>/,
       );
     } finally {
       process.chdir(originalCwd);

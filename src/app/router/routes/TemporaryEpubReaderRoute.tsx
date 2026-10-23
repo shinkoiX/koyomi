@@ -2,6 +2,7 @@ import {useNavigate, useParams} from 'react-router-dom';
 
 import {appRoutes} from '@/app/router/paths';
 import {useReaderRouteViewModel} from '@/app/router/useReaderRouteViewModel';
+import {ReaderBookStylesheet} from '@/features/reader/components/ReaderBookStylesheet';
 import {ReaderOverlay} from '@/features/reader/components/ReaderOverlay';
 import {temporaryEpubMessages} from '@/features/temporaryEpub/messages';
 import {browserEpubReaderGateway} from '@/features/temporaryEpub/services/browserEpubReaderGateway';
@@ -31,7 +32,12 @@ function AvailableTemporaryEpub({documentId}: {documentId: string}) {
     readerGateway: browserEpubReaderGateway,
   });
 
-  return <ReaderOverlay {...viewModel.readerOverlayProps} />;
+  return (
+    <>
+      <ReaderBookStylesheet css={viewModel.bookStylesheet} />
+      <ReaderOverlay {...viewModel.readerOverlayProps} />
+    </>
+  );
 }
 
 function MissingTemporaryEpub() {
