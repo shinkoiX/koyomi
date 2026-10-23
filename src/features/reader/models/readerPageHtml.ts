@@ -110,8 +110,13 @@ function renderReaderParagraph({
 }) {
   const readerHeading = parseReaderHeadingParagraph(paragraph)
     ?? (index === 0 && hasMatchingReaderHeadingText(paragraph, chapterTitle) ? {html: paragraph} : null);
+  // Image-only headings (illustrated title pages) paginate as illustrations so
+  // their size is reserved before the image loads.
+  const headingIllustrationHtml = readerHeading && isStandaloneBlockImageParagraph(readerHeading.html)
+    ? readerHeading.html
+    : null;
 
-  if (readerHeading) {
+  if (readerHeading && headingIllustrationHtml === null) {
     return [
       `<h2 data-reader-paragraph-index="${index}"`,
       ` class="${index === 0 ? 'reader-chapter-heading' : 'reader-section-heading'}"`,
@@ -121,9 +126,10 @@ function renderReaderParagraph({
     ].join('');
   }
 
-  const isIllustrationBlock = isStandaloneBlockImageParagraph(paragraph);
+  const paragraphHtml = headingIllustrationHtml ?? paragraph;
+  const isIllustrationBlock = isStandaloneBlockImageParagraph(paragraphHtml);
   const isMeasurableIllustration = isIllustrationBlock
-    && hasStableBlockImageDimensions(paragraph);
+    && hasStableBlockImageDimensions(paragraphHtml);
   const renderedParagraphStyle = isIllustrationBlock
     ? {
         ...paragraphStyle,
@@ -138,7 +144,7 @@ function renderReaderParagraph({
     `<p data-reader-paragraph-index="${index}"`,
     ` class="reader-paragraph${isIllustrationBlock ? ` ${readerIllustrationBlockClassName}` : ''}${isMeasurableIllustration ? ` ${readerMeasurableIllustrationClassName}` : ''}"`,
     ` style="${styleToAttribute(renderedParagraphStyle)}">`,
-    paragraph,
+    paragraphHtml,
     '</p>',
   ].join('');
 }

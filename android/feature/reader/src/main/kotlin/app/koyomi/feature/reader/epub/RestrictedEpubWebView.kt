@@ -313,7 +313,8 @@ private fun EpubRendererConfig.toPublicationJavaScript(): String {
             "${restorePosition.toJavaScript()}," +
             "${it.navigationTarget.toJavaScript()}," +
             "${chapterIndex > 0}," +
-            "${chapterIndex < it.chapters.lastIndex});"
+            "${chapterIndex < it.chapters.lastIndex}," +
+            "${it.bookStylesheet?.let(JSONObject::quote) ?: "null"});"
     }.orEmpty()
     return toApplyConfigJavaScript(forceRestore = false) +
         publicationScript +
@@ -341,10 +342,14 @@ private fun EpubRendererConfig.toApplyConfigJavaScript(forceRestore: Boolean): S
         "${scrollNavigationLabels.toJavaScript()});"
 }
 
-private fun EpubPublication.rendererKey() = "$bookId:$contentRevision:$selectedChapterId"
+// A refreshed stylesheet can change layout without changing the underlying EPUB revision.
+private fun EpubPublication.rendererKey() =
+    "$bookId:$contentRevision:$selectedChapterId:${stylesheetKey(bookStylesheet)}"
 
 private fun EpubPreloadedPublication.rendererKey() =
-    "$bookId:$contentRevision:$selectedChapterId"
+    "$bookId:$contentRevision:$selectedChapterId:${stylesheetKey(bookStylesheet)}"
+
+private fun stylesheetKey(bookStylesheet: String?) = bookStylesheet?.hashCode()?.toString() ?: "plain"
 
 private fun EpubRendererConfig.toPreloadJavaScript(): String {
     val publications = JSONArray().apply {

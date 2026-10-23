@@ -21,6 +21,7 @@ interface PlannedSpineDocument {
 export async function readTocGroupedChapters(input: {
   bookId: string;
   documents: ReadableSpineDocument[];
+  embeddedFontFamilies?: ReadonlySet<string>;
   fallbackTitle: string;
   resourceVersion: string;
   tocEntries: TocEntry[];
@@ -42,6 +43,7 @@ export async function readTocGroupedChapters(input: {
       plan.document.markup,
       chapterIdByTarget,
       input.resourceVersion,
+      input.embeddedFontFamilies,
     );
 
     if (paragraphs.length === 0) {

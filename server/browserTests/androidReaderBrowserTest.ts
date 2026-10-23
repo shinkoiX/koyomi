@@ -15,6 +15,7 @@ import {
   type AndroidReaderSnapshot,
 } from './androidReaderBrowserFixture.js';
 import {startAndroidReaderBrowserHost, type AndroidReaderBrowserHost} from './androidReaderBrowserHost.js';
+import {verifyBookStyleRegressions, verifyDelayedBookFont} from './androidBookStyleRegressions.js';
 
 const repositoryDirectory = path.resolve(import.meta.dirname, '../..');
 const webViewDebugUrl = process.env.ANDROID_READER_DEBUG_URL?.trim();
@@ -56,6 +57,15 @@ try {
     await applyConfig(flow);
     if (browserHost) await verifyDelayedIllustratedHeading(browserHost, flow);
     await verifyIllustrations(flow);
+    await verifyBookStyles(flow);
+    const harness = {evaluate, waitUntil, open: (key: string, paragraphs: string[], css: string) =>
+      openPublication(key, paragraphs, null, css)};
+    await verifyBookStyleRegressions(flow, harness);
+    results.push(`${flow}: imports, document scopes, specificity, IDs, namespaces and ancestor display`);
+    if (browserHost) {
+      await verifyDelayedBookFont(flow, browserHost, harness);
+      results.push(`${flow}: delayed embedded fonts invalidate pagination without clipped text`);
+    }
   }
   if (chrome) {
     await setViewport(844, 390);
@@ -167,14 +177,58 @@ async function verifyIllustrations(label: string) {
   results.push(`${label}: full illustration height with/without dimensions, nested markup and aspect ratio`);
 }
 
+async function verifyBookStyles(flow: string) {
+  const label = `${flow}-book-styles`;
+  const bookStylesheet = [
+    '.reader-content .reader-epub-block { display: block; }',
+    '.reader-content [data-epub-tag="p"].indent { text-indent: 3em; }',
+  ].join('\n');
+  const paragraphs = [
+    '<span class="reader-epub-root reader-epub-ancestor" data-epub-tag="html">' +
+      '<span class="reader-epub-block indent" data-epub-tag="p">Indented by the book stylesheet.</span></span>',
+    '<span class="reader-epub-root reader-epub-ancestor" data-epub-tag="html">' +
+      '<span class="reader-epub-block" data-epub-tag="p" style="text-indent: 5em">' +
+      'Indented by an inline book style.</span></span>',
+  ];
+  const readStyles = () => evaluate<{
+    hasStyleAttribute: boolean;
+    inlineIndentEm: number;
+    stylesheetIndentEm: number;
+  }>(`(() => {
+    const content = document.querySelector('.reader-page-surface[data-page-index="0"] .reader-page-content');
+    const [styled, inline] = content.querySelectorAll('.reader-epub-block');
+    const em = (element) => parseFloat(getComputedStyle(element).textIndent) /
+      parseFloat(getComputedStyle(element).fontSize);
+    return {
+      hasStyleAttribute: inline.hasAttribute('style'),
+      inlineIndentEm: Math.round(em(inline) * 10) / 10,
+      stylesheetIndentEm: Math.round(em(styled) * 10) / 10,
+    };
+  })()`);
+
+  await openPublication(`${label}-${++publicationSequence}`, paragraphs, null, bookStylesheet);
+  const styled = await readStyles();
+  assert.equal(styled.stylesheetIndentEm, 3, `${label}: the book stylesheet did not apply`);
+  assert.equal(styled.inlineIndentEm, 5, `${label}: the inline book style did not apply on the page`);
+  assert.equal(styled.hasStyleAttribute, false, `${label}: the inline style was left as a blocked attribute`);
+
+  // Chapters from older servers or snapshots arrive without a stylesheet.
+  await openPublication(`${label}-without-stylesheet-${++publicationSequence}`, paragraphs);
+  const plain = await readStyles();
+  assert.notEqual(plain.stylesheetIndentEm, 3, `${label}: the previous book stylesheet stayed active`);
+  results.push(`${label}: scoped stylesheet and inline styles apply under the reader CSP and clear without one`);
+}
+
 async function openPublication(
   key: string,
   paragraphs: string[],
   position: {paragraphIndex: number; paragraphOffsetPx: number; chapterProgress: number} | null = null,
+  bookStylesheet: string | null = null,
 ) {
   await evaluate(`window.__readerTestMessages = [];
     window.koyomiReader.setPublication(${JSON.stringify(key)}, 'chapter', 'Regression chapter',
-      ${JSON.stringify(paragraphs)}, ${JSON.stringify(position)}, null, false, false)`);
+      ${JSON.stringify(paragraphs)}, ${JSON.stringify(position)}, null, false, false,
+      ${JSON.stringify(bookStylesheet)})`);
   await waitUntil(`window.__readerTestMessages.some(message => message.startsWith('ready|'))`);
 }
 

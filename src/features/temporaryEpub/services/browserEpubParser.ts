@@ -6,6 +6,7 @@ import type {
   BrowserEpubOpenPhase,
   BrowserEpubSession,
 } from '../models/browserEpubTypes';
+import {buildEpubBookStylesheet} from '@shared/epubBookStyles/epubBookStylesheet.js';
 import {buildBrowserEpubChapters} from '../models/epubChapterPlanner';
 import {
   readBrowserEpubNavigationEntries,
@@ -68,7 +69,7 @@ export async function parseBrowserEpub(input: {
     input.onPhase?.('resources');
     const resourceUrls = new Map<string, string>();
 
-    for (const item of manifestItems.filter((manifestItem) => manifestItem.mediaType.startsWith('image/'))) {
+    for (const item of manifestItems.filter((manifestItem) => isBrowserEpubResourceType(manifestItem.mediaType))) {
       const resourcePath = resolveEpubHref(opfPath, item.href);
       const resource = zip.file(resourcePath);
 
@@ -81,7 +82,13 @@ export async function parseBrowserEpub(input: {
       resourceUrls.set(resourcePath, url);
     }
 
+    const bookStylesheet = await buildEpubBookStylesheet({
+      documents: spineDocuments,
+      readStylesheet: async (path) => zip.file(path)?.async('text') ?? null,
+      resolveResourceUrl: (path) => resourceUrls.get(path) ?? null,
+    });
     const chapters = buildBrowserEpubChapters({
+      embeddedFontFamilies: bookStylesheet.embeddedFontFamilies,
       fallbackTitle: title,
       navigationEntries,
       resourceUrls,
@@ -107,6 +114,7 @@ export async function parseBrowserEpub(input: {
       },
       document: {
         author,
+        bookStylesheet: bookStylesheet.css,
         chapters,
         contentRevision: input.documentId,
         documentId: input.documentId,
@@ -185,6 +193,13 @@ async function readSpineDocuments(
     ...document,
     markup: await readEpubZipText(zip, document.path),
   })));
+}
+
+// Images render in chapters; fonts back the book's @font-face rules.
+function isBrowserEpubResourceType(mediaType: string) {
+  return mediaType.startsWith('image/')
+    || mediaType.startsWith('font/')
+    || /^application\/(?:font-|x-font-|vnd\.ms-opentype)/.test(mediaType);
 }
 
 function isReadableBrowserDocument(mediaType: string) {

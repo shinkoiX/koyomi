@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" xml:lang="en" lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <title>What Koyomi Keeps</title>
+  <link rel="stylesheet" type="text/css" href="../styles/book.css"/>
+</head>
+<body class="chapter">
+  <p class="chapter-number">Chapter Five</p>
+  <h1 class="chapter-title">What Koyomi Keeps</h1>
+
+  <p class="noindent">The stylesheet of this book also tries to do things a reader app should decide for you. Koyomi ignores all of them, so this chapter follows your reading settings.</p>
+
+  <p><span class="red">This sentence is red in the book’s stylesheet</span>, and <span class="highlight">this phrase has a yellow highlight</span>. Koyomi keeps its own text and background colors, so they stay readable in light, warm, and dark themes.</p>
+  <p class="huge-px">This paragraph asks for a fixed 40-pixel font size. Koyomi ignores fixed sizes so that the text size setting still works.</p>
+  <p class="wide-spacing">This paragraph asks for very wide letter spacing and line spacing. Koyomi’s spacing settings win.</p>
+  <div class="fixed-box"><p>This box asks to be pinned to the top of the page at a fixed 300-pixel size. It stays in the normal flow instead.</p></div>
+  <div class="vertical-block"><p>This block asks for vertical writing. The reading direction is a Koyomi setting, so it follows your choice.</p></div>
+
+  <div class="boxed">
+    <p>The stylesheet draws a frame around this group of paragraphs.</p>
+    <p>Frames, padding, and backgrounds on a group are not drawn, because Koyomi lays the book out one paragraph at a time. Styles on a single paragraph, like the rule beside each note in this book, still work.</p>
+  </div>
+
+  <p class="sibling">The stylesheet indents the second of two paragraphs marked “sibling” by six letters.</p>
+  <p class="sibling">This is that second paragraph. The rule is skipped, because Koyomi lays out one paragraph at a time and would otherwise indent every paragraph.</p>
+
+  <div class="position-test">
+    <p>This would be the “first child” of its block, which the stylesheet makes twice as large. That rule is skipped for the same reason.</p>
+    <p>This is the second paragraph of the same block.</p>
+  </div>
+
+  <p class="note">Look for: no red text, no highlight, no oversized or widely spaced paragraph, no pinned box, no sideways block, no frame around the grouped paragraphs, and no extra indent on the second “sibling” paragraph. The book also asks for a monospaced font and very loose line spacing everywhere; Koyomi’s font and line spacing settings are used instead.</p>
+</body>
+</html>

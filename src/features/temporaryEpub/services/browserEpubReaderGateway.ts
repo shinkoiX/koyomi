@@ -33,6 +33,7 @@ export function createBrowserEpubReaderGateway(
     return {
       author: session.document.author,
       bookId: documentId,
+      bookStylesheet: session.document.bookStylesheet,
       chapterParagraphs: selectedChapter.paragraphs,
       chapters: session.document.chapters.map(({id, majorTitle, order, title}) => ({
         id,
@@ -55,6 +56,7 @@ export function createBrowserEpubReaderGateway(
     return {
       author: session.document.author,
       bookId: documentId,
+      bookStylesheet: session.document.bookStylesheet,
       chapterContents: session.document.chapters
         .filter((chapter) => chapterIds.has(chapter.id))
         .map((chapter) => ({

@@ -48,8 +48,14 @@ android {
         compose = true
     }
 
+    // Debuggable builds share an amber-accented launcher icon so they stand out from release.
+    sourceSets.getByName("debug") {
+        res.directories.add("src/devIcon/res")
+    }
+
     sourceSets.getByName("internal") {
         assets.directories.add("../../design/fixtures")
+        res.directories.add("src/devIcon/res")
     }
 
     compileOptions {

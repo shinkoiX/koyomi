@@ -2,6 +2,7 @@ import express from 'express';
 import type {Server} from 'node:http';
 import type {AddressInfo} from 'node:net';
 import path from 'node:path';
+import {readFile} from 'node:fs/promises';
 
 import {androidReaderTallImage} from './androidReaderBrowserFixture.js';
 
@@ -11,6 +12,15 @@ export async function startAndroidReaderBrowserHost() {
   let releaseImage = () => {};
   let imageReady = Promise.resolve();
   let imageSequence = 0;
+  const font = await readFile(path.resolve(import.meta.dirname, 'fixtures/reader-test-wide.woff2'));
+  let fontReady = Promise.resolve();
+  let releaseFont = () => {};
+  let fontSequence = 0;
+
+  app.get('/test-reader-font.woff2', async (_request, response) => {
+    await fontReady;
+    response.type('font/woff2').send(font);
+  });
 
   app.get('/test-tall-image.svg', async (_request, response) => {
     await imageReady;
@@ -26,6 +36,10 @@ export async function startAndroidReaderBrowserHost() {
 
   return {
     url,
+    deferFont() {
+      fontReady = new Promise<void>((resolve) => { releaseFont = resolve; });
+      return {url: `${url}/test-reader-font.woff2?font=${++fontSequence}`, release: releaseFont};
+    },
     deferImage() {
       imageReady = new Promise<void>((resolve) => { releaseImage = resolve; });
       return {
@@ -35,6 +49,7 @@ export async function startAndroidReaderBrowserHost() {
     },
     async close() {
       releaseImage();
+      releaseFont();
       server.closeAllConnections();
       await new Promise<void>((resolve, reject) => {
         server.close((error) => error ? reject(error) : resolve());

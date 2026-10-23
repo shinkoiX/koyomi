@@ -319,6 +319,7 @@ export function useReaderRouteViewModel({
 
   return {
     book,
+    bookStylesheet: reader.readerData?.bookStylesheet ?? null,
     readerOverlayProps: {
       activeBook: isTemporary
         ? {title: reader.readerData?.title || messages.header.brand}

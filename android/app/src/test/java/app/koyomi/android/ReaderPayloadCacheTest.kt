@@ -11,6 +11,22 @@ import org.junit.Test
 
 class ReaderPayloadCacheTest {
     @Test
+    fun retainsStylesheetFontsWhenSavingARestoredSnapshot() {
+        val font = "/api/books/book-1/resource?path=font.woff2&v=1"
+        val cache = ReaderPayloadCache(
+            scope = CoroutineScope(Dispatchers.Unconfined),
+            loadEpubReader = { _, _ -> error("Not used") },
+            loadEpubReaders = { _, _ -> error("Not used") },
+            loadMangaReader = { _, _, _ -> error("Not used") },
+            loadBytes = { _, _ -> error("Not used") },
+        )
+        cache.restoreEpub(listOf(epubReader(emptyList(), "chapter-1").copy(
+            bookStylesheet = """@font-face{font-family:Book;src:url("$font")}""",
+        )))
+        assertEquals(setOf("/image-chapter-1", font), cache.snapshotEpubResourcePaths("book-1"))
+    }
+
+    @Test
     fun preloadsConfiguredChapterTextAndImageWindows() {
         val chapters = List(6) { index ->
             ReaderChapterDto(

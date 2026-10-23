@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600" viewBox="0 0 800 600">
+  <rect width="800" height="600" fill="#f4ecd8"/>
+  <rect x="0" y="430" width="800" height="170" fill="#e2d6b8"/>
+  <rect x="80" y="90" width="230" height="300" fill="none" stroke="#5b4636" stroke-width="6"/>
+  <text x="195" y="150" fill="#5b4636" font-family="Georgia, serif" font-size="26" text-anchor="middle">LOST &amp; FOUND</text>
+  <line x1="110" y1="180" x2="280" y2="180" stroke="#5b4636" stroke-width="2"/>
+  <g transform="translate(520 300)">
+    <circle r="150" fill="#f6c86b" opacity="0.25"/>
+    <line x1="0" y1="-170" x2="0" y2="-95" stroke="#5b4636" stroke-width="5"/>
+    <rect x="-60" y="-95" width="120" height="170" rx="45" fill="#f6c86b" stroke="#5b4636" stroke-width="4"/>
+    <g stroke="#5b4636" stroke-width="2" opacity="0.6">
+      <line x1="-58" y1="-50" x2="58" y2="-50"/>
+      <line x1="-60" y1="-10" x2="60" y2="-10"/>
+      <line x1="-58" y1="30" x2="58" y2="30"/>
+    </g>
+    <rect x="-68" y="-103" width="136" height="16" rx="5" fill="#5b4636"/>
+    <rect x="-68" y="67" width="136" height="16" rx="5" fill="#5b4636"/>
+  </g>
+  <text x="400" y="560" fill="#5b4636" font-family="Georgia, serif" font-size="24" font-style="italic" text-anchor="middle">The unclaimed lantern, Platform Two</text>
+</svg>
