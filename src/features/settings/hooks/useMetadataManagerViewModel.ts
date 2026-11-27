@@ -150,6 +150,7 @@ export function useMetadataManagerViewModel() {
   return {
     ...candidates,
     applyCandidate: candidates.applyCandidate,
+    clearSelection: () => setSelectedBookFileIds(new Set()),
     closeMetadataEditor: metadataEditor.closeMetadataEditor,
     editErrorMessage: metadataEditor.editErrorMessage,
     editingBook: metadataEditor.editingBook,
@@ -188,6 +189,7 @@ export function useMetadataManagerViewModel() {
     toggleAllVisible,
     toggleBookSelection,
     toggleMetadataColumn: metadataColumnSettings.toggleMetadataColumn,
+    totalBookCount: payload.books.length,
     updateMetadataDraftValue: metadataEditor.updateMetadataDraftValue,
   };
 }

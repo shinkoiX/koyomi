@@ -81,9 +81,14 @@ export function SettingsView({
 
   return (
     <>
-      <div className="flex min-h-[60vh] flex-col gap-8 md:flex-row md:gap-16">
+      <div
+        className={`flex min-h-[60vh] flex-col gap-8 md:flex-row ${
+          activeTab === 'metadata' ? 'md:gap-8' : 'md:gap-16'
+        }`}
+      >
         <SettingsSidebar
           activeTab={activeTab}
+          compact={activeTab === 'metadata'}
           onSelectTab={(tabId) => setSearchParams({tab: tabId})}
           unreadCount={notifications.unreadCount}
         />

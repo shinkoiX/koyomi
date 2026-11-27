@@ -6,17 +6,17 @@ const metadataColumnWidthStorageKey = 'koyomi.metadataManager.columnWidths';
 const metadataFileColumnId = 'file';
 const defaultMetadataColumnIds: MetadataColumnId[] = ['title', 'author', 'publisher', 'publishedAt', 'isbn'];
 const defaultMetadataColumnWidths: Record<string, number> = {
-  [metadataFileColumnId]: 256,
-  title: 224,
-  author: 224,
-  publisher: 224,
-  publishedAt: 192,
-  isbn: 192,
-  serialUrl: 280,
-  serialStartedAt: 176,
-  serialUpdatedAt: 176,
-  language: 160,
-  description: 320,
+  [metadataFileColumnId]: 240,
+  title: 220,
+  author: 180,
+  publisher: 176,
+  publishedAt: 132,
+  isbn: 164,
+  serialUrl: 260,
+  serialStartedAt: 148,
+  serialUpdatedAt: 148,
+  language: 108,
+  description: 300,
 };
 
 export type MetadataColumnId =
@@ -140,7 +140,7 @@ export function normalizeMetadataColumnWidths(value: unknown) {
 }
 
 export function normalizeMetadataColumnWidth(width: number) {
-  return Math.min(Math.max(Math.round(width), 140), 520);
+  return Math.min(Math.max(Math.round(width), 100), 520);
 }
 
 export function buildEmptyMetadataDraft(): BookMetadataSnapshot {

@@ -4,15 +4,17 @@ import {messages} from '@/i18n';
 
 export function SettingsSidebar({
   activeTab,
+  compact = false,
   onSelectTab,
   unreadCount,
 }: {
   activeTab: SettingsTabId;
+  compact?: boolean;
   onSelectTab: (tab: SettingsTabId) => void;
   unreadCount: number;
 }) {
   return (
-    <aside className="w-full shrink-0 md:w-64">
+    <aside className={`w-full shrink-0 ${compact ? 'md:w-56' : 'md:w-64'}`}>
       <h1 className="mb-6 px-4 text-2xl font-bold text-fg-primary">{messages.settings.title}</h1>
       <nav className="space-y-1">
         {settingsTabs.map(({id, icon: Icon, label}) => {

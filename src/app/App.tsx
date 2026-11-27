@@ -197,6 +197,9 @@ function CatalogAppShell({
     );
   }
 
+  const isWideSettingsPage = location.pathname === appRoutes.settings
+    && new URLSearchParams(location.search).get('tab') === 'metadata';
+
   return (
     <div className={themeClasses.appShell}>
       <AppHeader
@@ -209,7 +212,10 @@ function CatalogAppShell({
         onPrefetchSettings={warmSettingsShelvesRouteData}
       />
 
-      <main className={themeClasses.pageContainer}>
+      <main
+        className={themeClasses.pageContainer}
+        style={isWideSettingsPage ? {maxWidth: '96rem'} : undefined}
+      >
         <AppRoutes
           activeScanShelfId={activeScanShelfId}
           authSession={authSession}

@@ -15,8 +15,8 @@ export function MetadataManagerToolbar({viewModel}: {viewModel: MetadataManagerV
 
   return (
     <>
-      <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-start">
-        <div className="max-w-2xl">
+      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
+        <div className="min-w-0 max-w-2xl">
           <SectionTitle>{messages.settings.metadataTitle}</SectionTitle>
           <p className={`text-sm ${themeClasses.textSecondary}`}>
             {messages.settings.metadataDescription}
@@ -29,62 +29,70 @@ export function MetadataManagerToolbar({viewModel}: {viewModel: MetadataManagerV
           onClick={viewModel.scrapeSelectedBooks}
           type="button"
         >
-          <RefreshCw className={`h-4 w-4 ${viewModel.isScraping ? 'animate-spin' : ''}`} />
-          {viewModel.isScraping
-            ? messages.settings.metadataForm.scraping
-            : messages.settings.metadataForm.scrapeSelected.replace(
-              '{count}',
-              String(viewModel.selectedCount),
-            )}
+          <RefreshCw className={`h-4 w-4 shrink-0 ${viewModel.isScraping ? 'animate-spin' : ''}`} />
+          <span>
+            {viewModel.isScraping
+              ? messages.settings.metadataForm.scraping
+              : messages.settings.metadataForm.scrapeSelected.replace(
+                '{count}',
+                String(viewModel.selectedCount),
+              )}
+          </span>
         </button>
       </div>
 
-      <div className="flex flex-col gap-3 rounded-2xl border border-border-subtle bg-surface px-4 py-4 lg:flex-row lg:items-center">
-        <div className="relative min-w-0 flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-fg-tertiary" />
-          <input
-            className="w-full rounded-xl border border-border-subtle bg-surface-muted py-2.5 pl-9 pr-3 text-sm text-fg-primary outline-none transition-colors focus:border-accent focus:bg-surface"
-            onChange={(event) => viewModel.setQuery(event.target.value)}
-            placeholder={messages.settings.metadataForm.searchPlaceholder}
-            type="search"
-            value={viewModel.query}
+      <div className="relative z-40 space-y-3 rounded-2xl border border-border-subtle bg-surface p-4 shadow-sm">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+          <div className="relative min-w-0 flex-1">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-fg-tertiary" />
+            <input
+              className="w-full rounded-xl border border-border-subtle bg-surface-muted py-2.5 pl-9 pr-4 text-sm text-fg-primary outline-none transition-colors focus:border-accent focus:bg-surface"
+              onChange={(event) => viewModel.setQuery(event.target.value)}
+              placeholder={messages.settings.metadataForm.searchPlaceholder}
+              type="search"
+              value={viewModel.query}
+            />
+          </div>
+
+          <MetadataColumnPicker
+            onReset={viewModel.resetMetadataColumns}
+            onToggle={viewModel.toggleMetadataColumn}
+            selectedColumnIds={viewModel.selectedMetadataColumnIds}
           />
         </div>
 
-        <FilterSelect
-          label={messages.settings.metadataForm.shelf}
-          onChange={viewModel.setSelectedShelfId}
-          options={viewModel.shelfOptions.map((shelf) => ({label: shelf.name, value: shelf.id}))}
-          placeholder={messages.settings.metadataForm.allShelves}
-          value={viewModel.selectedShelfId}
-        />
-        <FilterSelect
-          label={messages.settings.metadataForm.series}
-          onChange={viewModel.setSelectedSeriesName}
-          options={viewModel.seriesOptions}
-          placeholder={messages.settings.metadataForm.allSeries}
-          value={viewModel.selectedSeriesName}
-        />
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border-subtle pt-4">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-3 md:flex-none">
+            <FilterSelect
+              label={messages.settings.metadataForm.shelf}
+              onChange={viewModel.setSelectedShelfId}
+              options={viewModel.shelfOptions.map((shelf) => ({label: shelf.name, value: shelf.id}))}
+              placeholder={messages.settings.metadataForm.allShelves}
+              value={viewModel.selectedShelfId}
+            />
+            <FilterSelect
+              label={messages.settings.metadataForm.series}
+              onChange={viewModel.setSelectedSeriesName}
+              options={viewModel.seriesOptions}
+              placeholder={messages.settings.metadataForm.allSeries}
+              value={viewModel.selectedSeriesName}
+            />
+          </div>
 
-        <div className="flex shrink-0 items-center gap-2">
-          <span className={`text-xs font-medium ${themeClasses.textSecondary}`}>
-            {messages.settings.metadataForm.source}
-          </span>
-          <DropdownSelect
-            buttonClassName="px-3 py-2"
-            className="w-44"
-            onChange={(value) => viewModel.setSourceId(value as typeof viewModel.sourceId)}
-            optionClassName="px-3 py-2"
-            options={viewModel.sources.map((source) => ({label: source.name, value: source.id}))}
-            value={viewModel.sourceId}
-          />
+          <div className="flex min-w-0 flex-1 items-center gap-2 md:flex-none">
+            <span className={`shrink-0 text-xs font-medium ${themeClasses.textSecondary}`}>
+              {messages.settings.metadataForm.source}
+            </span>
+            <DropdownSelect
+              buttonClassName="px-3 py-2"
+              className="w-full md:w-44"
+              onChange={(value) => viewModel.setSourceId(value as typeof viewModel.sourceId)}
+              optionClassName="px-3 py-2"
+              options={viewModel.sources.map((source) => ({label: source.name, value: source.id}))}
+              value={viewModel.sourceId}
+            />
+          </div>
         </div>
-
-        <MetadataColumnPicker
-          onReset={viewModel.resetMetadataColumns}
-          onToggle={viewModel.toggleMetadataColumn}
-          selectedColumnIds={viewModel.selectedMetadataColumnIds}
-        />
       </div>
     </>
   );
@@ -102,10 +110,13 @@ function MetadataColumnPicker({
   return (
     <details className="relative shrink-0">
       <summary className={`${themeClasses.controlButtonCompact} list-none cursor-pointer`}>
-        <Columns3 className="h-4 w-4" />
-        {messages.settings.metadataForm.columns}
+        <Columns3 className="h-4 w-4 shrink-0" />
+        <span>{messages.settings.metadataForm.columns}</span>
+        <span className="rounded-full bg-surface px-1.5 py-0.5 text-xs font-semibold text-fg-secondary">
+          {selectedColumnIds.length}
+        </span>
       </summary>
-      <div className="absolute right-0 z-20 mt-2 w-64 rounded-2xl border border-border-subtle bg-surface p-3 shadow-lg">
+      <div className="absolute right-0 z-50 mt-2 w-64 rounded-2xl border border-border-subtle bg-surface p-3 shadow-lg">
         <div className="mb-2 flex items-center justify-between gap-3">
           <p className="text-xs font-semibold uppercase text-fg-tertiary">
             {messages.settings.metadataForm.visibleColumns}
@@ -119,7 +130,7 @@ function MetadataColumnPicker({
             {messages.common.default}
           </button>
         </div>
-        <div className="space-y-1">
+        <div className="max-h-64 space-y-1 overflow-y-auto">
           {metadataColumnDefinitions.map((definition) => {
             const checked = selectedColumnIds.includes(definition.id);
 
@@ -159,11 +170,11 @@ function FilterSelect({
   value: string;
 }) {
   return (
-    <div className="flex shrink-0 items-center gap-2">
-      <span className={`text-xs font-medium ${themeClasses.textSecondary}`}>{label}</span>
+    <div className="flex min-w-0 flex-1 items-center gap-2 md:flex-none">
+      <span className={`shrink-0 text-xs font-medium ${themeClasses.textSecondary}`}>{label}</span>
       <DropdownSelect
         buttonClassName="px-3 py-2"
-        className="w-44 max-w-full"
+        className="w-full md:w-44"
         onChange={onChange}
         optionClassName="px-3 py-2"
         options={[{label: placeholder, value: ''}, ...options]}
