@@ -1,12 +1,20 @@
-import type {TranslationSettings} from '@/features/library/models/types';
+import type {TranslationProvider, TranslationSettings} from '@/features/library/models/types';
+
+export const defaultGeminiBaseUrl = 'https://generativelanguage.googleapis.com/v1beta';
 
 export interface TranslationSettingsDraft {
   apiKey: string;
   baseUrl: string;
   defaultModel: string;
   models: string[];
-  provider: 'deeplx' | 'openai';
+  provider: 'deeplx' | 'gemini' | 'openai';
   targetLang: string;
+}
+
+export function isLlmTranslationProvider(
+  provider: TranslationProvider | undefined,
+): provider is 'openai' | 'gemini' {
+  return provider === 'openai' || provider === 'gemini';
 }
 
 export function getDefaultTranslationSettingsDraft(): TranslationSettingsDraft {
@@ -29,17 +37,28 @@ export function getDefaultTranslationSettings(): TranslationSettings {
     deeplxApiKeyConfigured: false,
     deeplxApiKeyMasked: '',
     deeplxBaseUrl: '',
+    geminiApiKeyConfigured: false,
+    geminiApiKeyMasked: '',
+    geminiBaseUrl: '',
+    geminiDefaultModel: '',
+    geminiModels: [],
     models: [],
     openAiApiKeyConfigured: false,
     openAiApiKeyMasked: '',
     openAiBaseUrl: '',
+    openAiDefaultModel: '',
+    openAiModels: [],
     provider: 'none',
     targetLang: 'ZH',
   };
 }
 
 export function toTranslationSettingsDraft(settings: TranslationSettings): TranslationSettingsDraft {
-  const provider = settings.provider === 'deeplx' ? 'deeplx' : 'openai';
+  const provider: TranslationSettingsDraft['provider'] = settings.provider === 'deeplx'
+    ? 'deeplx'
+    : settings.provider === 'gemini'
+      ? 'gemini'
+      : 'openai';
 
   return {
     apiKey: '',
@@ -62,13 +81,50 @@ export function getProviderTranslationDraft(
     };
   }
 
+  if (provider === 'gemini') {
+    return {
+      apiKey: '',
+      baseUrl: settings.geminiBaseUrl || defaultGeminiBaseUrl,
+      defaultModel: settings.geminiDefaultModel,
+      models: settings.geminiModels.length > 0 ? settings.geminiModels : [''],
+      targetLang: settings.targetLang,
+    };
+  }
+
+  const openAiModels = settings.openAiModels.length > 0
+    ? settings.openAiModels
+    : settings.provider === 'openai'
+      ? settings.models
+      : [];
+  const openAiDefaultModel = settings.openAiDefaultModel
+    || (settings.provider === 'openai' ? settings.defaultModel : '');
+
   return {
     apiKey: '',
     baseUrl: settings.openAiBaseUrl,
-    defaultModel: settings.defaultModel,
-    models: settings.models.length > 0 ? settings.models : [''],
+    defaultModel: openAiDefaultModel,
+    models: openAiModels.length > 0 ? openAiModels : [''],
     targetLang: settings.targetLang,
   };
+}
+
+export function isProviderApiKeyConfigured(
+  settings: TranslationSettings | null,
+  provider: TranslationSettingsDraft['provider'],
+) {
+  if (!settings) {
+    return false;
+  }
+
+  if (provider === 'deeplx') {
+    return settings.deeplxApiKeyConfigured;
+  }
+
+  if (provider === 'gemini') {
+    return settings.geminiApiKeyConfigured;
+  }
+
+  return settings.openAiApiKeyConfigured;
 }
 
 export function updateTranslationDraftModel(

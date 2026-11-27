@@ -5,6 +5,9 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -25,10 +29,13 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -39,6 +46,8 @@ import app.koyomi.shared.reader.EpubSelection
 import app.koyomi.shared.reader.ReaderSelectionActionId
 import app.koyomi.shared.reader.ReaderSelectionMenuSettings
 import app.koyomi.shared.reader.TranslationSettingsStatus
+import java.util.Locale
+import kotlinx.coroutines.delay
 
 @Composable
 fun ReaderSelectionActionMenu(
@@ -118,18 +127,57 @@ fun ReaderSelectionActionMenu(
 @Composable
 fun ReaderTranslationDialog(
     text: String,
+    thinkingText: String = "",
     error: String?,
     isStreaming: Boolean,
+    startedAtMillis: Long? = null,
+    elapsedMillis: Long? = null,
     settings: TranslationSettingsStatus?,
     selectedModel: String,
     onModelChange: (String) -> Unit,
     onClose: () -> Unit,
 ) {
     var modelMenuOpen by remember { mutableStateOf(false) }
+    var thinkingExpanded by remember(startedAtMillis) { mutableStateOf(true) }
+    var autoCollapsedForText by remember(startedAtMillis) { mutableStateOf(false) }
+    var liveElapsedMillis by remember(startedAtMillis) { mutableLongStateOf(0L) }
     val context = LocalContext.current
-    val translationScrollState = rememberReaderTranslationAutoScrollState(text, isStreaming)
+    val translationScrollState = rememberReaderTranslationAutoScrollState(
+        text = "$thinkingText\n$text",
+        isStreaming = isStreaming,
+    )
+    LaunchedEffect(isStreaming, startedAtMillis) {
+        if (!isStreaming || startedAtMillis == null) return@LaunchedEffect
+        while (true) {
+            liveElapsedMillis = (System.currentTimeMillis() - startedAtMillis).coerceAtLeast(0L)
+            delay(100L)
+        }
+    }
+    LaunchedEffect(text.isNotEmpty(), startedAtMillis) {
+        if (text.isNotEmpty() && !autoCollapsedForText) {
+            autoCollapsedForText = true
+            thinkingExpanded = false
+        }
+    }
+    val statusText = when {
+        isStreaming -> {
+            val label = if (thinkingText.isNotEmpty() && text.isEmpty()) {
+                stringResource(R.string.reader_thinking_in_progress)
+            } else {
+                stringResource(R.string.reader_translating)
+            }
+            if (startedAtMillis != null) {
+                "$label · ${formatTranslationElapsed(liveElapsedMillis)}"
+            } else {
+                label
+            }
+        }
+        error != null -> ""
+        elapsedMillis != null -> formatTranslationElapsed(elapsedMillis)
+        else -> stringResource(R.string.reader_translation_complete)
+    }
     val modelOptions = settings
-        ?.takeIf { it.provider == "openai" }
+        ?.takeIf { it.isLlmProvider }
         ?.models
         .orEmpty()
     AlertDialog(
@@ -138,15 +186,13 @@ fun ReaderTranslationDialog(
             Row(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(stringResource(R.string.reader_translation))
-                    Text(
-                        text = if (isStreaming) {
-                            stringResource(R.string.reader_translating)
-                        } else {
-                            stringResource(R.string.reader_translation_complete)
-                        },
-                        color = KoyomiColors.FgTertiary,
-                        style = MaterialTheme.typography.labelSmall,
-                    )
+                    if (statusText.isNotEmpty()) {
+                        Text(
+                            text = statusText,
+                            color = KoyomiColors.FgTertiary,
+                            style = MaterialTheme.typography.labelSmall,
+                        )
+                    }
                 }
                 if (modelOptions.isNotEmpty()) {
                     Box {
@@ -209,6 +255,17 @@ fun ReaderTranslationDialog(
                     .fillMaxHeight(0.72f)
                     .readerTranslationAutoScroll(translationScrollState),
             ) {
+                if (thinkingText.isNotEmpty()) {
+                    TranslationThinkingCard(
+                        thinkingText = thinkingText,
+                        expanded = thinkingExpanded,
+                        isStreaming = isStreaming && text.isEmpty(),
+                        onToggle = { thinkingExpanded = !thinkingExpanded },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = if (text.isNotEmpty()) 12.dp else 0.dp),
+                    )
+                }
                 if (text.isNotEmpty()) {
                     ReaderTranslationMarkdown(
                         text = text,
@@ -228,14 +285,65 @@ fun ReaderTranslationDialog(
     )
 }
 
-internal fun TranslationSettingsStatus?.isTranslationConfigured(): Boolean {
-    if (this == null || !isAvailable || !apiKeyConfigured || baseUrl.isBlank()) return false
-    return when (provider) {
-        "openai" -> models.isNotEmpty()
-        "deeplx" -> targetLang.isNotBlank()
-        else -> false
+@Composable
+private fun TranslationThinkingCard(
+    thinkingText: String,
+    expanded: Boolean,
+    isStreaming: Boolean,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        modifier = modifier,
+        color = KoyomiColors.SurfaceMuted,
+        shape = RoundedCornerShape(12.dp),
+        border = BorderStroke(1.dp, KoyomiColors.BorderSubtle),
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onToggle)
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Icon(
+                    imageVector = if (expanded) {
+                        ReaderIcons.ChevronDown
+                    } else {
+                        ReaderIcons.ChevronRight
+                    },
+                    contentDescription = null,
+                    tint = KoyomiColors.FgTertiary,
+                    modifier = Modifier.size(14.dp),
+                )
+                Text(
+                    text = stringResource(R.string.reader_thinking),
+                    color = KoyomiColors.FgSecondary,
+                    style = MaterialTheme.typography.labelMedium,
+                )
+            }
+            AnimatedVisibility(visible = expanded) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    HorizontalDivider(color = KoyomiColors.BorderSubtle)
+                    Box(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+                        ReaderTranslationMarkdown(
+                            text = thinkingText,
+                            isStreaming = isStreaming,
+                        )
+                    }
+                }
+            }
+        }
     }
 }
+
+private fun formatTranslationElapsed(elapsedMillis: Long): String =
+    String.format(Locale.US, "%.1fs", elapsedMillis.coerceAtLeast(0L) / 1000.0)
+
+internal fun TranslationSettingsStatus?.isTranslationConfigured(): Boolean =
+    this?.isConfigured == true
 
 @Composable
 private fun ReaderSelectionActionId.localizedName(): String = when (this) {

@@ -112,6 +112,8 @@ export const readerMessages = {
     translationLoading: 'Translating...',
     translationRequestFailed: 'Failed to translate selected text.',
     translationStreamUnavailable: 'Translation stream is unavailable.',
+    translationThinking: 'Thinking',
+    translationThinkingLoading: 'Thinking...',
     translationTitle: 'Translation',
   },
   readingDirectionOptions: ['Horizontal', 'Vertical'],

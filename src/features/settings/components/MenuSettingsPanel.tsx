@@ -7,6 +7,7 @@ import {useReaderSelectionMenuSettingsViewModel} from '@/features/settings/hooks
 import {messages} from '@/i18n';
 import {themeClasses} from '@/theme/tokens';
 
+import {isProviderApiKeyConfigured} from '@/features/settings/models/translationSettingsDraft';
 import {SectionLabel, SectionTitle, SettingsSwitch} from './SettingsPrimitives';
 import {TranslationSettingsDialog} from './TranslationSettingsDialog';
 
@@ -40,6 +41,7 @@ export function MenuSettingsPanel() {
   const viewModel = useReaderSelectionMenuSettingsViewModel();
   const [draggedActionId, setDraggedActionId] = useState<ReaderSelectionMenuActionId | null>(null);
   const isTranslationEnabled = viewModel.translationSettings?.provider === 'openai'
+    || viewModel.translationSettings?.provider === 'gemini'
     || viewModel.translationSettings?.provider === 'deeplx';
 
   return (
@@ -111,11 +113,10 @@ export function MenuSettingsPanel() {
 
       {viewModel.isTranslationDialogOpen ? (
         <TranslationSettingsDialog
-          apiKeyConfigured={
-            viewModel.translationDraft.provider === 'openai'
-              ? viewModel.translationSettings?.openAiApiKeyConfigured === true
-              : viewModel.translationSettings?.deeplxApiKeyConfigured === true
-          }
+          apiKeyConfigured={isProviderApiKeyConfigured(
+            viewModel.translationSettings,
+            viewModel.translationDraft.provider,
+          )}
           draft={viewModel.translationDraft}
           errorMessage={viewModel.translationDialogErrorMessage}
           isSaving={viewModel.isSavingTranslationSettings}

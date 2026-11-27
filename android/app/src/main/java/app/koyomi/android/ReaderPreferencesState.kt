@@ -63,6 +63,9 @@ data class ReaderTranslationUiState(
     val isStreaming: Boolean = false,
     val selectedModel: String = "",
     val text: String = "",
+    val thinkingText: String = "",
+    val startedAtMillis: Long? = null,
+    val elapsedMillis: Long? = null,
     val error: String? = null,
 )
 

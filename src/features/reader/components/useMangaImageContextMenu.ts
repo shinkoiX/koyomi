@@ -166,7 +166,7 @@ export function useMangaImageContextMenu({
       return;
     }
 
-    if (translationSettings.provider !== 'openai') {
+    if (translationSettings.provider !== 'openai' && translationSettings.provider !== 'gemini') {
       readerTranslation.openMessage(
         messages.reader.mangaImageMenu.providerDoesNotAcceptImages(
           getTranslationProviderName(translationSettings.provider),
@@ -221,5 +221,9 @@ function isMenuActionEnabled(
 }
 
 function getTranslationProviderName(provider: TranslationSettings['provider']) {
-  return provider === 'deeplx' ? 'DeepLX' : 'OpenAI';
+  if (provider === 'deeplx') {
+    return 'DeepLX';
+  }
+
+  return provider === 'gemini' ? 'Google Gemini' : 'OpenAI';
 }

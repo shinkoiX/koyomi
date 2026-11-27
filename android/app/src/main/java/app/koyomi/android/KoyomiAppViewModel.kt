@@ -160,6 +160,7 @@ class KoyomiAppViewModel(application: Application) : AndroidViewModel(applicatio
         connectedServices = { connectedServices },
         bookAppearanceStore = container.readerBookAppearance,
         failureMessage = { error ->
+            Log.w("KoyomiReader", "Reader preference or translation request failed", error)
             error.userMessage(
                 getApplication<Application>().getString(R.string.koyomi_could_not_reach_server),
             )

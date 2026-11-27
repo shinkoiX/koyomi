@@ -25,7 +25,12 @@ export function parseTranslationSettingsInput(body: unknown): ParseResult<Transl
     return {success: false, error: 'Invalid request body.'};
   }
 
-  if (body.provider !== 'none' && body.provider !== 'openai' && body.provider !== 'deeplx') {
+  if (
+    body.provider !== 'none'
+    && body.provider !== 'openai'
+    && body.provider !== 'gemini'
+    && body.provider !== 'deeplx'
+  ) {
     return {success: false, error: 'Translation provider is invalid.'};
   }
 

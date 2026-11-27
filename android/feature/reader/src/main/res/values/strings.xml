@@ -99,6 +99,8 @@
     <string name="reader_translate">Translate</string>
     <string name="reader_translation">Translation</string>
     <string name="reader_translating">Translating…</string>
+    <string name="reader_thinking">Thinking</string>
+    <string name="reader_thinking_in_progress">Thinking…</string>
     <string name="reader_translation_complete">Translation complete</string>
     <string name="reader_translation_model">Translation model</string>
     <string name="reader_open_image">Open</string>

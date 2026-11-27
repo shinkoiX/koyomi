@@ -18,6 +18,10 @@ interface StoredTranslationSettings {
   defaultModel: string;
   deeplxApiKey?: EncryptedSecretRecord;
   deeplxBaseUrl: string;
+  geminiApiKey?: EncryptedSecretRecord;
+  geminiBaseUrl: string;
+  geminiDefaultModel: string;
+  geminiModels: string[];
   models: string[];
   openAiApiKey?: EncryptedSecretRecord;
   openAiBaseUrl: string;
@@ -38,23 +42,38 @@ export class InvalidTranslationSettingsError extends Error {
   }
 }
 
+export function isLlmTranslationProvider(
+  provider: TranslationProvider,
+): provider is 'openai' | 'gemini' {
+  return provider === 'openai' || provider === 'gemini';
+}
+
 export function getTranslationSettingsStatus(): TranslationSettingsStatusRecord {
   const settings = readStoredTranslationSettings();
   const activeApiKey = getActiveApiKey(settings);
   const activeBaseUrl = getActiveBaseUrl(settings);
+  const activeModels = getActiveModels(settings);
+  const activeDefaultModel = getActiveDefaultModel(settings);
 
   return {
     apiKeyConfigured: activeApiKey !== undefined,
     apiKeyMasked: activeApiKey ? 'Configured' : '',
     baseUrl: activeBaseUrl,
-    defaultModel: settings.defaultModel,
+    defaultModel: activeDefaultModel,
     deeplxApiKeyConfigured: settings.deeplxApiKey !== undefined,
     deeplxApiKeyMasked: settings.deeplxApiKey ? 'Configured' : '',
     deeplxBaseUrl: settings.deeplxBaseUrl,
-    models: settings.models,
+    geminiApiKeyConfigured: settings.geminiApiKey !== undefined,
+    geminiApiKeyMasked: settings.geminiApiKey ? 'Configured' : '',
+    geminiBaseUrl: settings.geminiBaseUrl,
+    geminiDefaultModel: settings.geminiDefaultModel,
+    geminiModels: settings.geminiModels,
+    models: activeModels,
     openAiApiKeyConfigured: settings.openAiApiKey !== undefined,
     openAiApiKeyMasked: settings.openAiApiKey ? 'Configured' : '',
     openAiBaseUrl: settings.openAiBaseUrl,
+    openAiDefaultModel: settings.defaultModel,
+    openAiModels: settings.models,
     provider: settings.provider,
     targetLang: settings.targetLang,
   };
@@ -65,15 +84,15 @@ export function getTranslationRuntimeSettings() {
   const apiKey = getActiveApiKey(settings);
   const baseUrl = getActiveBaseUrl(settings);
 
-  if ((settings.provider !== 'openai' && settings.provider !== 'deeplx') || !apiKey || !baseUrl) {
+  if (settings.provider === 'none' || !apiKey || !baseUrl) {
     return null;
   }
 
   return {
     apiKey: decryptSecret(apiKey),
     baseUrl,
-    defaultModel: settings.defaultModel,
-    models: settings.models,
+    defaultModel: getActiveDefaultModel(settings),
+    models: getActiveModels(settings),
     provider: settings.provider,
     targetLang: settings.targetLang,
   };
@@ -88,7 +107,7 @@ export function isTranslationConfigured() {
     apiKey !== undefined &&
     baseUrl !== '' &&
     (
-      (settings.provider === 'openai' && settings.models.length > 0) ||
+      (isLlmTranslationProvider(settings.provider) && getActiveModels(settings).length > 0) ||
       (settings.provider === 'deeplx' && settings.targetLang !== '')
     )
   );
@@ -106,7 +125,7 @@ export function updateTranslationSettings(input: TranslationSettingsInputRecord)
     targetLang: input.targetLang.trim().toUpperCase() || defaultTranslationTargetLang,
   };
 
-  if (normalizedInput.provider === 'openai') {
+  if (isLlmTranslationProvider(normalizedInput.provider)) {
     validateTranslationModels(normalizedInput.models, normalizedInput.defaultModel);
   }
 
@@ -126,7 +145,11 @@ export function updateTranslationSettings(input: TranslationSettingsInputRecord)
     return getTranslationSettingsStatus();
   }
 
-  if (normalizedInput.provider !== 'openai' && normalizedInput.provider !== 'deeplx') {
+  if (
+    normalizedInput.provider !== 'openai'
+    && normalizedInput.provider !== 'gemini'
+    && normalizedInput.provider !== 'deeplx'
+  ) {
     throw new InvalidTranslationSettingsError('Translation provider is invalid.');
   }
 
@@ -156,6 +179,11 @@ export function updateTranslationSettings(input: TranslationSettingsInputRecord)
     storedSettings.openAiBaseUrl = normalizedInput.baseUrl;
     storedSettings.defaultModel = normalizedInput.defaultModel;
     storedSettings.models = normalizedInput.models;
+  } else if (normalizedInput.provider === 'gemini') {
+    storedSettings.geminiApiKey = apiKey;
+    storedSettings.geminiBaseUrl = normalizedInput.baseUrl;
+    storedSettings.geminiDefaultModel = normalizedInput.defaultModel;
+    storedSettings.geminiModels = normalizedInput.models;
   } else {
     storedSettings.deeplxApiKey = apiKey;
     storedSettings.deeplxBaseUrl = normalizedInput.baseUrl;
@@ -185,12 +213,17 @@ function readStoredTranslationSettings(): StoredTranslationSettings {
     return getDefaultTranslationSettings();
   }
 
-  const provider = parsedValue.provider === 'openai' || parsedValue.provider === 'deeplx' ? parsedValue.provider : 'none';
+  const provider = isStoredProvider(parsedValue.provider) ? parsedValue.provider : 'none';
   const legacyApiKey = isEncryptedSecretRecord(parsedValue.apiKey) ? parsedValue.apiKey : undefined;
   const legacyBaseUrl = typeof parsedValue.baseUrl === 'string' ? normalizeBaseUrl(parsedValue.baseUrl) : '';
   const openAiApiKey = isEncryptedSecretRecord(parsedValue.openAiApiKey)
     ? parsedValue.openAiApiKey
     : provider === 'openai'
+      ? legacyApiKey
+      : undefined;
+  const geminiApiKey = isEncryptedSecretRecord(parsedValue.geminiApiKey)
+    ? parsedValue.geminiApiKey
+    : provider === 'gemini'
       ? legacyApiKey
       : undefined;
   const deeplxApiKey = isEncryptedSecretRecord(parsedValue.deeplxApiKey)
@@ -199,21 +232,28 @@ function readStoredTranslationSettings(): StoredTranslationSettings {
       ? legacyApiKey
       : undefined;
   const models = normalizeStoredTranslationModels(parsedValue.models, parsedValue.model);
-  const defaultModel = typeof parsedValue.defaultModel === 'string'
-    && models.includes(parsedValue.defaultModel.trim())
-    ? parsedValue.defaultModel.trim()
-    : models[0] ?? '';
+  const defaultModel = resolveStoredDefaultModel(parsedValue.defaultModel, models);
+  const geminiModels = normalizeStoredTranslationModels(parsedValue.geminiModels, undefined);
+  const geminiDefaultModel = resolveStoredDefaultModel(parsedValue.geminiDefaultModel, geminiModels);
 
   return {
     defaultModel,
     ...(deeplxApiKey ? {deeplxApiKey} : {}),
-    models,
-    ...(openAiApiKey ? {openAiApiKey} : {}),
     deeplxBaseUrl: typeof parsedValue.deeplxBaseUrl === 'string'
       ? normalizeBaseUrl(parsedValue.deeplxBaseUrl)
       : provider === 'deeplx'
         ? legacyBaseUrl
         : '',
+    ...(geminiApiKey ? {geminiApiKey} : {}),
+    geminiBaseUrl: typeof parsedValue.geminiBaseUrl === 'string'
+      ? normalizeBaseUrl(parsedValue.geminiBaseUrl)
+      : provider === 'gemini'
+        ? legacyBaseUrl
+        : '',
+    geminiDefaultModel,
+    geminiModels,
+    models,
+    ...(openAiApiKey ? {openAiApiKey} : {}),
     openAiBaseUrl: typeof parsedValue.openAiBaseUrl === 'string'
       ? normalizeBaseUrl(parsedValue.openAiBaseUrl)
       : provider === 'openai'
@@ -226,6 +266,10 @@ function readStoredTranslationSettings(): StoredTranslationSettings {
   };
 }
 
+function isStoredProvider(value: unknown): value is TranslationProvider {
+  return value === 'openai' || value === 'gemini' || value === 'deeplx';
+}
+
 function saveTranslationSettings(settings: StoredTranslationSettings) {
   upsertAppSettingJson(translationSettingsKey, settings);
 }
@@ -234,6 +278,9 @@ function getDefaultTranslationSettings(): StoredTranslationSettings {
   return {
     defaultModel: '',
     deeplxBaseUrl: '',
+    geminiBaseUrl: '',
+    geminiDefaultModel: '',
+    geminiModels: [],
     models: [],
     openAiBaseUrl: '',
     provider: 'none',
@@ -250,6 +297,10 @@ function getProviderApiKey(settings: StoredTranslationSettings, provider: Transl
     return settings.openAiApiKey;
   }
 
+  if (provider === 'gemini') {
+    return settings.geminiApiKey;
+  }
+
   if (provider === 'deeplx') {
     return settings.deeplxApiKey;
   }
@@ -262,11 +313,29 @@ function getActiveBaseUrl(settings: StoredTranslationSettings) {
     return settings.openAiBaseUrl;
   }
 
+  if (settings.provider === 'gemini') {
+    return settings.geminiBaseUrl;
+  }
+
   if (settings.provider === 'deeplx') {
     return settings.deeplxBaseUrl;
   }
 
   return '';
+}
+
+function getActiveModels(settings: StoredTranslationSettings) {
+  return settings.provider === 'gemini' ? settings.geminiModels : settings.models;
+}
+
+function getActiveDefaultModel(settings: StoredTranslationSettings) {
+  return settings.provider === 'gemini' ? settings.geminiDefaultModel : settings.defaultModel;
+}
+
+function resolveStoredDefaultModel(defaultModel: unknown, models: string[]) {
+  return typeof defaultModel === 'string' && models.includes(defaultModel.trim())
+    ? defaultModel.trim()
+    : models[0] ?? '';
 }
 
 function normalizeBaseUrl(value: string) {

@@ -62,11 +62,21 @@ internal class ReaderPreferencesCoordinator(
     ) -> Unit,
     private val failureMessage: (Throwable) -> String,
     private val onStateChange: (ReaderPreferencesUiState) -> Unit,
+    private val nowMillis: () -> Long = System::currentTimeMillis,
 ) {
     private var state = ReaderPreferencesUiState()
     private var loadJob: Job? = null
     private var translationJob: Job? = null
     private var translationRequest: ReaderTranslationRequest? = null
+    private val translationThinkingStreamBuffer = ReaderTranslationStreamBuffer(scope) { thinking ->
+        publish(
+            state.copy(
+                translation = state.translation.copy(
+                    thinkingText = state.translation.thinkingText + thinking,
+                ),
+            ),
+        )
+    }
     private val translationStreamBuffer = ReaderTranslationStreamBuffer(scope) { text ->
         publish(
             state.copy(
@@ -324,10 +334,12 @@ internal class ReaderPreferencesCoordinator(
 
     fun translate(request: ReaderTranslationRequest) {
         translationJob?.cancel()
+        translationThinkingStreamBuffer.clear()
         translationStreamBuffer.clear()
+        val startedAt = nowMillis()
         val selectedModel = request.model
             ?: state.translationSettings
-                ?.takeIf { it.provider == "openai" }
+                ?.takeIf { it.isLlmProvider }
                 ?.defaultModel
                 .orEmpty()
         val effectiveRequest = request.copy(model = selectedModel.ifEmpty { null })
@@ -338,6 +350,7 @@ internal class ReaderPreferencesCoordinator(
                     isOpen = true,
                     isStreaming = true,
                     selectedModel = selectedModel,
+                    startedAtMillis = startedAt,
                 ),
             ),
         )
@@ -345,22 +358,32 @@ internal class ReaderPreferencesCoordinator(
             runCatching {
                 translate(effectiveRequest) { event ->
                     when (event) {
-                        is ReaderTranslationEvent.Text ->
+                        is ReaderTranslationEvent.Thinking ->
+                            translationThinkingStreamBuffer.append(event.value)
+                        is ReaderTranslationEvent.Text -> {
+                            translationThinkingStreamBuffer.flush()
                             translationStreamBuffer.append(event.value)
-                        is ReaderTranslationEvent.Done -> {
-                            translationStreamBuffer.flush()
-                            publish(
-                                state.copy(
-                                    translation = state.translation.copy(isStreaming = false),
-                                ),
-                            )
                         }
-                        is ReaderTranslationEvent.Error -> {
+                        is ReaderTranslationEvent.Done -> {
+                            translationThinkingStreamBuffer.flush()
                             translationStreamBuffer.flush()
                             publish(
                                 state.copy(
                                     translation = state.translation.copy(
                                         isStreaming = false,
+                                        elapsedMillis = (nowMillis() - startedAt).coerceAtLeast(0L),
+                                    ),
+                                ),
+                            )
+                        }
+                        is ReaderTranslationEvent.Error -> {
+                            translationThinkingStreamBuffer.flush()
+                            translationStreamBuffer.flush()
+                            publish(
+                                state.copy(
+                                    translation = state.translation.copy(
+                                        isStreaming = false,
+                                        elapsedMillis = null,
                                         error = event.message,
                                     ),
                                 ),
@@ -370,11 +393,13 @@ internal class ReaderPreferencesCoordinator(
                 }
             }.onFailure { error ->
                 if (error is CancellationException) return@onFailure
+                translationThinkingStreamBuffer.flush()
                 translationStreamBuffer.flush()
                 publish(
                     state.copy(
                         translation = state.translation.copy(
                             isStreaming = false,
+                            elapsedMillis = null,
                             error = failureMessage(error),
                         ),
                     ),
@@ -391,6 +416,7 @@ internal class ReaderPreferencesCoordinator(
     fun closeTranslation() {
         translationJob?.cancel()
         translationJob = null
+        translationThinkingStreamBuffer.clear()
         translationStreamBuffer.clear()
         translationRequest = null
         publish(state.copy(translation = ReaderTranslationUiState()))

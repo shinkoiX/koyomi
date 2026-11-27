@@ -47,6 +47,7 @@ export function ReaderSelectionContextMenu({
           selectedModel={viewModel.selectedTranslationModel}
           status={viewModel.translationDialog.status}
           text={viewModel.translationDialog.text}
+          thinkingText={viewModel.translationDialog.thinkingText}
         />
       ) : null}
     </>

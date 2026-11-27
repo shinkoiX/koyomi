@@ -3,7 +3,10 @@ import type {Response} from 'express';
 import {createLogger, getRequestId} from './logger.js';
 import {getMangaReaderPage} from './manga/mangaReaderService.js';
 import {getReaderSelectionMenuSettings} from './settings/readerSelectionMenuSettingsRepository.js';
-import {getTranslationRuntimeSettings} from './settings/translationSettingsRepository.js';
+import {
+  getTranslationRuntimeSettings,
+  isLlmTranslationProvider,
+} from './settings/translationSettingsRepository.js';
 import type {ReaderTranslationInput} from './translationRequest.js';
 import {writeSseEvent} from './translation/sseEvents.js';
 import {
@@ -15,7 +18,11 @@ import {
   markTranslationCacheHit,
   upsertTranslationCache,
 } from './translation/translationCacheRepository.js';
-import {streamOpenAiTranslation, translateWithDeepLx} from './translation/translationProviders.js';
+import {
+  streamGeminiTranslation,
+  streamOpenAiTranslation,
+  translateWithDeepLx,
+} from './translation/translationProviders.js';
 
 const translationLogger = createLogger({component: 'translationService'});
 
@@ -52,17 +59,18 @@ export async function streamReaderSelectionTranslation(
     return;
   }
 
-  const model = runtimeSettings.provider === 'openai'
+  const isLlmProvider = isLlmTranslationProvider(runtimeSettings.provider);
+  const model = isLlmProvider
     ? input.model?.trim() || runtimeSettings.defaultModel
     : '';
 
-  if (runtimeSettings.provider === 'openai' && !runtimeSettings.models.includes(model)) {
+  if (isLlmProvider && !runtimeSettings.models.includes(model)) {
     writeSseEvent(response, 'error', {message: 'Translation model is not configured.'});
     response.end();
     return;
   }
 
-  if (input.mangaImage && runtimeSettings.provider !== 'openai') {
+  if (input.mangaImage && !isLlmProvider) {
     writeSseEvent(response, 'error', {
       message: `${getTranslationProviderName(runtimeSettings.provider)} does not accept images.`,
     });
@@ -70,7 +78,7 @@ export async function streamReaderSelectionTranslation(
     return;
   }
 
-  const prompt = runtimeSettings.provider === 'openai'
+  const prompt = isLlmProvider
     ? input.prompt === undefined
       ? getReaderSelectionMenuSettings().chatGptPrompt
       : input.prompt.trim()
@@ -132,6 +140,9 @@ export async function streamReaderSelectionTranslation(
       return;
     }
 
+    const imageDataUrl = mangaPage
+      ? `data:${mangaPage.contentType};base64,${mangaPage.buffer.toString('base64')}`
+      : undefined;
     const translatedText = runtimeSettings.provider === 'deeplx'
       ? await translateWithDeepLx({
         apiKey: runtimeSettings.apiKey,
@@ -141,18 +152,29 @@ export async function streamReaderSelectionTranslation(
         signal,
         targetLang: runtimeSettings.targetLang,
       })
-      : await streamOpenAiTranslation({
-        apiKey: runtimeSettings.apiKey,
-        baseUrl: runtimeSettings.baseUrl,
-        imageDataUrl: mangaPage
-          ? `data:${mangaPage.contentType};base64,${mangaPage.buffer.toString('base64')}`
-          : undefined,
-        model,
-        onDelta: (text) => writeSseEvent(response, 'delta', {text}),
-        prompt,
-        selectedText,
-        signal,
-      });
+      : runtimeSettings.provider === 'gemini'
+        ? await streamGeminiTranslation({
+          apiKey: runtimeSettings.apiKey,
+          baseUrl: runtimeSettings.baseUrl,
+          imageDataUrl,
+          model,
+          onDelta: (text) => writeSseEvent(response, 'delta', {text}),
+          onThinking: (text) => writeSseEvent(response, 'thinking', {text}),
+          prompt,
+          selectedText,
+          signal,
+        })
+        : await streamOpenAiTranslation({
+          apiKey: runtimeSettings.apiKey,
+          baseUrl: runtimeSettings.baseUrl,
+          imageDataUrl,
+          model,
+          onDelta: (text) => writeSseEvent(response, 'delta', {text}),
+          onThinking: (text) => writeSseEvent(response, 'thinking', {text}),
+          prompt,
+          selectedText,
+          signal,
+        });
 
     upsertTranslationCache({
       baseUrl: runtimeSettings.baseUrl,
@@ -203,8 +225,12 @@ export async function streamReaderSelectionTranslation(
   }
 }
 
-function getTranslationProviderName(provider: 'openai' | 'deeplx') {
-  return provider === 'deeplx' ? 'DeepLX' : 'OpenAI';
+function getTranslationProviderName(provider: 'openai' | 'gemini' | 'deeplx') {
+  if (provider === 'deeplx') {
+    return 'DeepLX';
+  }
+
+  return provider === 'gemini' ? 'Google Gemini' : 'OpenAI';
 }
 
 function logTranslationMetadata(input: {

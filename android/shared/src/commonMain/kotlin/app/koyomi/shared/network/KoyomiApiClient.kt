@@ -273,19 +273,24 @@ class KoyomiApiClient(
             incoming.collect { event ->
                 val data = event.data ?: return@collect
                 when (event.event) {
+                    "thinking" -> onEvent(
+                        ReaderTranslationEvent.Thinking(
+                            SseJson.decodeFromString<TranslationDeltaDto>(data).text,
+                        ),
+                    )
                     "delta" -> onEvent(
                         ReaderTranslationEvent.Text(
-                            Json.decodeFromString<TranslationDeltaDto>(data).text,
+                            SseJson.decodeFromString<TranslationDeltaDto>(data).text,
                         ),
                     )
                     "done" -> onEvent(
                         ReaderTranslationEvent.Done(
-                            Json.decodeFromString<TranslationDoneDto>(data).cacheHit,
+                            SseJson.decodeFromString<TranslationDoneDto>(data).cacheHit,
                         ),
                     )
                     "error" -> onEvent(
                         ReaderTranslationEvent.Error(
-                            Json.decodeFromString<TranslationErrorDto>(data).message,
+                            SseJson.decodeFromString<TranslationErrorDto>(data).message,
                         ),
                     )
                 }
@@ -379,6 +384,10 @@ private data class TranslationDoneDto(val cacheHit: Boolean = false)
 
 @Serializable
 private data class TranslationErrorDto(val message: String)
+
+private val SseJson = Json {
+    ignoreUnknownKeys = true
+}
 
 private fun MangaResolvedPageLayout.apiValue(): String = name.lowercase()
 

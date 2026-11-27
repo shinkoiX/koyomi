@@ -201,15 +201,35 @@ data class TranslationSettingsStatus(
     val deeplxApiKeyConfigured: Boolean,
     val deeplxApiKeyMasked: String,
     val deeplxBaseUrl: String,
+    val geminiApiKeyConfigured: Boolean = false,
+    val geminiApiKeyMasked: String = "",
+    val geminiBaseUrl: String = "",
+    val geminiDefaultModel: String = "",
+    val geminiModels: List<String> = emptyList(),
     val models: List<String>,
     val openAiApiKeyConfigured: Boolean,
     val openAiApiKeyMasked: String,
     val openAiBaseUrl: String,
+    val openAiDefaultModel: String = "",
+    val openAiModels: List<String> = emptyList(),
     val provider: String,
     val targetLang: String,
 ) {
     val isAvailable: Boolean
         get() = provider != "none"
+
+    val isLlmProvider: Boolean
+        get() = provider == "openai" || provider == "gemini"
+
+    val isConfigured: Boolean
+        get() = isAvailable &&
+            apiKeyConfigured &&
+            baseUrl.isNotBlank() &&
+            when {
+                isLlmProvider -> models.isNotEmpty()
+                provider == "deeplx" -> targetLang.isNotBlank()
+                else -> false
+            }
 }
 
 @Serializable
@@ -231,6 +251,7 @@ data class ReaderTranslationRequest(
 )
 
 sealed interface ReaderTranslationEvent {
+    data class Thinking(val value: String) : ReaderTranslationEvent
     data class Text(val value: String) : ReaderTranslationEvent
     data class Done(val cacheHit: Boolean) : ReaderTranslationEvent
     data class Error(val message: String) : ReaderTranslationEvent

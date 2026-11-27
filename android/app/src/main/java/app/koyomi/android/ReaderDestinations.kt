@@ -100,9 +100,12 @@ internal fun EpubReaderDestination(
             selectionMenu = state.readerPreferences.selectionMenu,
             translationSettings = state.readerPreferences.translationSettings,
             translationText = state.readerPreferences.translation.text,
+            translationThinkingText = state.readerPreferences.translation.thinkingText,
             translationError = state.readerPreferences.translation.error,
             isTranslationOpen = state.readerPreferences.translation.isOpen,
             isTranslationStreaming = state.readerPreferences.translation.isStreaming,
+            translationStartedAtMillis = state.readerPreferences.translation.startedAtMillis,
+            translationElapsedMillis = state.readerPreferences.translation.elapsedMillis,
             translationSelectedModel = state.readerPreferences.translation.selectedModel,
             onTranslationModelChange = viewModel.readerActions::changeTranslationModel,
             onTranslate = { selectedText ->
@@ -187,9 +190,12 @@ internal fun MangaReaderDestination(
             selectionMenu = state.readerPreferences.selectionMenu,
             translationSettings = state.readerPreferences.translationSettings,
             translationText = state.readerPreferences.translation.text,
+            translationThinkingText = state.readerPreferences.translation.thinkingText,
             translationError = state.readerPreferences.translation.error,
             isTranslationOpen = state.readerPreferences.translation.isOpen,
             isTranslationStreaming = state.readerPreferences.translation.isStreaming,
+            translationStartedAtMillis = state.readerPreferences.translation.startedAtMillis,
+            translationElapsedMillis = state.readerPreferences.translation.elapsedMillis,
             translationSelectedModel = state.readerPreferences.translation.selectedModel,
             onTranslationModelChange = viewModel.readerActions::changeTranslationModel,
             onTranslateImage = { pageIndex ->
@@ -303,15 +309,7 @@ internal fun SettingsDestination(
 }
 
 private fun TranslationSettingsStatus?.isConfiguredForReader(): Boolean =
-    this != null &&
-        isAvailable &&
-        apiKeyConfigured &&
-        baseUrl.isNotBlank() &&
-        when (provider) {
-            "openai" -> models.isNotEmpty()
-            "deeplx" -> targetLang.isNotBlank()
-            else -> false
-        }
+    this?.isConfigured == true
 
 @Composable
 private fun ReaderLoadingState(

@@ -20,10 +20,12 @@ export function useReaderTranslationDialog(translationSettings: TranslationSetti
   const requestIdRef = useRef(0);
   const timerRef = useRef(0);
   const translationInputRef = useRef<ReaderSelectionTranslationRequest | null>(null);
-  const modelOptions = translationSettings?.provider === 'openai'
+  const isLlmProvider = translationSettings?.provider === 'openai'
+    || translationSettings?.provider === 'gemini';
+  const modelOptions = isLlmProvider
     ? translationSettings.models
     : [];
-  const selectedModel = translationSettings?.provider === 'openai'
+  const selectedModel = isLlmProvider
     ? translationSettings.defaultModel
     : '';
 
@@ -77,17 +79,24 @@ export function useReaderTranslationDialog(translationSettings: TranslationSetti
     abortControllerRef.current = controller;
     const startedAt = Date.now();
     const getElapsed = () => `${((Date.now() - startedAt) / 1_000).toFixed(1)}s`;
+    const formatStreamingStatus = (hasThinking: boolean, hasText: boolean) => {
+      const label = hasThinking && !hasText
+        ? messages.reader.selection.translationThinkingLoading
+        : messages.reader.selection.translationLoading;
+      return `${label} · ${getElapsed()}`;
+    };
     setDialog({
       errorMessage: null,
       isOpen: true,
       isStreaming: true,
       status: `${messages.reader.selection.translationLoading} · 0.0s`,
       text: '',
+      thinkingText: '',
     });
     timerRef.current = window.setInterval(() => {
       setDialog((current) => ({
         ...current,
-        status: `${messages.reader.selection.translationLoading} · ${getElapsed()}`,
+        status: formatStreamingStatus(current.thinkingText.length > 0, current.text.length > 0),
       }));
     }, 100);
 
@@ -128,10 +137,28 @@ export function useReaderTranslationDialog(translationSettings: TranslationSetti
               return;
             }
 
-            setDialog((current) => ({
-              ...current,
-              text: `${current.text}${text}`,
-            }));
+            setDialog((current) => {
+              const nextText = `${current.text}${text}`;
+              return {
+                ...current,
+                status: formatStreamingStatus(current.thinkingText.length > 0, nextText.length > 0),
+                text: nextText,
+              };
+            });
+          },
+          onThinking: (thinking) => {
+            if (requestIdRef.current !== requestId) {
+              return;
+            }
+
+            setDialog((current) => {
+              const nextThinking = `${current.thinkingText}${thinking}`;
+              return {
+                ...current,
+                status: formatStreamingStatus(nextThinking.length > 0, current.text.length > 0),
+                thinkingText: nextThinking,
+              };
+            });
           },
         },
         controller.signal,

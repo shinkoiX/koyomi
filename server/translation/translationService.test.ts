@@ -215,6 +215,71 @@ test('streams reader selection translations and caches results through the share
       assert.deepEqual(parseSseEvents(deepLxImageResponse.output), [
         {event: 'error', data: {message: 'DeepLX does not accept images.'}},
       ]);
+
+      const geminiSettings = updateTranslationSettings({
+        apiKey: 'gemini-key',
+        baseUrl: 'https://generativelanguage.googleapis.com/v1beta',
+        defaultModel: 'gemini-2.5-flash',
+        models: ['gemini-2.5-flash', 'gemini-2.5-pro@low'],
+        provider: 'gemini',
+        targetLang: 'EN',
+      });
+      assert.equal(geminiSettings.provider, 'gemini');
+      assert.equal(geminiSettings.defaultModel, 'gemini-2.5-flash');
+      assert.deepEqual(geminiSettings.models, ['gemini-2.5-flash', 'gemini-2.5-pro@low']);
+      assert.equal(geminiSettings.geminiApiKeyConfigured, true);
+      assert.equal(geminiSettings.openAiDefaultModel, 'gpt-5.5@low');
+      assert.deepEqual(geminiSettings.openAiModels, ['gpt-5.5@low', 'gpt-5.5@high']);
+
+      upstreamRequestCount = 0;
+      globalThis.fetch = (async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
+        upstreamRequestCount += 1;
+        assert.equal(
+          String(input),
+          'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:streamGenerateContent?alt=sse',
+        );
+        assert.equal((init?.headers as Record<string, string>)?.['x-goog-api-key'], 'gemini-key');
+        assert.deepEqual(JSON.parse(String(init?.body)), {
+          contents: [
+            {
+              parts: [{text: 'Translate to EN\n\nおはよう'}],
+              role: 'user',
+            },
+          ],
+          generationConfig: {
+            thinkingConfig: {
+              includeThoughts: true,
+            },
+          },
+        });
+
+        return new Response(toReadableStream([
+          'data: {"candidates":[{"content":{"parts":[{"text":"Thinking step","thought":true}]}}]}\n\n',
+          'data: {"candidates":[{"content":{"parts":[{"text":"Good "}]}}]}\n\n',
+          'data: {"candidates":[{"content":{"parts":[{"text":"morning"}]}}]}\n\n',
+        ]), {
+          headers: {'Content-Type': 'text/event-stream'},
+          status: 200,
+        });
+      }) as typeof fetch;
+
+      const geminiFirstResponse = createFakeResponse();
+      await streamReaderSelectionTranslation({bookId: 'book-1', selectedText: 'おはよう'}, geminiFirstResponse.response);
+      assert.equal(upstreamRequestCount, 1);
+      assert.deepEqual(parseSseEvents(geminiFirstResponse.output), [
+        {event: 'thinking', data: {text: 'Thinking step'}},
+        {event: 'delta', data: {text: 'Good '}},
+        {event: 'delta', data: {text: 'morning'}},
+        {event: 'done', data: {cacheHit: false}},
+      ]);
+
+      const geminiCachedResponse = createFakeResponse();
+      await streamReaderSelectionTranslation({bookId: 'book-1', selectedText: 'おはよう'}, geminiCachedResponse.response);
+      assert.equal(upstreamRequestCount, 1);
+      assert.deepEqual(parseSseEvents(geminiCachedResponse.output), [
+        {event: 'delta', data: {text: 'Good morning'}},
+        {event: 'done', data: {cacheHit: true}},
+      ]);
     } finally {
       closeDatabase?.();
       process.chdir(originalCwd);

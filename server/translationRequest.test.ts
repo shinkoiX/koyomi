@@ -25,6 +25,24 @@ test('parses translation model lists and per-request models', () => {
     success: true,
   });
 
+  assert.deepEqual(parseTranslationSettingsInput({
+    baseUrl: 'https://generativelanguage.googleapis.com/v1beta',
+    defaultModel: 'gemini-2.5-flash',
+    models: ['gemini-2.5-flash'],
+    provider: 'gemini',
+    targetLang: 'ZH',
+  }), {
+    data: {
+      apiKey: undefined,
+      baseUrl: 'https://generativelanguage.googleapis.com/v1beta',
+      defaultModel: 'gemini-2.5-flash',
+      models: ['gemini-2.5-flash'],
+      provider: 'gemini',
+      targetLang: 'ZH',
+    },
+    success: true,
+  });
+
   assert.deepEqual(parseReaderTranslationInput({
     model: 'gpt-fast',
     selectedText: 'Hello',

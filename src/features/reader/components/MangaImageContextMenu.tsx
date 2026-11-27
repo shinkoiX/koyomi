@@ -97,6 +97,7 @@ export function MangaImageContextMenu({viewModel}: MangaImageContextMenuProps) {
           selectedModel={viewModel.selectedTranslationModel}
           status={viewModel.translationDialog.status}
           text={viewModel.translationDialog.text}
+          thinkingText={viewModel.translationDialog.thinkingText}
         />
       ) : null}
     </>,

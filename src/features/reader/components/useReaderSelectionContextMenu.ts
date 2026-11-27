@@ -63,12 +63,14 @@ export function useReaderSelectionContextMenu({
   const selectionPaintFrameRef = useRef<number | null>(null);
   const selectionPointerActiveRef = useRef(false);
   const updateTimeoutRef = useRef<number | null>(null);
+  const isLlmProvider = translationSettings?.provider === 'openai'
+    || translationSettings?.provider === 'gemini';
   const isTranslationConfigured = (
-    (translationSettings?.provider === 'openai' || translationSettings?.provider === 'deeplx')
+    (isLlmProvider || translationSettings?.provider === 'deeplx')
     && translationSettings.apiKeyConfigured
     && translationSettings.baseUrl.trim() !== ''
     && (translationSettings.provider === 'deeplx' || translationSettings.models.length > 0)
-    && (translationSettings.provider === 'openai' || translationSettings.targetLang.trim() !== '')
+    && (isLlmProvider || translationSettings.targetLang.trim() !== '')
   );
   const visibleMenuActionIds = menuActions
     .filter((action) => action.enabled)

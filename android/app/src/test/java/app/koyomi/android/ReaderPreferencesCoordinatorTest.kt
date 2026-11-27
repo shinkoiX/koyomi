@@ -133,6 +133,44 @@ class ReaderPreferencesCoordinatorTest {
         coordinator.closeTranslation()
         assertFalse(environment.state.translation.isOpen)
     }
+
+    @Test
+    fun supportsGeminiTranslationProviderAndDefaultModel() {
+        val geminiStatus = translationStatus(
+            provider = "gemini",
+            baseUrl = "https://generativelanguage.googleapis.com/v1beta",
+            defaultModel = "gemini-2.5-flash",
+            models = listOf("gemini-2.5-flash", "gemini-2.5-pro"),
+        )
+        assertTrue(geminiStatus.isLlmProvider)
+        assertTrue(geminiStatus.isConfigured)
+
+        var currentTimeMillis = 1_000L
+        val environment = ReaderPreferencesEnvironment(
+            translationStatus = geminiStatus,
+            nowMillis = { currentTimeMillis },
+            onTranslate = { _, onEvent ->
+                onEvent(ReaderTranslationEvent.Thinking("Analyzing text"))
+                currentTimeMillis = 2_400L
+                onEvent(ReaderTranslationEvent.Text("Translated "))
+                onEvent(ReaderTranslationEvent.Text("text"))
+                onEvent(ReaderTranslationEvent.Done(cacheHit = false))
+            },
+        )
+        val coordinator = environment.coordinator()
+        coordinator.load(null, null)
+
+        coordinator.translate(
+            ReaderTranslationRequest(selectedText = "おはよう"),
+        )
+
+        assertEquals("gemini-2.5-flash", environment.translationRequests.last().model)
+        assertEquals("gemini-2.5-flash", environment.state.translation.selectedModel)
+        assertEquals("Analyzing text", environment.state.translation.thinkingText)
+        assertEquals("Translated text", environment.state.translation.text)
+        assertEquals(1_000L, environment.state.translation.startedAtMillis)
+        assertEquals(1_400L, environment.state.translation.elapsedMillis)
+    }
 }
 
 private class ReaderPreferencesEnvironment(
@@ -144,6 +182,16 @@ private class ReaderPreferencesEnvironment(
         mangaReaderAppearanceDefaults,
     var shelfManga: app.koyomi.shared.reader.MangaReaderAppearanceSettings? = null,
     var cachedEffectiveEpub: app.koyomi.shared.reader.EpubReaderAppearanceSettings? = null,
+    var translationStatus: TranslationSettingsStatus = translationStatus(),
+    val nowMillis: () -> Long = { 0L },
+    val onTranslate: suspend (
+        ReaderTranslationRequest,
+        suspend (ReaderTranslationEvent) -> Unit,
+    ) -> Unit = { _, onEvent ->
+        onEvent(ReaderTranslationEvent.Text("Translated "))
+        onEvent(ReaderTranslationEvent.Text("text"))
+        onEvent(ReaderTranslationEvent.Done(cacheHit = false))
+    },
 ) {
     var bookManga: app.koyomi.shared.reader.MangaBookAppearanceOverride? = null
     var state = ReaderPreferencesUiState()
@@ -173,33 +221,44 @@ private class ReaderPreferencesEnvironment(
         writeBookManga = { _, override -> bookManga = override },
         loadSelectionMenu = { readerSelectionMenuDefaults },
         saveSelectionMenu = { savedMenu = it; it },
-        loadTranslationSettings = { translationStatus() },
+        loadTranslationSettings = { translationStatus },
         translate = { request, onEvent ->
             translationRequests += request
-            onEvent(ReaderTranslationEvent.Text("Translated "))
-            onEvent(ReaderTranslationEvent.Text("text"))
-            onEvent(ReaderTranslationEvent.Done(cacheHit = false))
+            onTranslate(request, onEvent)
         },
         failureMessage = { "Reader settings could not be loaded." },
         onStateChange = {
             state = it
             publishedStates += it
         },
+        nowMillis = nowMillis,
     )
 }
 
-private fun translationStatus() = TranslationSettingsStatus(
+private fun translationStatus(
+    provider: String = "openai",
+    baseUrl: String = "https://example.test",
+    defaultModel: String = "model",
+    models: List<String> = listOf("model"),
+) = TranslationSettingsStatus(
     apiKeyConfigured = true,
     apiKeyMasked = "configured",
-    baseUrl = "https://example.test",
-    defaultModel = "model",
+    baseUrl = baseUrl,
+    defaultModel = defaultModel,
     deeplxApiKeyConfigured = false,
     deeplxApiKeyMasked = "",
     deeplxBaseUrl = "",
-    models = listOf("model"),
-    openAiApiKeyConfigured = true,
-    openAiApiKeyMasked = "configured",
-    openAiBaseUrl = "https://example.test",
-    provider = "openai",
+    geminiApiKeyConfigured = provider == "gemini",
+    geminiApiKeyMasked = if (provider == "gemini") "configured" else "",
+    geminiBaseUrl = if (provider == "gemini") baseUrl else "",
+    geminiDefaultModel = if (provider == "gemini") defaultModel else "",
+    geminiModels = if (provider == "gemini") models else emptyList(),
+    models = models,
+    openAiApiKeyConfigured = provider == "openai",
+    openAiApiKeyMasked = if (provider == "openai") "configured" else "",
+    openAiBaseUrl = if (provider == "openai") baseUrl else "",
+    openAiDefaultModel = if (provider == "openai") defaultModel else "",
+    openAiModels = if (provider == "openai") models else emptyList(),
+    provider = provider,
     targetLang = "ZH",
 )

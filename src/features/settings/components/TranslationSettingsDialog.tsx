@@ -5,6 +5,7 @@ import {messages} from '@/i18n';
 import {themeClasses} from '@/theme/tokens';
 
 import {
+  isLlmTranslationProvider,
   removeTranslationDraftModel,
   updateTranslationDraftModel,
   type TranslationSettingsDraft,
@@ -52,10 +53,16 @@ export function TranslationSettingsDialog({
             <DropdownSelect
               disabled={isSaving}
               onChange={(value) => {
-                onChange({provider: value === 'deeplx' ? 'deeplx' : 'openai'});
+                const provider: TranslationSettingsDraft['provider'] = value === 'deeplx'
+                  ? 'deeplx'
+                  : value === 'gemini'
+                    ? 'gemini'
+                    : 'openai';
+                onChange({provider});
               }}
               options={[
                 {label: messages.settings.menuForm.providerOpenAi, value: 'openai'},
+                {label: messages.settings.menuForm.providerGemini, value: 'gemini'},
                 {label: messages.settings.menuForm.providerDeepLx, value: 'deeplx'},
               ]}
               value={draft.provider}
@@ -66,9 +73,10 @@ export function TranslationSettingsDialog({
             disabled={isSaving}
             label={draft.provider === 'deeplx' ? messages.settings.menuForm.deeplxUrl : messages.settings.menuForm.openAiBaseUrl}
             onChange={(value) => onChange({baseUrl: value})}
+            placeholder={draft.provider === 'gemini' ? messages.settings.menuForm.geminiBaseUrlPlaceholder : ''}
             value={draft.baseUrl}
           />
-          {draft.provider === 'openai' ? (
+          {isLlmTranslationProvider(draft.provider) ? (
             <TranslationModelsField
               disabled={isSaving}
               draft={draft}

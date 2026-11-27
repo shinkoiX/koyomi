@@ -1,4 +1,6 @@
-import {Bot, Copy, X} from 'lucide-react';
+import {useEffect, useRef, useState} from 'react';
+
+import {Bot, ChevronDown, ChevronRight, Copy, X} from 'lucide-react';
 
 import {messages} from '@/i18n';
 
@@ -11,6 +13,7 @@ export interface ReaderTranslationDialogState {
   isStreaming: boolean;
   status: string;
   text: string;
+  thinkingText: string;
 }
 
 export const closedReaderTranslationDialogState: ReaderTranslationDialogState = {
@@ -19,6 +22,7 @@ export const closedReaderTranslationDialogState: ReaderTranslationDialogState = 
   isStreaming: false,
   status: '',
   text: '',
+  thinkingText: '',
 };
 
 export function ReaderTranslationDialog({
@@ -30,13 +34,32 @@ export function ReaderTranslationDialog({
   selectedModel,
   status,
   text,
+  thinkingText,
 }: Omit<ReaderTranslationDialogState, 'isOpen'> & {
   modelOptions: string[];
   onClose: () => void;
   onModelChange: (model: string) => void;
   selectedModel: string;
 }) {
-  const autoFollow = useReaderTranslationAutoFollow({isStreaming, text});
+  const [isThinkingExpanded, setIsThinkingExpanded] = useState(true);
+  const autoCollapsedRef = useRef(false);
+  const autoFollow = useReaderTranslationAutoFollow({
+    isStreaming,
+    text: `${thinkingText}\n${text}`,
+  });
+
+  useEffect(() => {
+    if (!text && !thinkingText) {
+      autoCollapsedRef.current = false;
+      setIsThinkingExpanded(true);
+      return;
+    }
+
+    if (text && !autoCollapsedRef.current) {
+      autoCollapsedRef.current = true;
+      setIsThinkingExpanded(false);
+    }
+  }, [text, thinkingText]);
 
   return (
     <div className="fixed inset-0 z-[220] flex items-center justify-center bg-overlay/40 p-4 backdrop-blur-sm">
@@ -95,6 +118,28 @@ export function ReaderTranslationDialog({
           onTouchMove={autoFollow.onTouchMove}
           onWheel={autoFollow.onWheel}
         >
+          {thinkingText ? (
+            <div className={`${text ? 'mb-4' : ''} rounded-xl border border-border-subtle bg-surface-muted/70`}>
+              <button
+                aria-expanded={isThinkingExpanded}
+                className="flex w-full items-center gap-2 px-3.5 py-2.5 text-left text-xs font-medium text-fg-secondary transition-colors hover:text-fg-primary"
+                onClick={() => setIsThinkingExpanded((expanded) => !expanded)}
+                type="button"
+              >
+                {isThinkingExpanded ? (
+                  <ChevronDown className="h-3.5 w-3.5 shrink-0 text-fg-tertiary" />
+                ) : (
+                  <ChevronRight className="h-3.5 w-3.5 shrink-0 text-fg-tertiary" />
+                )}
+                <span>{messages.reader.selection.translationThinking}</span>
+              </button>
+              {isThinkingExpanded ? (
+                <div className="border-t border-border-subtle px-3.5 py-3 text-xs text-fg-secondary">
+                  <ReaderSelectionMarkdown isStreaming={isStreaming && !text} text={thinkingText} />
+                </div>
+              ) : null}
+            </div>
+          ) : null}
           {text ? <ReaderSelectionMarkdown isStreaming={isStreaming} text={text} /> : null}
           {errorMessage ? <p className="mt-4 text-sm text-danger">{errorMessage}</p> : null}
         </div>

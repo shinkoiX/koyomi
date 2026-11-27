@@ -9,6 +9,7 @@ export interface ReaderTranslationGateway {
       onDone: (metadata: {cacheHit: boolean}) => void;
       onError: (message: string) => void;
       onText: (text: string) => void;
+      onThinking?: (text: string) => void;
     },
     signal?: AbortSignal,
   ): Promise<void>;
@@ -42,6 +43,14 @@ export const readerTranslationGateway: ReaderTranslationGateway = {
     }
 
     for await (const event of parseSseStream(response.body)) {
+      if (event.event === 'thinking') {
+        const payload = parseSseJson<{text?: unknown}>(event.data);
+        if (typeof payload?.text === 'string') {
+          handlers.onThinking?.(payload.text);
+        }
+        continue;
+      }
+
       if (event.event === 'delta') {
         const payload = parseSseJson<{text?: unknown}>(event.data);
         if (typeof payload?.text === 'string') {
