@@ -63,6 +63,27 @@ data class NotificationsUiState(
     val errorMessage: String? = null,
 )
 
+enum class AppUpdateStatus {
+    Idle,
+    Checking,
+    UpToDate,
+    UpdateAvailable,
+    Downloading,
+    ReadyToInstall,
+    PermissionRequired,
+    Error,
+}
+
+data class AppUpdateUiState(
+    val status: AppUpdateStatus = AppUpdateStatus.Idle,
+    val latestVersionName: String? = null,
+    val releaseNotes: String? = null,
+    val downloadProgress: Float? = null,
+    val downloadedBytes: Long = 0L,
+    val totalBytes: Long? = null,
+    val errorMessage: String? = null,
+)
+
 data class SettingsUiState(
     val activePanel: SettingsPanel,
     val theme: String,
@@ -78,6 +99,7 @@ data class SettingsUiState(
     val lastSynchronizedAt: String,
     val reading: ReadingSettingsUiState = ReadingSettingsUiState(),
     val menu: MenuSettingsUiState = MenuSettingsUiState(),
+    val appUpdate: AppUpdateUiState = AppUpdateUiState(),
 )
 
 sealed interface SettingsAction {
@@ -102,7 +124,10 @@ sealed interface SettingsAction {
     data object ConfirmReaderSettingsScope : SettingsAction
     data object CancelReaderSettingsScope : SettingsAction
     data object ChangeTheme : SettingsAction
+    data object CheckForAppUpdate : SettingsAction
+    data object DownloadAndInstallAppUpdate : SettingsAction
     data object LoadNotifications : SettingsAction
+    data object OpenInstallPermissionSettings : SettingsAction
     data object OpenServerConnection : SettingsAction
     data object OpenStorage : SettingsAction
     data object SignOut : SettingsAction

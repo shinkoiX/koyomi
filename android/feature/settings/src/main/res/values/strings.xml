@@ -61,4 +61,17 @@
     <string name="settings_action_chatgpt">ChatGPT</string>
     <string name="settings_action_share">Share</string>
     <string name="settings_action_translate">Translate</string>
+    <string name="settings_app_update">App Update</string>
+    <string name="settings_check_for_updates">Check for updates</string>
+    <string name="settings_checking_for_updates">Checking for updates...</string>
+    <string name="settings_up_to_date">You are on the latest version.</string>
+    <string name="settings_update_available">Version %1$s is available.</string>
+    <string name="settings_update_to_version">Update to %1$s</string>
+    <string name="settings_downloading_update">Downloading update...</string>
+    <string name="settings_downloading_update_progress">Downloading update (%1$d%%)...</string>
+    <string name="settings_ready_to_install">Version %1$s is ready to install.</string>
+    <string name="settings_install_version">Install %1$s</string>
+    <string name="settings_install_permission_required">Allow installing unknown apps to finish updating.</string>
+    <string name="settings_allow_install_permission">Allow install permission</string>
+    <string name="settings_check_again">Check again</string>
 </resources>

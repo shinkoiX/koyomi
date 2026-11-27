@@ -57,4 +57,7 @@
     <string name="koyomi_connected">Connected</string>
     <string name="koyomi_connected_refresh_later">Connected · catalog refresh will retry later.</string>
     <string name="koyomi_server_unavailable">The server is unavailable.</string>
+    <string name="koyomi_update_check_failed">Could not check for app updates.</string>
+    <string name="koyomi_update_download_failed">Could not download the update package.</string>
+    <string name="koyomi_update_install_failed">Could not open the Android installer.</string>
 </resources>

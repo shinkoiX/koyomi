@@ -3,4 +3,7 @@
     <cache-path
         name="reader_shares"
         path="reader-shares/" />
+    <cache-path
+        name="app_updates"
+        path="app-updates/" />
 </paths>

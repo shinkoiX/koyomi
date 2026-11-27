@@ -102,8 +102,10 @@ private fun SettingsPanelContent(
             SettingsPanel.Theme -> ThemeSettingsPanel(
                 selectedTheme = state.theme,
                 appVersion = state.appVersion,
+                appUpdate = state.appUpdate,
                 showCardsInRow = showThemeCardsInRow,
                 onSelectTheme = { onAction(SettingsAction.ChangeTheme) },
+                onAction = onAction,
             )
             SettingsPanel.Reading -> ReadingSettingsPanel(
                 state = state.reading,

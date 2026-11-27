@@ -2,6 +2,7 @@ package app.koyomi.android
 
 import android.app.Application
 import android.util.Log
+import androidx.core.content.pm.PackageInfoCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.koyomi.android.data.ConnectedServices
@@ -22,18 +23,44 @@ import kotlinx.coroutines.launch
 class KoyomiAppViewModel(application: Application) : AndroidViewModel(application) {
     private val container = (application as KoyomiApplication).container
     private val readerStartupCoordinator = ReaderStartupCoordinator(container.readerStartupRoute)
+    private val packageInfo = application.packageManager.getPackageInfo(application.packageName, 0)
+    private val currentVersionCode = PackageInfoCompat.getLongVersionCode(packageInfo)
     private val mutableState = MutableStateFlow(
         AppUiState(
             isStartupReaderResumePending = readerStartupCoordinator.hasPendingReaderResume,
         ).let { state ->
-            val appVersion = application.packageManager
-                .getPackageInfo(application.packageName, 0)
-                .versionName
-                .orEmpty()
+            val appVersion = packageInfo.versionName.orEmpty()
             state.copy(settings = state.settings.copy(appVersion = appVersion))
         },
     )
     val state = mutableState.asStateFlow()
+
+    private val appUpdateClient = GitHubAppUpdateClient()
+    private val appUpdateCoordinator = AppUpdateCoordinator(
+        scope = viewModelScope,
+        currentVersionCode = currentVersionCode,
+        fetchLatestRelease = appUpdateClient::fetchLatestRelease,
+        downloadApk = { update, onProgress ->
+            appUpdateClient.downloadAndVerifyApk(
+                update = update,
+                targetDirectory = application.cacheDir.resolve("app-updates"),
+                onProgress = onProgress,
+            )
+        },
+        installer = AndroidAppUpdateInstaller(application),
+        checkFailureMessage = {
+            application.getString(R.string.koyomi_update_check_failed)
+        },
+        downloadFailureMessage = {
+            application.getString(R.string.koyomi_update_download_failed)
+        },
+        installFailureMessage = {
+            application.getString(R.string.koyomi_update_install_failed)
+        },
+        onStateChange = { appUpdate ->
+            mutableState.update { it.copy(settings = it.settings.copy(appUpdate = appUpdate)) }
+        },
+    )
 
     private val connectionCoordinator = AppConnectionCoordinator(
         scope = viewModelScope,
@@ -229,6 +256,7 @@ class KoyomiAppViewModel(application: Application) : AndroidViewModel(applicatio
         notificationCoordinator.startObserving()
         readerActions.refreshCacheSettings()
         readerActions.refreshProgress()
+        appUpdateCoordinator.onForegroundResumed()
     }
 
     fun stopForegroundUpdates() = notificationCoordinator.stopObserving()
@@ -373,6 +401,10 @@ class KoyomiAppViewModel(application: Application) : AndroidViewModel(applicatio
         if (readerActions.handleSettingsAction(action)) return
         when (action) {
             is SettingsAction.OpenPanel -> openSettings(action.panel)
+            SettingsAction.CheckForAppUpdate -> appUpdateCoordinator.checkForUpdates()
+            SettingsAction.DownloadAndInstallAppUpdate -> appUpdateCoordinator.downloadAndInstall()
+            SettingsAction.OpenInstallPermissionSettings ->
+                appUpdateCoordinator.openInstallPermissionSettings()
             SettingsAction.LoadNotifications -> notificationCoordinator.load()
             SettingsAction.SignOut -> signOut()
             else -> mutableState.update { it.updateSettings(action) }

@@ -37,8 +37,10 @@ import app.koyomi.core.designsystem.KoyomiTextStyles
 internal fun ThemeSettingsPanel(
     selectedTheme: String,
     appVersion: String,
+    appUpdate: AppUpdateUiState,
     showCardsInRow: Boolean,
     onSelectTheme: (String) -> Unit,
+    onAction: (SettingsAction) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(32.dp)) {
         SettingsPanelTitle(stringResource(R.string.settings_theme_settings))
@@ -73,10 +75,10 @@ internal fun ThemeSettingsPanel(
             }
         }
         HorizontalDivider(color = KoyomiColors.BorderSubtle)
-        Text(
-            text = stringResource(R.string.settings_version, appVersion),
-            color = KoyomiColors.FgTertiary,
-            fontSize = 14.sp,
+        AppUpdateSection(
+            appVersion = appVersion,
+            state = appUpdate,
+            onAction = onAction,
         )
     }
 }
