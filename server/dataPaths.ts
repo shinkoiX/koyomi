@@ -8,3 +8,4 @@ export const dataDirectoryPath = configuredDataDirectoryPath
 export const coverAssetsDirectoryPath = path.join(dataDirectoryPath, 'covers');
 export const coverAssetsPublicPath = '/api/assets/covers';
 export const mangaPageAssetsDirectoryPath = path.join(dataDirectoryPath, 'manga-pages');
+export const novelResourceAssetsDirectoryPath = path.join(dataDirectoryPath, 'novel-resources');

@@ -1,13 +1,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import type JSZip from 'jszip';
-
 import {mangaPageAssetsDirectoryPath} from '../dataPaths.js';
 import type {
   MangaReaderPageTurnDirection,
   MangaReaderResolvedPageLayout,
 } from '../types.js';
+import type {MangaPageEntry} from './mangaSourceTypes.js';
 import {
   mangaDoublePageCoverCacheSegment,
   mangaPageLayoutVersion,
@@ -28,7 +27,7 @@ interface MangaPageLayoutManifest {
 
 export async function getMangaReaderDisplayPages(
   contentFingerprint: string,
-  imageEntries: JSZip.JSZipObject[],
+  imageEntries: MangaPageEntry[],
   pageLayout: MangaReaderResolvedPageLayout,
   pageTurnDirection: MangaReaderPageTurnDirection,
   doublePageIncludesCover = false,
@@ -137,7 +136,7 @@ async function readMangaPageLayoutManifest(manifestPath: string, sourcePageCount
 
 async function buildAndWriteMangaPageLayoutManifest(
   manifestPath: string,
-  imageEntries: JSZip.JSZipObject[],
+  imageEntries: MangaPageEntry[],
   pageLayout: MangaReaderResolvedPageLayout,
   pageTurnDirection: MangaReaderPageTurnDirection,
   doublePageIncludesCover: boolean,

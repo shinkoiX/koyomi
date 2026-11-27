@@ -1,7 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import {getReaderZipArchive} from '../archive/readerZipArchiveCache.js';
 import {
   getBookContentRevision,
   getBookFileById,
@@ -19,7 +18,7 @@ import type {
   MangaReaderResolvedPageLayout,
   ReaderChapterRecord,
 } from '../types.js';
-import {getMangaArchiveImageEntries} from './mangaArchiveScanner.js';
+import {getCachedMangaVolumeSource} from './mangaSourceLoader.js';
 import {getMangaBookVolumeFileRecords} from './mangaVolumeService.js';
 import {
   getMangaReaderDisplayPageDimensions,
@@ -63,8 +62,7 @@ export async function getMangaReaderBook(
     ? undefined
     : getReadingProgressForRevision(bookId, contentRevision)?.chapterId;
   const selectedVolume = selectMangaVolume(volumes, volumeId ?? progressVolumeId);
-  const archive = await getReaderZipArchive(selectedVolume.bookFile);
-  const imageEntries = getMangaArchiveImageEntries(archive);
+  const {pages: imageEntries} = await getCachedMangaVolumeSource(selectedVolume.bookFile);
 
   if (selectedVolume.bookFile.pageCount !== imageEntries.length) {
     updateBookFilePageCount(selectedVolume.bookFile.id, imageEntries.length);
@@ -135,8 +133,7 @@ export async function getMangaReaderPage(
     };
   }
 
-  const archive = await getReaderZipArchive(bookFile);
-  const imageEntries = getMangaArchiveImageEntries(archive);
+  const {pages: imageEntries} = await getCachedMangaVolumeSource(bookFile);
 
   if (bookFile.pageCount !== imageEntries.length) {
     updateBookFilePageCount(bookFile.id, imageEntries.length);

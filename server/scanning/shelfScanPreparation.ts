@@ -5,8 +5,8 @@ import path from 'node:path';
 
 import type {Logger} from 'pino';
 
-import {scanEpubMetadata} from '../epub/epubMetadataScanner.js';
 import {scanMangaArchiveMetadata} from '../manga/mangaArchiveScanner.js';
+import {scanNovelMetadata} from '../novels/novelFormatRegistry.js';
 import {compareNaturalText} from '../sortUtils.js';
 import type {BookFileRecord, BookFileSourceType, ShelfBookType} from '../types.js';
 import type {ScannedBookMetadata} from './scannedBookMetadata.js';
@@ -231,7 +231,7 @@ async function scanBookMetadata(input: {
 
     return {
       errorMessages: [],
-      metadata: await scanEpubMetadata({
+      metadata: await scanNovelMetadata({
         contentFingerprint: input.fileFingerprint,
         fallbackTitle: input.fallbackMetadata.title,
         filePath: input.absolutePath,

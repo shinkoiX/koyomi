@@ -1,10 +1,10 @@
 import sharp from 'sharp';
-import type JSZip from 'jszip';
 
 import type {
   MangaReaderPageTurnDirection,
   MangaReaderResolvedPageLayout,
 } from '../types.js';
+import type {MangaPageEntry} from './mangaSourceTypes.js';
 
 const spreadAspectRatioThreshold = 1.2;
 
@@ -42,7 +42,7 @@ interface MangaRenderedPagePart {
 }
 
 export async function buildMangaReaderDisplayPages(
-  imageEntries: JSZip.JSZipObject[],
+  imageEntries: MangaPageEntry[],
   pageLayout: MangaReaderResolvedPageLayout,
   pageTurnDirection: MangaReaderPageTurnDirection,
   doublePageIncludesCover = false,
@@ -78,7 +78,7 @@ export function getMangaReaderDisplayPageDimensions(
 
 export async function renderMangaReaderDisplayPage(
   displayPage: MangaReaderDisplayPage,
-  imageEntries: JSZip.JSZipObject[],
+  imageEntries: MangaPageEntry[],
 ) {
   if (displayPage.parts.length === 1) {
     return renderSinglePagePart(displayPage.parts[0], imageEntries);
@@ -117,9 +117,18 @@ export async function renderMangaReaderDisplayPage(
     .toBuffer();
 }
 
-async function readMangaSourcePages(imageEntries: JSZip.JSZipObject[]) {
+async function readMangaSourcePages(imageEntries: MangaPageEntry[]) {
   return Promise.all(imageEntries.map(async (entry, index): Promise<MangaSourcePage> => {
-    const metadata = await sharp(await entry.async('nodebuffer'))
+    if (entry.width && entry.width > 0 && entry.height && entry.height > 0) {
+      return {
+        height: entry.height,
+        index,
+        isSpread: entry.width >= entry.height * spreadAspectRatioThreshold,
+        width: entry.width,
+      };
+    }
+
+    const metadata = await sharp(await entry.readBuffer())
       .rotate()
       .metadata();
     const width = metadata.width ?? 0;
@@ -280,9 +289,9 @@ function reindexDisplayPages(displayPages: MangaReaderDisplayPage[]) {
 
 async function renderSinglePagePart(
   part: MangaReaderDisplayPagePart,
-  imageEntries: JSZip.JSZipObject[],
+  imageEntries: MangaPageEntry[],
 ) {
-  const sourceBuffer = await imageEntries[part.sourcePageIndex].async('nodebuffer');
+  const sourceBuffer = await imageEntries[part.sourcePageIndex].readBuffer();
   const pipeline = sharp(sourceBuffer).rotate();
   const croppedPipeline = part.crop ? pipeline.extract(part.crop) : pipeline;
 
@@ -293,7 +302,7 @@ async function renderSinglePagePart(
 
 async function renderPagePartForComposite(
   part: MangaReaderDisplayPagePart,
-  imageEntries: JSZip.JSZipObject[],
+  imageEntries: MangaPageEntry[],
 ): Promise<MangaRenderedPagePart> {
   return {
     buffer: await renderPagePartAsPng(part, imageEntries),
@@ -304,9 +313,9 @@ async function renderPagePartForComposite(
 
 async function renderPagePartAsPng(
   part: MangaReaderDisplayPagePart,
-  imageEntries: JSZip.JSZipObject[],
+  imageEntries: MangaPageEntry[],
 ) {
-  const sourceBuffer = await imageEntries[part.sourcePageIndex].async('nodebuffer');
+  const sourceBuffer = await imageEntries[part.sourcePageIndex].readBuffer();
   const pipeline = sharp(sourceBuffer).rotate();
   const croppedPipeline = part.crop ? pipeline.extract(part.crop) : pipeline;
 

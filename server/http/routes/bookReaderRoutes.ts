@@ -8,7 +8,7 @@ import {
   getReaderResource,
   ReaderBookUnavailableError,
   ReaderResourceUnavailableError,
-} from '../../epub/epubReaderService.js';
+} from '../../novels/novelReaderService.js';
 import {getRequestLogger} from '../../logger.js';
 import {getMangaReaderBook, getMangaReaderPage} from '../../manga/mangaReaderService.js';
 import {getMangaBookVolumes} from '../../manga/mangaVolumeService.js';

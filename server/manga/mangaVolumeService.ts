@@ -1,13 +1,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import {getReaderZipArchive} from '../archive/readerZipArchiveCache.js';
 import {listBookFilesByBookId, updateBookFilePageCount} from '../books/bookFileRepository.js';
 import {getCoverThumbnailAssetPaths} from '../epub/coverAssetProcessor.js';
 import {resolveStoredShelfPath} from '../pathUtils.js';
 import {compareNaturalText} from '../sortUtils.js';
 import type {BookChaptersPayload, BookFileRecord, ReaderChapterRecord} from '../types.js';
-import {extractMangaArchiveCoverAssets, getMangaArchiveImageEntries} from './mangaArchiveScanner.js';
+import {extractMangaArchiveCoverAssets} from './mangaArchiveScanner.js';
+import {getCachedMangaVolumeSource} from './mangaSourceLoader.js';
+import type {MangaPageEntry} from './mangaSourceTypes.js';
 import {listCompletedMangaVolumeIds} from './mangaVolumeCompletionRepository.js';
 
 export interface MangaBookVolumeRecord extends ReaderChapterRecord {
@@ -38,11 +39,11 @@ export async function getMangaBookVolumeRecords(bookId: string): Promise<MangaBo
     const existingThumbnail = getCoverThumbnailAssetPaths({
       contentFingerprint: bookFile.contentFingerprint,
     });
-    const needsArchive = bookFile.pageCount === 0 || !fs.existsSync(existingThumbnail.filePath);
-    const imageEntries = needsArchive
-      ? getMangaArchiveImageEntries(await getReaderZipArchive(bookFile))
+    const needsSource = bookFile.pageCount === 0 || !fs.existsSync(existingThumbnail.filePath);
+    const pageEntries = needsSource
+      ? (await getCachedMangaVolumeSource(bookFile)).pages
       : null;
-    const pageCount = imageEntries?.length ?? bookFile.pageCount;
+    const pageCount = pageEntries?.length ?? bookFile.pageCount;
 
     if (bookFile.pageCount !== pageCount) {
       updateBookFilePageCount(bookFile.id, pageCount);
@@ -50,8 +51,8 @@ export async function getMangaBookVolumeRecords(bookId: string): Promise<MangaBo
 
     return {
       bookFile,
-      coverThumbnail: imageEntries
-        ? await getMangaVolumeCoverThumbnail(bookFile, filePath, imageEntries)
+      coverThumbnail: pageEntries
+        ? await getMangaVolumeCoverThumbnail(bookFile, filePath, pageEntries)
         : existingThumbnail.publicPath,
       id: bookFile.id,
       isCompleted: completedVolumeIds.has(bookFile.id),
@@ -74,7 +75,7 @@ export function getMangaBookVolumeFileRecords(bookId: string): MangaBookVolumeFi
 async function getMangaVolumeCoverThumbnail(
   bookFile: BookFileRecord,
   filePath: string,
-  imageEntries: ReturnType<typeof getMangaArchiveImageEntries>,
+  pageEntries: MangaPageEntry[],
 ) {
   const existingThumbnail = getCoverThumbnailAssetPaths({
     contentFingerprint: bookFile.contentFingerprint,
@@ -87,7 +88,7 @@ async function getMangaVolumeCoverThumbnail(
   const coverAssets = await extractMangaArchiveCoverAssets({
     contentFingerprint: bookFile.contentFingerprint,
     filePath,
-    imageEntries,
+    pageEntries,
   });
 
   return coverAssets.coverThumbnail;

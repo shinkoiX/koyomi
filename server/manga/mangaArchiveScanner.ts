@@ -1,13 +1,10 @@
-import fs from 'node:fs';
-import path from 'node:path';
-
-import JSZip from 'jszip';
+import type JSZip from 'jszip';
 
 import {writeCoverAssets} from '../epub/coverAssetProcessor.js';
 import type {ScannedBookMetadata} from '../scanning/scannedBookMetadata.js';
-import {compareNaturalText} from '../sortUtils.js';
-
-const mangaImageExtensions = new Set(['.avif', '.gif', '.jpeg', '.jpg', '.png', '.webp']);
+import {openMangaVolumeSource} from './mangaSourceLoader.js';
+import type {MangaPageEntry} from './mangaSourceTypes.js';
+import {getZipMangaPageEntries} from './sources/zipMangaSource.js';
 
 export async function scanMangaArchiveMetadata(input: {
   bookTitle: string;
@@ -15,64 +12,78 @@ export async function scanMangaArchiveMetadata(input: {
   fileFingerprint: string;
   shouldExtractCover: boolean;
 }): Promise<{metadata: ScannedBookMetadata; pageCount: number}> {
-  const imageEntries = await readMangaArchiveImageEntries(input.filePath);
+  const source = await openMangaVolumeSource(input.filePath);
 
-  const coverAssets = input.shouldExtractCover
-    ? await extractMangaArchiveCoverAssets({
-      contentFingerprint: input.fileFingerprint,
-      filePath: input.filePath,
-      imageEntries,
-    })
-    : {cover: '', coverThumbnail: ''};
+  try {
+    const coverAssets = input.shouldExtractCover
+      ? await extractMangaArchiveCoverAssets({
+        contentFingerprint: input.fileFingerprint,
+        filePath: input.filePath,
+        pageEntries: source.pages,
+      })
+      : {cover: '', coverThumbnail: ''};
 
-  return {
-    metadata: {
-      author: '',
-      cover: coverAssets.cover,
-      coverThumbnail: coverAssets.coverThumbnail,
-      description: '',
-      publisher: '',
-      language: '',
-      publishedAt: '',
-      isbn: '',
-      serialStartedAt: '',
-      serialUpdatedAt: '',
-      serialUrl: '',
-      subjects: [],
-      title: input.bookTitle,
-    },
-    pageCount: imageEntries.length,
-  };
+    return {
+      metadata: {
+        author: source.metadata?.author ?? '',
+        cover: coverAssets.cover,
+        coverThumbnail: coverAssets.coverThumbnail,
+        description: source.metadata?.description ?? '',
+        publisher: source.metadata?.publisher ?? '',
+        language: source.metadata?.language ?? '',
+        publishedAt: source.metadata?.publishedAt ?? '',
+        isbn: source.metadata?.isbn ?? '',
+        serialStartedAt: '',
+        serialUpdatedAt: '',
+        serialUrl: '',
+        subjects: source.metadata?.subjects ?? [],
+        title: input.bookTitle,
+      },
+      pageCount: source.pages.length,
+    };
+  } finally {
+    source.release?.();
+  }
 }
 
 export async function extractMangaArchiveCoverAssets(input: {
   contentFingerprint: string;
   filePath: string;
-  imageEntries?: JSZip.JSZipObject[];
+  pageEntries?: MangaPageEntry[];
 }) {
-  const imageEntries = input.imageEntries ?? await readMangaArchiveImageEntries(input.filePath);
-  const coverEntry = imageEntries[0];
+  if (input.pageEntries) {
+    return writeMangaCoverFromPageEntry(input.pageEntries[0], input.contentFingerprint);
+  }
 
-  return writeCoverAssets({
-    buffer: await coverEntry.async('nodebuffer'),
-    contentFingerprint: input.contentFingerprint,
-    extension: path.posix.extname(coverEntry.name),
-  });
+  const source = await openMangaVolumeSource(input.filePath);
+
+  try {
+    return await writeMangaCoverFromPageEntry(source.pages[0], input.contentFingerprint);
+  } finally {
+    source.release?.();
+  }
 }
 
 export async function readMangaArchiveImageEntries(filePath: string) {
-  const zip = await JSZip.loadAsync(await fs.promises.readFile(filePath));
-  return getMangaArchiveImageEntries(zip);
+  const source = await openMangaVolumeSource(filePath);
+  return source.pages;
 }
 
 export function getMangaArchiveImageEntries(zip: JSZip) {
-  const imageEntries = Object.values(zip.files)
-    .filter((entry) => !entry.dir && mangaImageExtensions.has(path.posix.extname(entry.name).toLowerCase()))
-    .sort((left, right) => compareNaturalText(left.name, right.name));
+  return getZipMangaPageEntries(zip);
+}
 
-  if (imageEntries.length === 0) {
+async function writeMangaCoverFromPageEntry(
+  coverEntry: MangaPageEntry | undefined,
+  contentFingerprint: string,
+) {
+  if (!coverEntry) {
     throw new Error('Manga archive does not contain readable image pages.');
   }
 
-  return imageEntries;
+  return writeCoverAssets({
+    buffer: await coverEntry.readBuffer(),
+    contentFingerprint,
+    extension: coverEntry.extension,
+  });
 }

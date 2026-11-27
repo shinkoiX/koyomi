@@ -85,7 +85,7 @@ function shouldPreferFallbackTitle(title: string) {
 
 function cleanRakutenQueryTitle(value: string) {
   return normalizeText(value)
-    .replace(/\.epub$/i, '')
+    .replace(/\.(?:epub|txt|azw3|mobi|cbz|zip|cbr|rar|cb7|7z|pdf)$/i, '')
     .replace(/^\[[^\]]+\]\s*/u, '')
     .replace(/\s*\([^)]*(?:文庫|BOOKS|コミック|ノベル|Z-Library)[^)]*\)\s*$/iu, '')
     .replace(/\s*（[^）]*(?:文庫|BOOKS|コミック|ノベル|Z-Library)[^）]*）\s*$/iu, '')
