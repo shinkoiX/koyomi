@@ -1,6 +1,8 @@
 package app.koyomi.android
 
+import app.koyomi.shared.network.KoyomiApiException
 import app.koyomi.shared.reader.ReaderPosition
+import kotlin.math.abs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
@@ -27,6 +29,7 @@ internal class ReaderProgressSyncController(
     private var latestLocalPosition: ReaderPosition? = null
     private var serverProgressUpdatedAt: String? = null
     private var hasLoadedServerProgressVersion = false
+    private var allowAdoptServerVersionOnFirstSave = false
     private var ignoredRemoteProgressKey: String? = null
     private var lastProjectionRefreshKey: String? = null
     private var refreshProjectionWhenIdle = false
@@ -37,7 +40,7 @@ internal class ReaderProgressSyncController(
     val serverUpdatedAt: String?
         get() = serverProgressUpdatedAt
 
-    fun switchBook(bookId: String) {
+    fun switchBook(bookId: String, explicitContentTarget: Boolean = false) {
         if (activeBookId == bookId) return
         debounceJob?.cancel()
         debounceJob = null
@@ -48,42 +51,59 @@ internal class ReaderProgressSyncController(
         latestLocalPosition = null
         serverProgressUpdatedAt = null
         hasLoadedServerProgressVersion = false
+        allowAdoptServerVersionOnFirstSave = explicitContentTarget
         ignoredRemoteProgressKey = null
     }
 
     fun restoreBaseline(position: ReaderPosition?, updatedAt: String?) {
         latestLocalPosition = position
-        serverProgressUpdatedAt = updatedAt ?: position?.updatedAt
+        val candidateUpdatedAt = updatedAt ?: position?.updatedAt
+        if (candidateUpdatedAt != null && candidateUpdatedAt.isNewerThan(serverProgressUpdatedAt)) {
+            serverProgressUpdatedAt = candidateUpdatedAt
+        }
         hasLoadedServerProgressVersion =
             hasLoadedServerProgressVersion || serverProgressUpdatedAt != null
     }
 
     fun recordLoadedServerProgress(progress: ReaderPosition?) {
         hasLoadedServerProgressVersion = true
+        allowAdoptServerVersionOnFirstSave = false
         serverProgressUpdatedAt = progress?.updatedAt
     }
 
     fun refresh(bookId: String, currentRevision: String?, restoredPosition: ReaderPosition?) {
-        if (refreshJob?.isActive == true) return
+        if (currentRevision == null || refreshJob?.isActive == true) return
         refreshJob = scope.launch {
+            saveJob?.join()
+            if (activeBookId != bookId) return@launch
             val result = runCatching { loadReadingProgress(bookId) }
             if (result.isFailure || activeBookId != bookId) return@launch
             val remote = result.getOrNull()
+            val shouldAdoptBaseline = !hasLoadedServerProgressVersion && allowAdoptServerVersionOnFirstSave
             hasLoadedServerProgressVersion = true
+            allowAdoptServerVersionOnFirstSave = false
             val local = latestLocalPosition ?: restoredPosition
             if (remote == null) {
                 serverProgressUpdatedAt = null
                 local?.let(::queueImmediateSave)
                 return@launch
             }
+            if (shouldAdoptBaseline) {
+                serverProgressUpdatedAt = remote.updatedAt
+                local?.let {
+                    persistLocalPosition(it, serverProgressUpdatedAt)
+                    if (!remote.sameLocationAs(it)) queueImmediateSave(it)
+                }
+                return@launch
+            }
             val isUpdated = remote.updatedAt.isNewerThan(serverProgressUpdatedAt) ||
                 remote.contentRevision != currentRevision
             if (!isUpdated) {
-                if (!remote.sameLocationAs(local)) local?.let(::queueImmediateSave)
+                if (!remote.matchesReadingLocation(local)) local?.let(::queueImmediateSave)
                 return@launch
             }
-            if (remote.sameLocationAs(local)) {
-                adoptServerVersion(remote)
+            if (remote.matchesReadingLocation(local)) {
+                adoptServerVersion(remote, replaceLocalPosition = local == null)
                 return@launch
             }
             if (remote.remoteProgressKey() != ignoredRemoteProgressKey) {
@@ -98,7 +118,7 @@ internal class ReaderProgressSyncController(
         debounceJob = null
         pendingPosition = null
         ignoredRemoteProgressKey = null
-        adoptServerVersion(remote)
+        adoptServerVersion(remote, replaceLocalPosition = true)
         showSuggestion(null)
         return remote
     }
@@ -156,11 +176,17 @@ internal class ReaderProgressSyncController(
         startSave()
     }
 
-    private fun adoptServerVersion(progress: ReaderPosition) {
+    private fun adoptServerVersion(progress: ReaderPosition, replaceLocalPosition: Boolean) {
         serverProgressUpdatedAt = progress.updatedAt
         hasLoadedServerProgressVersion = true
-        latestLocalPosition = progress
-        persistLocalPosition(progress, serverProgressUpdatedAt)
+        allowAdoptServerVersionOnFirstSave = false
+        val persistedPosition = if (replaceLocalPosition || latestLocalPosition == null) {
+            latestLocalPosition = progress
+            progress
+        } else {
+            latestLocalPosition!!
+        }
+        persistLocalPosition(persistedPosition, serverProgressUpdatedAt)
     }
 
     private fun startSave() {
@@ -174,9 +200,19 @@ internal class ReaderProgressSyncController(
                     if (activeBookId == savedPosition.bookId) {
                         serverProgressUpdatedAt = savedPosition.updatedAt
                         hasLoadedServerProgressVersion = true
+                        allowAdoptServerVersionOnFirstSave = false
                         val isCurrentReader = onSavedPosition(savedPosition)
                         persistLocalPosition(savedPosition, serverProgressUpdatedAt)
                         refreshProjection(savedPosition, isCurrentReader)
+                    }
+                }
+                .onFailure { error ->
+                    if (
+                        activeBookId == position.bookId &&
+                        error is KoyomiApiException &&
+                        error.statusCode == HttpConflictStatusCode
+                    ) {
+                        reconcileWriteConflict(position)
                     }
                 }
         }
@@ -188,15 +224,38 @@ internal class ReaderProgressSyncController(
         job.start()
     }
 
+    private suspend fun reconcileWriteConflict(position: ReaderPosition) {
+        val result = runCatching { loadReadingProgress(position.bookId) }
+        if (result.isFailure || activeBookId != position.bookId) return
+        val remote = result.getOrNull()
+        hasLoadedServerProgressVersion = true
+        allowAdoptServerVersionOnFirstSave = false
+        if (remote == null) {
+            serverProgressUpdatedAt = null
+            pendingPosition = latestLocalPosition ?: position
+            return
+        }
+        val local = latestLocalPosition ?: position
+        if (remote.matchesReadingLocation(local)) {
+            adoptServerVersion(remote, replaceLocalPosition = false)
+            return
+        }
+        if (remote.remoteProgressKey() != ignoredRemoteProgressKey) {
+            showSuggestion(remote)
+        }
+    }
+
     private suspend fun ensureServerVersion(position: ReaderPosition): Boolean {
         if (hasLoadedServerProgressVersion) return true
         val result = runCatching { loadReadingProgress(position.bookId) }
         if (result.isFailure || activeBookId != position.bookId) return false
         hasLoadedServerProgressVersion = true
+        val shouldAdoptOnFirstSave = allowAdoptServerVersionOnFirstSave
+        allowAdoptServerVersionOnFirstSave = false
         val remote = result.getOrNull()
         serverProgressUpdatedAt = remote?.updatedAt
-        if (remote == null) return true
-        if (remote.sameLocationAs(latestLocalPosition)) return true
+        if (remote == null || shouldAdoptOnFirstSave) return true
+        if (remote.matchesReadingLocation(latestLocalPosition)) return true
         if (remote.remoteProgressKey() != ignoredRemoteProgressKey) showSuggestion(remote)
         return false
     }
@@ -217,6 +276,11 @@ internal class ReaderProgressSyncController(
     }
 }
 
+private const val HttpConflictStatusCode = 409
+private const val LocalAnchorOffsetTolerancePx = 1f
+private const val LocalProgressTolerance = 0.0005f
+private const val RemoteProgressMatchTolerance = 0.01f
+
 private fun String?.isNewerThan(other: String?): Boolean =
     this != null && (other == null || this > other)
 
@@ -226,9 +290,18 @@ private fun ReaderPosition.sameLocationAs(other: ReaderPosition?): Boolean =
         contentId == other.contentId &&
         contentRevision == other.contentRevision &&
         anchorIndex == other.anchorIndex &&
-        anchorOffsetPx == other.anchorOffsetPx &&
-        contentProgress == other.contentProgress &&
-        bookProgress == other.bookProgress
+        abs(anchorOffsetPx - other.anchorOffsetPx) <= LocalAnchorOffsetTolerancePx &&
+        abs(contentProgress - other.contentProgress) <= LocalProgressTolerance &&
+        abs(bookProgress - other.bookProgress) <= LocalProgressTolerance
+
+private fun ReaderPosition.matchesReadingLocation(other: ReaderPosition?): Boolean =
+    other != null &&
+        bookId == other.bookId &&
+        contentId == other.contentId &&
+        contentRevision == other.contentRevision &&
+        anchorIndex == other.anchorIndex &&
+        abs(contentProgress - other.contentProgress) <= RemoteProgressMatchTolerance &&
+        abs(bookProgress - other.bookProgress) <= RemoteProgressMatchTolerance
 
 private fun ReaderPosition.remoteProgressKey(): String =
     "$contentRevision:$contentId:$anchorIndex:$anchorOffsetPx:$updatedAt"

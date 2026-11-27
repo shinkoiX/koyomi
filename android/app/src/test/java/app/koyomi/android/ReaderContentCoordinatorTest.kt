@@ -455,6 +455,79 @@ class ReaderContentCoordinatorTest {
     }
 
     @Test
+    fun doesNotOfferReadElsewhereWhenOpeningFromSnapshotAndRefreshingSameServerProgress() {
+        val snapshotPosition = position(
+            contentProgress = 0.6f,
+            bookProgress = 0.8f,
+            updatedAt = null,
+        )
+        val serverPosition = snapshotPosition.copy(
+            anchorOffsetPx = 12.4f,
+            contentProgress = 0.601f,
+            updatedAt = "2026-08-13T08:00:00.000Z",
+        )
+        var savedExpectedUpdatedAt: String? = null
+        var state = ReaderContentUiState()
+        val snapshotRepository = FakeReaderSnapshotRepository(
+            snapshot = ReaderDiskSnapshot(
+                bookId = "book-1",
+                bookType = CatalogBookType.Epub,
+                position = snapshotPosition,
+                serverUpdatedAt = serverPosition.updatedAt,
+                savedAtMillis = 42,
+                epubReaders = listOf(epubReader("book-1")),
+            ),
+        )
+        val coordinator = coordinator(
+            loadReadingProgress = { serverPosition },
+            saveReadingProgress = { position, expectedVersion ->
+                savedExpectedUpdatedAt = expectedVersion
+                position.copy(updatedAt = "2026-08-13T08:05:00.000Z")
+            },
+            snapshotServerId = { "server-1" },
+            snapshotRepository = snapshotRepository,
+            onStateChange = { state = it },
+        )
+
+        coordinator.open("book-1", CatalogBookType.Epub, null)
+        coordinator.refreshProgress()
+
+        assertNull(state.remoteProgressSuggestion)
+
+        coordinator.updateProgress(snapshotPosition.copy(anchorIndex = 5, contentProgress = 0.7f))
+        coordinator.flushProgress()
+
+        assertEquals(serverPosition.updatedAt, savedExpectedUpdatedAt)
+        assertNull(state.remoteProgressSuggestion)
+    }
+
+    @Test
+    fun ignoresForegroundProgressRefreshWhileReaderIsStillLoading() {
+        val pendingReader = CompletableDeferred<EpubReaderDto>()
+        val serverPosition = position(
+            contentProgress = 0.4f,
+            bookProgress = 0.7f,
+            updatedAt = "2026-08-13T08:00:00.000Z",
+        )
+        var state = ReaderContentUiState()
+        val coordinator = coordinator(
+            loadEpubReader = { _, _ -> pendingReader.await() },
+            loadReadingProgress = { serverPosition },
+            onStateChange = { state = it },
+        )
+
+        coordinator.open("book-1", CatalogBookType.Epub, null)
+        coordinator.refreshProgress()
+
+        assertNull(state.remoteProgressSuggestion)
+
+        pendingReader.complete(epubReader("book-1"))
+
+        assertNull(state.remoteProgressSuggestion)
+        assertEquals(serverPosition, state.restoredPosition)
+    }
+
+    @Test
     fun opensPersistedEpubContentBeforeRequestingReaderContent() {
         val restored = position(
             contentProgress = 0.6f,

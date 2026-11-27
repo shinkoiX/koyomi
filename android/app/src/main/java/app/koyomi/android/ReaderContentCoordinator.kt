@@ -108,7 +108,10 @@ internal class ReaderContentCoordinator(
         val currentRequest = state.request
         if (currentRequest?.bookId != bookId) {
             localSnapshots.cancelPendingPositionSave()
-            progressSync.switchBook(bookId)
+            progressSync.switchBook(
+                bookId = bookId,
+                explicitContentTarget = contentId != null || epubNavigationTarget != null,
+            )
         }
         val shouldRefreshCacheSettings =
             currentRequest == null || currentRequest.bookId != bookId
@@ -366,6 +369,7 @@ internal class ReaderContentCoordinator(
         val request = state.request ?: return
         val currentRevision = state.epubReader?.contentRevision
             ?: state.mangaReader?.contentRevision
+            ?: return
         progressSync.refresh(request.bookId, currentRevision, state.restoredPosition)
     }
 
@@ -475,13 +479,21 @@ internal class ReaderContentCoordinator(
                         it.contentRevision == reader.contentRevision &&
                             it.contentId == reader.selectedChapterId
                     }
-                    progressSync.restoreBaseline(restoredPosition, progress?.updatedAt)
+                    progressSync.restoreBaseline(
+                        restoredPosition,
+                        progress?.updatedAt ?: snapshot?.serverUpdatedAt ?: progressSync.serverUpdatedAt,
+                    )
                     publish(
                         state.copy(
                             epubReader = reader,
                             restoredPosition = restoredPosition,
-                            positionRestoreToken = restoredPosition?.updatedAt,
-                            remoteProgressSuggestion = null,
+                            positionRestoreToken = restoredPosition?.updatedAt
+                                ?: snapshot?.takeIf { snapshotReader != null }?.savedAtMillis?.toString(),
+                            remoteProgressSuggestion = if (snapshotReader != null) {
+                                state.remoteProgressSuggestion
+                            } else {
+                                null
+                            },
                             isLoading = false,
                             error = null,
                         ),
@@ -621,7 +633,10 @@ internal class ReaderContentCoordinator(
                         it.contentRevision == reader.contentRevision &&
                             it.contentId == reader.selectedVolumeId
                     }
-                    progressSync.restoreBaseline(restoredPosition, progress?.updatedAt)
+                    progressSync.restoreBaseline(
+                        restoredPosition,
+                        progress?.updatedAt ?: snapshot?.serverUpdatedAt ?: progressSync.serverUpdatedAt,
+                    )
                     publish(
                         state.copy(
                             mangaReader = reader,

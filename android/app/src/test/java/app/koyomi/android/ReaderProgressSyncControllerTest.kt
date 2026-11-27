@@ -85,6 +85,106 @@ class ReaderProgressSyncControllerTest {
         assertNull(suggestion)
         assertEquals(local, savedPosition)
     }
+
+    @Test
+    fun silentlyAdoptsNewerServerVersionWhenLocationOnlyDiffersByLayoutOffsetJitter() = runTest {
+        val local = position(anchorIndex = 4, updatedAt = null).copy(
+            anchorOffsetPx = 12.6f,
+            contentProgress = 0.402f,
+            bookProgress = 0.201f,
+        )
+        val remote = position(
+            anchorIndex = 4,
+            updatedAt = "2026-08-13T09:00:00.000Z",
+        ).copy(
+            anchorOffsetPx = 0f,
+            contentProgress = 0.4f,
+            bookProgress = 0.2f,
+        )
+        var suggestion: ReaderPosition? = null
+        var persistedUpdatedAt: String? = null
+        val controller = ReaderProgressSyncController(
+            scope = this,
+            loadReadingProgress = { remote },
+            saveReadingProgress = { position, _ -> position },
+            scheduleLocalPosition = { _, _ -> },
+            persistLocalPosition = { _, updatedAt -> persistedUpdatedAt = updatedAt },
+            currentSuggestion = { suggestion },
+            showSuggestion = { suggestion = it },
+            onSavedPosition = { true },
+            onProgressProjectionChanged = {},
+            saveDelayMillis = 800,
+        )
+        controller.switchBook(local.bookId)
+        controller.restoreBaseline(local, "2026-08-13T08:00:00.000Z")
+
+        controller.refresh(local.bookId, local.contentRevision, local)
+        runCurrent()
+
+        assertNull(suggestion)
+        assertEquals(remote.updatedAt, controller.serverUpdatedAt)
+        assertEquals(remote.updatedAt, persistedUpdatedAt)
+    }
+
+    @Test
+    fun preservesServerVersionWhenRestoringBaselineWithoutTimestamp() = runTest {
+        val local = position(anchorIndex = 4, updatedAt = null)
+        val controller = ReaderProgressSyncController(
+            scope = this,
+            loadReadingProgress = { null },
+            saveReadingProgress = { position, _ -> position },
+            scheduleLocalPosition = { _, _ -> },
+            persistLocalPosition = { _, _ -> },
+            currentSuggestion = { null },
+            showSuggestion = {},
+            onSavedPosition = { true },
+            onProgressProjectionChanged = {},
+            saveDelayMillis = 800,
+        )
+        controller.switchBook(local.bookId)
+        controller.restoreBaseline(local, "2026-08-13T08:00:00.000Z")
+        controller.restoreBaseline(local, null)
+
+        assertEquals("2026-08-13T08:00:00.000Z", controller.serverUpdatedAt)
+    }
+
+    @Test
+    fun doesNotPromptForOldServerProgressWhenOpeningExplicitChapter() = runTest {
+        val remote = position(
+            anchorIndex = 1,
+            updatedAt = "2026-08-13T08:00:00.000Z",
+        ).copy(contentId = "chapter-1")
+        val explicitChapterPosition = position(
+            anchorIndex = 3,
+            updatedAt = null,
+        ).copy(contentId = "chapter-5")
+        var suggestion: ReaderPosition? = null
+        var savedPosition: ReaderPosition? = null
+        var expectedUpdatedAt: String? = null
+        val controller = ReaderProgressSyncController(
+            scope = this,
+            loadReadingProgress = { remote },
+            saveReadingProgress = { position, expectedVersion ->
+                savedPosition = position
+                expectedUpdatedAt = expectedVersion
+                position.copy(updatedAt = "2026-08-13T09:00:00.000Z")
+            },
+            scheduleLocalPosition = { _, _ -> },
+            persistLocalPosition = { _, _ -> },
+            currentSuggestion = { suggestion },
+            showSuggestion = { suggestion = it },
+            onSavedPosition = { true },
+            onProgressProjectionChanged = {},
+            saveDelayMillis = 0,
+        )
+        controller.switchBook(explicitChapterPosition.bookId, explicitContentTarget = true)
+        controller.update(explicitChapterPosition)
+        runCurrent()
+
+        assertNull(suggestion)
+        assertEquals(explicitChapterPosition, savedPosition)
+        assertEquals(remote.updatedAt, expectedUpdatedAt)
+    }
 }
 
 private fun position(anchorIndex: Int, updatedAt: String?) = ReaderPosition(
