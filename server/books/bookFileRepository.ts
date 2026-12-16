@@ -314,3 +314,12 @@ export function markBookFileMissing(id: string, lastScannedAt: string) {
       updated_at: updatedAt,
     });
 }
+
+export function deleteBookFile(id: string) {
+  database
+    .prepare(`
+      DELETE FROM book_files
+      WHERE id = ?
+    `)
+    .run(id);
+}

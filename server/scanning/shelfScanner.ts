@@ -4,9 +4,11 @@ import type {Logger} from 'pino';
 
 import {broadcastCatalogChanged} from '../catalog/catalogEvents.js';
 import {
+  deleteOrphanedBooksByShelfId,
   listBooksByShelfId,
 } from '../books/bookRepository.js';
 import {
+  deleteBookFile,
   listBookFilesByShelfId,
   markBookFileMissing,
 } from '../books/bookFileRepository.js';
@@ -45,6 +47,42 @@ interface PendingFileScanCandidate {
 const shelfScannerLogger = createLogger({component: 'shelfScanner'});
 const scanConcurrency = resolveScanConcurrency(process.env.SCAN_CONCURRENCY);
 
+export function pruneOutOfScopeShelfBookFiles(shelf: ShelfRecord) {
+  const scanRoots = getScanRoots(shelf);
+  const existingBookFiles = listBookFilesByShelfId(shelf.id);
+  const affectedBookIds = new Set<string>();
+  let deletedFileCount = 0;
+
+  for (const bookFile of existingBookFiles) {
+    if (isManagedByScanRoots(scanRoots, bookFile.storedPath)) {
+      continue;
+    }
+
+    deleteBookFile(bookFile.id);
+    affectedBookIds.add(bookFile.bookId);
+    deletedFileCount += 1;
+  }
+
+  const deletedBookCount = deletedFileCount > 0
+    ? deleteOrphanedBooksByShelfId(shelf.id)
+    : 0;
+
+  if (shelf.bookType === 'Manga' && affectedBookIds.size > 0) {
+    const survivingBookIds = new Set(listBooksByShelfId(shelf.id).map((book) => book.id));
+
+    for (const bookId of affectedBookIds) {
+      if (survivingBookIds.has(bookId)) {
+        synchronizeMangaBookCompletion(bookId);
+      }
+    }
+  }
+
+  return {
+    deletedBookCount,
+    deletedFileCount,
+  };
+}
+
 export async function scanShelf(shelf: ShelfRecord): Promise<ShelfScanResult> {
   const scanRoots = getScanRoots(shelf);
   const supportedExtensions = getAllowedShelfFileExtensions(shelf.bookType);
@@ -52,8 +90,21 @@ export async function scanShelf(shelf: ShelfRecord): Promise<ShelfScanResult> {
     bookType: shelf.bookType,
     shelfId: shelf.id,
   });
+  const pruned = pruneOutOfScopeShelfBookFiles(shelf);
+
+  if (pruned.deletedFileCount > 0 || pruned.deletedBookCount > 0) {
+    logger.info(
+      {
+        deletedBookCount: pruned.deletedBookCount,
+        deletedFileCount: pruned.deletedFileCount,
+      },
+      'Pruned out-of-scope shelf metadata before scan',
+    );
+  }
+
   const encounteredPaths = new Set<string>();
   const seenFilePaths = new Set<string>();
+  const scannedRoots: ScanRoot[] = [];
   const existingBookFiles = listBookFilesByShelfId(shelf.id);
   const existingBookFilesByStoredPath = new Map(
     existingBookFiles.map((bookFile) => [bookFile.storedPath, bookFile]),
@@ -116,6 +167,7 @@ export async function scanShelf(shelf: ShelfRecord): Promise<ShelfScanResult> {
         continue;
       }
 
+      scannedRoots.push(scanRoot);
       const files = collectSupportedFiles(scanRoot.absolutePath, seenFilePaths, supportedExtensions);
       result.skippedFileCount += files.skippedFileCount;
 
@@ -205,7 +257,7 @@ export async function scanShelf(shelf: ShelfRecord): Promise<ShelfScanResult> {
     const scanTimestamp = new Date().toISOString();
 
     for (const bookFile of existingBookFiles) {
-      if (!isManagedByScanRoots(scanRoots, bookFile.storedPath) || encounteredPaths.has(bookFile.storedPath)) {
+      if (!isManagedByScanRoots(scannedRoots, bookFile.storedPath) || encounteredPaths.has(bookFile.storedPath)) {
         continue;
       }
 

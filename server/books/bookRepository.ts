@@ -274,6 +274,22 @@ export function deleteBook(id: string) {
   }
 }
 
+export function deleteOrphanedBooksByShelfId(shelfId: string) {
+  const result = database
+    .prepare(`
+      DELETE FROM books
+      WHERE shelf_id = ?
+        AND NOT EXISTS (
+          SELECT 1
+          FROM book_files f
+          WHERE f.book_id = books.id
+        )
+    `)
+    .run(shelfId);
+
+  return Number(result.changes);
+}
+
 export class BookNotFoundError extends Error {
   constructor() {
     super('Book not found.');

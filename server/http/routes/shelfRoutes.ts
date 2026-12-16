@@ -1,5 +1,6 @@
 import type {Express} from 'express';
 
+import {broadcastCatalogChanged} from '../../catalog/catalogEvents.js';
 import {getRequestLogger} from '../../logger.js';
 import {createNotificationRecord} from '../../notificationService.js';
 import {
@@ -11,7 +12,7 @@ import {
   ShelfNotFoundError,
   updateShelf,
 } from '../../library/shelfRepository.js';
-import {scanShelf} from '../../scanning/shelfScanner.js';
+import {pruneOutOfScopeShelfBookFiles, scanShelf} from '../../scanning/shelfScanner.js';
 import {deleteShelfReaderAppearanceSettings} from '../../settings/readerAppearanceSettingsRepository.js';
 import {
   createShelfScanFailedNotificationInput,
@@ -112,9 +113,17 @@ export function registerShelfRoutes(app: Express) {
 
     try {
       const shelf = updateShelf(request.params.shelfId, parsedInput.data);
+      const pruned = pruneOutOfScopeShelfBookFiles(shelf);
+
+      if (pruned.deletedFileCount > 0 || pruned.deletedBookCount > 0) {
+        broadcastCatalogChanged({shelfId: shelf.id});
+      }
+
       requestLogger.info(
         {
           bookType: shelf.bookType,
+          deletedBookCount: pruned.deletedBookCount,
+          deletedFileCount: pruned.deletedFileCount,
           name: shelf.name,
           uploadsPath: shelf.uploadsPath,
           watchedPath: shelf.watchedPath,

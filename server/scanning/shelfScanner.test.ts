@@ -207,6 +207,46 @@ test('skips unchanged EPUB files on subsequent scans', async () => {
       assert.equal(badMangaBooks.length, 1);
       assert.equal(badMangaBooks[0].title, 'Broken');
       assert.equal(badMangaBooks[0].cover, '');
+
+      const {updateShelf} = await import('../library/shelfRepository.js');
+      const {pruneOutOfScopeShelfBookFiles} = await import('./shelfScanner.js');
+      const oldMangaDirectoryPath = path.join(tempDirectoryPath, 'old-manga-root');
+      const newMangaDirectoryPath = path.join(tempDirectoryPath, 'new-manga-root');
+
+      await writeMangaArchive(path.join(oldMangaDirectoryPath, 'OldSeries', 'v1.cbz'), {
+        '001.png': onePixelPngBuffer,
+      });
+      await writeMangaArchive(path.join(newMangaDirectoryPath, '[Author] OldSeries', 'v1.cbz'), {
+        '001.png': onePixelPngBuffer,
+      });
+
+      const relocatableShelf = createShelf({
+        bookType: 'Manga',
+        name: `Relocatable Manga ${Date.now()}`,
+        uploadsPath: './old-manga-root',
+        watchedPath: '',
+      });
+      await scanShelf(relocatableShelf);
+      assert.equal(listBooksByShelfId(relocatableShelf.id).length, 1);
+      assert.equal(listBooksByShelfId(relocatableShelf.id)[0].title, 'OldSeries');
+
+      const relocatedShelf = updateShelf(relocatableShelf.id, {
+        bookType: 'Manga',
+        name: relocatableShelf.name,
+        uploadsPath: './new-manga-root',
+        watchedPath: '',
+      });
+      const pruneSummary = pruneOutOfScopeShelfBookFiles(relocatedShelf);
+
+      assert.equal(pruneSummary.deletedFileCount, 1);
+      assert.equal(pruneSummary.deletedBookCount, 1);
+      assert.equal(listBooksByShelfId(relocatableShelf.id).length, 0);
+      assert.equal(listBookFilesByShelfId(relocatableShelf.id).length, 0);
+
+      await scanShelf(relocatedShelf);
+      const relocatedBooks = listBooksByShelfId(relocatableShelf.id);
+      assert.equal(relocatedBooks.length, 1);
+      assert.equal(relocatedBooks[0].title, '[Author] OldSeries');
     } finally {
       process.chdir(originalCwd);
     }
