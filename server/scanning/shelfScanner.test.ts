@@ -247,6 +247,59 @@ test('skips unchanged EPUB files on subsequent scans', async () => {
       const relocatedBooks = listBooksByShelfId(relocatableShelf.id);
       assert.equal(relocatedBooks.length, 1);
       assert.equal(relocatedBooks[0].title, '[Author] OldSeries');
+
+      const {getMangaReaderBook, getMangaReaderPage} = await import('../manga/mangaReaderService.js');
+      const {getMangaVolumeDownload} = await import('../books/bookDownloadService.js');
+      const looseMangaRootPath = path.join(tempDirectoryPath, 'loose-manga-root');
+      const mixedSeriesPath = path.join(looseMangaRootPath, '[Author] MixedSeries');
+      const looseVolDirPath = path.join(mixedSeriesPath, '[Author] MixedSeries Vol.02');
+
+      await writeMangaArchive(path.join(mixedSeriesPath, '[Author] MixedSeries Vol.01.cbz'), {
+        '001.png': onePixelPngBuffer,
+      });
+      await fs.promises.mkdir(looseVolDirPath, {recursive: true});
+      await fs.promises.writeFile(path.join(looseVolDirPath, '000.png'), onePixelPngBuffer);
+      await fs.promises.writeFile(path.join(looseVolDirPath, '001.png'), onePixelPngBuffer);
+      await fs.promises.writeFile(path.join(mixedSeriesPath, 'metadata.json'), '{"title":"MixedSeries"}');
+
+      const looseMangaShelf = createShelf({
+        bookType: 'Manga',
+        name: `Loose Manga ${Date.now()}`,
+        uploadsPath: './loose-manga-root',
+        watchedPath: '',
+      });
+      const looseScanResult = await scanShelf(looseMangaShelf);
+      assert.equal(looseScanResult.scannedFileCount, 2);
+      assert.equal(looseScanResult.importedBookCount, 1);
+      assert.deepEqual(looseScanResult.errors, []);
+
+      const looseMangaBooks = listBooksByShelfId(looseMangaShelf.id);
+      assert.equal(looseMangaBooks.length, 1);
+      assert.equal(looseMangaBooks[0].title, '[Author] MixedSeries');
+
+      const looseMangaFiles = listBookFilesByShelfId(looseMangaShelf.id);
+      assert.equal(looseMangaFiles.length, 2);
+      const looseVolumeFile = looseMangaFiles.find((file) => file.fileName === '[Author] MixedSeries Vol.02');
+      assert.ok(looseVolumeFile);
+      assert.equal(looseVolumeFile.pageCount, 2);
+
+      const secondLooseScan = await scanShelf(looseMangaShelf);
+      assert.equal(secondLooseScan.unchangedFileCount, 2);
+      assert.equal(secondLooseScan.updatedFileCount, 0);
+
+      const readerPayload = await getMangaReaderBook(looseMangaBooks[0].id, looseVolumeFile.id, 'original', 'rightToLeft');
+      assert.ok(readerPayload);
+      assert.equal(readerPayload.selectedVolumeTitle, '[Author] MixedSeries Vol.02');
+      assert.equal(readerPayload.pages.length, 2);
+      assert.equal(readerPayload.volumes.length, 2);
+
+      const renderedPage = await getMangaReaderPage(looseMangaBooks[0].id, looseVolumeFile.id, 0, 'original', 'rightToLeft');
+      assert.ok(renderedPage.buffer.length > 0);
+      assert.equal(renderedPage.contentType, 'image/webp');
+
+      const volumeDownload = getMangaVolumeDownload(looseMangaBooks[0].id, looseVolumeFile.id);
+      assert.equal(volumeDownload.isDirectory, true);
+      assert.equal(volumeDownload.archiveFileName, '[Author] MixedSeries Vol.02.cbz');
     } finally {
       process.chdir(originalCwd);
     }

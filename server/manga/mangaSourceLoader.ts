@@ -5,6 +5,7 @@ import {getReaderZipArchive, getReaderZipArchiveVersion} from '../archive/reader
 import {resolveStoredShelfPath} from '../pathUtils.js';
 import type {BookFileRecord} from '../types.js';
 import type {MangaFormatKind, MangaVolumeSource} from './mangaSourceTypes.js';
+import {openDirectoryMangaSource} from './sources/directoryMangaSource.js';
 import {createEpubMangaSource, openEpubMangaSource} from './sources/epubMangaSource.js';
 import {openPdfMangaSource} from './sources/pdfMangaSource.js';
 import {openRarMangaSource} from './sources/rarMangaSource.js';
@@ -27,6 +28,8 @@ export async function openMangaVolumeSource(filePath: string): Promise<MangaVolu
   const format = await detectMangaFormat(filePath);
 
   switch (format) {
+    case 'directory':
+      return openDirectoryMangaSource(filePath);
     case 'pdf':
       return openPdfMangaSource(filePath);
     case 'rar':
@@ -43,6 +46,10 @@ export async function openMangaVolumeSource(filePath: string): Promise<MangaVolu
 export async function getCachedMangaVolumeSource(bookFile: BookFileRecord): Promise<MangaVolumeSource> {
   const filePath = resolveStoredShelfPath(bookFile.storedPath);
   const format = await detectMangaFormat(filePath);
+
+  if (format === 'directory') {
+    return openDirectoryMangaSource(filePath);
+  }
 
   if (format === 'zip') {
     const archive = await getReaderZipArchive(bookFile);
@@ -88,6 +95,12 @@ export function clearMangaSourceCache() {
 }
 
 export async function detectMangaFormat(filePath: string): Promise<MangaFormatKind> {
+  const stat = await fs.promises.stat(filePath);
+
+  if (stat.isDirectory()) {
+    return 'directory';
+  }
+
   const extension = path.extname(filePath).toLowerCase();
   const header = await readFileMagicHeader(filePath);
 
@@ -126,7 +139,7 @@ export async function detectMangaFormat(filePath: string): Promise<MangaFormatKi
 async function loadAndCacheNonZipSource(
   bookFile: BookFileRecord,
   filePath: string,
-  format: Exclude<MangaFormatKind, 'zip' | 'epub'>,
+  format: Exclude<MangaFormatKind, 'directory' | 'zip' | 'epub'>,
   cacheKey: string,
 ) {
   const source = format === 'pdf'

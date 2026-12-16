@@ -14,7 +14,7 @@ export const mangaImageExtensions = new Set([
   '.webp',
 ]);
 
-export type MangaFormatKind = 'zip' | 'rar' | '7z' | 'epub' | 'pdf';
+export type MangaFormatKind = 'directory' | 'zip' | 'rar' | '7z' | 'epub' | 'pdf';
 
 export interface MangaPageEntry {
   extension: string;

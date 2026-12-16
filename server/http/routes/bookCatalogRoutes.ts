@@ -4,6 +4,7 @@ import {deleteLibraryBook} from '../../books/bookDeletionService.js';
 import {
   BookDownloadNotFoundError,
   createBookDownloadArchive,
+  createDirectoryVolumeDownloadArchive,
   getBookDownload,
   getMangaVolumeDownload,
 } from '../../books/bookDownloadService.js';
@@ -28,7 +29,7 @@ export function registerBookCatalogRoutes(app: Express) {
     try {
       const download = getBookDownload(request.params.bookId);
 
-      if (download.files.length === 1) {
+      if (download.files.length === 1 && !download.files[0].isDirectory) {
         const [file] = download.files;
         response.download(file.absolutePath, file.fileName, (error) => {
           if (!error) {
@@ -78,6 +79,24 @@ export function registerBookCatalogRoutes(app: Express) {
 
     try {
       const download = getMangaVolumeDownload(request.params.bookId, request.params.volumeId);
+
+      if (download.isDirectory) {
+        if (request.method === 'HEAD') {
+          response.attachment(download.archiveFileName);
+          response.end();
+          return;
+        }
+
+        const archiveStream = createDirectoryVolumeDownloadArchive(download.absolutePath);
+        response.attachment(download.archiveFileName);
+        archiveStream.on('error', (error) => {
+          requestLogger.error({err: error}, 'Failed to archive manga volume download');
+          response.destroy(error);
+        });
+        archiveStream.pipe(response);
+        return;
+      }
+
       response.download(download.absolutePath, download.fileName, (error) => {
         if (!error) {
           return;

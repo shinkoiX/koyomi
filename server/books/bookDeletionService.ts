@@ -23,6 +23,6 @@ async function deleteBookSourceFiles(bookId: string) {
   ];
 
   for (const sourceFilePath of sourceFilePaths) {
-    await fs.promises.rm(sourceFilePath, {force: true});
+    await fs.promises.rm(sourceFilePath, {force: true, recursive: true});
   }
 }

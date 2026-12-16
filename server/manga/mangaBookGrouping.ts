@@ -1,7 +1,15 @@
 import {createHash} from 'node:crypto';
 import path from 'node:path';
 
+import {getAllowedShelfFileExtensions} from '../library/shelfFileCompatibility.js';
 import type {BookFileSourceType} from '../types.js';
+
+const mangaArchiveExtensions = new Set(getAllowedShelfFileExtensions('Manga'));
+
+export function stripMangaArchiveExtension(fileName: string) {
+  const extension = path.extname(fileName).toLowerCase();
+  return mangaArchiveExtensions.has(extension) ? fileName.slice(0, -extension.length) : fileName;
+}
 
 export interface MangaBookFileDescriptor {
   bookFingerprint: string;
@@ -30,7 +38,7 @@ export function describeMangaBookFile(input: {
     return null;
   }
 
-  const volumeTitle = path.parse(fileName).name;
+  const volumeTitle = stripMangaArchiveExtension(fileName);
   const seriesSegments = segments.slice(0, -1);
   const bookKey = seriesSegments.length === 0
     ? `file:${volumeTitle}`

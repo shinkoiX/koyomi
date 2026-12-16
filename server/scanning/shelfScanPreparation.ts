@@ -6,6 +6,8 @@ import path from 'node:path';
 import type {Logger} from 'pino';
 
 import {scanMangaArchiveMetadata} from '../manga/mangaArchiveScanner.js';
+import {isMangaImagePath} from '../manga/mangaSourceTypes.js';
+import {inspectDirectoryMangaVolume} from '../manga/sources/directoryMangaSource.js';
 import {scanNovelMetadata} from '../novels/novelFormatRegistry.js';
 import {compareNaturalText} from '../sortUtils.js';
 import type {BookFileRecord, BookFileSourceType, ShelfBookType} from '../types.js';
@@ -66,9 +68,24 @@ export function collectSupportedFiles(
   directoryPath: string,
   seenFilePaths: Set<string>,
   supportedExtensions: readonly string[],
+  options: {includeMangaDirectories?: boolean} = {},
+) {
+  return collectSupportedEntries(directoryPath, seenFilePaths, supportedExtensions, {
+    depth: 0,
+    includeMangaDirectories: options.includeMangaDirectories ?? false,
+  });
+}
+
+function collectSupportedEntries(
+  directoryPath: string,
+  seenFilePaths: Set<string>,
+  supportedExtensions: readonly string[],
+  options: {depth: number; includeMangaDirectories: boolean},
 ) {
   const files: string[] = [];
   let skippedFileCount = 0;
+  let directImageFileCount = 0;
+  let directSkippedNonImageCount = 0;
   const entries = fs.readdirSync(directoryPath, {withFileTypes: true})
     .sort((left, right) => compareNaturalText(left.name, right.name));
 
@@ -76,7 +93,10 @@ export function collectSupportedFiles(
     const absolutePath = path.join(directoryPath, entry.name);
 
     if (entry.isDirectory()) {
-      const nestedFiles = collectSupportedFiles(absolutePath, seenFilePaths, supportedExtensions);
+      const nestedFiles = collectSupportedEntries(absolutePath, seenFilePaths, supportedExtensions, {
+        depth: options.depth + 1,
+        includeMangaDirectories: options.includeMangaDirectories,
+      });
       files.push(...nestedFiles.files);
       skippedFileCount += nestedFiles.skippedFileCount;
       continue;
@@ -95,13 +115,34 @@ export function collectSupportedFiles(
     seenFilePaths.add(resolvedPath);
 
     if (!supportedExtensions.includes(path.extname(entry.name).toLowerCase())) {
-      skippedFileCount += 1;
+      if (options.includeMangaDirectories && isMangaImagePath(entry.name)) {
+        directImageFileCount += 1;
+      } else {
+        directSkippedNonImageCount += 1;
+      }
       continue;
     }
 
     files.push(resolvedPath);
   }
 
+  if (
+    options.includeMangaDirectories
+    && options.depth > 0
+    && files.length === 0
+    && directImageFileCount > 0
+  ) {
+    const resolvedDirectoryPath = path.resolve(directoryPath);
+
+    if (!seenFilePaths.has(resolvedDirectoryPath)) {
+      seenFilePaths.add(resolvedDirectoryPath);
+      files.push(resolvedDirectoryPath);
+    }
+
+    return {files, skippedFileCount};
+  }
+
+  skippedFileCount += directImageFileCount + directSkippedNonImageCount;
   return {files, skippedFileCount};
 }
 
@@ -132,9 +173,13 @@ async function prepareFileScan(
   try {
     const fileStat = await fs.promises.stat(candidate.absolutePath);
     const scannedAt = new Date().toISOString();
-    const fileMtime = Math.trunc(fileStat.mtimeMs);
+    const isDirectory = fileStat.isDirectory();
+    const directoryStats = isDirectory
+      ? await inspectDirectoryMangaVolume(candidate.absolutePath)
+      : null;
+    const fileMtime = directoryStats ? directoryStats.fileMtime : Math.trunc(fileStat.mtimeMs);
     const fileName = path.basename(candidate.absolutePath);
-    const fileSize = fileStat.size;
+    const fileSize = directoryStats ? directoryStats.fileSize : fileStat.size;
 
     if (!candidate.shouldRescanMetadata && canSkipUnchangedBookFile(candidate.existingBookFile, {
       fileMtime,
@@ -162,7 +207,9 @@ async function prepareFileScan(
       };
     }
 
-    const fileFingerprint = await hashFile(candidate.absolutePath);
+    const fileFingerprint = directoryStats
+      ? directoryStats.fileFingerprint
+      : await hashFile(candidate.absolutePath);
     const bookFingerprint = candidate.bookFingerprint ?? fileFingerprint;
     const fallbackMetadata = buildFallbackBookMetadata(
       candidate.bookTitle ?? path.parse(candidate.absolutePath).name,

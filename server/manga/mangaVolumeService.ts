@@ -1,5 +1,4 @@
 import fs from 'node:fs';
-import path from 'node:path';
 
 import {listBookFilesByBookId, updateBookFilePageCount} from '../books/bookFileRepository.js';
 import {getCoverThumbnailAssetPaths} from '../epub/coverAssetProcessor.js';
@@ -7,6 +6,7 @@ import {resolveStoredShelfPath} from '../pathUtils.js';
 import {compareNaturalText} from '../sortUtils.js';
 import type {BookChaptersPayload, BookFileRecord, ReaderChapterRecord} from '../types.js';
 import {extractMangaArchiveCoverAssets} from './mangaArchiveScanner.js';
+import {stripMangaArchiveExtension} from './mangaBookGrouping.js';
 import {getCachedMangaVolumeSource} from './mangaSourceLoader.js';
 import type {MangaPageEntry} from './mangaSourceTypes.js';
 import {listCompletedMangaVolumeIds} from './mangaVolumeCompletionRepository.js';
@@ -104,5 +104,5 @@ function getSortedActiveVolumeFiles(bookFiles: BookFileRecord[]) {
 }
 
 function getVolumeTitle(fileName: string) {
-  return path.parse(fileName).name;
+  return stripMangaArchiveExtension(fileName);
 }

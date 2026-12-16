@@ -168,7 +168,9 @@ export async function scanShelf(shelf: ShelfRecord): Promise<ShelfScanResult> {
       }
 
       scannedRoots.push(scanRoot);
-      const files = collectSupportedFiles(scanRoot.absolutePath, seenFilePaths, supportedExtensions);
+      const files = collectSupportedFiles(scanRoot.absolutePath, seenFilePaths, supportedExtensions, {
+        includeMangaDirectories: shelf.bookType === 'Manga',
+      });
       result.skippedFileCount += files.skippedFileCount;
 
       for (const absolutePath of files.files) {

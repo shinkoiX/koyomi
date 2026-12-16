@@ -1,9 +1,11 @@
+import fs from 'node:fs';
 import path from 'node:path';
 
 import sanitizeFilename from 'sanitize-filename';
 import yazl from 'yazl';
 
 import {resolveAllowedStoredLibraryPath} from '../library/libraryPathPolicy.js';
+import {listDirectoryMangaImagePaths} from '../manga/sources/directoryMangaSource.js';
 import {getBookById} from './bookRepository.js';
 import {getBookFileById, listBookFilesByBookId} from './bookFileRepository.js';
 
@@ -12,6 +14,12 @@ export class BookDownloadNotFoundError extends Error {
     super('Book download is unavailable.');
     this.name = 'BookDownloadNotFoundError';
   }
+}
+
+export interface BookDownloadItem {
+  absolutePath: string;
+  fileName: string;
+  isDirectory: boolean;
 }
 
 export function getBookDownload(bookId: string) {
@@ -24,10 +32,16 @@ export function getBookDownload(bookId: string) {
     throw new BookDownloadNotFoundError();
   }
 
-  const files = bookFiles.map((bookFile) => ({
-    absolutePath: resolveAllowedStoredLibraryPath(bookFile.storedPath),
-    fileName: bookFile.fileName,
-  }));
+  const files: BookDownloadItem[] = bookFiles.map((bookFile) => {
+    const absolutePath = resolveAllowedStoredLibraryPath(bookFile.storedPath);
+    const isDirectory = isExistingDirectory(absolutePath);
+
+    return {
+      absolutePath,
+      fileName: bookFile.fileName,
+      isDirectory,
+    };
+  });
 
   return {
     archiveFileName: `${sanitizeFilename(book.title) || 'book'}.zip`,
@@ -42,9 +56,14 @@ export function getMangaVolumeDownload(bookId: string, volumeId: string) {
     throw new BookDownloadNotFoundError();
   }
 
+  const absolutePath = resolveAllowedStoredLibraryPath(bookFile.storedPath);
+  const isDirectory = isExistingDirectory(absolutePath);
+
   return {
-    absolutePath: resolveAllowedStoredLibraryPath(bookFile.storedPath),
+    absolutePath,
+    archiveFileName: `${sanitizeFilename(bookFile.fileName) || 'volume'}.cbz`,
     fileName: bookFile.fileName,
+    isDirectory,
   };
 }
 
@@ -52,6 +71,13 @@ export function createBookDownloadArchive(download: ReturnType<typeof getBookDow
   const zip = new yazl.ZipFile();
 
   for (const file of download.files) {
+    if (file.isDirectory) {
+      for (const imagePath of listDirectoryMangaImagePaths(file.absolutePath)) {
+        zip.addFile(imagePath, `${file.fileName}/${path.basename(imagePath)}`, {compress: false});
+      }
+      continue;
+    }
+
     zip.addFile(file.absolutePath, file.fileName);
   }
 
@@ -59,12 +85,31 @@ export function createBookDownloadArchive(download: ReturnType<typeof getBookDow
   return zip.outputStream;
 }
 
-function withUniqueFileNames(files: Array<{absolutePath: string; fileName: string}>) {
+export function createDirectoryVolumeDownloadArchive(directoryPath: string) {
+  const zip = new yazl.ZipFile();
+
+  for (const imagePath of listDirectoryMangaImagePaths(directoryPath)) {
+    zip.addFile(imagePath, path.basename(imagePath), {compress: false});
+  }
+
+  zip.end();
+  return zip.outputStream;
+}
+
+function isExistingDirectory(targetPath: string) {
+  try {
+    return fs.statSync(targetPath).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
+function withUniqueFileNames(files: BookDownloadItem[]) {
   const usedFileNames = new Set<string>();
 
   return files.map((file) => {
-    const extension = path.extname(file.fileName);
-    const baseName = path.basename(file.fileName, extension);
+    const extension = file.isDirectory ? '' : path.extname(file.fileName);
+    const baseName = extension ? path.basename(file.fileName, extension) : file.fileName;
     let fileName = file.fileName;
     let suffix = 2;
 
