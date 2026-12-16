@@ -37,6 +37,7 @@ interface MangaImageCrop {
 
 interface MangaRenderedPagePart {
   buffer: Buffer;
+  channels: 1 | 2 | 3 | 4;
   height: number;
   width: number;
 }
@@ -84,20 +85,17 @@ export async function renderMangaReaderDisplayPage(
     return renderSinglePagePart(displayPage.parts[0], imageEntries);
   }
 
-  const renderedParts = await Promise.all(
-    displayPage.parts.map((part) => renderPagePartForComposite(part, imageEntries)),
-  );
-  const outputHeight = Math.max(...renderedParts.map((part) => part.height));
+  const outputHeight = Math.max(...displayPage.parts.map((part) => part.height));
   const normalizedParts = await Promise.all(
-    renderedParts.map((part) => normalizeRenderedPagePart(part, outputHeight)),
+    displayPage.parts.map((part) => renderNormalizedRawPagePart(part, imageEntries, outputHeight)),
   );
   const outputWidth = normalizedParts.reduce((width, part) => width + part.width, 0);
   let left = 0;
 
   return sharp({
     create: {
-      background: {alpha: 1, b: 255, g: 255, r: 255},
-      channels: 4,
+      background: {b: 255, g: 255, r: 255},
+      channels: 3,
       height: outputHeight,
       width: outputWidth,
     },
@@ -106,6 +104,11 @@ export async function renderMangaReaderDisplayPage(
       const compositeInput = {
         input: part.buffer,
         left,
+        raw: {
+          channels: part.channels,
+          height: part.height,
+          width: part.width,
+        },
         top: 0,
       };
 
@@ -113,7 +116,7 @@ export async function renderMangaReaderDisplayPage(
 
       return compositeInput;
     }))
-    .webp({quality: 85})
+    .webp({effort: 1, quality: 82})
     .toBuffer();
 }
 
@@ -296,50 +299,37 @@ async function renderSinglePagePart(
   const croppedPipeline = part.crop ? pipeline.extract(part.crop) : pipeline;
 
   return croppedPipeline
-    .webp({quality: 85})
+    .webp({effort: 1, quality: 82})
     .toBuffer();
 }
 
-async function renderPagePartForComposite(
+async function renderNormalizedRawPagePart(
   part: MangaReaderDisplayPagePart,
   imageEntries: MangaPageEntry[],
-): Promise<MangaRenderedPagePart> {
-  return {
-    buffer: await renderPagePartAsPng(part, imageEntries),
-    height: part.height,
-    width: part.width,
-  };
-}
-
-async function renderPagePartAsPng(
-  part: MangaReaderDisplayPagePart,
-  imageEntries: MangaPageEntry[],
-) {
-  const sourceBuffer = await imageEntries[part.sourcePageIndex].readBuffer();
-  const pipeline = sharp(sourceBuffer).rotate();
-  const croppedPipeline = part.crop ? pipeline.extract(part.crop) : pipeline;
-
-  return croppedPipeline
-    .png()
-    .toBuffer();
-}
-
-async function normalizeRenderedPagePart(
-  part: MangaRenderedPagePart,
   outputHeight: number,
 ): Promise<MangaRenderedPagePart> {
-  if (part.height === outputHeight) {
-    return part;
+  const sourceBuffer = await imageEntries[part.sourcePageIndex].readBuffer();
+  let pipeline = sharp(sourceBuffer).rotate();
+
+  if (part.crop) {
+    pipeline = pipeline.extract(part.crop);
   }
 
-  const resizedWidth = Math.max(1, Math.round(part.width * outputHeight / part.height));
+  if (part.height !== outputHeight) {
+    const resizedWidth = Math.max(1, Math.round(part.width * outputHeight / part.height));
+    pipeline = pipeline.resize({height: outputHeight, width: resizedWidth});
+  }
+
+  const {data, info} = await pipeline
+    .flatten({background: {b: 255, g: 255, r: 255}})
+    .removeAlpha()
+    .raw()
+    .toBuffer({resolveWithObject: true});
 
   return {
-    buffer: await sharp(part.buffer)
-      .resize({height: outputHeight, width: resizedWidth})
-      .png()
-      .toBuffer(),
-    height: outputHeight,
-    width: resizedWidth,
+    buffer: data,
+    channels: info.channels as 1 | 2 | 3 | 4,
+    height: info.height,
+    width: info.width,
   };
 }

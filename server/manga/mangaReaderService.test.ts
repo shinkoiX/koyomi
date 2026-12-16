@@ -66,6 +66,13 @@ test('builds manga reader payload and serves cached webp pages', async () => {
             height: 1,
             imageUrl: buildExpectedMangaPageUrl(book.id, volume2.id, 0, 'original', 'rightToLeft', 'series-vol-2'),
             index: 0,
+            parts: [
+              {
+                height: 1,
+                imageUrl: `/api/books/${encodeURIComponent(book.id)}/manga/volumes/${encodeURIComponent(volume2.id)}/source-pages/0?v=series-vol-2`,
+                width: 1,
+              },
+            ],
             sourcePageIndexes: [0],
             width: 1,
           },
@@ -73,6 +80,13 @@ test('builds manga reader payload and serves cached webp pages', async () => {
             height: 1,
             imageUrl: buildExpectedMangaPageUrl(book.id, volume2.id, 1, 'original', 'rightToLeft', 'series-vol-2'),
             index: 1,
+            parts: [
+              {
+                height: 1,
+                imageUrl: `/api/books/${encodeURIComponent(book.id)}/manga/volumes/${encodeURIComponent(volume2.id)}/source-pages/1?v=series-vol-2`,
+                width: 1,
+              },
+            ],
             sourcePageIndexes: [1],
             width: 1,
           },
@@ -86,6 +100,11 @@ test('builds manga reader payload and serves cached webp pages', async () => {
           {id: volume2.id, order: 1, pageCount: 2, title: 'Series Vol 2'},
         ],
       });
+
+      const {getMangaReaderSourcePage} = await import('./mangaReaderService.js');
+      const sourcePage = await getMangaReaderSourcePage(book.id, volume2.id, 0);
+      assert.equal(sourcePage.contentType, 'image/png');
+      assert.deepEqual(sourcePage.buffer, onePixelPngBuffer);
 
       assert.equal((await getMangaReaderBook(book.id, volume1.id))?.selectedVolumeId, volume1.id);
 

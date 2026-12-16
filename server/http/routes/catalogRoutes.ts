@@ -18,38 +18,39 @@ import {getShelfById} from '../../library/shelfRepository.js';
 import {LibraryPathOutsideRootsError} from '../../library/libraryPathPolicy.js';
 import {parseCoverBatchCount, parseExcludedCoverQuery} from '../catalogRequestParsers.js';
 import {browseDirectories} from '../directoryBrowser.js';
+import {signMediaUrlsInPayload} from '../mediaRedirect.js';
 import {
   getPathQueryValue,
   parseShelfPathInput,
 } from '../shelfRequestParsers.js';
 
 export function registerCatalogRoutes(app: Express) {
-  app.get('/api/catalog', (_request, response) => {
-    response.json(getLibraryCatalog());
+  app.get('/api/catalog', (request, response) => {
+    response.json(signMediaUrlsInPayload(request, getLibraryCatalog()));
   });
 
-  app.get('/api/catalog/home', (_request, response) => {
-    response.json(getHomeCatalog());
+  app.get('/api/catalog/home', (request, response) => {
+    response.json(signMediaUrlsInPayload(request, getHomeCatalog()));
   });
 
-  app.get('/api/catalog/current-reading', (_request, response) => {
-    response.json(getCurrentReadingBook());
+  app.get('/api/catalog/current-reading', (request, response) => {
+    response.json(signMediaUrlsInPayload(request, getCurrentReadingBook()));
   });
 
   app.get('/api/catalog/library', (request, response) => {
     const pagination = parsePaginationQuery(request.query);
 
-    response.json(getLibraryCatalogPage(pagination.offset, pagination.limit));
+    response.json(signMediaUrlsInPayload(request, getLibraryCatalogPage(pagination.offset, pagination.limit)));
   });
 
   app.get('/api/catalog/favorites', (request, response) => {
     const pagination = parsePaginationQuery(request.query);
 
-    response.json(getFavoriteCatalogPage(pagination.offset, pagination.limit));
+    response.json(signMediaUrlsInPayload(request, getFavoriteCatalogPage(pagination.offset, pagination.limit)));
   });
 
-  app.get('/api/catalog/settings/shelves', (_request, response) => {
-    response.json(getSettingsShelfCards());
+  app.get('/api/catalog/settings/shelves', (request, response) => {
+    response.json(signMediaUrlsInPayload(request, getSettingsShelfCards()));
   });
 
   app.get('/api/catalog/events', (_request, response) => {
@@ -93,7 +94,7 @@ export function registerCatalogRoutes(app: Express) {
       return;
     }
 
-    response.json(collection);
+    response.json(signMediaUrlsInPayload(request, collection));
   });
 
   app.get('/api/shelves/:shelfId/catalog', (request, response) => {
@@ -105,7 +106,7 @@ export function registerCatalogRoutes(app: Express) {
       return;
     }
 
-    response.json(shelfCatalog);
+    response.json(signMediaUrlsInPayload(request, shelfCatalog));
   });
 
   app.get('/api/shelves/:shelfId/covers', (request, response) => {
@@ -127,7 +128,7 @@ export function registerCatalogRoutes(app: Express) {
       return;
     }
 
-    response.json(coverBatch);
+    response.json(signMediaUrlsInPayload(request, coverBatch));
   });
 
   app.get('/api/shelves/:shelfId/collections/:collectionId/covers', (request, response) => {
@@ -149,7 +150,7 @@ export function registerCatalogRoutes(app: Express) {
       return;
     }
 
-    response.json(coverBatch);
+    response.json(signMediaUrlsInPayload(request, coverBatch));
   });
 }
 

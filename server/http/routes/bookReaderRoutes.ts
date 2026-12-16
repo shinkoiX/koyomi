@@ -10,10 +10,15 @@ import {
   ReaderResourceUnavailableError,
 } from '../../novels/novelReaderService.js';
 import {getRequestLogger} from '../../logger.js';
-import {getMangaReaderBook, getMangaReaderPage} from '../../manga/mangaReaderService.js';
+import {
+  getMangaReaderBook,
+  getMangaReaderPage,
+  getMangaReaderSourcePage,
+} from '../../manga/mangaReaderService.js';
 import {getMangaBookVolumes} from '../../manga/mangaVolumeService.js';
 import {parseReaderChapterBatchInput} from '../bookRequestParsers.js';
 import {parseMangaPageIndex, parseMangaReaderOptions} from '../mangaReaderRequestParsers.js';
+import {signMediaUrlsInPayload} from '../mediaRedirect.js';
 import {respondToRouteError} from '../routeErrorResponse.js';
 
 const readerBookErrorMapping = [
@@ -39,7 +44,7 @@ export function registerBookReaderRoutes(app: Express) {
       const chapters = book.bookType === 'Manga'
         ? await getMangaBookVolumes(book.id)
         : await getBookChapters(book.id);
-      response.json(chapters);
+      response.json(signMediaUrlsInPayload(request, chapters));
     } catch (error) {
       respondToRouteError({
         error,
@@ -96,7 +101,7 @@ export function registerBookReaderRoutes(app: Express) {
         return;
       }
 
-      response.json(readerBook);
+      response.json(signMediaUrlsInPayload(request, readerBook));
     } catch (error) {
       respondToRouteError({
         error,
@@ -139,7 +144,7 @@ function registerMangaReaderRoutes(app: Express) {
         return;
       }
 
-      response.json(readerBook);
+      response.json(signMediaUrlsInPayload(request, readerBook));
     } catch (error) {
       respondToRouteError({
         error,
@@ -221,6 +226,39 @@ function registerReaderResourceRoutes(app: Express) {
         expectedErrors: readerResourceErrorMapping,
         fallbackMessage: 'Failed to load manga page.',
         loggerMessage: 'Failed to load manga page',
+        requestLogger,
+        response,
+      });
+    }
+  });
+
+  app.get('/api/books/:bookId/manga/volumes/:volumeId/source-pages/:sourcePageIndex', async (request, response) => {
+    const requestLogger = getRequestLogger(response).child({
+      bookId: request.params.bookId,
+      sourcePageIndex: request.params.sourcePageIndex,
+      volumeId: request.params.volumeId,
+    });
+    const sourcePageIndex = parseMangaPageIndex(request.params.sourcePageIndex);
+
+    if (sourcePageIndex === null) {
+      response.status(400).json({error: 'Manga source page index is invalid.'});
+      return;
+    }
+
+    try {
+      const page = await getMangaReaderSourcePage(
+        request.params.bookId,
+        request.params.volumeId,
+        sourcePageIndex,
+      );
+      response.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      response.type(page.contentType).send(page.buffer);
+    } catch (error) {
+      respondToRouteError({
+        error,
+        expectedErrors: readerResourceErrorMapping,
+        fallbackMessage: 'Failed to load manga source page.',
+        loggerMessage: 'Failed to load manga source page',
         requestLogger,
         response,
       });

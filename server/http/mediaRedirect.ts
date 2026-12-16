@@ -16,6 +16,7 @@ const mediaRedirectSignatureDomain = 'media-redirect:v1';
 const allowlistedMediaRoutePatterns = [
   new RegExp(`^${escapeRegExp(coverAssetsPublicPath)}/.+$`),
   /^\/api\/books\/[^/]+\/manga\/volumes\/[^/]+\/pages\/[^/]+\.webp$/,
+  /^\/api\/books\/[^/]+\/manga\/volumes\/[^/]+\/source-pages\/[^/]+$/,
   /^\/api\/books\/[^/]+\/resource$/,
   /^\/api\/books\/[^/]+\/download$/,
   /^\/api\/books\/[^/]+\/manga\/volumes\/[^/]+\/download$/,
@@ -209,6 +210,77 @@ export function verifySignedMediaRequest(input: {
 
 export function isMediaRedirectRequestLoop(request: Request, config: MediaRedirectConfig) {
   return isRequestTargetingMediaRedirectHost(request, config) || isDirectLocalClientRequest(request);
+}
+
+const signableMediaPayloadKeys = new Set(['cover', 'coverThumbnail', 'covers', 'imageUrl']);
+
+export function signMediaUrlForRequest(
+  request: Request,
+  mediaUrl: string,
+  env: NodeJS.ProcessEnv = process.env,
+) {
+  const config = readMediaRedirectConfig(env);
+
+  if (!config || isMediaRedirectRequestLoop(request, config)) {
+    return mediaUrl;
+  }
+
+  return createSignedMediaRedirectUrl({
+    config,
+    env,
+    originalUrl: mediaUrl,
+  }) ?? mediaUrl;
+}
+
+export function signMediaUrlsInPayload<T>(
+  request: Request,
+  payload: T,
+  env: NodeJS.ProcessEnv = process.env,
+): T {
+  const config = readMediaRedirectConfig(env);
+
+  if (!config || isMediaRedirectRequestLoop(request, config)) {
+    return payload;
+  }
+
+  return rewriteMediaPayloadValue(payload, config, env) as T;
+}
+
+function rewriteMediaPayloadValue(
+  value: unknown,
+  config: MediaRedirectConfig,
+  env: NodeJS.ProcessEnv,
+): unknown {
+  if (Array.isArray(value)) {
+    return value.map((item) => rewriteMediaPayloadValue(item, config, env));
+  }
+
+  if (!value || typeof value !== 'object') {
+    return value;
+  }
+
+  const record = value as Record<string, unknown>;
+  const nextRecord: Record<string, unknown> = {};
+
+  for (const [key, entryValue] of Object.entries(record)) {
+    if (key === 'covers' && Array.isArray(entryValue)) {
+      nextRecord[key] = entryValue.map((item) => (
+        typeof item === 'string'
+          ? (createSignedMediaRedirectUrl({config, env, originalUrl: item}) ?? item)
+          : item
+      ));
+      continue;
+    }
+
+    if (signableMediaPayloadKeys.has(key) && typeof entryValue === 'string') {
+      nextRecord[key] = createSignedMediaRedirectUrl({config, env, originalUrl: entryValue}) ?? entryValue;
+      continue;
+    }
+
+    nextRecord[key] = rewriteMediaPayloadValue(entryValue, config, env);
+  }
+
+  return nextRecord;
 }
 
 export function isRequestTargetingMediaRedirectHost(request: Request, config: MediaRedirectConfig) {

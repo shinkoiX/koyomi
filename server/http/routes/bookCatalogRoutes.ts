@@ -13,6 +13,7 @@ import {searchCatalogBooks} from '../../books/catalogBookRepository.js';
 import {getBookDetail} from '../../catalogService.js';
 import {getRequestLogger} from '../../logger.js';
 import {parseDeleteBookInput} from '../bookRequestParsers.js';
+import {signMediaUrlsInPayload} from '../mediaRedirect.js';
 
 export function registerBookCatalogRoutes(app: Express) {
   app.get('/api/books/search', (request, response) => {
@@ -20,7 +21,7 @@ export function registerBookCatalogRoutes(app: Express) {
     const requestedLimit = typeof request.query.limit === 'string' ? Number(request.query.limit) : 8;
     const limit = Number.isFinite(requestedLimit) ? requestedLimit : 8;
 
-    response.json(searchCatalogBooks(query, limit));
+    response.json(signMediaUrlsInPayload(request, searchCatalogBooks(query, limit)));
   });
 
   app.get('/api/books/:bookId/download', (request, response) => {
@@ -129,7 +130,7 @@ export function registerBookCatalogRoutes(app: Express) {
       return;
     }
 
-    response.json(book);
+    response.json(signMediaUrlsInPayload(request, book));
   });
 
   app.delete('/api/books/:bookId', async (request, response) => {

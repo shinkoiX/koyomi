@@ -297,6 +297,34 @@ test('enforces auth, signed 302 redirects, anti-loop protection, and CORS across
             redirect: 'manual',
           });
           assert.equal(bearerRedirect.status, 302);
+
+          // Manga reader payload directly signs both page imageUrl and raw source-page part imageUrl
+          const mangaReaderResponse = await fetch(
+            `${baseUrl}/api/books/${mangaBook.id}/manga/reader?volume=${encodeURIComponent(mangaVolume.id)}&pageLayout=single&pageTurnDirection=rightToLeft`,
+            {headers: mainDomainHeaders},
+          );
+          assert.equal(mangaReaderResponse.status, 200);
+          const mangaReaderPayload = await mangaReaderResponse.json() as {
+            pages: Array<{imageUrl: string; parts?: Array<{imageUrl: string}>}>;
+          };
+          assert.ok(mangaReaderPayload.pages.length > 0);
+          const signedPartUrl = new URL(mangaReaderPayload.pages[0].parts?.[0]?.imageUrl ?? '');
+          assert.equal(signedPartUrl.origin, mediaOrigin);
+          assert.match(signedPartUrl.pathname, /\/source-pages\/0$/);
+          assert.ok(signedPartUrl.searchParams.get('_sig'));
+
+          const rawSourceResponse = await fetch(`${baseUrl}${signedPartUrl.pathname}${signedPartUrl.search}`, {
+            headers: {
+              origin: mainOrigin,
+              'x-forwarded-for': '203.0.113.10',
+              'x-forwarded-host': 'media.example.com:8443',
+              'x-forwarded-proto': 'https',
+            },
+            redirect: 'manual',
+          });
+          assert.equal(rawSourceResponse.status, 200);
+          assert.equal(rawSourceResponse.headers.get('access-control-allow-origin'), mainOrigin);
+          assert.equal(rawSourceResponse.headers.get('content-type')?.startsWith('image/'), true);
         });
 
         await t.test('rejects tampered paths, tampered query params, and expired signatures with 401', async () => {

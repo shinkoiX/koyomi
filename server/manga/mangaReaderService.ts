@@ -151,12 +151,44 @@ export async function getMangaReaderPage(
     throw new ReaderResourceUnavailableError('Manga page not found.');
   }
 
+  const renderedBuffer = await renderMangaReaderDisplayPage(displayPage, imageEntries);
+
   await fs.promises.mkdir(path.dirname(cachePath), {recursive: true});
-  await fs.promises.writeFile(cachePath, await renderMangaReaderDisplayPage(displayPage, imageEntries));
+  await fs.promises.writeFile(cachePath, renderedBuffer);
 
   return {
-    buffer: await fs.promises.readFile(cachePath),
+    buffer: renderedBuffer,
     contentType: 'image/webp',
+  };
+}
+
+export async function getMangaReaderSourcePage(
+  bookId: string,
+  volumeId: string,
+  sourcePageIndex: number,
+) {
+  const book = getCatalogBookById(bookId);
+  const bookFile = getBookFileById(volumeId);
+
+  if (!book || book.bookType !== 'Manga' || !bookFile || bookFile.bookId !== book.id || bookFile.isMissing) {
+    throw new ReaderResourceUnavailableError('Manga page not found.');
+  }
+
+  const {pages: imageEntries} = await getCachedMangaVolumeSource(bookFile);
+
+  if (bookFile.pageCount !== imageEntries.length) {
+    updateBookFilePageCount(bookFile.id, imageEntries.length);
+  }
+
+  const imageEntry = imageEntries[sourcePageIndex];
+
+  if (!imageEntry) {
+    throw new ReaderResourceUnavailableError('Manga page not found.');
+  }
+
+  return {
+    buffer: await imageEntry.readBuffer(),
+    contentType: getMangaSourcePageContentType(imageEntry.extension),
   };
 }
 
@@ -221,6 +253,12 @@ function buildMangaPageRecords(
         doublePageIncludesCover,
       ),
       index: displayPage.index,
+      parts: displayPage.parts.map((part) => ({
+        ...(part.crop ? {crop: part.crop} : {}),
+        height: part.height,
+        imageUrl: buildMangaSourcePageUrl(bookId, volume, part.sourcePageIndex),
+        width: part.width,
+      })),
       sourcePageIndexes: displayPage.sourcePageIndexes,
       width: dimensions.width,
     };
@@ -254,6 +292,48 @@ function buildMangaPageUrl(
     'pages',
     `${pageIndex}.webp`,
   ].join('/')}?${searchParams.toString()}`;
+}
+
+function buildMangaSourcePageUrl(
+  bookId: string,
+  volume: MangaReaderVolumeRecord,
+  sourcePageIndex: number,
+) {
+  const searchParams = new URLSearchParams({
+    v: volume.bookFile.contentFingerprint,
+  });
+
+  return `${[
+    '/api/books',
+    encodeURIComponent(bookId),
+    'manga/volumes',
+    encodeURIComponent(volume.id),
+    'source-pages',
+    String(sourcePageIndex),
+  ].join('/')}?${searchParams.toString()}`;
+}
+
+function getMangaSourcePageContentType(extension: string) {
+  switch (extension.toLowerCase()) {
+    case '.jpg':
+    case '.jpeg':
+      return 'image/jpeg';
+    case '.png':
+      return 'image/png';
+    case '.webp':
+      return 'image/webp';
+    case '.avif':
+      return 'image/avif';
+    case '.gif':
+      return 'image/gif';
+    case '.bmp':
+      return 'image/bmp';
+    case '.tif':
+    case '.tiff':
+      return 'image/tiff';
+    default:
+      return 'application/octet-stream';
+  }
 }
 
 function toReaderChapterRecord(volume: MangaReaderVolumeRecord, pageCountOverride?: number): ReaderChapterRecord {
