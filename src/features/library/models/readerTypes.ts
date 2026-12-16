@@ -58,10 +58,25 @@ export interface BookChaptersPayload {
   chapters: BookChapter[];
 }
 
+export interface MangaReaderPageCrop {
+  height: number;
+  left: number;
+  top: number;
+  width: number;
+}
+
+export interface MangaReaderPagePart {
+  crop?: MangaReaderPageCrop;
+  height: number;
+  imageUrl: string;
+  width: number;
+}
+
 export interface MangaReaderPage {
   height: number;
   imageUrl: string;
   index: number;
+  parts?: MangaReaderPagePart[];
   sourcePageIndexes: number[];
   width: number;
 }

@@ -6,6 +6,8 @@ import {
   buildMangaAdjacentPageImageLoadIndexes,
   buildMangaPageImageLoadIndexes,
   buildMangaPageImageRetainedIndexSet,
+  clearRawMangaSourceCache,
+  loadMangaReaderPageImage,
   releaseFailedMangaReaderPageImages,
   releaseMangaReaderPageImageEntry,
   sumMangaPageImageCacheBytes,
@@ -218,6 +220,127 @@ test('releases every failed manga page while preserving loaded and loading entri
   assert.deepEqual(removedImageUrls, ['page-0', 'page-2']);
   assert.deepEqual(releasedImageUrls, removedImageUrls);
   assert.deepEqual([...cache.keys()], ['page-1']);
+});
+
+test('loads raw single source part directly and deduplicates split spread fetches on client canvas', async () => {
+  const originalFetch = globalThis.fetch;
+  const originalImage = globalThis.Image;
+  const originalDocument = globalThis.document;
+  const originalCreateObjectURL = URL.createObjectURL;
+  const originalRevokeObjectURL = URL.revokeObjectURL;
+  const fetchedUrls: string[] = [];
+  const drawCalls: Array<number[]> = [];
+  let blobCounter = 0;
+
+  clearRawMangaSourceCache();
+
+  globalThis.fetch = (async (input: string | URL | Request) => {
+    const url = String(input);
+    fetchedUrls.push(url);
+    return new Response(new Uint8Array([1, 2, 3, 4]), {
+      headers: {'content-length': '4', 'content-type': 'image/jpeg'},
+      status: 200,
+    });
+  }) as typeof fetch;
+
+  URL.createObjectURL = () => `blob:test-${++blobCounter}`;
+  URL.revokeObjectURL = () => {};
+
+  class MockImage {
+    naturalHeight = 2000;
+    naturalWidth = 2800;
+    onload: (() => void) | null = null;
+    onerror: (() => void) | null = null;
+    decode() {
+      return Promise.resolve();
+    }
+    set src(_value: string) {
+      queueMicrotask(() => {
+        this.onload?.();
+      });
+    }
+  }
+
+  Object.defineProperty(globalThis, 'Image', {
+    configurable: true,
+    value: MockImage,
+  });
+  Object.defineProperty(globalThis, 'document', {
+    configurable: true,
+    value: {
+      createElement: () => ({
+        height: 0,
+        width: 0,
+        getContext: () => ({
+          fillStyle: '',
+          fillRect: () => {},
+          drawImage: (_img: unknown, sx: number, sy: number, sw: number, sh: number, dx: number, dy: number, dw: number, dh: number) => {
+            drawCalls.push([sx, sy, sw, sh, dx, dy, dw, dh]);
+          },
+        }),
+        toBlob: (callback: (blob: Blob | null) => void) => {
+          callback(new Blob([new Uint8Array([9, 8, 7])], {type: 'image/jpeg'}));
+        },
+      }),
+    },
+  });
+
+  try {
+    const controller = new AbortController();
+
+    // 1. Single uncropped part bypasses legacy imageUrl and fetches raw part URL directly
+    const directResult = await loadMangaReaderPageImage(
+      '/legacy/pages/0.webp',
+      controller.signal,
+      () => {},
+      [{height: 2000, imageUrl: 'https://media.example/source-pages/0', width: 1400}],
+    );
+    assert.ok(directResult.objectUrl.startsWith('blob:test-'));
+    assert.deepEqual(fetchedUrls, ['https://media.example/source-pages/0']);
+
+    // 2. Two split halves of the same spread only fetch the raw spread ONCE
+    const [rightHalf, leftHalf] = await Promise.all([
+      loadMangaReaderPageImage(
+        '/legacy/pages/1.webp',
+        controller.signal,
+        () => {},
+        [{
+          crop: {height: 2000, left: 1400, top: 0, width: 1400},
+          height: 2000,
+          imageUrl: 'https://media.example/source-pages/1',
+          width: 1400,
+        }],
+      ),
+      loadMangaReaderPageImage(
+        '/legacy/pages/2.webp',
+        controller.signal,
+        () => {},
+        [{
+          crop: {height: 2000, left: 0, top: 0, width: 1400},
+          height: 2000,
+          imageUrl: 'https://media.example/source-pages/1',
+          width: 1400,
+        }],
+      ),
+    ]);
+    assert.ok(rightHalf.objectUrl.startsWith('blob:test-'));
+    assert.ok(leftHalf.objectUrl.startsWith('blob:test-'));
+    assert.deepEqual(fetchedUrls, [
+      'https://media.example/source-pages/0',
+      'https://media.example/source-pages/1',
+    ]);
+    assert.deepEqual(drawCalls, [
+      [1400, 0, 1400, 2000, 0, 0, 1400, 2000],
+      [0, 0, 1400, 2000, 0, 0, 1400, 2000],
+    ]);
+  } finally {
+    clearRawMangaSourceCache();
+    globalThis.fetch = originalFetch;
+    URL.createObjectURL = originalCreateObjectURL;
+    URL.revokeObjectURL = originalRevokeObjectURL;
+    Object.defineProperty(globalThis, 'Image', {configurable: true, value: originalImage});
+    Object.defineProperty(globalThis, 'document', {configurable: true, value: originalDocument});
+  }
 });
 
 function createPages(pageCount: number): MangaReaderPage[] {

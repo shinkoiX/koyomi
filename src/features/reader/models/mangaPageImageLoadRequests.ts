@@ -1,5 +1,6 @@
 import type {
   MangaReaderPage,
+  MangaReaderPagePart,
   ReaderCacheSettings,
 } from '@/features/library/models/types';
 import {readerCacheSettingsDefaults} from '@/features/reader/config/cacheSettings';
@@ -8,6 +9,7 @@ import {buildMangaAdjacentPageImageLoadIndexes} from './mangaPageImageCache';
 export interface MangaReaderPageImageLoadRequest {
   imageUrl: string;
   pageIndex: number;
+  parts?: MangaReaderPagePart[];
 }
 
 export function buildMangaPageImageLoadRequests(pages: MangaReaderPage[], pageIndexes: number[]) {
@@ -15,13 +17,18 @@ export function buildMangaPageImageLoadRequests(pages: MangaReaderPage[], pageIn
   const seenImageUrls = new Set<string>();
 
   for (const pageIndex of pageIndexes) {
-    const imageUrl = pages[pageIndex]?.imageUrl;
+    const page = pages[pageIndex];
+    const imageUrl = page?.imageUrl;
 
     if (!imageUrl || seenImageUrls.has(imageUrl)) {
       continue;
     }
 
-    requests.push({imageUrl, pageIndex});
+    requests.push({
+      imageUrl,
+      pageIndex,
+      ...(page.parts?.length ? {parts: page.parts} : {}),
+    });
     seenImageUrls.add(imageUrl);
   }
 
@@ -47,14 +54,22 @@ export function buildMangaAdjacentPageImageLoadRequests(input: {
   });
 
   return [
-    ...adjacentPageIndexes.nextPageIndexes.map((pageIndex) => ({
-      imageUrl: input.nextVolumePages[pageIndex].imageUrl,
-      pageIndex: input.currentPageCount + pageIndex,
-    })),
-    ...adjacentPageIndexes.previousPageIndexes.map((pageIndex, index) => ({
-      imageUrl: input.previousVolumePages[pageIndex].imageUrl,
-      pageIndex: -index - 1,
-    })),
+    ...adjacentPageIndexes.nextPageIndexes.map((pageIndex) => {
+      const page = input.nextVolumePages[pageIndex];
+      return {
+        imageUrl: page.imageUrl,
+        pageIndex: input.currentPageCount + pageIndex,
+        ...(page.parts?.length ? {parts: page.parts} : {}),
+      };
+    }),
+    ...adjacentPageIndexes.previousPageIndexes.map((pageIndex, index) => {
+      const page = input.previousVolumePages[pageIndex];
+      return {
+        imageUrl: page.imageUrl,
+        pageIndex: -index - 1,
+        ...(page.parts?.length ? {parts: page.parts} : {}),
+      };
+    }),
   ];
 }
 

@@ -39,7 +39,7 @@ interface UseMangaReaderPageImageLoaderInput {
   readerCacheSettings: ReaderCacheSettings;
 }
 
-const mangaReaderPageImageConcurrencyLimit = 2;
+const mangaReaderPageImageConcurrencyLimit = 4;
 const emptyMangaReaderPages: MangaReaderPage[] = [];
 
 export function useMangaReaderPageImageLoader({
@@ -259,7 +259,7 @@ export function useMangaReaderPageImageLoader({
           status: 'loading',
         },
       }));
-    })
+    }, request.parts)
       .then((loadedImage) => {
         const entry = entriesRef.current.get(request.imageUrl);
 

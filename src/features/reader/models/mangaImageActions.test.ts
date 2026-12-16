@@ -5,6 +5,7 @@ import {messages} from '@/i18n';
 
 import {
   type MangaImageActionTarget,
+  openMangaImageInNewTab,
   shareMangaImageWithChatGpt,
 } from './mangaImageActions';
 
@@ -82,6 +83,30 @@ test('does not clear the clipboard when sharing with an empty prompt', async () 
     Object.defineProperty(globalThis, 'navigator', {
       configurable: true,
       value: originalNavigator,
+    });
+  }
+});
+
+test('opens WYSIWYG objectUrl in new tab when available', () => {
+  const originalWindow = globalThis.window;
+  const opened: string[] = [];
+
+  Object.defineProperty(globalThis, 'window', {
+    configurable: true,
+    value: {
+      open: (url: string) => {
+        opened.push(url);
+      },
+    },
+  });
+
+  try {
+    openMangaImageInNewTab(createTarget());
+    assert.deepEqual(opened, ['blob:image']);
+  } finally {
+    Object.defineProperty(globalThis, 'window', {
+      configurable: true,
+      value: originalWindow,
     });
   }
 });

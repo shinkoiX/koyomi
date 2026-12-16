@@ -10,7 +10,7 @@ export interface MangaImageActionTarget {
 }
 
 export function openMangaImageInNewTab(target: MangaImageActionTarget) {
-  window.open(target.imageUrl, '_blank', 'noopener,noreferrer');
+  window.open(target.objectUrl || target.imageUrl, '_blank', 'noopener,noreferrer');
 }
 
 export async function copyMangaImage(
