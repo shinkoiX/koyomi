@@ -189,10 +189,27 @@ data class ReaderChapterBatchRequestDto(
 )
 
 @Serializable
+data class MangaPageCropDto(
+    val height: Int,
+    val left: Int,
+    val top: Int,
+    val width: Int,
+)
+
+@Serializable
+data class MangaPagePartDto(
+    val crop: MangaPageCropDto? = null,
+    val height: Int,
+    val imageUrl: String,
+    val width: Int,
+)
+
+@Serializable
 data class MangaPageDto(
     val height: Int,
     val imageUrl: String,
     val index: Int,
+    val parts: List<MangaPagePartDto> = emptyList(),
     val sourcePageIndexes: List<Int>,
     val width: Int,
 )

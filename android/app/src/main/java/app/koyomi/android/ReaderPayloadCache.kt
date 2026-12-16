@@ -2,6 +2,7 @@ package app.koyomi.android
 
 import app.koyomi.feature.catalog.CatalogBookType
 import app.koyomi.shared.network.EpubReaderDto
+import app.koyomi.shared.network.MangaPageDto
 import app.koyomi.shared.network.MangaReaderDto
 import app.koyomi.shared.reader.MangaReaderRequestOptions
 import app.koyomi.shared.reader.ReaderCacheSettings
@@ -45,6 +46,12 @@ internal class ReaderPayloadCache(
         String,
         suspend (Long, Long?) -> Unit,
     ) -> ByteArray,
+    private val loadMangaPageBytes: suspend (
+        MangaPageDto,
+        suspend (Long, Long?) -> Unit,
+    ) -> ByteArray = { page, onProgress ->
+        loadBytes(page.imageUrl, onProgress)
+    },
     private val onEpubCacheChanged: () -> Unit = {},
 ) {
     private val epubChapters = linkedMapOf<ReaderPayloadCacheKey, CachedEpubChapter>()
@@ -232,7 +239,7 @@ internal class ReaderPayloadCache(
                     var adjacentImageByteCount = 0L
                     val adjacentImages = buildMap {
                         pages.forEach { page ->
-                            val bytes = loadBytes(page.imageUrl) { _, _ -> }
+                            val bytes = loadMangaPageBytes(page) { _, _ -> }
                             if (canAddImage(
                                     bytes.size.toLong(),
                                     mangaImageByteCount() + adjacentImageByteCount,

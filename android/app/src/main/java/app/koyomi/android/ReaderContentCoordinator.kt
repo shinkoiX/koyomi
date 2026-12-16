@@ -46,6 +46,7 @@ internal class ReaderContentCoordinator(
     private val mangaPageFailureMessage: () -> String,
     private val onStateChange: (ReaderContentUiState) -> Unit,
     private val progressSaveDelayMillis: Long = 800,
+    private val mangaPagePartComposer: MangaPagePartComposer = AndroidMangaPagePartComposer,
 ) {
     private var state = ReaderContentUiState()
     private var readerJob: Job? = null
@@ -84,12 +85,20 @@ internal class ReaderContentCoordinator(
         onProgressProjectionChanged = onProgressProjectionChanged,
         saveDelayMillis = progressSaveDelayMillis,
     )
+    private val mangaPageByteLoader = MangaPageByteLoader(
+        scope = scope,
+        loadBytes = ::loadMangaBytes,
+        composer = mangaPagePartComposer,
+    )
     private val readerPayloadCache = ReaderPayloadCache(
         scope = scope,
         loadEpubReader = loadEpubReader,
         loadEpubReaders = loadEpubReaders,
         loadMangaReader = loadMangaReader,
         loadBytes = ::loadMangaBytes,
+        loadMangaPageBytes = { page, onProgress ->
+            mangaPageByteLoader.loadPageBytes(page, onProgress)
+        },
         onEpubCacheChanged = {
             publishAdjacentEpubReaders()
             persistEpubSnapshot()
@@ -246,7 +255,7 @@ internal class ReaderContentCoordinator(
             val startedAtNanos = System.nanoTime()
             runCatching {
                 localSnapshots.loadMangaPage(request, reader, index)
-                    ?: loadMangaBytes(page.imageUrl) { receivedBytes, totalBytes ->
+                    ?: mangaPageByteLoader.loadPageBytes(page) { receivedBytes, totalBytes ->
                         if (isCurrentMangaRequest(request, revision)) {
                             val elapsedSeconds =
                                 ((System.nanoTime() - startedAtNanos) / 1_000_000_000.0)

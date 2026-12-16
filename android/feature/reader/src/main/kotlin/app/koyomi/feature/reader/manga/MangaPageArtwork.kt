@@ -22,8 +22,12 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -38,6 +42,7 @@ import app.koyomi.shared.reader.MangaPage
 import app.koyomi.shared.reader.MangaPageLoadProgress
 import app.koyomi.shared.reader.MangaSpread
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 @Composable
@@ -136,6 +141,21 @@ private fun MangaPageTransferState(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val hasError = error != null && !isLoading
+    var showLoadingIndicator by remember(page.index, hasError) { mutableStateOf(hasError) }
+    LaunchedEffect(page.index, hasError) {
+        if (hasError) {
+            showLoadingIndicator = true
+        } else {
+            showLoadingIndicator = false
+            delay(MangaPageLoadingIndicatorDelayMs)
+            showLoadingIndicator = true
+        }
+    }
+    if (!hasError && !showLoadingIndicator) {
+        Box(modifier = modifier.background(KoyomiColors.SurfaceMuted))
+        return
+    }
     val progressRatio = progress
         ?.totalBytes
         ?.takeIf { it > 0 }
@@ -224,6 +244,8 @@ private fun rememberDecodedMangaPage(imageBytes: ByteArray) = produceState<Decod
             ?: DecodedMangaPage.Error
     }
 }
+
+private const val MangaPageLoadingIndicatorDelayMs = 150L
 
 private sealed interface DecodedMangaPage {
     data object Loading : DecodedMangaPage
