@@ -347,6 +347,7 @@ export function useMangaReaderPageImageLoader({
     suppressedImageUrlsRef.current.clear();
   }, [
     adjacentLoadRequestKey,
+    currentPageIndex,
     pageImageUrlKey,
     readerCacheSettings.imageCacheLimitMb,
     readerCacheSettings.mangaKeepBehindPageCount,
@@ -402,7 +403,11 @@ export function useMangaReaderPageImageLoader({
     suppressedImageUrlsRef.current.delete(page.imageUrl);
     retryRecoveryImageUrlsRef.current.add(page.imageUrl);
     removeLoadStates([page.imageUrl]);
-    startImageLoad({imageUrl: page.imageUrl, pageIndex: page.index});
+    startImageLoad({
+      imageUrl: page.imageUrl,
+      pageIndex: page.index,
+      ...(page.parts?.length ? {parts: page.parts} : {}),
+    });
   }
 
   return {

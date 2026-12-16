@@ -296,6 +296,7 @@ test('loads raw single source part directly and deduplicates split spread fetche
       [{height: 2000, imageUrl: 'https://media.example/source-pages/0', width: 1400}],
     );
     assert.ok(directResult.objectUrl.startsWith('blob:test-'));
+    assert.equal(directResult.estimatedBytes, 4);
     assert.deepEqual(fetchedUrls, ['https://media.example/source-pages/0']);
 
     // 2. Two split halves of the same spread only fetch the raw spread ONCE
@@ -325,6 +326,8 @@ test('loads raw single source part directly and deduplicates split spread fetche
     ]);
     assert.ok(rightHalf.objectUrl.startsWith('blob:test-'));
     assert.ok(leftHalf.objectUrl.startsWith('blob:test-'));
+    assert.equal(rightHalf.estimatedBytes, 3);
+    assert.equal(leftHalf.estimatedBytes, 3);
     assert.deepEqual(fetchedUrls, [
       'https://media.example/source-pages/0',
       'https://media.example/source-pages/1',

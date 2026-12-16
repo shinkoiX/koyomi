@@ -1,5 +1,9 @@
+import {useEffect, useState} from 'react';
+
 import type {MangaReaderPageImageLoadState} from '@/features/reader/models/mangaPageImageCache';
 import {messages} from '@/i18n';
+
+const loadingIndicatorDelayMs = 150;
 
 export function MangaReaderPageLoadingState({
   loadState,
@@ -10,13 +14,35 @@ export function MangaReaderPageLoadingState({
   onRetry: () => void;
   pageIndex: number;
 }) {
+  const isError = loadState.status === 'error';
+  const [isVisible, setIsVisible] = useState(isError);
+
+  useEffect(() => {
+    if (isError) {
+      setIsVisible(true);
+      return;
+    }
+
+    setIsVisible(false);
+    const timeoutId = window.setTimeout(() => {
+      setIsVisible(true);
+    }, loadingIndicatorDelayMs);
+
+    return () => {
+      window.clearTimeout(timeoutId);
+    };
+  }, [isError, pageIndex]);
+
+  if (!isError && !isVisible) {
+    return <div className="h-full w-full" />;
+  }
+
   const loadedSizeLabel = loadState.loadedBytes > 0 ? formatMangaReaderPageBytes(loadState.loadedBytes) : null;
   const speedLabel = formatMangaReaderPageSpeed(loadState.speedBytesPerSecond);
   const percent = getMangaReaderPageLoadPercent(loadState);
   const transferLabel = loadedSizeLabel
     ? messages.reader.mangaPageLoadTransfer(loadedSizeLabel, speedLabel)
     : null;
-  const isError = loadState.status === 'error';
 
   return (
     <div className="flex h-full w-full items-center justify-center px-6">

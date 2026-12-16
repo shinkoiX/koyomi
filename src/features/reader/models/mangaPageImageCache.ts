@@ -1,5 +1,4 @@
 import type {MangaReaderPage, MangaReaderPagePart} from '@/features/library/models/types';
-import {estimateDecodedImageBytes} from '@/features/reader/models/cacheMetrics';
 import {
   buildPreloadIndexSequence,
   buildRetainedIndexSet,
@@ -313,10 +312,10 @@ async function fetchAndDecodeDirectImage(
   const objectUrl = URL.createObjectURL(blob);
 
   try {
-    const decodedImage = await ensureMangaReaderPageImageDecoded(objectUrl, signal);
+    await ensureMangaReaderPageImageDecoded(objectUrl, signal);
 
     return {
-      estimatedBytes: estimateDecodedImageBytes(decodedImage),
+      estimatedBytes: Math.max(blob.size, 1),
       loadedBytes: blob.size,
       objectUrl,
       speedBytesPerSecond: calculateBytesPerSecond(blob.size, startedAt, completedAt),
@@ -393,20 +392,13 @@ async function loadAndComposeMangaPageParts(
     const totalLoadedBytes = uniqueUrls.reduce((sum, url) => sum + (blobByUrl.get(url)?.size ?? 0), 0);
     const objectUrl = URL.createObjectURL(renderedBlob);
 
-    try {
-      const decodedOutput = await ensureMangaReaderPageImageDecoded(objectUrl, signal);
-
-      return {
-        estimatedBytes: estimateDecodedImageBytes(decodedOutput),
-        loadedBytes: totalLoadedBytes,
-        objectUrl,
-        speedBytesPerSecond: calculateBytesPerSecond(totalLoadedBytes, startedAt, completedAt),
-        totalBytes: totalLoadedBytes,
-      };
-    } catch (error) {
-      URL.revokeObjectURL(objectUrl);
-      throw error;
-    }
+    return {
+      estimatedBytes: Math.max(renderedBlob.size, 1),
+      loadedBytes: totalLoadedBytes,
+      objectUrl,
+      speedBytesPerSecond: calculateBytesPerSecond(totalLoadedBytes, startedAt, completedAt),
+      totalBytes: totalLoadedBytes,
+    };
   } finally {
     for (const tempUrl of temporaryObjectUrls) {
       URL.revokeObjectURL(tempUrl);
