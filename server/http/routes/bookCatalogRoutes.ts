@@ -46,6 +46,12 @@ export function registerBookCatalogRoutes(app: Express) {
         return;
       }
 
+      if (request.method === 'HEAD') {
+        response.attachment(download.archiveFileName);
+        response.end();
+        return;
+      }
+
       const archiveStream = createBookDownloadArchive(download);
       response.attachment(download.archiveFileName);
       archiveStream.on('error', (error) => {

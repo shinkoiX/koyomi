@@ -27,6 +27,26 @@ test('answers CORS preflight for configured allowed origin', () => {
   });
 });
 
+test('allows both KOYOMI_PUBLIC_ORIGIN and KOYOMI_ALLOWED_ORIGINS together', () => {
+  withOriginEnv(
+    {
+      KOYOMI_ALLOWED_ORIGINS: 'https://secondary.example.com',
+      KOYOMI_PUBLIC_ORIGIN: allowedOrigin,
+    },
+    () => {
+      const request = createRequest('OPTIONS', {
+        origin: allowedOrigin,
+      });
+      const response = createResponse();
+
+      applyAllowedOriginHeaders(request, response, (() => {}) as NextFunction);
+
+      assert.equal(response.statusCode, 204);
+      assert.equal(response.headers['Access-Control-Allow-Origin'], allowedOrigin);
+    },
+  );
+});
+
 test('allows unsafe requests from configured host', () => {
   withOriginEnv({KOYOMI_ALLOWED_HOSTS: allowedHost}, () => {
     const request = createRequest('POST', {

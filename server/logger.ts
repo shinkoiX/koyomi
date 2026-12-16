@@ -125,6 +125,7 @@ export function requestLoggingMiddleware(request: Request, response: Response, n
 }
 
 const sensitiveQueryParameterNames = new Set([
+  '_sig',
   'authtoken',
   'path',
   'q',
@@ -148,7 +149,7 @@ export function sanitizeRequestPath(originalUrl: string) {
     return `${url.pathname}${url.search}`;
   } catch {
     return originalUrl.replace(
-      /([?&](?:authToken|path|q|query|search|sourceUrl|title|url)=)[^&]*/gi,
+      /([?&](?:_sig|authToken|path|q|query|search|sourceUrl|title|url)=)[^&]*/gi,
       '$1redacted',
     );
   }

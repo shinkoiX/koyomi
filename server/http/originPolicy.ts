@@ -6,21 +6,41 @@ const safeMethods = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 export function applyAllowedOriginHeaders(request: Request, response: Response, next: NextFunction) {
   const requestOrigin = getRequestOrigin(request);
+  const allowed = Boolean(requestOrigin && isAllowedOrigin(request, requestOrigin));
 
-  if (requestOrigin && isAllowedOrigin(request, requestOrigin)) {
+  if (allowed) {
     response.setHeader('Access-Control-Allow-Origin', requestOrigin);
     response.setHeader('Access-Control-Allow-Credentials', 'true');
     response.setHeader('Access-Control-Allow-Headers', corsAllowedHeaders);
     response.setHeader('Access-Control-Allow-Methods', corsAllowedMethods);
-    response.append('Vary', 'Origin');
+    appendVaryOrigin(response);
   }
 
   if (request.method.toUpperCase() === 'OPTIONS') {
-    response.status(requestOrigin && isAllowedOrigin(request, requestOrigin) ? 204 : 403).end();
+    response.status(allowed ? 204 : 403).end();
     return;
   }
 
   next();
+}
+
+export function appendVaryOrigin(response: Response) {
+  const existingVary = typeof response.getHeader === 'function' ? response.getHeader('Vary') : undefined;
+  const existingValues = Array.isArray(existingVary)
+    ? existingVary.join(',')
+    : typeof existingVary === 'string'
+      ? existingVary
+      : '';
+
+  if (existingValues.split(',').some((value) => value.trim().toLowerCase() === 'origin')) {
+    return;
+  }
+
+  response.append('Vary', 'Origin');
+}
+
+export function isAllowedRequestOrigin(request: Request, requestOrigin = getRequestOrigin(request)) {
+  return Boolean(requestOrigin && isAllowedOrigin(request, requestOrigin));
 }
 
 export function requireAllowedOriginForUnsafeMethods(request: Request, response: Response, next: NextFunction) {
@@ -64,8 +84,10 @@ function isAllowedOrigin(request: Request, requestOrigin: string) {
     return true;
   }
 
-  const host = new URL(normalizedRequestOrigin).host.toLowerCase();
-  return allowedConfig.hosts.has(host) || allowedConfig.hosts.has(host.split(':')[0] ?? host);
+  const url = new URL(normalizedRequestOrigin);
+  const host = url.host.toLowerCase();
+  const hostname = url.hostname.toLowerCase();
+  return allowedConfig.hosts.has(host) || allowedConfig.hosts.has(hostname);
 }
 
 function getAllowedOriginConfig() {
@@ -74,7 +96,10 @@ function getAllowedOriginConfig() {
   const configuredOrigins = splitEnvList(process.env.KOYOMI_ALLOWED_ORIGINS);
   const configuredHosts = splitEnvList(process.env.KOYOMI_ALLOWED_HOSTS);
   const publicOrigin = process.env.KOYOMI_PUBLIC_ORIGIN?.trim();
-  const originEntries = configuredOrigins.length > 0 ? configuredOrigins : [publicOrigin ?? ''].filter(Boolean);
+  const originEntries = [
+    ...(publicOrigin ? [publicOrigin] : []),
+    ...configuredOrigins,
+  ];
 
   for (const entry of originEntries) {
     if (entry.includes('://')) {

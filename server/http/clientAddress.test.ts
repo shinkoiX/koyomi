@@ -2,7 +2,11 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type {Request} from 'express';
 
-import {getRateLimitClientAddress} from './clientAddress.js';
+import {
+  getRateLimitClientAddress,
+  isDirectLocalClientRequest,
+  isLocalOrPrivateIpAddress,
+} from './clientAddress.js';
 
 test('uses Cloudflare connecting IP for rate limit identity', () => {
   withTrustedProxies('172.18.0.0/16', () => {
@@ -60,6 +64,27 @@ test('ignores forwarded headers from unconfigured private network clients', () =
   withTrustedProxies('', () => {
     const request = createRequest({'x-forwarded-for': '198.51.100.25'}, '172.18.0.2');
     assert.equal(getRateLimitClientAddress(request), '172.18.0.2');
+  });
+});
+
+test('identifies loopback and private LAN IP addresses for direct client checks', () => {
+  assert.equal(isLocalOrPrivateIpAddress('127.0.0.1'), true);
+  assert.equal(isLocalOrPrivateIpAddress('::1'), true);
+  assert.equal(isLocalOrPrivateIpAddress('::ffff:192.168.1.10'), true);
+  assert.equal(isLocalOrPrivateIpAddress('100.64.10.2'), true);
+  assert.equal(isLocalOrPrivateIpAddress('fd12:3456::1'), true);
+  assert.equal(isLocalOrPrivateIpAddress('203.0.113.10'), false);
+  assert.equal(isLocalOrPrivateIpAddress('unknown'), false);
+
+  withTrustedProxies('172.18.0.0/16', () => {
+    assert.equal(
+      isDirectLocalClientRequest(createRequest({'x-forwarded-for': '203.0.113.10'}, '172.18.0.2')),
+      false,
+    );
+    assert.equal(
+      isDirectLocalClientRequest(createRequest({'x-forwarded-for': '192.168.1.50'}, '172.18.0.2')),
+      true,
+    );
   });
 });
 

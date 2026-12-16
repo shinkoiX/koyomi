@@ -100,6 +100,21 @@ docs/      Architecture notes, authentication guide, and ADRs
 - [Domain Language & Context](CONTEXT.md)
 - [Architecture Decision Records](docs/adr)
 
+### Optional Signed Media Redirect
+
+To keep the web shell and OAuth login on your main origin while offloading heavy cover, EPUB resource, manga page, and download traffic to a separate direct origin, configure:
+
+```dotenv
+KOYOMI_PUBLIC_ORIGIN=https://koyomi.example.com
+KOYOMI_ALLOWED_ORIGINS=https://koyomi.example.com
+KOYOMI_MEDIA_REDIRECT_ORIGIN=https://media.example.com:8443
+# KOYOMI_MEDIA_REDIRECT_TTL_SECONDS=21600
+# KOYOMI_MEDIA_REDIRECT_SECRET=replace-with-generated-random-secret
+# KOYOMI_TRUSTED_PROXIES=127.0.0.1,172.18.0.0/16
+```
+
+Leave `KOYOMI_MEDIA_REDIRECT_ORIGIN` empty to keep all media served directly from the current origin. When running behind a reverse proxy on localhost or a Docker bridge network, configure `KOYOMI_TRUSTED_PROXIES` so Koyomi distinguishes proxied public clients from direct LAN/loopback access.
+
 ## License
 
 Released under the [MIT License](LICENSE).

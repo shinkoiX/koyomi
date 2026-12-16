@@ -4,9 +4,10 @@ import {BlockList, isIP} from 'node:net';
 const unknownClientAddress = 'unknown';
 let cachedTrustedProxyConfiguration = '';
 let cachedTrustedProxyBlockList = new BlockList();
+const localOrPrivateAddressBlockList = createLocalOrPrivateAddressBlockList();
 
 export function getRateLimitClientAddress(request: Request) {
-  const socketAddress = normalizeIpAddress(request.socket.remoteAddress);
+  const socketAddress = normalizeIpAddress(request.socket?.remoteAddress);
 
   if (!isTrustedProxyAddress(socketAddress)) {
     return socketAddress ?? unknownClientAddress;
@@ -19,6 +20,20 @@ export function getRateLimitClientAddress(request: Request) {
     ?? socketAddress
     ?? unknownClientAddress
   );
+}
+
+export function isDirectLocalClientRequest(request: Request) {
+  return isLocalOrPrivateIpAddress(getRateLimitClientAddress(request));
+}
+
+export function isLocalOrPrivateIpAddress(value: string) {
+  const address = normalizeIpAddress(value);
+
+  if (!address) {
+    return false;
+  }
+
+  return localOrPrivateAddressBlockList.check(address, isIP(address) === 4 ? 'ipv4' : 'ipv6');
 }
 
 function getCloudflareClientAddress(request: Request) {
@@ -107,5 +122,23 @@ function getTrustedProxyBlockList() {
 
   cachedTrustedProxyConfiguration = configuration;
   cachedTrustedProxyBlockList = blockList;
+  return blockList;
+}
+
+function createLocalOrPrivateAddressBlockList() {
+  const blockList = new BlockList();
+
+  blockList.addSubnet('0.0.0.0', 8, 'ipv4');
+  blockList.addSubnet('10.0.0.0', 8, 'ipv4');
+  blockList.addSubnet('100.64.0.0', 10, 'ipv4');
+  blockList.addSubnet('127.0.0.0', 8, 'ipv4');
+  blockList.addSubnet('169.254.0.0', 16, 'ipv4');
+  blockList.addSubnet('172.16.0.0', 12, 'ipv4');
+  blockList.addSubnet('192.168.0.0', 16, 'ipv4');
+  blockList.addAddress('::', 'ipv6');
+  blockList.addAddress('::1', 'ipv6');
+  blockList.addSubnet('fc00::', 7, 'ipv6');
+  blockList.addSubnet('fe80::', 10, 'ipv6');
+
   return blockList;
 }

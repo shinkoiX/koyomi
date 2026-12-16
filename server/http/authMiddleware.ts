@@ -5,8 +5,14 @@ import {
   findActiveAuthSession,
 } from '../auth/authSessionRepository.js';
 import {getRequestAuthToken} from './authToken.js';
+import {isMediaRedirectVerified} from './mediaRedirectMiddleware.js';
 
 export function requireAuthSession(request: Request, response: Response, next: NextFunction) {
+  if (isMediaRedirectVerified(response)) {
+    next();
+    return;
+  }
+
   const token = getRequestAuthToken(request);
 
   if (!token) {

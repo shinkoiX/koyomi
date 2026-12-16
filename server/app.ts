@@ -9,6 +9,12 @@ import {
   getClientAssetCacheControl,
   revalidatedClientAssetCacheControl,
 } from './http/clientAssetCachePolicy.js';
+import {readMediaRedirectConfig} from './http/mediaRedirect.js';
+import {
+  applyMediaCorsHeaders,
+  authenticateMediaRedirectRequest,
+  redirectMediaResourceRequest,
+} from './http/mediaRedirectMiddleware.js';
 import {applyAllowedOriginHeaders, requireAllowedOriginForUnsafeMethods} from './http/originPolicy.js';
 import {registerAuthRoutes} from './http/routes/authRoutes.js';
 import {registerBookRoutes} from './http/routes/bookRoutes.js';
@@ -30,9 +36,11 @@ export function createKoyomiApp() {
   const clientIndexPath = path.join(clientDistPath, 'index.html');
 
   ensureAllowedLibraryRoots();
+  readMediaRedirectConfig();
   startChunkedUploadCleanupScheduler(logger);
 
   app.use('/api', requestLoggingMiddleware);
+  app.use('/api', applyMediaCorsHeaders);
   app.use('/api', applyAllowedOriginHeaders);
   app.use(express.json());
   app.use('/api', requireAllowedOriginForUnsafeMethods);
@@ -41,8 +49,10 @@ export function createKoyomiApp() {
   registerAuthRoutes(app);
   registerMobileRoutes(app);
   registerHealthRoutes(app);
+  app.use('/api', authenticateMediaRedirectRequest);
   app.use('/api', requireAuthSession);
   app.use('/api', requireCsrfToken);
+  app.use('/api', redirectMediaResourceRequest);
   app.use(
     coverAssetsPublicPath,
     express.static(coverAssetsDirectoryPath, {
