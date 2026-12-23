@@ -1,8 +1,10 @@
 package app.koyomi.android
 
 import app.koyomi.feature.catalog.CatalogChapter
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -63,6 +65,37 @@ class BookContentCoordinatorTest {
         assertEquals(1, updateCount)
         assertTrue(state.chapters.none(CatalogChapter::isCompleted))
         assertFalse(state.isMutationPending)
+    }
+
+    @Test
+    fun keepsVolumesVisibleWhileRefreshingCompletion() = runTest {
+        val original = listOf(chapter("volume-1", 0), chapter("volume-2", 1))
+        val refreshed = CompletableDeferred<List<CatalogChapter>>()
+        val published = mutableListOf<BookContentUiState>()
+        var updated = false
+        val coordinator = BookContentCoordinator(
+            scope = this,
+            loadChapters = { if (updated) refreshed.await() else original },
+            updateVolumeCompletion = { _, _, _, _ -> updated = true },
+            refreshCatalog = {},
+            onMessage = {},
+            onStateChange = { published.add(it) },
+        )
+
+        coordinator.load("book-1")
+        testScheduler.runCurrent()
+        published.clear()
+        coordinator.updateVolumeCompletion("volume-2", completed = true, through = true)
+        testScheduler.runCurrent()
+
+        assertTrue(published.last().isMutationPending)
+        assertTrue(published.last().chapters.all(CatalogChapter::isCompleted))
+
+        refreshed.complete(original.map { it.copy(isCompleted = true, pageCount = 12) })
+        testScheduler.runCurrent()
+        assertTrue(published.all { !it.isLoading && it.chapters.size == 2 })
+        assertFalse(published.last().isMutationPending)
+        assertEquals(12, published.last().chapters.last().pageCount)
     }
 
     @Test

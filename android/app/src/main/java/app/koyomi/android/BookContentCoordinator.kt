@@ -27,26 +27,31 @@ internal class BookContentCoordinator(
     private var requestId = 0
 
     fun load(bookId: String) {
+        publish(BookContentUiState(bookId = bookId, isLoading = true))
+        refreshChapters(bookId)
+    }
+
+    private fun refreshChapters(bookId: String) {
         loadJob?.cancel()
         requestId += 1
         val currentRequestId = requestId
-        publish(BookContentUiState(bookId = bookId, isLoading = true))
         loadJob = scope.launch {
             try {
                 val chapters = loadChapters(bookId)
                 if (requestId == currentRequestId) {
-                    publish(state.copy(chapters = chapters, isLoading = false))
+                    publish(BookContentUiState(bookId = bookId, chapters = chapters))
                 }
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
                 if (requestId == currentRequestId) {
-                    publish(
-                        state.copy(
-                            isLoading = false,
-                            error = error.userMessage("Contents could not be loaded."),
-                        ),
-                    )
+                    val message = error.userMessage("Contents could not be loaded.")
+                    if (state.chapters.isEmpty()) {
+                        publish(state.copy(isLoading = false, error = message))
+                    } else {
+                        publish(state.copy(isMutationPending = false))
+                        onMessage(message)
+                    }
                 }
             }
         }
@@ -76,7 +81,7 @@ internal class BookContentCoordinator(
             }
 
             if (state.bookId == bookId) {
-                load(bookId)
+                refreshChapters(bookId)
             }
             try {
                 refreshCatalog()
