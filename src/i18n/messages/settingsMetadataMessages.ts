@@ -35,6 +35,7 @@ export const settingsMetadataMessages = {
   fileColumn: 'File',
   fileName: 'File Name',
   filePath: 'File Path',
+  companionFields: 'Fields overridden by companion',
   loading: 'Loading metadata books...',
   loadFailed: 'Failed to load metadata books.',
   notScraped: 'Not refreshed yet',

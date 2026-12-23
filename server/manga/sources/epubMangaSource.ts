@@ -14,6 +14,8 @@ import {
   resolveZipHref,
   stripFragment,
 } from '../../epub/epubXmlUtils.js';
+import {buildTocEntries, mapManifestItem} from '../../epub/epubTocParser.js';
+import {readEpubSeries} from '../../epub/epubSeries.js';
 import type {XmlRecord} from '../../epub/epubReaderTypes.js';
 import type {ScannedBookMetadata} from '../../scanning/scannedBookMetadata.js';
 import {isMangaImagePath, type MangaPageEntry, type MangaVolumeSource} from '../mangaSourceTypes.js';
@@ -50,10 +52,21 @@ export async function createEpubMangaSource(zip: JSZip): Promise<MangaVolumeSour
     const spineItems = asArray(getRecord(packageDocument.spine)?.itemref)
       .map(getRecord)
       .filter((item): item is XmlRecord => item !== null);
-    const spinePages = await collectSpineImagePages(zip, opfDirectoryPath, manifestById, spineItems);
+    const {pages: spinePages, targets} = await collectSpineImagePages(zip, opfDirectoryPath, manifestById, spineItems);
     const pages = spinePages.length > 0 ? spinePages : getZipMangaPageEntries(zip);
     const metadata = extractOpfMetadata(getRecord(packageDocument.metadata) ?? {});
 
+    const toc = await buildTocEntries(zip, opfDirectoryPath, manifestItems.map(mapManifestItem), getRecord(packageDocument.spine));
+    const entries = toc.flatMap(({path, fragment, title, isMajorTitle}) => {
+      const index = targets.get(fragment ? path + '#' + fragment : path);
+      if (index === undefined || isMajorTitle || /^(?:表[紙纸]|目[次录錄](?:ページ)?|本[文篇]|奥付|版权页|封面|cover|contents|table of contents|body|colophon|copyright)$/iu.test(title.trim())) return [];
+      return [{title, index}];
+    }).sort((a, b) => a.index - b.index);
+    metadata.embedded = {
+      series: readEpubSeries(getRecord(packageDocument.metadata) ?? {}),
+      targets: Object.fromEntries(targets),
+      entries: entries.filter((entry, i) => entry.index !== entries[i - 1]?.index),
+    };
     return {metadata, pages};
   } catch {
     return {pages: getZipMangaPageEntries(zip)};
@@ -67,12 +80,13 @@ async function collectSpineImagePages(
   spineItems: XmlRecord[],
 ) {
   const pages: MangaPageEntry[] = [];
-  const seenPaths = new Set<string>();
+  const targets = new Map<string, number>();
 
   const pushImagePath = (zipPath: string) => {
     const normalizedPath = normalizeZipPath(zipPath);
 
-    if (seenPaths.has(normalizedPath) || !isMangaImagePath(normalizedPath)) {
+    if (targets.has(normalizedPath)) return targets.get(normalizedPath);
+    if (!isMangaImagePath(normalizedPath)) {
       return;
     }
 
@@ -82,12 +96,13 @@ async function collectSpineImagePages(
       return;
     }
 
-    seenPaths.add(normalizedPath);
+    targets.set(normalizedPath, pages.length);
     pages.push({
       extension: path.posix.extname(normalizedPath).toLowerCase(),
       name: normalizedPath,
       readBuffer: () => zipEntry.async('nodebuffer'),
     });
+    return pages.length - 1;
   };
 
   for (const spineItem of spineItems) {
@@ -117,20 +132,26 @@ async function collectSpineImagePages(
     const markup = await zipEntry.async('text');
     const documentDirectoryPath = path.posix.dirname(itemPath);
 
-    for (const reference of extractMarkupImageReferences(markup)) {
+    for (const {reference, ids} of extractMarkupImageReferences(markup)) {
       const resolvedImagePath = resolveLocalReference(documentDirectoryPath, reference);
 
       if (resolvedImagePath) {
-        pushImagePath(resolvedImagePath);
+        const index = pushImagePath(resolvedImagePath);
+        if (index === undefined) continue;
+        if (!targets.has(itemPath)) targets.set(itemPath, index);
+        for (const id of ids) {
+          const key = itemPath + '#' + id;
+          if (!targets.has(key)) targets.set(key, index);
+        }
       }
     }
   }
 
-  return pages;
+  return {pages, targets};
 }
 
 function extractMarkupImageReferences(markup: string) {
-  const references: string[] = [];
+  const references: {reference: string; ids: string[]}[] = [];
   const document = cheerio.load(markup, {
     xml: {
       decodeEntities: true,
@@ -138,14 +159,18 @@ function extractMarkupImageReferences(markup: string) {
     },
   });
 
-  for (const element of document('img, image').toArray()) {
+  const ids: string[] = [];
+  for (const element of document('[id], img, image').toArray()) {
     const selectedElement = document(element);
+    const id = selectedElement.attr('id');
+    if (id) ids.push(id);
+    if (!selectedElement.is('img, image')) continue;
     const reference = selectedElement.attr('src')
       ?? selectedElement.attr('href')
       ?? selectedElement.attr('xlink:href');
 
     if (reference) {
-      references.push(reference);
+      references.push({reference, ids: ids.splice(0)});
     }
   }
 

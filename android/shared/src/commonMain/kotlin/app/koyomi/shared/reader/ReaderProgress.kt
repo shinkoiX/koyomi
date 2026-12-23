@@ -8,6 +8,14 @@ data class ReaderContentItem(
     val majorTitle: String?,
     val pageCount: Int?,
     val coverThumbnail: String?,
+    val entries: List<ReaderEntry> = emptyList(),
+)
+
+data class ReaderEntry(
+    val chapterId: String,
+    val title: String,
+    val index: Int,
+    val side: String? = null,
 )
 
 data class ReaderPosition(

@@ -1,7 +1,7 @@
 import {useCallback} from 'react';
 
 import {getBookChaptersRouteCacheKey} from '@/app/router/catalogRouteCache';
-import type {BookChapter} from '@/features/library/models/types';
+import type {BookChaptersPayload} from '@/features/library/models/types';
 import {useCachedRouteData} from '@/hooks/useCachedRouteData';
 import {libraryGateway} from '@/services/library/libraryGateway';
 
@@ -19,14 +19,14 @@ export function useBookChapters({
   refreshVersion,
 }: UseBookChaptersOptions) {
   const loadChapters = useCallback(
-    async () => (await libraryGateway.getBookChapters(bookId)).chapters,
+    () => libraryGateway.getBookChapters(bookId),
     [bookId],
   );
   const resolveErrorMessage = useCallback(
     (error: unknown) => getErrorMessage(error, loadFailedMessage),
     [loadFailedMessage],
   );
-  const routeData = useCachedRouteData<BookChapter[]>({
+  const routeData = useCachedRouteData<BookChaptersPayload>({
     cacheKey: getBookChaptersRouteCacheKey(bookId),
     enabled,
     getErrorMessage: resolveErrorMessage,
@@ -35,7 +35,10 @@ export function useBookChapters({
   });
 
   return {
-    chapters: routeData.data ?? [],
+    chapters: routeData.data?.chapters ?? [],
+    series: routeData.data?.series ?? [],
+    navigation: routeData.data?.navigation,
+    currentVolumeId: routeData.data?.currentVolumeId,
     error: routeData.error,
     isLoading: routeData.isLoading,
     retry: routeData.retry,

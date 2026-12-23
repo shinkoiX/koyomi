@@ -48,6 +48,9 @@
     </plurals>
     <string name="catalog_show_less">Show less</string>
     <string name="catalog_show_more">Show more</string>
+    <string name="catalog_more_in_series">More in This Series</string>
+    <string name="catalog_source_page">p. %1$d</string>
+    <string name="catalog_chapters">Chapters</string>
     <string name="catalog_all_volumes">All Volumes</string>
     <string name="catalog_all_chapters">All Chapters</string>
     <string name="catalog_retry">Retry</string>

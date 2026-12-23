@@ -5,6 +5,8 @@ import app.koyomi.shared.network.ReaderChapterDto
 import app.koyomi.shared.network.UpdateReadingProgressRequestDto
 import app.koyomi.shared.reader.ReaderContentItem
 import app.koyomi.shared.reader.ReaderPosition
+import app.koyomi.shared.reader.ReaderEntry
+import app.koyomi.shared.network.NavigationEntryDto
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
 
@@ -40,4 +42,7 @@ internal fun ReaderChapterDto.toReaderContentItem() = ReaderContentItem(
     majorTitle = majorTitle,
     pageCount = pageCount,
     coverThumbnail = coverThumbnail,
+    entries = navigation.map { it.toReaderEntry() },
 )
+
+internal fun NavigationEntryDto.toReaderEntry() = ReaderEntry(chapterId, title, index, side)

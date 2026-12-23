@@ -1,6 +1,6 @@
 import type {
   BookBase,
-  BookChapter,
+  BookChaptersPayload,
 } from '@/features/library/models/types';
 import {
   mergeMangaReaderAppearanceSettings,
@@ -27,9 +27,9 @@ export function prefetchBookRouteData(bookId: string) {
       getBookDetailRouteCacheKey(bookId),
       () => libraryGateway.getBookDetail(bookId),
     ),
-    prefetchRouteData<BookChapter[]>(
+    prefetchRouteData<BookChaptersPayload>(
       getBookChaptersRouteCacheKey(bookId),
-      async () => (await libraryGateway.getBookChapters(bookId)).chapters,
+      () => libraryGateway.getBookChapters(bookId),
     ),
   ]);
 }

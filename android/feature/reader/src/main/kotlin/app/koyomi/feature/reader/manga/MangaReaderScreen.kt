@@ -83,6 +83,7 @@ fun MangaReaderRoute(
     onTranslateImage: (Int) -> Unit = {},
     onCloseTranslation: () -> Unit = {},
     onChromeVisibilityChanged: (Boolean) -> Unit = {},
+    onSelectEntry: (app.koyomi.shared.reader.ReaderEntry) -> Unit = {},
     onNavigateToVolume: (String, MangaReaderRequestOptions) -> Unit = { _, _ -> },
     pageImages: Map<Int, ByteArray> = emptyMap(),
     pageProgress: Map<Int, MangaPageLoadProgress> = emptyMap(),
@@ -106,7 +107,12 @@ fun MangaReaderRoute(
     var imageActionPageIndex by remember { mutableStateOf<Int?>(null) }
     val startMessage = stringResource(R.string.reader_start_of_volume)
     val endMessage = stringResource(R.string.reader_end_of_volume)
-    LaunchedEffect(publication) { viewModel.setPublication(publication) }
+    LaunchedEffect(publication) {
+        val jumping = publication?.restoreToken != null &&
+            publication.restoreToken != viewModel.state.value.restoreToken && publication.isEntryJump
+        viewModel.setPublication(publication)
+        if (jumping) viewModel.currentPosition()?.let(onPositionChanged)
+    }
     LaunchedEffect(appearance) {
         onReaderOptionsChanged(
             viewModel.setAppearance(appearance),
@@ -205,6 +211,10 @@ fun MangaReaderRoute(
             },
             onSettingsVisibilityChange = viewModel::showSettings,
             onVolumesVisibilityChange = viewModel::showVolumes,
+            onSelectEntry = {
+                viewModel.showVolumes(false)
+                onSelectEntry(it)
+            },
             onSelectVolume = {
                 viewModel.showVolumes(false)
                 onNavigateToVolume(it, viewModel.readerRequestOptions())
@@ -271,6 +281,7 @@ private fun MangaReaderScreen(
     onSettingsVisibilityChange: (Boolean) -> Unit,
     onVolumesVisibilityChange: (Boolean) -> Unit,
     onSelectVolume: (String) -> Unit,
+    onSelectEntry: (app.koyomi.shared.reader.ReaderEntry) -> Unit,
     onAppearanceChange: (
         MangaAppearanceSettingKey,
         MangaReaderAppearanceSettings,
@@ -409,12 +420,19 @@ private fun MangaReaderScreen(
     }
 
     if (state.isVolumesOpen) {
+        val directory = app.koyomi.shared.reader.readerDirectory(
+            state.volumes, state.selectedVolumeId, state.position?.anchorIndex ?: 0,
+        )
+        val hasChapters = directory.targets.isNotEmpty()
         ReaderContentDrawer(
-            title = stringResource(R.string.reader_volumes),
-            itemPluralLabel = stringResource(R.string.reader_volumes_lowercase),
-            items = state.volumes,
-            selectedId = state.selectedVolumeId,
-            onSelect = onSelectVolume,
+            title = stringResource(if (hasChapters) R.string.reader_contents else R.string.reader_volumes),
+            itemPluralLabel = stringResource(if (hasChapters) R.string.reader_chapters_lowercase else R.string.reader_volumes_lowercase),
+            items = directory.items,
+            selectedId = directory.selectedId,
+            onSelect = { id ->
+                val entry = directory.targets[id]
+                if (entry != null) onSelectEntry(entry) else onSelectVolume(id)
+            },
             onDismiss = { onVolumesVisibilityChange(false) },
         )
     }

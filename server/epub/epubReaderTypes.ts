@@ -1,6 +1,9 @@
 import type {ReaderChapterRecord} from '../types.js';
 
 export interface ParsedChapter extends ReaderChapterRecord {
+  sourceSpans?: {path: string; index: number; length: number}[];
+  sourceSpine?: number;
+  implicitTitle?: boolean;
   paragraphs: string[];
 }
 

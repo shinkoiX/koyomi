@@ -1,4 +1,5 @@
 import type {PluginDescriptor, PluginSettingsRecord} from './types.js';
+import {localMetadataPlugin} from './plugins/localMetadata/localMetadataPlugin.js';
 import {aiIsbnPlugin} from './plugins/aiIsbn/aiIsbnPlugin.js';
 import {kakuyomuPlugin} from './plugins/kakuyomu/kakuyomuPlugin.js';
 import {rakutenBooksPlugin} from './plugins/rakutenBooks/rakutenBooksPlugin.js';
@@ -15,11 +16,14 @@ const pluginCatalog: KoyomiPlugin[] = [
     locked: true,
     name: 'Local EPUB',
   },
+  localMetadataPlugin,
   aiIsbnPlugin,
   kakuyomuPlugin,
   rakutenBooksPlugin,
   syosetuPlugin,
 ];
+
+export const localMetadataReaders = pluginCatalog.flatMap((plugin) => plugin.localMetadata ?? []);
 
 export function listPluginDescriptors(settings: PluginSettingsRecord): PluginDescriptor[] {
   const enabledPluginIds = normalizeEnabledPluginIds(settings.enabledPluginIds);

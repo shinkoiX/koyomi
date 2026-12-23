@@ -54,6 +54,7 @@ interface ReaderRouteViewModelInput {
   bookId: string;
   closeTo?: string | null;
   initialChapterId?: string | null;
+  initialIndex?: number;
   isTemporary?: boolean;
   navigate: NavigateFunction;
   readerGateway?: ReaderDocumentGateway;
@@ -66,6 +67,7 @@ export function useReaderRouteViewModel({
   bookId,
   closeTo = null,
   initialChapterId,
+  initialIndex,
   isTemporary = false,
   navigate,
   readerGateway,
@@ -73,9 +75,12 @@ export function useReaderRouteViewModel({
 }: ReaderRouteViewModelInput) {
   const [showReaderUI, setShowReaderUI] = useState(false);
   const [isTocOpen, setIsTocOpen] = useState(false);
+  const [tocParagraph, setTocParagraph] = useState(0);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [pendingAppearanceRestoreProgress, setPendingAppearanceRestoreProgress] =
-    useState<PendingAppearanceRestoreProgress | null>(null);
+    useState<PendingAppearanceRestoreProgress | null>(() => initialChapterId && initialIndex
+      ? {chapterId: initialChapterId, paragraphIndex: initialIndex, paragraphOffsetPx: 0, chapterProgress: 0}
+      : null);
   const [pendingReaderScrollTarget, setPendingReaderScrollTarget] = useState<PendingReaderScrollTarget | null>(null);
   const readerRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef(0);
@@ -303,7 +308,12 @@ export function useReaderRouteViewModel({
     readerAppearance.updateScope(nextScope);
   };
 
-  const chapters = reader.readerData?.chapters.map((chapter) => ({
+  const navigation = reader.readerData?.navigation;
+  const activeEntry = navigation?.filter((entry) =>
+    entry.chapterId === reader.readerData?.selectedChapterId && entry.index <= tocParagraph).at(-1);
+  const chapters = navigation?.length ? navigation.map((entry, index) => ({
+    id: String(index), title: entry.title, isActive: entry === activeEntry,
+  })) : reader.readerData?.chapters.map((chapter) => ({
     id: chapter.id,
     isActive: chapter.id === reader.readerData.selectedChapterId,
     majorTitle: chapter.majorTitle,
@@ -359,7 +369,12 @@ export function useReaderRouteViewModel({
         reader.goToChapter(nextChapterId);
       },
       onOpenSettings: () => setIsSettingsOpen(true),
-      onOpenToc: () => setIsTocOpen(true),
+      onOpenToc: () => {
+        if (navigation?.length) {
+          setTocParagraph(captureReaderProgress(readerRef.current, reader.readerData, readerProgressMode)?.paragraphIndex ?? 0);
+        }
+        setIsTocOpen(true);
+      },
       onPreviousChapter: () => {
         if (!previousChapterId) {
           return;
@@ -389,8 +404,13 @@ export function useReaderRouteViewModel({
       onRetry: reader.retryReader,
       onResetReaderAppearanceSettings: resetReaderAppearanceSettings,
       onUpdateReaderAppearanceScope: updateReaderAppearanceScope,
-      onSelectChapter: (chapterId: string) => {
+      onSelectChapter: (id: string) => {
+        const entry = navigation?.length ? navigation[Number(id)] : undefined;
+        const chapterId = entry?.chapterId ?? id;
         setIsTocOpen(false);
+        setPendingAppearanceRestoreProgress(entry ? {
+          chapterId, paragraphIndex: entry.index, paragraphOffsetPx: 0, chapterProgress: 0,
+        } : null);
         setPendingReaderScrollTarget({type: 'top'});
         setHorizontalPagePosition('first');
         setVerticalPagePosition('first');

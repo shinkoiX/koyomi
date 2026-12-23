@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
@@ -51,101 +52,66 @@ import app.koyomi.core.designsystem.KoyomiRadii
 import app.koyomi.core.designsystem.KoyomiTextStyles
 import app.koyomi.core.designsystem.KoyomiSizes
 
-private enum class BookContentView {
-    Covers,
-    List,
-}
+internal enum class BookContentView { Covers, List }
 
 @Composable
 internal fun BookContentSection(
-    bookId: String,
-    bookType: CatalogBookType,
     chapters: List<CatalogChapter>,
+    entries: List<CatalogEntry>?,
+    isManga: Boolean,
     isLoading: Boolean,
-    isMutationPending: Boolean,
     error: String?,
     onRetry: () -> Unit,
     onSelectChapter: (String) -> Unit,
-    onSetVolumeCompleted: (String, Boolean, Boolean) -> Unit,
+    onSelectEntry: (CatalogEntry) -> Unit,
 ) {
-    var contentView by rememberSaveable(bookId) { mutableStateOf(BookContentView.Covers) }
-    val isManga = bookType == CatalogBookType.Manga
-
     Column {
-        HorizontalDivider(color = KoyomiColors.BorderSubtle)
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 32.dp, bottom = 24.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = stringResource(
-                    if (isManga) R.string.catalog_all_volumes else R.string.catalog_all_chapters,
-                ),
-                color = KoyomiColors.FgPrimary,
-                style = KoyomiTextStyles.TextLg.copy(fontWeight = FontWeight.Bold),
+        when {
+            error != null -> {
+                ContentStateText(error)
+                OutlinedButton(onClick = onRetry) { Text(stringResource(R.string.catalog_retry)) }
+            }
+            isLoading -> ContentStateText(
+                stringResource(if (isManga) R.string.catalog_loading_volumes else R.string.catalog_loading_chapters),
             )
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (isManga) {
-                    BookContentViewToggle(
-                        value = contentView,
-                        onChange = { contentView = it },
-                    )
-                }
-                if (error != null) {
-                    OutlinedButton(
-                        onClick = onRetry,
-                        shape = CircleShape,
-                        border = BorderStroke(1.dp, KoyomiColors.BorderSubtle),
-                    ) {
-                        Text(
-                            stringResource(R.string.catalog_retry),
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                        )
+            else -> {
+                HorizontalDivider(color = KoyomiColors.BorderSubtle)
+                Text(
+                    text = stringResource(R.string.catalog_chapters),
+                    modifier = Modifier.padding(top = 20.dp, bottom = 12.dp),
+                    color = KoyomiColors.FgPrimary,
+                    style = KoyomiTextStyles.TextLg.copy(fontWeight = FontWeight.Bold),
+                )
+                if (entries != null) {
+                    entries.forEachIndexed { number, entry ->
+                        if (number > 0) HorizontalDivider(color = KoyomiColors.BorderSubtle)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onSelectEntry(entry) }
+                                .heightIn(min = 48.dp)
+                                .padding(vertical = 10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = entry.title,
+                                modifier = Modifier.weight(1f),
+                                color = KoyomiColors.FgPrimary,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Medium,
+                            )
+                            if (isManga) Text(
+                                text = stringResource(R.string.catalog_source_page, entry.index + 1),
+                                color = KoyomiColors.FgSecondary,
+                                fontSize = 12.sp,
+                            )
+                        }
                     }
+                } else {
+                    ChapterDirectoryList(chapters, onSelectChapter)
                 }
             }
-        }
-
-        when {
-            error != null -> ContentStateText(error)
-            isLoading -> ContentStateText(
-                stringResource(
-                    if (isManga) {
-                        R.string.catalog_loading_volumes
-                    } else {
-                        R.string.catalog_loading_chapters
-                    },
-                ),
-            )
-            chapters.isEmpty() -> ContentStateText(
-                stringResource(
-                    if (isManga) {
-                        R.string.catalog_volumes_unavailable
-                    } else {
-                        R.string.catalog_chapters_unavailable
-                    },
-                ),
-            )
-            isManga && contentView == BookContentView.Covers -> MangaVolumeCoverGrid(
-                volumes = chapters,
-                isMutationPending = isMutationPending,
-                onSelectVolume = onSelectChapter,
-                onSetCompleted = onSetVolumeCompleted,
-            )
-            else -> ChapterDirectoryList(
-                chapters = chapters,
-                isManga = isManga,
-                isMutationPending = isMutationPending,
-                onSelectChapter = onSelectChapter,
-                onSetVolumeCompleted = onSetVolumeCompleted,
-            )
         }
     }
 }
@@ -160,7 +126,7 @@ private fun ContentStateText(text: String) {
 }
 
 @Composable
-private fun BookContentViewToggle(
+internal fun BookContentViewToggle(
     value: BookContentView,
     onChange: (BookContentView) -> Unit,
 ) {
@@ -221,10 +187,7 @@ private fun ContentViewOption(
 @Composable
 private fun ChapterDirectoryList(
     chapters: List<CatalogChapter>,
-    isManga: Boolean,
-    isMutationPending: Boolean,
     onSelectChapter: (String) -> Unit,
-    onSetVolumeCompleted: (String, Boolean, Boolean) -> Unit,
 ) {
     val expandedGroups = remember {
         mutableStateMapOf<String, Boolean>()
@@ -240,16 +203,7 @@ private fun ChapterDirectoryList(
         ) {
             groupCatalogChapters(chapters).forEach { item ->
                 when (item) {
-                    is CatalogChapterDirectoryItem.Chapter -> if (isManga) {
-                        MangaVolumeListRow(
-                            volume = item.chapter,
-                            volumes = chapters,
-                            isMutationPending = isMutationPending,
-                            onSelect = { onSelectChapter(item.chapter.id) },
-                            onSetCompleted = onSetVolumeCompleted,
-                            modifier = Modifier.width(itemWidth),
-                        )
-                    } else {
+                    is CatalogChapterDirectoryItem.Chapter -> {
                         ChapterRow(
                             chapter = item.chapter,
                             onSelectChapter = onSelectChapter,

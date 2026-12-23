@@ -1,3 +1,4 @@
+import {companionBinding, companionSuffix} from '@shared/library/companionUpload.js';
 import type {UploadPreviewItem} from '@/features/library/models/types';
 import {messages} from '@/i18n';
 import {
@@ -82,17 +83,47 @@ export async function runPreviewedUploads({
     .map((candidate, index) => ({candidate, index, previewItem: previewByRelativePath.get(candidate.sourcePath)}))
     .filter((item) => item.previewItem?.status !== 'skip');
 
+  const sources = uploadCandidates.filter(({candidate}) => !companionBinding(candidate.sourcePath));
+  const storedNames = new Map<string, string>();
+  const shared = {concurrency, isRunActive, onFailure, onProgress, onStart, shelfId};
   const uploadResult = await runConcurrentUploads({
-    candidates: uploadCandidates,
+    ...shared,
+    candidates: sources,
     chunkLimiter: createUploadRequestLimiter(defaultChunkUploadConcurrency),
-    concurrency,
-    isRunActive,
-    onFailure,
-    onProgress,
-    onStart,
-    onSuccess,
-    shelfId,
+    onSuccess: (index, result) => {
+      storedNames.set(candidates[index].sourcePath, result.fileName);
+      onSuccess(index, result);
+    },
   });
+
+  // Bind companions after collision renames have settled, before the single batch scan.
+  const companions = uploadCandidates.flatMap(({candidate, index}) => {
+    const binding = companionBinding(candidate.sourcePath);
+    if (!binding) return [];
+    const paired = sources.filter(({candidate: source}) => binding.folder
+      ? source.sourcePath.slice(0, source.sourcePath.lastIndexOf('/') + 1) === binding.path
+      : source.sourcePath === binding.path);
+    if (paired.some(({candidate: source}) => {
+      const name = storedNames.get(source.sourcePath);
+      return !name || (binding.folder && name !== source.sourcePath.split('/').at(-1));
+    })) {
+      onFailure(index, messages.settings.shelfUpload.failed);
+      uploadResult.failedCount++;
+      return [];
+    }
+    const storedName = storedNames.get(binding.path);
+    const sourcePath = storedName ? binding.path.slice(0, binding.path.lastIndexOf('/') + 1) + storedName + companionSuffix
+      : candidate.sourcePath;
+    return [{candidate: {...candidate, sourcePath}, index}];
+  });
+  if (companions.length && isRunActive()) {
+    const result = await runConcurrentUploads({
+      ...shared, candidates: companions, onSuccess, chunkLimiter: createUploadRequestLimiter(defaultChunkUploadConcurrency),
+    });
+    uploadResult.failedCount += result.failedCount;
+    uploadResult.successCount += result.successCount;
+    uploadResult.uploadedIndices.push(...result.uploadedIndices);
+  }
 
   if (isRunActive() && uploadResult.successCount > 0) {
     try {

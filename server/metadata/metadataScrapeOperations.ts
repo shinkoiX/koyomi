@@ -24,7 +24,7 @@ export async function scrapeFileMetadata(bookFileId: string): Promise<MetadataSc
     return buildSkippedResult(bookFileId, 'Book file is not active.');
   }
 
-  const book = getCatalogBookById(bookFile.bookId);
+  const book = getCatalogBookById(bookFile.bookId, 'base');
 
   if (!book) {
     return buildSkippedResult(bookFileId, 'Book is not available.');
@@ -96,7 +96,7 @@ export async function scrapePluginMetadata(
     return buildSkippedResult(bookFileId, 'Book file is not active.');
   }
 
-  const book = getCatalogBookById(bookFile.bookId);
+  const book = getCatalogBookById(bookFile.bookId, 'base');
 
   if (!book) {
     return buildSkippedResult(bookFileId, 'Book is not available.');

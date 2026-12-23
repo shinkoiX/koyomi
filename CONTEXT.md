@@ -32,6 +32,26 @@ _Avoid_: Cache, temporary download
 Reader-owned state that follows reading activity across devices, including progress, favorites, completion, manga volume completion, and reading appearance preferences.
 _Avoid_: Library metadata, device cache settings
 
+**Manga Volume**:
+A unit of a manga book that can be opened, downloaded, and marked complete independently. A volume can contain several chapters.
+_Avoid_: Chapter, page
+
+**Book Series**:
+An ordered set of related works that readers can browse together. A series can span separately cataloged books or the volumes of one manga book.
+_Avoid_: Shelf, folder, collection
+
+**Chapter**:
+A named section of a story that readers can navigate to directly. Its number can recur in different volumes of the same book.
+_Avoid_: Volume, file
+
+**Source Page**:
+One page in the original reading order of a manga volume. A reading layout can split a source page into two views or show two source pages together.
+_Avoid_: Screen, display page
+
+**Metadata Sidecar**:
+An optional companion file that supplies catalog details or a table of contents for a book or volume. It travels with the source and contains no personal reading state.
+_Avoid_: Reading history, offline copy
+
 **Reading Position**:
 The reader's location within one specific content revision. Positions from different revisions coexist and are not assumed to identify equivalent content.
 _Avoid_: Revision-independent progress

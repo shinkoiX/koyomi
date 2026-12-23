@@ -1,6 +1,8 @@
 package app.koyomi.android
 
 import app.koyomi.feature.catalog.CatalogChapter
+import app.koyomi.feature.catalog.CatalogEntry
+import app.koyomi.feature.catalog.SeriesBook
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -9,6 +11,11 @@ import kotlinx.coroutines.launch
 data class BookContentUiState(
     val bookId: String? = null,
     val chapters: List<CatalogChapter> = emptyList(),
+    val currentVolumeId: String? = null,
+    val selectedVolumeId: String? = null,
+    val currentPageIndex: Int? = null,
+    val navigation: List<CatalogEntry>? = null,
+    val series: List<SeriesBook> = emptyList(),
     val isLoading: Boolean = false,
     val isMutationPending: Boolean = false,
     val error: String? = null,
@@ -16,7 +23,7 @@ data class BookContentUiState(
 
 internal class BookContentCoordinator(
     private val scope: CoroutineScope,
-    private val loadChapters: suspend (String) -> List<CatalogChapter>,
+    private val loadChapters: suspend (String) -> BookContentUiState,
     private val updateVolumeCompletion: suspend (String, String, Boolean, Boolean) -> Unit,
     private val refreshCatalog: suspend () -> Unit,
     private val onMessage: (String) -> Unit,
@@ -25,10 +32,23 @@ internal class BookContentCoordinator(
     private var state = BookContentUiState()
     private var loadJob: Job? = null
     private var requestId = 0
+    private val previousVolumes = mutableListOf<String?>()
 
     fun load(bookId: String) {
+        previousVolumes.clear()
         publish(BookContentUiState(bookId = bookId, isLoading = true))
         refreshChapters(bookId)
+    }
+
+    fun selectVolume(id: String) {
+        previousVolumes.add(state.selectedVolumeId)
+        publish(state.copy(selectedVolumeId = id))
+    }
+
+    fun previousVolume(): Boolean {
+        if (previousVolumes.isEmpty()) return false
+        publish(state.copy(selectedVolumeId = previousVolumes.removeAt(previousVolumes.lastIndex)))
+        return true
     }
 
     private fun refreshChapters(bookId: String) {
@@ -37,9 +57,9 @@ internal class BookContentCoordinator(
         val currentRequestId = requestId
         loadJob = scope.launch {
             try {
-                val chapters = loadChapters(bookId)
+                val content = loadChapters(bookId)
                 if (requestId == currentRequestId) {
-                    publish(BookContentUiState(bookId = bookId, chapters = chapters))
+                    publish(content.copy(bookId = bookId, selectedVolumeId = state.selectedVolumeId))
                 }
             } catch (error: CancellationException) {
                 throw error
@@ -55,6 +75,10 @@ internal class BookContentCoordinator(
                 }
             }
         }
+    }
+
+    fun refreshProgress(bookId: String) {
+        if (bookId == state.bookId && !state.isMutationPending) refreshChapters(bookId)
     }
 
     fun retry() {

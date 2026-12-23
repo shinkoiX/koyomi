@@ -27,7 +27,7 @@ export function listMetadataBooks(): MetadataBookItemRecord[] {
     return listBookFilesByShelfId(shelf.id)
       .filter((bookFile) => !bookFile.isMissing)
       .flatMap((bookFile) => {
-        const book = getCatalogBookById(bookFile.bookId);
+        const book = getCatalogBookById(bookFile.bookId, 'base');
 
         return book ? [toMetadataBookItemRecord({book, bookFile, shelf})] : [];
       });
@@ -45,7 +45,7 @@ export function updateMetadataBook(
     subjects: book.subjects ?? [],
   });
 
-  const updatedBook = getCatalogBookById(book.id);
+  const updatedBook = getCatalogBookById(book.id, 'base');
 
   if (!updatedBook) {
     throw new MetadataBookNotFoundError();
@@ -136,7 +136,7 @@ export function applyMetadataScrapeCandidate(input: {
     'Applied selected metadata scrape candidate',
   );
 
-  const updatedBook = getCatalogBookById(book.id);
+  const updatedBook = getCatalogBookById(book.id, 'base');
 
   if (!updatedBook) {
     throw new MetadataBookNotFoundError();

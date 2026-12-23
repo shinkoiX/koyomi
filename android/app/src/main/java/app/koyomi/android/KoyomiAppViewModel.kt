@@ -101,9 +101,7 @@ class KoyomiAppViewModel(application: Application) : AndroidViewModel(applicatio
     private val bookContentCoordinator = BookContentCoordinator(
         scope = viewModelScope,
         loadChapters = { bookId ->
-            checkNotNull(connectedServices).apiClient.getBookChapters(bookId)
-                .chapters
-                .map { it.toCatalogChapter() }
+            checkNotNull(connectedServices).apiClient.getBookChapters(bookId).toBookContent()
         },
         updateVolumeCompletion = { bookId, volumeId, completed, through ->
             checkNotNull(connectedServices).apiClient.setMangaVolumeCompleted(
@@ -168,6 +166,9 @@ class KoyomiAppViewModel(application: Application) : AndroidViewModel(applicatio
         onProgressProjectionChanged = {
             runCatching {
                 checkNotNull(connectedServices).syncService.synchronize()
+                if (state.value.destination == AppDestination.BookDetail) {
+                    state.value.selectedBookId?.let(bookContentCoordinator::refreshProgress)
+                }
             }.onFailure { error ->
                 Log.e("KoyomiReader", "Reading progress projection refresh failed", error)
             }
@@ -316,7 +317,14 @@ class KoyomiAppViewModel(application: Application) : AndroidViewModel(applicatio
         mutableState.update { it.navigateToTransient(destination) }
     }
 
+    private val seriesHistory = ArrayDeque<String>()
+
     fun openBook(bookId: String) {
+        if (state.value.destination == AppDestination.BookDetail) {
+            state.value.selectedBookId?.let(seriesHistory::addLast)
+        } else {
+            seriesHistory.clear()
+        }
         leaveReaderIfOpen()
         mutableState.update { it.selectBook(bookId).navigateToBook(bookId) }
         bookContentCoordinator.load(bookId)
@@ -348,6 +356,8 @@ class KoyomiAppViewModel(application: Application) : AndroidViewModel(applicatio
         openReader()
     }
 
+    fun selectVolume(id: String) = bookContentCoordinator.selectVolume(id)
+
     fun retryBookContent() = bookContentCoordinator.retry()
 
     fun openReader(chapterId: String? = null) {
@@ -358,19 +368,38 @@ class KoyomiAppViewModel(application: Application) : AndroidViewModel(applicatio
         openReader(selectedBook, chapterId)
     }
 
-    private fun openReader(selectedBook: CatalogBook, chapterId: String?) {
+    fun openEntry(entry: app.koyomi.feature.catalog.CatalogEntry) {
+        val selected = state.value.selectedBookSnapshot ?: return
+        openReader(selected, entry.chapterId, entry)
+    }
+
+    private fun openReader(
+        selectedBook: CatalogBook,
+        chapterId: String?,
+        entry: app.koyomi.feature.catalog.CatalogEntry? = null,
+    ) {
         readerStartupCoordinator.readerOpened(selectedBook.id)
         mutableState.update { current ->
             current.copy(isStartupReaderResumePending = false)
                 .navigateToReader(readerDestination(selectedBook.type))
         }
         readerPreferencesCoordinator.load(selectedBook.id, selectedBook.shelfId)
-        readerContentCoordinator.open(selectedBook.id, selectedBook.type, chapterId)
+        readerContentCoordinator.open(selectedBook.id, selectedBook.type, chapterId, entry = entry)
     }
 
     fun goBack() {
+        val leaving = state.value.destination
+        if (leaving == AppDestination.BookDetail && bookContentCoordinator.previousVolume()) return
         leaveReaderIfOpen()
         mutableState.update(AppUiState::navigateBack)
+        if (state.value.destination == AppDestination.BookDetail) {
+            if (leaving == AppDestination.BookDetail) {
+                seriesHistory.removeLastOrNull()?.let { id ->
+                    if (state.value.catalog.books.any { it.id == id }) mutableState.update { it.selectBook(id) }
+                }
+            }
+            state.value.selectedBookId?.let(bookContentCoordinator::load)
+        }
     }
 
     fun openSearch() = searchCoordinator.open()

@@ -1,6 +1,7 @@
 import type {Express} from 'express';
 
-import {getShelfFileCompatibilityError, isShelfFileCompatible} from '../../library/shelfFileCompatibility.js';
+import {acceptsShelfUpload} from '../../library/companionUpload.js';
+import {getShelfFileCompatibilityError} from '../../library/shelfFileCompatibility.js';
 import {getShelfById} from '../../library/shelfRepository.js';
 import {
   UploadInsufficientStorageError,
@@ -52,7 +53,7 @@ export function registerShelfDirectUploadRoutes(app: Express) {
       return;
     }
 
-    if (!isShelfFileCompatible(shelf.bookType, uploadPath.relativePath)) {
+    if (!acceptsShelfUpload(shelf, uploadPath.relativePath)) {
       requestLogger.warn(
         {bookType: shelf.bookType, requestedRelativePath: uploadPath.relativePath},
         'Rejected shelf upload because the file type is incompatible with the shelf',

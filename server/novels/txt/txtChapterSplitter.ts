@@ -75,6 +75,7 @@ export function splitTxtIntoChapters(text: string, fallbackTitle: string): Parse
       const order = chapters.length + 1;
       chapters.push({
         id: `txt-chapter-${order}`,
+        implicitTitle: !section.hasExplicitHeading,
         order,
         paragraphs: renderedParagraphs,
         title: chunk.title,

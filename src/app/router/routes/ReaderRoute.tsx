@@ -43,6 +43,7 @@ export default function ReaderRoute({refreshVersion}: RefreshableRouteProps) {
     bookId,
     closeTo,
     initialChapterId,
+    initialIndex: location.state?.initialIndex,
     navigate,
     restoreProgress: shouldRestoreProgress,
   });
@@ -52,6 +53,8 @@ export default function ReaderRoute({refreshVersion}: RefreshableRouteProps) {
     bookId,
     closeTo,
     initialVolumeId: initialChapterId,
+    initialIndex: location.state?.initialIndex,
+    initialSide: location.state?.initialSide,
     navigate,
     restoreProgress: shouldRestoreProgress,
   });

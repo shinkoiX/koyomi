@@ -128,13 +128,16 @@ async function readSpineAsStandaloneChapters(
       resourceVersion,
       embeddedFontFamilies,
     );
-    const title = extractDocumentTitle(document.markup) || `Chapter ${chapters.length + 1}`;
+    const documentTitle = extractDocumentTitle(document.markup);
+    const title = documentTitle || `Chapter ${chapters.length + 1}`;
 
     if (paragraphs.length === 0) {
       continue;
     }
 
     chapters.push({
+      implicitTitle: !documentTitle,
+      sourceSpans: [{path: document.path, index: 0, length: paragraphs.length}],
       id: document.manifestItem.id || `chapter-${document.index + 1}`,
       order: chapters.length + 1,
       paragraphs: markLeadingChapterTitleParagraph(paragraphs, title),

@@ -2,6 +2,8 @@ import {useState} from 'react';
 
 import {ArrowLeft} from 'lucide-react';
 
+import type {NavigationEntry, ReadingTarget, SeriesBook} from '@shared/library/bookNavigation.js';
+import {SeriesShelf} from '@/features/library/components/SeriesShelf';
 import {BookContentSection} from '@/features/library/components/BookContentSection';
 import {BookDeleteDialog} from '@/features/library/components/BookDeleteDialog';
 import {BookDetailHero} from '@/features/library/components/BookDetailHero';
@@ -17,6 +19,13 @@ import {themeClasses} from '@/theme/tokens';
 interface BookDetailViewProps {
   book: LibraryBook;
   chapters: BookChapter[];
+  navigation?: NavigationEntry[];
+  volume?: BookChapter;
+  canResume: boolean;
+  siblings: BookChapter[];
+  series: SeriesBook[];
+  onSelectSeriesBook: (id: string) => void;
+  onSelectVolume: (id: string) => void;
   chapterError: string | null;
   contentLabels: BookContentLabels;
   deleteError: string | null;
@@ -29,7 +38,7 @@ interface BookDetailViewProps {
   onBack: () => void;
   onDeleteBook: (options: {deleteSourceFiles: boolean}) => Promise<void> | void;
   onRetryChapters: () => void;
-  onSelectChapter: (chapterId: string) => void;
+  onSelectChapter: (target: ReadingTarget) => void;
   onStartReading: () => void;
   onToggleCompleted: () => void;
   onToggleFavorite: () => void;
@@ -40,7 +49,7 @@ export function BookDetailView(props: BookDetailViewProps) {
 
   return (
     <>
-      <div className="space-y-12">
+      <div className="min-w-0 space-y-7 md:space-y-9">
         <div>
           <button
             className={`group mb-8 flex items-center gap-2 text-sm font-semibold transition-colors hover:text-fg-primary ${themeClasses.textSecondary}`}
@@ -56,15 +65,23 @@ export function BookDetailView(props: BookDetailViewProps) {
           />
         </div>
         <BookContentSection
-          bookId={props.book.id}
+          navigation={props.navigation}
           chapters={props.chapters}
           contentLabels={props.contentLabels}
           error={props.chapterError}
           isLoading={props.isChapterLoading}
           isManga={props.book.bookType === 'Manga'}
-          mangaVolumeActions={props.mangaVolumeActions}
           onRetry={props.onRetryChapters}
           onSelectChapter={props.onSelectChapter}
+        />
+        <SeriesShelf
+          key={props.volume?.id ?? props.book.id}
+          actions={props.mangaVolumeActions}
+          volumes={props.chapters}
+          siblings={props.siblings}
+          series={props.series}
+          onSelectVolume={props.onSelectVolume}
+          onSelectSeriesBook={props.onSelectSeriesBook}
         />
       </div>
 

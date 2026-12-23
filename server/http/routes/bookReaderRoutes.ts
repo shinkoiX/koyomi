@@ -1,5 +1,8 @@
 import type {Express} from 'express';
 
+import {getBookContentRevision} from '../../books/bookFileRepository.js';
+import {getReadingProgressForRevision} from '../../library/readingProgressQueryService.js';
+import {listSeriesBooks} from '../../metadata/navigationRepository.js';
 import {getCatalogBookById} from '../../books/catalogBookRepository.js';
 import {
   getBookChapters,
@@ -44,6 +47,15 @@ export function registerBookReaderRoutes(app: Express) {
       const chapters = book.bookType === 'Manga'
         ? await getMangaBookVolumes(book.id)
         : await getBookChapters(book.id);
+      if (chapters) {
+        const series = listSeriesBooks(book.id);
+        if (series.length > 1) chapters.series = series;
+        if (book.bookType === 'Manga') {
+          const progress = getReadingProgressForRevision(book.id, getBookContentRevision(book.id));
+          chapters.currentVolumeId = progress?.chapterId;
+          chapters.currentPageIndex = progress?.paragraphIndex;
+        }
+      }
       response.json(signMediaUrlsInPayload(request, chapters));
     } catch (error) {
       respondToRouteError({

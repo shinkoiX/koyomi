@@ -5,6 +5,7 @@ import {pipeline} from 'node:stream/promises';
 
 import type {Logger} from 'pino';
 
+import {companionBinding, companionSizeLimit} from '../../shared/library/companionUpload.js';
 import {isPathWithinDirectory, toClientPath} from '../pathUtils.js';
 import type {UploadedShelfFile, UploadPreviewCandidate, UploadPreviewPayload} from '../types.js';
 import {resolveAllowedStoredLibraryPath} from './libraryPathPolicy.js';
@@ -76,7 +77,9 @@ export async function saveUploadedShelfFile(input: {
   fs.mkdirSync(path.dirname(tempFilePath), {recursive: true});
 
   try {
-    const maxSizeBytes = input.maxSizeBytes ?? getMaxUploadSizeBytes();
+    const limit = input.maxSizeBytes ?? getMaxUploadSizeBytes();
+    const companion = companionBinding(input.requestedRelativePath);
+    const maxSizeBytes = companion ? Math.min(limit, companionSizeLimit) : limit;
 
     if (input.expectedSizeBytes !== undefined) {
       if (input.expectedSizeBytes > maxSizeBytes) {
@@ -121,6 +124,7 @@ export async function saveUploadedShelfFile(input: {
     }
 
     const uploadTarget = getAvailableUploadPath(targetDirectoryPath, input.requestedRelativePath);
+    if (companion && uploadTarget.candidateIndex > 0) throw new UploadPathError('A different metadata companion already exists.');
     await fs.promises.rename(tempFilePath, uploadTarget.absolutePath);
 
     return {
@@ -250,8 +254,8 @@ export function hashFile(filePath: string) {
 }
 
 export class UploadPathError extends Error {
-  constructor() {
-    super('Upload path is invalid.');
+  constructor(message = 'Upload path is invalid.') {
+    super(message);
     this.name = 'UploadPathError';
   }
 }

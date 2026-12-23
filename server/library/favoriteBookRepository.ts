@@ -59,7 +59,7 @@ const favoriteBookColumns = `
 const listFavoriteBooksStatement = database.prepare(`
   SELECT ${favoriteBookColumns}
   FROM favorite_books fb
-  JOIN books b ON b.id = fb.book_id
+  JOIN catalog_books b ON b.id = fb.book_id
   JOIN shelves s ON s.id = b.shelf_id
   WHERE EXISTS (
     SELECT 1

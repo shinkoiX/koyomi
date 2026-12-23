@@ -58,6 +58,7 @@ private fun EpubReaderChaptersDto.toReaders(): List<EpubReaderDto> =
             title = title,
             author = author,
             chapters = chapters,
+            navigation = navigation,
             selectedChapterId = chapter.chapterId,
             selectedChapterTitle = chapter.chapterTitle,
             chapterParagraphs = chapter.chapterParagraphs,

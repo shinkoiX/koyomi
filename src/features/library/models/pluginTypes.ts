@@ -1,5 +1,5 @@
 export type PluginCategory = 'file' | 'metadata' | 'reader';
-export type PluginCapability = 'configuration' | 'metadata-candidates' | 'metadata-scrape' | 'subscription-tracking';
+export type PluginCapability = 'local-metadata' | 'configuration' | 'metadata-candidates' | 'metadata-scrape' | 'subscription-tracking';
 
 export interface PluginConfigFieldDescriptor {
   id: string;

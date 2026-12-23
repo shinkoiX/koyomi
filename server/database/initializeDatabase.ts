@@ -20,6 +20,20 @@ export function initializeDatabase(databasePath: string) {
     createDatabaseSchema(database);
     const migrationReport = runDatabaseMigrations(database);
 
+    database.exec(`
+      CREATE VIEW IF NOT EXISTS catalog_books AS SELECT
+        b.id, b.shelf_id, b.cover, b.cover_thumbnail, b.updated_at,
+        b.serial_url, b.serial_started_at, b.serial_updated_at,
+        coalesce(json_extract(c.metadata, '$.title'), b.title) AS title,
+        coalesce(json_extract(c.metadata, '$.author'), b.author) AS author,
+        coalesce(json_extract(c.metadata, '$.description'), b.description) AS description,
+        coalesce(json_extract(c.metadata, '$.publisher'), b.publisher) AS publisher,
+        coalesce(json_extract(c.metadata, '$.language'), b.language) AS language,
+        coalesce(json_extract(c.metadata, '$.publishedAt'), b.published_at) AS published_at,
+        coalesce(json_extract(c.metadata, '$.isbn'), b.isbn) AS isbn,
+        coalesce(json_extract(c.metadata, '$.subjects'), b.subjects_json) AS subjects_json
+      FROM books b LEFT JOIN book_companions c ON c.book_id = b.id
+    `);
     databaseLogger.info({databasePath, ...migrationReport}, 'Database initialized');
 
     return database;

@@ -22,6 +22,7 @@ import {
 } from '../manga/mangaVolumeCompletionService.js';
 import {isPathWithinDirectory, resolveStoredShelfPath, toClientPath} from '../pathUtils.js';
 import {compareNaturalText} from '../sortUtils.js';
+import {scanBookCompanions} from './scanBookCompanions.js';
 import {reconcileScannedMangaProgress} from './scannedMangaProgress.js';
 import {applyPreparedScanResult} from './shelfScanMerge.js';
 import {
@@ -283,6 +284,9 @@ export async function scanShelf(shelf: ShelfRecord): Promise<ShelfScanResult> {
       }
     }
 
+    await scanBookCompanions(shelf, new Map(preparedScanResults.flatMap((entry) =>
+      entry.kind === 'scanned' ? [[entry.storedPath, entry.metadata.embedded ?? {}] as const] : [],
+    )), encounteredPaths, seenFilePaths, result.errors);
     reconcileScannedMangaProgress(existingBookFiles, changedMangaBooks);
     logger.info(
       {

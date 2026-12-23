@@ -53,10 +53,10 @@ class AppModelMappersTest {
     }
 
     @Test
-    fun usesTheWebDescriptionFallbackCopy() {
+    fun omitsTheDescriptionWhenTheCatalogHasNoSummary() {
         val book = localCatalog().books.single().copy(description = "").toCatalogBook()
 
-        assertEquals("No description available.", book.description)
+        assertEquals("", book.description)
     }
 
     @Test

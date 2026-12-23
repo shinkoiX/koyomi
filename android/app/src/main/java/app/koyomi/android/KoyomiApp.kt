@@ -290,6 +290,16 @@ fun KoyomiApp(
                             BookDetailScreen(
                                 book = book,
                                 chapters = content?.chapters.orEmpty(),
+                                currentVolumeId = content?.currentVolumeId,
+                                selectedVolumeId = content?.selectedVolumeId,
+                                onSelectVolume = viewModel::selectVolume,
+                                currentPageIndex = content?.currentPageIndex,
+                                entries = content?.navigation,
+                                series = content?.series.orEmpty().filter { member ->
+                                    state.catalog.books.any { it.id == member.id }
+                                },
+                                onSelectEntry = viewModel::openEntry,
+                                onSelectBook = viewModel::openBook,
                                 isContentLoading = content == null || content.isLoading,
                                 isContentMutationPending = content?.isMutationPending == true,
                                 contentError = content?.error,

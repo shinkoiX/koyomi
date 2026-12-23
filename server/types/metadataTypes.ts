@@ -15,6 +15,7 @@ export interface MetadataBookItemRecord {
   shelfBookType: ShelfBookType;
   shelfName: string;
   seriesName: string;
+  companionFields?: string[];
   fileName: string;
   storedPath: string;
   currentMetadata: {

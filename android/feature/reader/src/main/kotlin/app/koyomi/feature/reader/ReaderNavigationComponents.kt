@@ -91,6 +91,25 @@ fun ReaderContentDrawer(
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
                 )
+                val index = items.indexOfFirst { it.id == selectedId }
+                if (index >= 0 && items.any { it.majorTitle != null }) {
+                    for (step in listOf(-1, 1)) {
+                        val adjacent = items.getOrNull(index + step)
+                        IconButton(
+                            enabled = adjacent != null,
+                            onClick = { adjacent?.let { onSelect(it.id) } },
+                            modifier = Modifier.size(40.dp),
+                        ) {
+                            Icon(
+                                imageVector = if (step < 0) ReaderIcons.ChevronUp else ReaderIcons.ChevronDown,
+                                contentDescription = stringResource(
+                                    if (step < 0) R.string.reader_previous_chapter else R.string.reader_next_chapter,
+                                ),
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                    }
+                }
                 IconButton(
                     onClick = requestDismiss,
                     modifier = Modifier.size(36.dp),

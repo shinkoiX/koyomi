@@ -317,7 +317,7 @@ test('reads default app settings and persists updates in the database', async ()
       });
 
       assert.deepEqual(getPluginSettings(), {
-        enabledPluginIds: ['local-epub'],
+        enabledPluginIds: ['local-epub', 'local-metadata'],
       });
 
       const updatedPluginSettings = updatePluginSettings({
@@ -325,7 +325,7 @@ test('reads default app settings and persists updates in the database', async ()
       });
 
       assert.deepEqual(updatedPluginSettings, {
-        enabledPluginIds: ['local-epub'],
+        enabledPluginIds: ['local-epub', 'local-metadata'],
       });
       assert.deepEqual(getPluginSettings(), updatedPluginSettings);
 
@@ -340,7 +340,7 @@ test('reads default app settings and persists updates in the database', async ()
       );
 
       assert.deepEqual(getPluginSettings(), {
-        enabledPluginIds: ['local-epub'],
+        enabledPluginIds: ['local-epub', 'local-metadata'],
       });
 
       const updatedSelectionMenuSettings = updateReaderSelectionMenuSettings({
@@ -663,7 +663,7 @@ test('reads default app settings and persists updates in the database', async ()
       `).run('{"enabledPluginIds":', new Date().toISOString(), 'plugin_settings');
 
       assert.deepEqual(getPluginSettings(), {
-        enabledPluginIds: ['local-epub'],
+        enabledPluginIds: ['local-epub', 'local-metadata'],
       });
     } finally {
       process.chdir(originalCwd);

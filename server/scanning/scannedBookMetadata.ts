@@ -1,4 +1,5 @@
 export interface ScannedBookMetadata {
+  embedded?: import('../metadata/companionTypes.js').EmbeddedNavigation;
   author: string;
   cover: string;
   coverThumbnail: string;

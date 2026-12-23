@@ -57,6 +57,17 @@ internal class ReaderActions(
         )
     }
 
+    fun navigateToEntry(entry: app.koyomi.shared.reader.ReaderEntry) {
+        val request = readerState().request ?: return
+        content.open(
+            bookId = request.bookId,
+            bookType = request.bookType,
+            contentId = entry.chapterId,
+            mangaOptions = request.mangaOptions,
+            entry = app.koyomi.feature.catalog.CatalogEntry(entry.chapterId, entry.title, entry.index, entry.side),
+        )
+    }
+
     fun navigateToVolume(
         volumeId: String,
         options: MangaReaderRequestOptions,

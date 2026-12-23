@@ -6,6 +6,7 @@ import {
 } from '../books/catalogBookRepository.js';
 import {listShelves} from '../library/shelfRepository.js';
 import type {BookFileRecord, CatalogBookRecord, MetadataBookItemRecord, ShelfRecord} from '../types.js';
+import {getCompanionInfo} from './navigationRepository.js';
 import {resolveSeriesName, toMetadataRecord} from './metadataRecords.js';
 
 export interface MetadataBookContext {
@@ -29,7 +30,7 @@ export function getMetadataBookContext(bookFileId: string): MetadataBookContext 
     throw new MetadataBookNotFoundError();
   }
 
-  const book = getCatalogBookById(bookFile.bookId);
+  const book = getCatalogBookById(bookFile.bookId, 'base');
   const shelf = listShelves().find((candidate) => candidate.id === bookFile.shelfId) ?? null;
 
   if (!book || !shelf) {
@@ -49,12 +50,14 @@ export function toMetadataBookItemRecord(input: {
   bookFile: BookFileRecord;
   shelf: ShelfRecord;
 }): MetadataBookItemRecord {
+  const companion = getCompanionInfo(input.book.id);
   return {
+    ...(companion?.fields.length ? {companionFields: companion.fields} : {}),
     bookFileId: input.bookFile.id,
     bookId: input.book.id,
     currentMetadata: toMetadataRecord(input.book),
     fileName: input.bookFile.fileName,
-    seriesName: resolveSeriesName(input.shelf, input.bookFile),
+    seriesName: companion?.seriesName ?? resolveSeriesName(input.shelf, input.bookFile),
     shelfBookType: input.shelf.bookType,
     shelfId: input.shelf.id,
     shelfName: input.shelf.name,

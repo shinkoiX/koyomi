@@ -1,6 +1,7 @@
 import {getReaderZipArchiveVersion} from '../archive/readerZipArchiveCache.js';
 import {getActiveBookFileByBookId, getBookContentRevision} from '../books/bookFileRepository.js';
 import {getCatalogBookById} from '../books/catalogBookRepository.js';
+import {getFileNavigation} from '../metadata/navigationRepository.js';
 import {selectChapter} from '../epub/epubChapterReader.js';
 import type {CachedReaderDocument} from '../epub/epubReaderTypes.js';
 import {ReaderBookUnavailableError, ReaderResourceUnavailableError} from '../readerErrors.js';
@@ -24,6 +25,7 @@ export async function getReaderBook(bookId: string, chapterId?: string): Promise
   return {
     author: readerDocument.author,
     bookId,
+    navigation: readerDocument.navigation,
     bookStylesheet: readerDocument.bookStylesheet,
     chapterParagraphs: selectedChapter.paragraphs,
     chapters: readerDocument.chapters.map(({id, majorTitle, order, title}) => ({id, majorTitle, order, title})),
@@ -61,6 +63,7 @@ export async function getReaderBookChapters(
   return {
     author: readerDocument.author,
     bookId,
+    navigation: readerDocument.navigation,
     bookStylesheet: readerDocument.bookStylesheet,
     chapterContents,
     chapters,
@@ -78,6 +81,7 @@ export async function getBookChapters(bookId: string): Promise<BookChaptersPaylo
 
   return {
     bookId,
+    navigation: readerDocument.navigation ?? (readerDocument.chapters.every((chapter) => chapter.implicitTitle) ? [] : undefined),
     chapters: readerDocument.chapters.map(({id, majorTitle, order, title}) => ({id, majorTitle, order, title})),
   };
 }
@@ -110,13 +114,14 @@ async function getCachedReaderDocument(bookId: string) {
 
   if (cachedDocument?.cacheKey === cacheKey) {
     touchCachedReaderDocument(bookId, cachedDocument);
-    return cachedDocument;
+    return {...cachedDocument, title: book.title, author: book.author, navigation: getFileNavigation(activeBookFile).navigation};
   }
 
-  return loadReaderDocument(bookId, cacheKey, activeBookFile, {
+  const loaded = await loadReaderDocument(bookId, cacheKey, activeBookFile, {
     author: book.author,
     title: book.title,
   });
+  return {...loaded, navigation: getFileNavigation(activeBookFile).navigation};
 }
 
 async function loadReaderDocument(

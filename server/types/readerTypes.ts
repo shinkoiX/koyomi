@@ -1,4 +1,9 @@
+import type {NavigationEntry, SeriesBook} from '../../shared/library/bookNavigation.js';
+import type {CompanionFields} from '../metadata/companionTypes.js';
+
 export interface ReaderChapterRecord {
+  metadata?: CompanionFields;
+  navigation?: NavigationEntry[];
   coverThumbnail?: string;
   id: string;
   isCompleted?: boolean;
@@ -9,6 +14,7 @@ export interface ReaderChapterRecord {
 }
 
 export interface ReaderBookPayload {
+  navigation?: NavigationEntry[];
   bookId: string;
   contentRevision: string;
   title: string;
@@ -28,6 +34,7 @@ export interface ReaderChapterContentRecord {
 }
 
 export interface ReaderBookChaptersPayload {
+  navigation?: NavigationEntry[];
   bookId: string;
   contentRevision: string;
   title: string;
@@ -39,6 +46,10 @@ export interface ReaderBookChaptersPayload {
 }
 
 export interface BookChaptersPayload {
+  series?: SeriesBook[];
+  navigation?: NavigationEntry[];
+  currentVolumeId?: string;
+  currentPageIndex?: number;
   bookId: string;
   chapters: ReaderChapterRecord[];
 }

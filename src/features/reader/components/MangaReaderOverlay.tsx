@@ -118,7 +118,9 @@ export function MangaReaderOverlay({
   volumes,
 }: MangaReaderOverlayProps) {
   const isStandaloneDisplayMode = useStandaloneDisplayMode();
-  const readerTitle = activeBook?.title ?? messages.header.brand;
+  const readerTitle = readerData?.title ?? activeBook?.title ?? messages.header.brand;
+  const hasChapters = volumes.some((item) => item.majorTitle);
+  const directoryLabel = hasChapters ? messages.reader.tableOfContents : messages.reader.volumes;
   const pageCount = readerData?.pages.length ?? 0;
   const isPageTurnMode = readerAppearanceSettings.readingMode === 'pageTurn';
   const {
@@ -198,6 +200,7 @@ export function MangaReaderOverlay({
                 <div className="flex shrink-0 items-center gap-2">
                   <button
                     className="rounded-full p-2 text-fg-secondary transition-colors hover:bg-surface-muted hover:text-fg-primary"
+                    aria-label={directoryLabel}
                     onClick={onOpenToc}
                     type="button"
                   >
@@ -233,7 +236,7 @@ export function MangaReaderOverlay({
                 {[
                   {label: messages.common.back, icon: ArrowLeft, action: onCloseReader},
                   {label: messages.reader.mangaReadingSettings, icon: Settings, action: onOpenSettings},
-                  {label: messages.reader.volumes, icon: List, action: onOpenToc},
+                  {label: directoryLabel, icon: List, action: onOpenToc},
                 ].map(({label, icon: Icon, action}) => (
                   <button
                     key={label}
@@ -255,10 +258,10 @@ export function MangaReaderOverlay({
           <ReaderTocDrawer
             chapters={volumes}
             isOpen={isTocOpen}
-            itemPluralLabel={messages.book.volumes}
+            itemPluralLabel={hasChapters ? messages.book.chapters : messages.book.volumes}
             onClose={onCloseToc}
             onSelectChapter={onSelectVolume}
-            title={messages.reader.volumes}
+            title={directoryLabel}
           />
 
           {showReaderUI && readerData && !isPageTurnMode && pageCount > 0 ? (

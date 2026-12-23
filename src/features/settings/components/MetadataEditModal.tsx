@@ -64,6 +64,9 @@ export function MetadataEditModal({
             >
               <ReadonlyField label={messages.settings.metadataForm.fileName} value={book.fileName} />
               <ReadonlyField label={messages.settings.metadataForm.filePath} value={book.storedPath} />
+              {book.companionFields?.length ? (
+                <ReadonlyField label={messages.settings.metadataForm.companionFields} value={book.companionFields.join(', ')} />
+              ) : null}
 
               <MetadataTextField
                 label={messages.settings.metadataForm.columnTitle}

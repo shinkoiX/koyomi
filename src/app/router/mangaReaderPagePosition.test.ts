@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
+import {anchoredSource, mangaDirectory, sourceOffset} from './readerDirectory';
 import type {MangaReaderPayload} from '@/features/library/models/types';
 import {
   findMangaDisplayPageIndexBySourcePage,
@@ -67,6 +68,25 @@ test('restores the later split page for a shared source image page', () => {
     pendingRestoreSourcePageOffset: 1,
     readerData: singlePageReaderData,
   }), 2);
+});
+
+test('a chapter on the second half of a spread keeps its source anchor and volume identity', () => {
+  const reader = createMangaReaderPayload([[0], [1, 2], [3]]);
+  const target = {title: 'Scene two', chapterId: reader.selectedVolumeId, index: 2};
+  reader.volumes = [
+    {id: reader.selectedVolumeId, title: 'Volume 1', navigation: [target], order: 0},
+    {id: 'second', title: 'Volume 2', order: 1},
+  ];
+  const display = findMangaDisplayPageIndexBySourcePage(reader, target.index);
+  assert.equal(display, 1);
+  assert.equal(anchoredSource(reader, display, target), 2);
+  assert.equal(anchoredSource(reader, 2, target), 3);
+  const directory = mangaDirectory(reader, 2);
+  assert.equal(directory.entries[0].isActive, true);
+  assert.equal(directory.entries[1].id, 'second');
+  assert.deepEqual(directory.targets.get(directory.entries[0].id), target);
+  assert.equal(sourceOffset('left', 'rightToLeft'), 1);
+  assert.equal(sourceOffset('left', 'leftToRight'), 0);
 });
 
 function createMangaReaderPayload(sourcePageIndexes: number[][]): MangaReaderPayload {

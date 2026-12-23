@@ -135,6 +135,28 @@ data class LibraryCatalogDto(
 )
 
 @Serializable
+data class NavigationEntryDto(
+    val chapterId: String,
+    val title: String,
+    val index: Int,
+    val side: String? = null,
+)
+
+@Serializable
+data class SeriesBookDto(
+    val id: String,
+    val title: String,
+    val coverThumbnail: String,
+)
+
+@Serializable
+data class VolumeMetadataDto(
+    val title: String? = null,
+    val author: String? = null,
+    val description: String? = null,
+)
+
+@Serializable
 data class ReaderChapterDto(
     val coverThumbnail: String? = null,
     val id: String,
@@ -143,12 +165,18 @@ data class ReaderChapterDto(
     val title: String,
     val order: Int,
     val pageCount: Int? = null,
+    val navigation: List<NavigationEntryDto> = emptyList(),
+    val metadata: VolumeMetadataDto? = null,
 )
 
 @Serializable
 data class BookChaptersDto(
     val bookId: String,
     val chapters: List<ReaderChapterDto>,
+    val currentVolumeId: String? = null,
+    val currentPageIndex: Int? = null,
+    val navigation: List<NavigationEntryDto>? = null,
+    val series: List<SeriesBookDto> = emptyList(),
 )
 
 @Serializable
@@ -163,6 +191,7 @@ data class EpubReaderDto(
     val chapterParagraphs: List<String>,
     /** The book's stylesheet scoped to the reader content; null from servers that predate it. */
     val bookStylesheet: String? = null,
+    val navigation: List<NavigationEntryDto>? = null,
 )
 
 @Serializable
@@ -181,6 +210,7 @@ data class EpubReaderChaptersDto(
     val contentRevision: String,
     val title: String,
     val bookStylesheet: String? = null,
+    val navigation: List<NavigationEntryDto>? = null,
 )
 
 @Serializable

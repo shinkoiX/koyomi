@@ -60,6 +60,26 @@ class MangaReaderViewModelTest {
     }
 
     @Test
+    fun keepsTheChapterStartOnTheSecondPageOfASpread() {
+        val model = MangaReaderViewModel()
+        val target = ReaderPosition("book-1", "volume-1", "Volume 1", "revision", 2, 0f, 0.5f, 0.5f)
+        model.setPublication(
+            publication(
+                listOf(
+                    MangaPage(0, "Cover", 0.7f, listOf(0)),
+                    MangaPage(1, "Spread", 1.4f, listOf(1, 2)),
+                    MangaPage(2, "End", 0.7f, listOf(3)),
+                ),
+                restoredPosition = target,
+            ),
+        )
+        assertEquals(1, model.state.value.spreadIndex)
+        assertEquals(2, model.currentPosition()?.anchorIndex)
+        model.setPublication(publication(pages(4)))
+        assertEquals(2, model.state.value.spreadIndex)
+    }
+
+    @Test
     fun restoresSourcePageAndKeepsItAcrossLayoutChanges() {
         val viewModel = MangaReaderViewModel()
         val splitPages = listOf(

@@ -1,6 +1,7 @@
 package app.koyomi.android
 
 import app.koyomi.feature.catalog.CatalogBookType
+import app.koyomi.feature.catalog.CatalogEntry
 import app.koyomi.shared.network.EpubReaderDto
 import app.koyomi.shared.network.MangaReaderDto
 import app.koyomi.shared.reader.EpubNavigationTarget
@@ -49,6 +50,8 @@ internal class ReaderContentCoordinator(
     private val mangaPagePartComposer: MangaPagePartComposer = AndroidMangaPagePartComposer,
 ) {
     private var state = ReaderContentUiState()
+    private var pendingEntry: CatalogEntry? = null
+    private var entrySequence = 0L
     private var readerJob: Job? = null
     private val mangaPageJobs = mutableMapOf<Int, Job>()
     private var activeMangaPageIndexes = emptySet<Int>()
@@ -112,8 +115,10 @@ internal class ReaderContentCoordinator(
         epubNavigationTarget: EpubNavigationTarget? = null,
         mangaOptions: MangaReaderRequestOptions = DefaultMangaReaderRequestOptions,
         restorePosition: ReaderPosition? = null,
+        entry: CatalogEntry? = null,
     ) {
         flushProgress()
+        pendingEntry = entry
         val currentRequest = state.request
         if (currentRequest?.bookId != bookId) {
             localSnapshots.cancelPendingPositionSave()
@@ -130,6 +135,7 @@ internal class ReaderContentCoordinator(
             contentId = contentId,
             epubNavigationTarget = epubNavigationTarget,
             mangaOptions = mangaOptions,
+            entry = entry,
         )
         readerPayloadCache.prepareForOpen(
             currentRequest = state.request,
@@ -215,6 +221,7 @@ internal class ReaderContentCoordinator(
             epubNavigationTarget = request.epubNavigationTarget,
             mangaOptions = request.mangaOptions,
             restorePosition = state.restoredPosition,
+            entry = request.entry,
         )
     }
 
@@ -687,7 +694,7 @@ internal class ReaderContentCoordinator(
         request: ReaderContentRequest,
         restorePosition: ReaderPosition?,
         snapshot: ReaderDiskSnapshot?,
-    ): ReaderPosition? = restorePosition
+    ): ReaderPosition? = if (request.entry != null) null else restorePosition
         ?.takeIf {
             request.epubNavigationTarget == null &&
                 it.bookId == request.bookId &&
@@ -797,8 +804,18 @@ internal class ReaderContentCoordinator(
     }
 
     private fun publish(nextState: ReaderContentUiState) {
-        state = nextState
-        onStateChange(nextState)
+        val entry = pendingEntry
+        val target = if (entry != null && nextState.request?.entry === entry && !nextState.isLoading) {
+            nextState.resolveEntry(entry)
+        } else null
+        state = if (target == null) nextState else {
+            pendingEntry = null
+            nextState.copy(
+                restoredPosition = target,
+                positionRestoreToken = "entry-" + (++entrySequence),
+            )
+        }
+        onStateChange(state)
     }
 }
 

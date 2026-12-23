@@ -165,6 +165,7 @@ export interface KoyomiPlugin {
   locked: boolean;
   /**
    * Capabilities tell the host which generic workflows this plugin joins.
+   * - local-metadata: parse shelf companions without filesystem access or network requests.
    * - configuration: expose /api/settings/plugins/:pluginId/config and render config fields.
    * - metadata-scrape: expose the plugin as a metadata source for batch refresh.
    * - metadata-candidates: enable candidate search and selected candidate apply.
@@ -172,6 +173,10 @@ export interface KoyomiPlugin {
    */
   capabilities: PluginCapability[];
   config?: PluginConfigurationHandler<any>;
+  localMetadata?: {
+    suffix: string;
+    parse: (input: unknown) => import('../metadata/companionTypes.js').BookCompanion;
+  };
   metadataSource?: MetadataSourcePlugin;
   subscriptionTracking?: SubscriptionTrackingPlugin;
 }

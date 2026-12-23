@@ -25,6 +25,7 @@ export async function scanMangaArchiveMetadata(input: {
 
     return {
       metadata: {
+        embedded: source.metadata?.embedded,
         author: source.metadata?.author ?? '',
         cover: coverAssets.cover,
         coverThumbnail: coverAssets.coverThumbnail,

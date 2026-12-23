@@ -1,5 +1,5 @@
 import {getCatalogBookById, listRecentCatalogBooks} from '../books/catalogBookRepository.js';
-import {listCurrentReadingProgress} from '../library/readingProgressQueryService.js';
+import {getCurrentReadingProgress, listCurrentReadingProgress} from '../library/readingProgressQueryService.js';
 import type {BookDetailPayload, HomeCatalogPayload} from '../types.js';
 import {
   getCurrentlyReadingBook,
@@ -30,8 +30,7 @@ export function getBookDetail(bookId: string): BookDetailPayload | null {
     return null;
   }
 
-  const recentProgress = listCurrentReadingProgress(20);
-  const progress = recentProgress.find((item) => item.bookId === book.id) ?? null;
+  const progress = getCurrentReadingProgress(book.id);
 
   return {book: toProgressAwareBookRecord(book, progress)};
 }

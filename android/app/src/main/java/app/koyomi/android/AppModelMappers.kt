@@ -5,6 +5,10 @@ import app.koyomi.core.designsystem.defaultBookCoverPalette
 import app.koyomi.feature.catalog.CatalogBook
 import app.koyomi.feature.catalog.CatalogBookType
 import app.koyomi.feature.catalog.CatalogChapter
+import app.koyomi.feature.catalog.CatalogEntry
+import app.koyomi.feature.catalog.SeriesBook
+import app.koyomi.shared.network.BookChaptersDto
+import app.koyomi.shared.network.NavigationEntryDto
 import app.koyomi.feature.catalog.CatalogCollection
 import app.koyomi.feature.catalog.CatalogShelf
 import app.koyomi.feature.catalog.CatalogUiState
@@ -97,7 +101,7 @@ internal fun LocalBook.toCatalogBook() = CatalogBook(
     subtitle = chapter.ifBlank {
         if (bookType == "Manga") "Manga" else "EPUB"
     },
-    description = description.ifBlank { "No description available." },
+    description = description,
     type = if (bookType == "Manga") CatalogBookType.Manga else CatalogBookType.Epub,
     coverUrl = coverUrl,
     coverThumbnailUrl = coverThumbnailUrl,
@@ -117,6 +121,21 @@ internal fun ReaderChapterDto.toCatalogChapter() = CatalogChapter(
     pageCount = pageCount,
     coverThumbnailUrl = coverThumbnail.orEmpty(),
     isCompleted = isCompleted,
+    entries = navigation.map { it.toCatalogEntry() },
+    bookTitle = metadata?.title,
+    author = metadata?.author,
+    description = metadata?.description,
+)
+
+private fun NavigationEntryDto.toCatalogEntry() = CatalogEntry(chapterId, title, index, side)
+
+internal fun BookChaptersDto.toBookContent() = BookContentUiState(
+    bookId = bookId,
+    chapters = chapters.map { it.toCatalogChapter() },
+    currentVolumeId = currentVolumeId,
+    currentPageIndex = currentPageIndex,
+    navigation = navigation?.map { it.toCatalogEntry() },
+    series = series.map { SeriesBook(it.id, it.title, it.coverThumbnail) },
 )
 
 internal fun Throwable.userMessage(fallback: String): String =

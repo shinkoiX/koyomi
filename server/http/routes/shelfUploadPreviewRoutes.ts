@@ -2,8 +2,8 @@ import type {Express} from 'express';
 
 import {
   getShelfFileCompatibilityError,
-  isShelfFileCompatible,
 } from '../../library/shelfFileCompatibility.js';
+import {isShelfUploadCompatible} from '../../../shared/library/companionUpload.js';
 import {getShelfById} from '../../library/shelfRepository.js';
 import {previewShelfUploads, UploadPathError} from '../../library/uploadService.js';
 import {getRequestLogger} from '../../logger.js';
@@ -28,7 +28,7 @@ export function registerShelfUploadPreviewRoutes(app: Express) {
     }
 
     const incompatibleItem = parsedInput.data.find((item) =>
-      !isShelfFileCompatible(shelf.bookType, item.relativePath));
+      !isShelfUploadCompatible(shelf.bookType, item.relativePath));
 
     if (incompatibleItem) {
       requestLogger.warn(

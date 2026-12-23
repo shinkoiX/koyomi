@@ -7,9 +7,11 @@ import type {Logger} from 'pino';
 
 import {coverAssetsDirectoryPath, coverAssetsPublicPath} from '../dataPaths.js';
 import {createLogger} from '../logger.js';
+import {readEpubSeries} from './epubSeries.js';
 import {writeCoverAssets} from './coverAssetProcessor.js';
 
 export interface EpubBookMetadata {
+  embedded?: import('../metadata/companionTypes.js').EmbeddedNavigation;
   title: string;
   author: string;
   cover: string;
@@ -69,6 +71,7 @@ export async function scanEpubMetadata(input: ScanEpubMetadataInput): Promise<Ep
   });
 
   return {
+    embedded: {series: readEpubSeries(metadata)},
     author: readJoinedMetadata(metadata['dc:creator']),
     cover: coverAssets.cover,
     coverThumbnail: coverAssets.coverThumbnail,

@@ -24,6 +24,7 @@ interface TocTitleInfo {
 }
 
 interface NormalizedMobiChapterDocument {
+  sourceSpine: number;
   chapterId: string;
   documentPath: string;
   markup: string;
@@ -63,6 +64,7 @@ export async function buildMobiReaderDocument(input: {
     });
 
     documents.push({
+      sourceSpine: index + 1,
       chapterId,
       documentPath,
       markup: normalizedMarkup,
@@ -118,6 +120,7 @@ export async function buildMobiReaderDocument(input: {
 
     chapters.push({
       id: document.chapterId,
+      sourceSpine: document.sourceSpine,
       ...(tocTitle?.majorTitle ? {majorTitle: tocTitle.majorTitle} : {}),
       order: chapters.length + 1,
       paragraphs: markLeadingChapterTitleParagraph(paragraphs, title),

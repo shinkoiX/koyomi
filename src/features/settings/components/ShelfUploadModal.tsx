@@ -115,7 +115,7 @@ export function ShelfUploadModal({
             <div className="flex h-[520px] min-h-0 flex-col md:h-[440px] md:flex-row">
               <input
                 ref={fileInputRef}
-                accept={getShelfUploadAccept(shelf.bookType)}
+                accept={getShelfUploadAccept(shelf.bookType) + ',.json'}
                 className="hidden"
                 onChange={handleFileInputChange}
                 type="file"
@@ -124,7 +124,7 @@ export function ShelfUploadModal({
 
               <input
                 ref={collectionInputRef}
-                accept={getShelfUploadAccept(shelf.bookType)}
+                accept={getShelfUploadAccept(shelf.bookType) + ',.json'}
                 className="hidden"
                 directory=""
                 onChange={handleCollectionInputChange}

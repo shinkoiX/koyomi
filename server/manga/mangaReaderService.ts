@@ -84,7 +84,7 @@ export async function getMangaReaderBook(
   );
 
   return {
-    author: book.author,
+    author: selectedVolume.metadata?.author ?? book.author,
     bookId,
     contentRevision,
     pages: buildMangaPageRecords(
@@ -98,7 +98,7 @@ export async function getMangaReaderBook(
     readerKind: 'manga',
     selectedVolumeId: selectedVolume.id,
     selectedVolumeTitle: selectedVolume.title,
-    title: book.title,
+    title: selectedVolume.metadata?.title ?? book.title,
     volumes: volumes.map((volume) => toReaderChapterRecord(volume, volumePageCounts.get(volume.id))),
   };
 }
@@ -343,6 +343,7 @@ function toReaderChapterRecord(volume: MangaReaderVolumeRecord, pageCountOverrid
     id: volume.id,
     order: volume.order,
     title: volume.title,
+    ...(volume.navigation ? {navigation: volume.navigation} : {}),
   };
 
   if (pageCountOverride !== undefined) {

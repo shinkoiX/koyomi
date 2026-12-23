@@ -1,17 +1,18 @@
 package app.koyomi.feature.catalog
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,38 +36,50 @@ import app.koyomi.core.designsystem.KoyomiCoverPalette
 import app.koyomi.core.designsystem.KoyomiRatios
 
 @Composable
-internal fun MangaVolumeCoverGrid(
+internal fun SeriesShelf(
+    detail: BookSeries,
     volumes: List<CatalogChapter>,
+    isWide: Boolean,
     isMutationPending: Boolean,
     onSelectVolume: (String) -> Unit,
+    onSelectBook: (String) -> Unit,
     onSetCompleted: (String, Boolean, Boolean) -> Unit,
 ) {
-    val sortedVolumes = volumes.sortedBy(CatalogChapter::order)
-    BoxWithConstraints {
-        val columns = when {
-            maxWidth >= 976.dp -> 5
-            maxWidth >= 720.dp -> 4
-            maxWidth >= 592.dp -> 3
-            else -> 2
-        }
-        val gap = 16.dp
-        val itemWidth = (maxWidth - gap * (columns - 1)) / columns
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(gap),
-            verticalArrangement = Arrangement.spacedBy(24.dp),
-            maxItemsInEachRow = columns,
+    var view by rememberSaveable { mutableStateOf(BookContentView.Covers) }
+    val list = view == BookContentView.List
+    val width = if (list) 220.dp else if (isWide) 128.dp else 96.dp
+    Column {
+        HorizontalDivider(color = KoyomiColors.BorderSubtle)
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            sortedVolumes.forEach { volume ->
+            Text(
+                text = stringResource(R.string.catalog_more_in_series),
+                modifier = Modifier.weight(1f),
+                fontSize = 17.sp,
+                fontWeight = FontWeight.Bold,
+                color = KoyomiColors.FgPrimary,
+            )
+            BookContentViewToggle(view) { view = it }
+        }
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(if (isWide) 20.dp else 12.dp)) {
+            items(detail.siblings, key = { it.id }) { volume ->
                 MangaVolumeItem(
                     volume = volume,
-                    volumes = sortedVolumes,
-                    menuOpacity = KoyomiRatios.VolumeMenuGridOpacity,
+                    volumes = volumes,
+                    menuOpacity = if (list) KoyomiRatios.VolumeMenuListOpacity else KoyomiRatios.VolumeMenuGridOpacity,
                     isMutationPending = isMutationPending,
                     onSelect = { onSelectVolume(volume.id) },
                     onSetCompleted = onSetCompleted,
-                    modifier = Modifier.width(itemWidth),
+                    modifier = Modifier.width(width),
                 ) {
-                    MangaVolumeCoverCard(volume)
+                    SeriesCover(volume.title, volume.coverThumbnailUrl, list, volume)
+                }
+            }
+            items(detail.related, key = { it.id }) { book ->
+                Box(Modifier.width(width).clickable { onSelectBook(book.id) }) {
+                    SeriesCover(book.title, book.coverThumbnailUrl, list)
                 }
             }
         }
@@ -74,85 +87,46 @@ internal fun MangaVolumeCoverGrid(
 }
 
 @Composable
-private fun MangaVolumeCoverCard(volume: CatalogChapter) {
-    Column {
+private fun SeriesCover(
+    title: String,
+    url: String,
+    list: Boolean,
+    volume: CatalogChapter? = null,
+) {
+    val cover: @Composable () -> Unit = {
         KoyomiBookCover(
-            title = volume.title,
-            palette = volumeCoverPalette(volume.order),
-            coverUrl = volume.coverThumbnailUrl,
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(2f / 3f),
+            title = title,
+            palette = volumeCoverPalette(volume?.order ?: title.hashCode()),
+            coverUrl = url,
+            modifier = (if (list) Modifier.width(48.dp) else Modifier.fillMaxWidth()).aspectRatio(2f / 3f),
         ) {
-            if (volume.isCompleted) {
-                KoyomiCompletionBadge(
-                    isCompleted = true,
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .padding(10.dp),
-                )
+            if (volume?.isCompleted == true) {
+                KoyomiCompletionBadge(modifier = Modifier.align(Alignment.TopStart).padding(4.dp))
             }
         }
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.Top,
-        ) {
+    }
+    val label: @Composable () -> Unit = {
+        Column {
             Text(
-                text = volume.title,
-                modifier = Modifier.weight(1f),
+                text = title,
                 color = KoyomiColors.FgPrimary,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            VolumePageCount(volume.pageCount)
+            VolumePageCount(volume?.pageCount)
         }
     }
-}
-
-@Composable
-internal fun MangaVolumeListRow(
-    volume: CatalogChapter,
-    volumes: List<CatalogChapter>,
-    isMutationPending: Boolean,
-    onSelect: () -> Unit,
-    onSetCompleted: (String, Boolean, Boolean) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    MangaVolumeItem(
-        volume = volume,
-        volumes = volumes,
-        menuOpacity = KoyomiRatios.VolumeMenuListOpacity,
-        isMutationPending = isMutationPending,
-        onSelect = onSelect,
-        onSetCompleted = onSetCompleted,
-        modifier = modifier,
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 48.dp)
-                .padding(horizontal = 16.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (volume.isCompleted) {
-                KoyomiCompletionBadge(modifier = Modifier.size(24.dp))
-            }
-            Text(
-                text = volume.title,
-                modifier = Modifier.weight(1f),
-                color = KoyomiColors.FgPrimary,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            VolumePageCount(volume.pageCount)
+    if (list) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            cover()
+            label()
+        }
+    } else {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            cover()
+            label()
         }
     }
 }
@@ -169,7 +143,7 @@ private fun VolumePageCount(pageCount: Int?) {
 }
 
 @Composable
-private fun MangaVolumeItem(
+internal fun MangaVolumeItem(
     volume: CatalogChapter,
     volumes: List<CatalogChapter>,
     menuOpacity: Float,

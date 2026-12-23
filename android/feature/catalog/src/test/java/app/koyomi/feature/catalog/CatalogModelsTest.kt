@@ -6,6 +6,27 @@ import org.junit.Test
 
 class CatalogModelsTest {
     @Test
+    fun focusesLastReadVolumeAndRotatesOnlySiblings() {
+        val book = CatalogFixtures.populated.books.first().copy(type = CatalogBookType.Manga)
+        val volumes = (1..7).map {
+            CatalogChapter("$it", "Volume $it", null, it - 1, 180, "", false,
+                if (it == 3) listOf(CatalogEntry("3", "Story", 10)) else emptyList())
+        }
+        val detail = detailSeries(book, volumes, emptyList(), null, "3")
+        assertEquals("Story", detail.selected?.entries?.single()?.title)
+        assertEquals(listOf("4", "5", "6", "7", "1", "2"), detail.siblings.map { it.id })
+        val other = detailSeries(book, volumes, emptyList(), "7", "3")
+        assertEquals(emptyList<CatalogEntry>(), other.selected?.entries)
+        assertEquals("1", other.siblings.first().id)
+        assertEquals("1", detailSeries(book, volumes, emptyList(), null, null).selected?.id)
+        assertEquals(emptyList<CatalogChapter>(), detailSeries(book, volumes.take(1), emptyList(), null, null).siblings)
+        assertEquals(listOf("2", "3", "4", "5", "6", "7"), afterCurrent(volumes) { it.id == "1" }.map { it.id })
+        val series = volumes.map { SeriesBook(it.id, it.title, "") }
+        val novel = book.copy(type = CatalogBookType.Epub, id = "3")
+        assertEquals(detail.siblings.map { it.id }, detailSeries(novel, emptyList(), series, null, null).related.map { it.id })
+    }
+
+    @Test
     fun staggersOnlyTheFirstTwelveCatalogItems() {
         assertEquals(0L, catalogGridEntranceDelayMillis(0))
         assertEquals(198L, catalogGridEntranceDelayMillis(11))

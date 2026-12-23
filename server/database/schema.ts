@@ -59,6 +59,21 @@ export function createDatabaseSchema(database: Database.Database) {
     CREATE INDEX IF NOT EXISTS idx_book_files_book_id ON book_files (book_id);
     CREATE INDEX IF NOT EXISTS idx_book_files_shelf_missing ON book_files (shelf_id, is_missing);
 
+    CREATE TABLE IF NOT EXISTS file_navigation (
+      file_id TEXT PRIMARY KEY REFERENCES book_files(id) ON DELETE CASCADE,
+      fingerprint TEXT NOT NULL,
+      data TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS book_companions (
+      book_id TEXT PRIMARY KEY REFERENCES books(id) ON DELETE CASCADE,
+      metadata TEXT NOT NULL,
+      series_key TEXT,
+      series_position REAL,
+      series_name TEXT
+    );
+    CREATE INDEX IF NOT EXISTS idx_companions_series ON book_companions(series_key);
+
     CREATE TABLE IF NOT EXISTS app_settings (
       key TEXT PRIMARY KEY,
       value_json TEXT NOT NULL,

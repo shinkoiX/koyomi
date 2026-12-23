@@ -7,6 +7,7 @@ export const readerMessages = {
   lastPage: 'This is the last page',
   loading: 'Loading...',
   previous: 'Previous',
+  previousChapter: 'Previous Chapter',
   nextChapter: 'Next Chapter',
   nextVolume: 'Next Volume',
   previousVolume: 'Previous Volume',

@@ -205,10 +205,8 @@ private data class MangaPositionAnchor(
 
 private fun MangaReaderUiState.currentPositionAnchor(): MangaPositionAnchor? {
     val currentPages = spreads.getOrNull(spreadIndex)?.pages ?: return null
-    val sourcePageIndex = currentPages
-        .flatMap(MangaPage::sourcePageIndexes)
-        .minOrNull()
-        ?: return null
+    val indexes = currentPages.flatMap(MangaPage::sourcePageIndexes)
+    val sourcePageIndex = position?.anchorIndex?.takeIf { it in indexes } ?: indexes.minOrNull() ?: return null
     val currentPage = pages.firstOrNull { page ->
         currentPages.any { it.index == page.index } && sourcePageIndex in page.sourcePageIndexes
     } ?: return null
@@ -239,7 +237,8 @@ private fun MangaReaderUiState.toReaderPosition(): ReaderPosition? {
     val volumeIndex = volumes.indexOfFirst { it.id == selectedVolumeId }
     if (volumeIndex < 0) return null
     val sourcePageIndexes = currentSpread.pages.flatMap(MangaPage::sourcePageIndexes)
-    val sourcePageIndex = sourcePageIndexes.minOrNull() ?: return null
+    val sourcePageIndex = position?.anchorIndex?.takeIf { it in sourcePageIndexes }
+        ?: sourcePageIndexes.minOrNull() ?: return null
     val maxSourcePageIndex = pages
         .flatMap(MangaPage::sourcePageIndexes)
         .maxOrNull()

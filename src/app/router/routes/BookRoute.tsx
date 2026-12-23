@@ -1,6 +1,7 @@
 import {useEffect, useMemo, useState} from 'react';
 import {useLocation, useNavigate, useParams} from 'react-router-dom';
 
+import {afterCurrent, type ReadingTarget} from '@shared/library/bookNavigation.js';
 import {appRoutes} from '@/app/router/paths';
 import {warmReaderRouteData} from '@/app/router/catalogRoutePreload';
 import {ErrorPanel, LoadingPanel} from '@/app/router/RoutePanels';
@@ -11,6 +12,7 @@ import {useBookDetailRouteData} from '@/app/router/useCatalogRouteData';
 import {useBookChapters} from '@/features/library/hooks/useBookChapters';
 import {getBookContentLabels} from '@/features/library/models/bookContentLabels';
 import {BookDetailView} from '@/features/library/pages/BookDetailView';
+import type {BookChapter} from '@/features/library/models/types';
 import {messages} from '@/i18n';
 
 export default function BookRoute({
@@ -105,10 +107,33 @@ export default function BookRoute({
   const completedVolumeIds = mangaVolumeOverride?.bookId === book.id
     ? mangaVolumeOverride.completedVolumeIds
     : serverCompletedVolumeIds;
-  const chapters = bookChapters.chapters.map((chapter) => ({
+  const chapters: BookChapter[] = bookChapters.chapters.map((chapter) => ({
     ...chapter,
     isCompleted: completedVolumeIds.has(chapter.id),
   }));
+  const manga = book.bookType === 'Manga';
+  const requestedVolume = new URLSearchParams(location.search).get('volume');
+  const currentVolumeId = book.lastReadChapterId ?? bookChapters.currentVolumeId;
+  const volume = manga ? chapters.find((item) => item.id === requestedVolume)
+    ?? chapters.find((item) => item.id === currentVolumeId) ?? chapters[0] : undefined;
+  const siblings = volume && chapters.length > 1 ? afterCurrent(chapters, volume.id) : [];
+  const canResume = volume ? volume.id === currentVolumeId : hasReadingProgress(book);
+  const showDetail = (id: string, volumeId?: string) => {
+    const query = volumeId ? '?volume=' + encodeURIComponent(volumeId) : '';
+    void navigate(appRoutes.book(id) + query, {state: {backTo, fromSeries: true} satisfies BookRouteState});
+    window.scrollTo(0, 0);
+  };
+  const read = (target?: ReadingTarget) => {
+    void navigate(appRoutes.reader(book.id), {
+      state: {
+        backTo,
+        initialChapterId: target?.chapterId ?? (!canResume ? volume?.id : undefined),
+        initialIndex: target?.index,
+        initialSide: target?.side,
+        restoreProgress: !target && canResume,
+      } satisfies BookRouteState,
+    });
+  };
   const handleToggleFavorite = async () => {
     setFavoriteOverride({bookId: book.id, value: !book.isFavorite});
 
@@ -227,7 +252,14 @@ export default function BookRoute({
 
   return (
     <BookDetailView
-      book={book}
+      book={volume?.metadata ? {...book, ...volume.metadata} : book}
+      volume={volume}
+      canResume={canResume}
+      navigation={volume?.navigation ?? bookChapters.navigation}
+      siblings={siblings}
+      series={siblings.length ? [] : afterCurrent(bookChapters.series, book.id)}
+      onSelectSeriesBook={(id) => showDetail(id)}
+      onSelectVolume={(id) => showDetail(book.id, id)}
       chapterError={bookChapters.error}
       chapters={chapters}
       contentLabels={bookContentLabels}
@@ -244,23 +276,11 @@ export default function BookRoute({
         onMarkThrough: (volumeId) => void handleMarkMangaVolumesThrough(volumeId),
         onToggle: (volumeId) => void handleToggleMangaVolume(volumeId),
       }}
-      onBack={() => navigate(backTo, {replace: true})}
+      onBack={() => location.state?.fromSeries ? navigate(-1) : navigate(backTo, {replace: true})}
       onDeleteBook={handleDeleteBook}
       onRetryChapters={bookChapters.retry}
-      onSelectChapter={(chapterId) =>
-        navigate(appRoutes.reader(book.id), {
-          state: {
-            backTo,
-            initialChapterId: chapterId,
-          } satisfies BookRouteState,
-        })}
-      onStartReading={() =>
-        navigate(appRoutes.reader(book.id), {
-          state: {
-            backTo,
-            restoreProgress: hasReadingProgress(book),
-          } satisfies BookRouteState,
-        })}
+      onSelectChapter={read}
+      onStartReading={() => read()}
       onToggleCompleted={handleToggleCompleted}
       onToggleFavorite={handleToggleFavorite}
     />

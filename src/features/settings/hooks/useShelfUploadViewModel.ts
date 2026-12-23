@@ -1,10 +1,8 @@
 import {useEffect, useRef, useState} from 'react';
 
 import type {ShelfBookType} from '@/features/library/models/types';
-import {
-  getAllowedShelfFileExtensions,
-  isShelfFileCompatible,
-} from '@/features/library/models/shelfFileCompatibility';
+import {getAllowedShelfFileExtensions} from '@/features/library/models/shelfFileCompatibility';
+import {isShelfUploadCompatible} from '@shared/library/companionUpload.js';
 import {messages} from '@/i18n';
 import {joinUploadTargetPath} from '../models/shelfUploadPath';
 import {runPreviewedUploads, type UploadRunResult} from '../models/shelfUploadRunner';
@@ -109,10 +107,10 @@ export function useShelfUploadViewModel({
     let uploadResult: UploadRunResult | null = null;
     const compatibleUploadItems = uploadCandidates
       .map((candidate, index) => ({candidate, index}))
-      .filter((item) => isShelfFileCompatible(shelfBookType, item.candidate.sourcePath));
+      .filter((item) => isShelfUploadCompatible(shelfBookType, item.candidate.sourcePath));
     const incompatibleUploadItems = uploadCandidates
       .map((candidate, index) => ({candidate, index}))
-      .filter((item) => !isShelfFileCompatible(shelfBookType, item.candidate.sourcePath));
+      .filter((item) => !isShelfUploadCompatible(shelfBookType, item.candidate.sourcePath));
     const incompatibleError = messages.settings.shelfUpload.unsupportedFileType(
       getAllowedShelfFileExtensions(shelfBookType).map((extension) => extension.toUpperCase()).join(', '),
     );

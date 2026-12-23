@@ -31,6 +31,7 @@ export async function readTocGroupedChapters(input: {
   const chapters: ParsedChapter[] = [];
   let currentChapter: ParsedChapter | null = null;
   let frontMatterParagraphs: string[] = [];
+  let frontSpans: NonNullable<ParsedChapter['sourceSpans']> = [];
 
   for (const plan of plans) {
     if (plan.skip) {
@@ -53,12 +54,12 @@ export async function readTocGroupedChapters(input: {
     let paragraphIndex = 0;
 
     for (const start of plan.starts) {
-      appendParagraphs(paragraphs.slice(paragraphIndex, start.paragraphIndex));
+      appendParagraphs(plan.document.path, paragraphs.slice(paragraphIndex, start.paragraphIndex));
       beginChapter(start);
       paragraphIndex = start.paragraphIndex;
     }
 
-    appendParagraphs(paragraphs.slice(paragraphIndex));
+    appendParagraphs(plan.document.path, paragraphs.slice(paragraphIndex));
   }
 
   pushFrontMatter();
@@ -66,7 +67,11 @@ export async function readTocGroupedChapters(input: {
 
   return chapters.length > 0 ? chapters : [buildEmptyFallbackChapter(input.fallbackTitle)];
 
-  function appendParagraphs(paragraphs: string[]) {
+  function appendParagraphs(path: string, paragraphs: string[]) {
+    if (!paragraphs.length) return;
+    const index = currentChapter?.paragraphs.length ?? frontMatterParagraphs.length;
+    const spans = currentChapter ? (currentChapter.sourceSpans ??= []) : frontSpans;
+    spans.push({path, index, length: paragraphs.length});
     if (currentChapter) {
       currentChapter.paragraphs.push(...paragraphs);
     } else {
@@ -93,11 +98,13 @@ export async function readTocGroupedChapters(input: {
 
     chapters.push({
       id: 'front-matter',
+      sourceSpans: frontSpans,
       order: chapters.length + 1,
       paragraphs: frontMatterParagraphs,
       title: input.fallbackTitle,
     });
     frontMatterParagraphs = [];
+    frontSpans = [];
   }
 
   function pushCurrentChapter() {
@@ -211,7 +218,7 @@ function findChapterStartParagraph(paragraphs: string[], fragment?: string) {
   return null;
 }
 
-function readParagraphAnchorTargets(paragraph: string) {
+export function readParagraphAnchorTargets(paragraph: string) {
   return Array.from(
     paragraph.matchAll(/<span id="([^"]+)" class="reader-anchor-target"><\/span>/g),
     (match) => decodeRenderedAttribute(match[1] ?? ''),

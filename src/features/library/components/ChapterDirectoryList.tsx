@@ -1,10 +1,7 @@
-import {useEffect, useMemo, useRef, useState} from 'react';
+import {useEffect, useMemo, useState} from 'react';
 
-import {ChevronDown, ChevronRight, Ellipsis} from 'lucide-react';
+import {ChevronDown, ChevronRight} from 'lucide-react';
 
-import {BookCompletionBadge} from '@/features/library/components/BookCompletionBadge';
-import {MangaVolumeActionMenu} from '@/features/library/components/MangaVolumeActionMenu';
-import type {MangaVolumeItemActions} from '@/features/library/models/types';
 import {messages} from '@/i18n';
 import {themeClasses} from '@/theme/tokens';
 import {
@@ -13,13 +10,11 @@ import {
   type GroupableChapter,
 } from '@/features/library/models/chapterGroups';
 
-import {useBookActionMenu} from './useBookActionMenu';
 
 interface ChapterDirectoryListProps {
   chapters: GroupableChapter[];
   defaultExpandedGroups: 'active' | 'none';
   itemPluralLabel: string;
-  mangaVolumeActions?: MangaVolumeItemActions;
   onSelectChapter: (chapterId: string) => void;
   variant: 'detail' | 'drawer';
 }
@@ -28,7 +23,6 @@ export function ChapterDirectoryList({
   chapters,
   defaultExpandedGroups,
   itemPluralLabel,
-  mangaVolumeActions,
   onSelectChapter,
   variant,
 }: ChapterDirectoryListProps) {
@@ -83,9 +77,6 @@ export function ChapterDirectoryList({
             <div key={item.chapter.id}>
               <ChapterButton
                 chapter={item.chapter}
-                canClearThrough={canClearVolumeThrough(chapters, item.chapter.id)}
-                canMarkThrough={canMarkVolumeThrough(chapters, item.chapter.id)}
-                mangaVolumeActions={mangaVolumeActions}
                 onSelectChapter={onSelectChapter}
                 variant={variant}
               />
@@ -126,9 +117,6 @@ export function ChapterDirectoryList({
                   <div key={chapter.id}>
                     <ChapterButton
                       chapter={chapter}
-                      canClearThrough={canClearVolumeThrough(chapters, chapter.id)}
-                      canMarkThrough={canMarkVolumeThrough(chapters, chapter.id)}
-                      mangaVolumeActions={mangaVolumeActions}
                       onSelectChapter={onSelectChapter}
                       variant={variant}
                     />
@@ -145,31 +133,13 @@ export function ChapterDirectoryList({
 
 function ChapterButton({
   chapter,
-  canClearThrough,
-  canMarkThrough,
-  mangaVolumeActions,
   onSelectChapter,
   variant,
 }: {
   chapter: GroupableChapter;
-  canClearThrough: boolean;
-  canMarkThrough: boolean;
-  mangaVolumeActions?: MangaVolumeItemActions;
   onSelectChapter: (chapterId: string) => void;
   variant: 'detail' | 'drawer';
 }) {
-  if (variant === 'detail' && mangaVolumeActions) {
-    return (
-      <MangaVolumeListButton
-        actions={mangaVolumeActions}
-        canClearThrough={canClearThrough}
-        canMarkThrough={canMarkThrough}
-        chapter={chapter}
-        onSelectChapter={onSelectChapter}
-      />
-    );
-  }
-
   if (variant === 'drawer') {
     return (
       <button
@@ -207,86 +177,4 @@ function ChapterButton({
       ) : null}
     </button>
   );
-}
-
-function MangaVolumeListButton({
-  actions,
-  canClearThrough,
-  canMarkThrough,
-  chapter,
-  onSelectChapter,
-}: {
-  actions: MangaVolumeItemActions;
-  canClearThrough: boolean;
-  canMarkThrough: boolean;
-  chapter: GroupableChapter;
-  onSelectChapter: (chapterId: string) => void;
-}) {
-  const itemRef = useRef<HTMLDivElement | null>(null);
-  const triggerRef = useRef<HTMLButtonElement | null>(null);
-  const actionMenu = useBookActionMenu({cardRef: itemRef, triggerRef});
-
-  return (
-    <div
-      {...actionMenu.cardInteractionProps}
-      ref={itemRef}
-      className="manga-volume-item group relative touch-pan-y select-none"
-      data-menu-open={actionMenu.isOpen}
-    >
-      <button
-        className="long-press-selection-surface flex w-full items-center gap-2 rounded-lg py-1.5 pl-4 pr-14 text-left hover:bg-surface-muted"
-        onClick={() => onSelectChapter(chapter.id)}
-        type="button"
-      >
-        {chapter.isCompleted ? (
-          <BookCompletionBadge className="pointer-events-none h-6 w-6 shrink-0" />
-        ) : null}
-        <span className="min-w-0 flex-1 truncate font-medium leading-snug text-fg-primary transition-colors group-hover:text-accent">
-          {chapter.title}
-        </span>
-        {chapter.pageCount !== undefined ? (
-          <span className={`shrink-0 text-xs font-medium ${themeClasses.textSecondary}`}>
-            {messages.book.pageCount(chapter.pageCount)}
-          </span>
-        ) : null}
-      </button>
-      <button
-        ref={triggerRef}
-        aria-controls={actionMenu.menuId}
-        aria-expanded={actionMenu.isOpen}
-        aria-haspopup="menu"
-        aria-label={messages.book.volumeActionsFor(chapter.title)}
-        className={`manga-volume-action-trigger absolute right-2 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full shadow-sm ${themeClasses.floatingMenuTrigger}`}
-        onClick={actionMenu.handleTriggerClick}
-        onPointerDown={(event) => event.stopPropagation()}
-        type="button"
-      >
-        <Ellipsis className="h-4 w-4" />
-      </button>
-      <MangaVolumeActionMenu
-        view="list"
-        actions={actions}
-        canClearThrough={canClearThrough}
-        canMarkThrough={canMarkThrough}
-        id={actionMenu.menuId}
-        isOpen={actionMenu.isOpen}
-        menuRef={actionMenu.menuRef}
-        onClose={actionMenu.closeMenu}
-        position={actionMenu.position}
-        volume={chapter}
-      />
-    </div>
-  );
-}
-
-function canMarkVolumeThrough(chapters: GroupableChapter[], volumeId: string) {
-  const volumeIndex = chapters.findIndex((chapter) => chapter.id === volumeId);
-
-  return volumeIndex >= 0 && chapters.slice(0, volumeIndex + 1).some((chapter) => !chapter.isCompleted);
-}
-
-function canClearVolumeThrough(chapters: GroupableChapter[], volumeId: string) {
-  const volumeIndex = chapters.findIndex((chapter) => chapter.id === volumeId);
-
-  return volumeIndex >= 0 && chapters.slice(0, volumeIndex + 1).some((chapter) => chapter.isCompleted);
 }

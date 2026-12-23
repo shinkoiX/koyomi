@@ -5,7 +5,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -23,7 +22,6 @@ import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.HeartBroken
 import androidx.compose.material.icons.outlined.History
-import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -48,6 +46,7 @@ import app.koyomi.core.designsystem.KoyomiBookCover
 import app.koyomi.core.designsystem.KoyomiColors
 import app.koyomi.core.designsystem.KoyomiCompletionBadge
 import app.koyomi.core.designsystem.KoyomiRadii
+import app.koyomi.core.designsystem.KoyomiRatios
 import app.koyomi.core.designsystem.KoyomiSizes
 import app.koyomi.core.designsystem.KoyomiTextStyles
 import app.koyomi.core.designsystem.koyomiShadow
@@ -63,47 +62,114 @@ internal fun BookDetailHero(
     onToggleCompleted: () -> Unit,
     onToggleFavorite: () -> Unit,
     onStartReading: () -> Unit,
+    resume: Boolean,
+    currentPageIndex: Int?,
+    volume: CatalogChapter?,
+    volumes: List<CatalogChapter>,
+    isMutationPending: Boolean,
+    onSetCompleted: (String, Boolean, Boolean) -> Unit,
 ) {
-    if (isWide) {
+    val canRead = book.type != CatalogBookType.Manga || volume != null
+    Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
         Row(
-            horizontalArrangement = Arrangement.spacedBy(48.dp),
-            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.spacedBy(if (isWide) 32.dp else 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            DetailCover(
-                book,
-                onToggleCompleted,
-                isCompletedPending = isCompletedPending,
-                width = 224.dp,
-            )
-            DetailSummary(
-                book = book,
-                chapterCount = chapterCount,
-                isChapterLoading = isChapterLoading,
-                isWide = true,
-                isFavoritePending = isFavoritePending,
-                onToggleFavorite = onToggleFavorite,
-                onStartReading = onStartReading,
-                modifier = Modifier.weight(1f),
-            )
+            val cover: @Composable () -> Unit = {
+                DetailCover(
+                    book = if (volume == null) book else book.copy(
+                        coverUrl = volume.coverThumbnailUrl,
+                        isCompleted = volume.isCompleted,
+                    ),
+                    onToggleCompleted = if (volume == null) onToggleCompleted else {
+                        { onSetCompleted(volume.id, !volume.isCompleted, false) }
+                    },
+                    isCompletedPending = if (volume == null) isCompletedPending || book.type == CatalogBookType.Manga else isMutationPending,
+                    width = if (isWide) 160.dp else 100.dp,
+                )
+            }
+            if (volume != null) {
+                MangaVolumeItem(
+                    volume = volume,
+                    volumes = volumes,
+                    menuOpacity = KoyomiRatios.VolumeMenuGridOpacity,
+                    isMutationPending = isMutationPending,
+                    onSelect = onStartReading,
+                    onSetCompleted = onSetCompleted,
+                    content = cover,
+                )
+            } else cover()
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = volume?.bookTitle ?: book.title,
+                    color = KoyomiColors.FgPrimary,
+                    style = if (isWide) KoyomiTextStyles.DetailTitleWide else KoyomiTextStyles.TextLg.copy(
+                        fontSize = 21.sp, fontWeight = FontWeight.Bold,
+                    ),
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(volume?.author ?: book.author, color = KoyomiColors.Accent, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                Spacer(Modifier.height(14.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (isChapterLoading) {
+                        MetadataItem(
+                            Icons.AutoMirrored.Outlined.MenuBook,
+                            stringResource(if (book.type == CatalogBookType.Manga) R.string.catalog_loading_volumes else R.string.catalog_loading_chapters),
+                        )
+                    } else if (volume != null) {
+                        val count = volume.pageCount?.let { pluralStringResource(R.plurals.catalog_page_count, it, it) }
+                        MetadataItem(Icons.AutoMirrored.Outlined.MenuBook, listOfNotNull(volume.title, count).joinToString(" · "))
+                    } else if (chapterCount > 0) {
+                        MetadataItem(Icons.AutoMirrored.Outlined.MenuBook, pluralStringResource(R.plurals.catalog_chapter_count, chapterCount, chapterCount))
+                    }
+                    if (resume) {
+                        val position = currentPageIndex?.let { stringResource(R.string.catalog_source_page, it + 1) }
+                            ?: book.progress?.let { "$it%" }
+                        MetadataItem(Icons.Outlined.History, listOfNotNull(position, book.lastRead.takeIf { it.isNotBlank() }).joinToString(" · "))
+                    }
+                }
+            }
         }
-    } else {
-        Column(horizontalAlignment = Alignment.Start) {
-            DetailCover(
-                book,
-                onToggleCompleted,
-                isCompletedPending = isCompletedPending,
-                width = 160.dp,
+        val description = volume?.description ?: book.description
+        if (description.isNotBlank()) BookDescription(volume?.id ?: book.id, description)
+        Row(
+            modifier = Modifier.widthIn(max = 490.dp).fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Button(
+                onClick = onStartReading,
+                modifier = Modifier.weight(1f).height(48.dp),
+                enabled = canRead,
+                colors = ButtonDefaults.buttonColors(containerColor = KoyomiColors.FgPrimary, contentColor = KoyomiColors.Surface),
+            ) {
+                Text(
+                    stringResource(if (resume) R.string.catalog_continue_reading else R.string.catalog_start_reading),
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+            val favoriteLabel = stringResource(
+                if (book.isFavorite) R.string.catalog_remove_from_favorite else R.string.catalog_add_to_favorite,
             )
-            Spacer(Modifier.height(32.dp))
-            DetailSummary(
-                book = book,
-                chapterCount = chapterCount,
-                isChapterLoading = isChapterLoading,
-                isWide = false,
-                isFavoritePending = isFavoritePending,
-                onToggleFavorite = onToggleFavorite,
-                onStartReading = onStartReading,
-            )
+            OutlinedButton(
+                onClick = onToggleFavorite,
+                modifier = if (isWide) Modifier.height(48.dp) else Modifier.size(48.dp),
+                enabled = !isFavoritePending,
+                shape = CircleShape,
+                border = BorderStroke(1.dp, KoyomiColors.BorderSubtle),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = KoyomiColors.FgPrimary),
+                contentPadding = PaddingValues(horizontal = if (isWide) 16.dp else 0.dp),
+            ) {
+                Icon(
+                    imageVector = if (book.isFavorite) Icons.Outlined.HeartBroken else Icons.Outlined.FavoriteBorder,
+                    contentDescription = favoriteLabel.takeUnless { isWide },
+                    modifier = Modifier.size(KoyomiSizes.IconSmall),
+                )
+                if (isWide) {
+                    Spacer(Modifier.width(8.dp))
+                    Text(favoriteLabel, fontWeight = FontWeight.SemiBold)
+                }
+            }
         }
     }
 }
@@ -130,157 +196,10 @@ private fun DetailCover(
             modifier = Modifier
                 .align(Alignment.TopStart)
                 .padding(12.dp),
-            onClick = if (isCompletedPending ||
-                (book.type == CatalogBookType.Manga && book.isCompleted)
-            ) {
+            onClick = if (isCompletedPending) {
                 null
             } else {
                 onToggleCompleted
-            },
-        )
-    }
-}
-
-@Composable
-private fun DetailSummary(
-    book: CatalogBook,
-    chapterCount: Int,
-    isChapterLoading: Boolean,
-    isWide: Boolean,
-    isFavoritePending: Boolean,
-    onToggleFavorite: () -> Unit,
-    onStartReading: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Column(modifier = modifier) {
-        Text(
-            text = book.title,
-            color = KoyomiColors.FgPrimary,
-            style = if (isWide) {
-                KoyomiTextStyles.DetailTitleWide
-            } else {
-                KoyomiTextStyles.DetailTitle
-            },
-        )
-        Spacer(Modifier.height(8.dp))
-        Text(
-            text = book.author,
-            color = KoyomiColors.Accent,
-            style = KoyomiTextStyles.TextLg.copy(fontWeight = FontWeight.Medium),
-        )
-        Spacer(Modifier.height(24.dp))
-        DetailMetadata(
-            book = book,
-            chapterCount = chapterCount,
-            isChapterLoading = isChapterLoading,
-        )
-        Spacer(Modifier.height(24.dp))
-        BookDescription(book.id, book.description)
-        Spacer(Modifier.height(32.dp))
-        val actionWidth = if (isWide) Modifier.width(224.dp) else Modifier.fillMaxWidth()
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Button(
-                onClick = onStartReading,
-                modifier = actionWidth,
-                shape = CircleShape,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = KoyomiColors.FgPrimary,
-                    contentColor = KoyomiColors.Surface,
-                ),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-            ) {
-                Text(
-                    text = if (book.hasReadingProgress) {
-                        stringResource(R.string.catalog_continue_reading)
-                    } else {
-                        stringResource(R.string.catalog_start_reading)
-                    },
-                    color = KoyomiColors.Surface,
-                    fontWeight = FontWeight.SemiBold,
-                )
-            }
-            OutlinedButton(
-                onClick = onToggleFavorite,
-                modifier = actionWidth,
-                enabled = !isFavoritePending,
-                shape = CircleShape,
-                border = BorderStroke(1.dp, KoyomiColors.BorderSubtle),
-                colors = ButtonDefaults.outlinedButtonColors(
-                    contentColor = KoyomiColors.FgPrimary,
-                ),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-            ) {
-                Icon(
-                    imageVector = if (book.isFavorite) {
-                        Icons.Outlined.HeartBroken
-                    } else {
-                        Icons.Outlined.FavoriteBorder
-                    },
-                    contentDescription = null,
-                    modifier = Modifier.size(KoyomiSizes.IconSmall),
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    text = if (book.isFavorite) {
-                        stringResource(R.string.catalog_remove_from_favorite)
-                    } else {
-                        stringResource(R.string.catalog_add_to_favorite)
-                    },
-                    fontWeight = FontWeight.SemiBold,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun DetailMetadata(
-    book: CatalogBook,
-    chapterCount: Int,
-    isChapterLoading: Boolean,
-) {
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        MetadataItem(
-            icon = Icons.Outlined.Speed,
-            text = stringResource(
-                R.string.catalog_reading_progress,
-                book.progress?.takeIf { it > 0 }?.let { "$it%" }
-                    ?: stringResource(R.string.catalog_not_started),
-            ),
-        )
-        MetadataItem(
-            icon = Icons.Outlined.History,
-            text = stringResource(
-                R.string.catalog_last_read,
-                book.lastRead.ifBlank { stringResource(R.string.catalog_never_read) },
-            ),
-        )
-        MetadataItem(
-            icon = Icons.AutoMirrored.Outlined.MenuBook,
-            text = if (isChapterLoading) {
-                stringResource(
-                    if (book.type == CatalogBookType.Manga) {
-                        R.string.catalog_loading_volumes
-                    } else {
-                        R.string.catalog_loading_chapters
-                    },
-                )
-            } else {
-                pluralStringResource(
-                    if (book.type == CatalogBookType.Manga) {
-                        R.plurals.catalog_volume_count
-                    } else {
-                        R.plurals.catalog_chapter_count
-                    },
-                    chapterCount,
-                    chapterCount,
-                )
             },
         )
     }

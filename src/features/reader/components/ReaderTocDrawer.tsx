@@ -1,4 +1,4 @@
-import {X} from 'lucide-react';
+import {ChevronDown, ChevronUp, X} from 'lucide-react';
 import {AnimatePresence, motion} from 'motion/react';
 
 import {ChapterDirectoryList} from '@/features/library/components/ChapterDirectoryList';
@@ -22,6 +22,9 @@ export function ReaderTocDrawer({
   onSelectChapter,
   title = messages.reader.tableOfContents,
 }: ReaderTocDrawerProps) {
+  const index = chapters.findIndex((entry) => entry.isActive);
+  const previous = chapters[index - 1];
+  const next = chapters[index + 1];
   return (
     <AnimatePresence>
       {isOpen && (
@@ -43,6 +46,23 @@ export function ReaderTocDrawer({
           >
             <div className="flex items-center justify-between border-b border-border-subtle bg-surface p-6">
               <h3 className="text-lg font-bold text-fg-primary">{title}</h3>
+              {index >= 0 && chapters.some((item) => item.majorTitle) && (
+                <div className="ml-auto flex">
+                  {[previous, next].map((item, direction) => {
+                    const Icon = direction ? ChevronDown : ChevronUp;
+                    return (
+                      <button
+                        aria-label={direction ? messages.reader.nextChapter : messages.reader.previousChapter}
+                        className="rounded-full p-2 text-fg-secondary hover:bg-surface-muted disabled:opacity-30"
+                        disabled={!item}
+                        key={direction}
+                        onClick={() => onSelectChapter(item.id)}
+                        type="button"
+                      ><Icon className="h-5 w-5" /></button>
+                    );
+                  })}
+                </div>
+              )}
               <button
                 className="rounded-full p-2 text-fg-tertiary transition-colors hover:bg-surface-muted hover:text-fg-primary"
                 onClick={onClose}

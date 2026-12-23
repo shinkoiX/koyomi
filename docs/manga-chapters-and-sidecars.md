@@ -1,0 +1,76 @@
+# Chapters, series and local metadata
+
+Koyomi reads optional UTF-8 JSON companions during a shelf scan. Run a scan after adding, editing or removing a companion and once on existing shelves to index embedded EPUB navigation. The companion is separate from the book bytes and can travel with them. Only files in a managed shelf participate.
+
+## Choose a location
+
+| Source | Companion |
+| --- | --- |
+| One book or volume, such as `Book.epub` | `Book.epub.koyomi.json` beside the original, keeping its full extension |
+| Folder of loose manga images named `Volume 1` | `Volume 1.koyomi.json` beside the folder |
+| Group of volumes or related books | `koyomi.json` inside their common folder below the shelf root |
+
+The folder file applies only to direct children. Web uploads accept a named companion alongside its source or after the source exists. Only matching book names and folder companions are eligible. Update a differing existing companion on disk and rescan. The uploader does not overwrite it.
+
+## Supply only missing details
+
+```json
+{
+  "version": 1,
+  "metadata": {
+    "author": "A. Writer, B. Artist",
+    "language": "en",
+    "subjects": ["Travel"]
+  },
+  "series": { "key": "lighthouse", "name": "The Lighthouse", "position": 3 }
+}
+```
+
+All sections except `version` are optional. The available metadata fields are `title`, `author`, `description`, `language`, `publisher`, `publishedAt`, `isbn` and `subjects`. Use strings except for `subjects`, an array of strings. Explicit fields override the catalog presentation. The metadata editor retains the base values. Removing the companion restores the underlying data.
+
+For individually cataloged books, give related books the same series key within one shelf. Set a numeric position for reading order or use natural title order. A folder file can set a common series. Explicit series data takes priority over EPUB series tags. Folders used to collect different works do not automatically create a series.
+
+## Add a manga directory
+
+For a grouped work, put shared metadata and named volume entries into `koyomi.json`. Match volume filenames exactly. A file-specific companion can supply a volume label, its own details and a replacement chapter list. Unlisted volumes keep their native navigation.
+
+```json
+{
+  "version": 1,
+  "metadata": { "title": "The Lighthouse" },
+  "volumes": [
+    {
+      "file": "Vol 01.cbz",
+      "title": "Volume 1",
+      "chapters": [
+        { "title": "The Crossing", "start": { "page": 5 } },
+        { "title": "Lightkeeper", "start": { "page": 37 } }
+      ]
+    },
+    {
+      "file": "Vol 02.epub",
+      "chapters": [
+        { "title": "Return", "start": { "href": "Text/story.xhtml" } }
+      ]
+    }
+  ]
+}
+```
+
+For a single source put `chapters` directly on the companion. Omit the list to keep embedded navigation. A supplied list replaces the displayed directory. Reading can still reach the cover, front matter, extras and intervening pages. Order starts strictly by reading position and use one entry per target. The companion size limit is 1 MiB.
+
+| Format | Start | Unit |
+| --- | --- | --- |
+| Manga archives (ZIP, RAR, 7z and comic variants), image folders, PDF, manga EPUB | `{"page":5}` | One-based source page including the cover. Optional `"side":"left"` or `"right"` selects a physical half of a split image. |
+| EPUB, manga or novel | `{"href":"Text/story.xhtml#scene"}` | Archive-root path with an optional fragment. Choose a target in the reading order. |
+| TXT | `{"line":42}` | One-based nonblank target line. Count blank lines when numbering the decoded source. |
+| MOBI and AZW3 | `{"spine":2,"paragraph":3}` | One-based spine position and paragraph within that part. |
+
+The reader uses [EPUB NAV and NCX](../server/epub/epubTocParser.ts) for fixed-layout manga and maps links to images during [spine traversal](../server/manga/sources/epubMangaSource.ts). Printed page labels and the number of screens in a layout can differ from source pages. Check numeric positions again after replacing a file with a different edition.
+
+## Detail and reading state
+
+- A manga detail page starts at the last-read volume, or the first available volume. Picking a sibling opens its details. Browsing alone does not write progress.
+- The current book or volume is omitted from the horizontal strip. With seven volumes and volume three selected, the strip shows 4, 5, 6, 7, 1, 2. Reading, completion through a volume, and downloads keep their original order and scope.
+- A missing directory leaves the reading action available. The series strip follows the directory when present and the reading actions otherwise. Empty sections are hidden.
+- Reader positions retain their original content IDs, source pages or paragraphs and offsets. Navigation targets live separately from [content revisions](../server/books/bookContentRevision.ts). A companion change does not invalidate page images, replace the book or reset progress. Failed imports surface in the scan result. An invalid file-level update retains the last valid index for the same content.

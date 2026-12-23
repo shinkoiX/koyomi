@@ -89,6 +89,8 @@ fun EpubReaderRoute(
     onCloseTranslation: () -> Unit = {},
     onChromeVisibilityChanged: (Boolean) -> Unit = {},
     onPositionChanged: (ReaderPosition) -> Unit = {},
+    entries: List<app.koyomi.shared.reader.ReaderEntry> = emptyList(),
+    onSelectEntry: (app.koyomi.shared.reader.ReaderEntry) -> Unit = {},
     onNavigateToChapter: (String, EpubNavigationTarget) -> Unit = { _, _ -> },
     onNavigationTargetConsumed: () -> Unit = {},
     isContentLoading: Boolean = false,
@@ -169,14 +171,18 @@ fun EpubReaderRoute(
     }
 
     if (state.isContentsOpen) {
+        val directory = app.koyomi.shared.reader.readerDirectory(
+            state.chapters, state.selectedChapterId, state.position?.anchorIndex ?: 0, entries,
+        )
         ReaderContentDrawer(
             title = stringResource(R.string.reader_contents),
             itemPluralLabel = stringResource(R.string.reader_chapters_lowercase),
-            items = state.chapters,
-            selectedId = state.selectedChapterId,
+            items = directory.items,
+            selectedId = directory.selectedId,
             onSelect = {
                 viewModel.showContents(false)
-                onNavigateToChapter(it, EpubNavigationTarget.Start)
+                val entry = directory.targets[it]
+                if (entry != null) onSelectEntry(entry) else onNavigateToChapter(it, EpubNavigationTarget.Start)
             },
             onDismiss = { viewModel.showContents(false) },
         )

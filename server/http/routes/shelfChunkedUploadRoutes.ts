@@ -1,6 +1,7 @@
 import type {Express} from 'express';
 
-import {getShelfFileCompatibilityError, isShelfFileCompatible} from '../../library/shelfFileCompatibility.js';
+import {acceptsShelfUpload} from '../../library/companionUpload.js';
+import {getShelfFileCompatibilityError} from '../../library/shelfFileCompatibility.js';
 import {getShelfById} from '../../library/shelfRepository.js';
 import {
   ChunkedUploadNotFoundError,
@@ -47,7 +48,7 @@ export function registerShelfChunkedUploadRoutes(app: Express) {
       return;
     }
 
-    if (!isShelfFileCompatible(shelf.bookType, parsedInput.data.relativePath)) {
+    if (!acceptsShelfUpload(shelf, parsedInput.data.relativePath, parsedInput.data.size)) {
       requestLogger.warn(
         {bookType: shelf.bookType, requestedRelativePath: parsedInput.data.relativePath},
         'Rejected chunked shelf upload because the file type is incompatible with the shelf',

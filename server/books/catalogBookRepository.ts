@@ -41,7 +41,7 @@ export function listCatalogBooks() {
         b.serial_updated_at,
         b.subjects_json,
         b.updated_at
-      FROM books b
+      FROM catalog_books b
       JOIN shelves s ON s.id = b.shelf_id
       WHERE EXISTS (
         SELECT 1
@@ -56,7 +56,7 @@ export function listCatalogBooks() {
   return rows.map((row) => mapCatalogBookRow(row));
 }
 
-export function getCatalogBookById(bookId: string) {
+export function getCatalogBookById(bookId: string, source: 'catalog' | 'base' = 'catalog') {
   const row = database
     .prepare(`
       SELECT
@@ -87,7 +87,7 @@ export function getCatalogBookById(bookId: string) {
         b.serial_updated_at,
         b.subjects_json,
         b.updated_at
-      FROM books b
+      FROM ${source === 'base' ? 'books' : 'catalog_books'} b
       JOIN shelves s ON s.id = b.shelf_id
       WHERE b.id = ?
         AND EXISTS (
@@ -144,7 +144,7 @@ export function searchCatalogBooks(query: string, limit: number) {
         b.serial_updated_at,
         b.subjects_json,
         b.updated_at
-      FROM books b
+      FROM catalog_books b
       JOIN shelves s ON s.id = b.shelf_id
       WHERE EXISTS (
         SELECT 1

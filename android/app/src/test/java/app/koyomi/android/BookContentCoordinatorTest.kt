@@ -18,7 +18,7 @@ class BookContentCoordinatorTest {
             scope = this,
             loadChapters = {
                 delay(1)
-                listOf(chapter("chapter-1", 0))
+                BookContentUiState(chapters = listOf(chapter("chapter-1", 0)))
             },
             updateVolumeCompletion = { _, _, _, _ -> },
             refreshCatalog = {},
@@ -43,7 +43,7 @@ class BookContentCoordinatorTest {
         var updateCount = 0
         val coordinator = BookContentCoordinator(
             scope = this,
-            loadChapters = { original },
+            loadChapters = { BookContentUiState(chapters = original) },
             updateVolumeCompletion = { _, _, _, _ ->
                 updateCount += 1
                 error("offline")
@@ -75,7 +75,7 @@ class BookContentCoordinatorTest {
         var updated = false
         val coordinator = BookContentCoordinator(
             scope = this,
-            loadChapters = { if (updated) refreshed.await() else original },
+            loadChapters = { BookContentUiState(chapters = if (updated) refreshed.await() else original) },
             updateVolumeCompletion = { _, _, _, _ -> updated = true },
             refreshCatalog = {},
             onMessage = {},

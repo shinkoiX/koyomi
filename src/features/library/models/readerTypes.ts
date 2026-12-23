@@ -1,3 +1,6 @@
+import type {NavigationEntry, SeriesBook} from '@shared/library/bookNavigation.js';
+import type {BookBase} from './bookTypes';
+
 export interface TocChapter {
   id: string;
   title: string;
@@ -7,6 +10,7 @@ export interface TocChapter {
 }
 
 export interface ReaderBookPayload {
+  navigation?: NavigationEntry[];
   bookId: string;
   contentRevision: string;
   title: string;
@@ -31,6 +35,7 @@ export interface ReaderChapterContent {
 }
 
 export interface ReaderBookChaptersPayload {
+  navigation?: NavigationEntry[];
   bookId: string;
   contentRevision: string;
   title: string;
@@ -42,6 +47,9 @@ export interface ReaderBookChaptersPayload {
 }
 
 export interface BookChapter {
+  metadata?: Partial<Pick<BookBase,
+    'title' | 'author' | 'description' | 'language' | 'publisher' | 'publishedAt' | 'isbn' | 'subjects'>>;
+  navigation?: NavigationEntry[];
   coverThumbnail?: string;
   id: string;
   isCompleted?: boolean;
@@ -54,6 +62,9 @@ export interface BookChapter {
 export type MangaVolumeCompletionScope = 'through' | 'volume';
 
 export interface BookChaptersPayload {
+  series?: SeriesBook[];
+  navigation?: NavigationEntry[];
+  currentVolumeId?: string;
   bookId: string;
   chapters: BookChapter[];
 }

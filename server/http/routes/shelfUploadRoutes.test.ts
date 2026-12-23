@@ -74,6 +74,17 @@ test('preserves direct and chunked shelf upload status and error contracts', asy
         );
         assert.ok(uploadedPayload.storedPath.endsWith('/library/uploads/book.epub'));
 
+        for (const [file, status] of [
+          ['unmatched.epub.koyomi.json', 400], ['other.json', 400], ['book.epub.koyomi.json', 201],
+        ] as const) {
+          const response = await fetch(`${baseUrl}/api/shelves/${shelf.id}/upload`, {
+            body: '{}',
+            headers: {'x-defer-scan': 'true', 'x-upload-filename': file},
+            method: 'POST',
+          });
+          assert.equal(response.status, status);
+        }
+
         const oversizedResponse = await fetch(`${baseUrl}/api/shelves/${shelf.id}/upload`, {
           body: 'large',
           headers: {

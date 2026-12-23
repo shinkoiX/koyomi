@@ -41,6 +41,23 @@ data class CatalogChapter(
     val pageCount: Int?,
     val coverThumbnailUrl: String,
     val isCompleted: Boolean,
+    val entries: List<CatalogEntry> = emptyList(),
+    val bookTitle: String? = null,
+    val author: String? = null,
+    val description: String? = null,
+)
+
+data class CatalogEntry(
+    val chapterId: String,
+    val title: String,
+    val index: Int,
+    val side: String? = null,
+)
+
+data class SeriesBook(
+    val id: String,
+    val title: String,
+    val coverThumbnailUrl: String,
 )
 
 data class CatalogCollection(

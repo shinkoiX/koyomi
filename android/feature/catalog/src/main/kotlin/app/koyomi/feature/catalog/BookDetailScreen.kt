@@ -16,6 +16,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -46,53 +47,92 @@ fun BookDetailScreen(
     isFavoritePending: Boolean,
     onStartReading: () -> Unit,
     modifier: Modifier = Modifier,
+    currentVolumeId: String? = null,
+    currentPageIndex: Int? = null,
+    selectedVolumeId: String? = null,
+    entries: List<CatalogEntry>? = null,
+    series: List<SeriesBook> = emptyList(),
+    onSelectEntry: (CatalogEntry) -> Unit = {},
+    onSelectVolume: (String) -> Unit = {},
+    onSelectBook: (String) -> Unit = {},
 ) {
+    val detail = detailSeries(book, chapters, series, selectedVolumeId, currentVolumeId)
+    val volume = detail.selected
+    val manga = book.type == CatalogBookType.Manga
+    val directory = if (manga) volume?.entries.orEmpty() else entries
+    val hasDirectory = directory?.isNotEmpty() ?: chapters.isNotEmpty()
+    val resume = if (manga) volume != null && volume.id == currentVolumeId else book.hasReadingProgress
+    val start = {
+        if (volume == null || resume) onStartReading() else onSelectContent(volume.id)
+    }
     val menuBackdrop = rememberVolumeMenuBackdrop(book.type)
     KoyomiAppShell(
         navigation = navigation,
         modifier = modifier.captureVolumeMenuBackdrop(menuBackdrop),
     ) { isWide ->
-        LazyColumn(
-            modifier = Modifier
-                .widthIn(max = KoyomiSizes.PageMaxWidth)
-                .fillMaxSize(),
-            contentPadding = PaddingValues(
-                start = KoyomiSpacing.PageHorizontal,
-                top = KoyomiSpacing.PageVertical,
-                end = KoyomiSpacing.PageHorizontal,
-                bottom = KoyomiSpacing.PageVertical,
-            ),
-            verticalArrangement = Arrangement.spacedBy(40.dp),
-        ) {
-            item(key = "back") {
-                DetailBackButton(onClick = onBack)
-            }
-            item(key = "hero") {
-                BookDetailHero(
-                    book = book,
-                    chapterCount = chapters.size,
-                    isChapterLoading = isContentLoading,
-                    isWide = isWide,
-                    isCompletedPending = isCompletedPending,
-                    isFavoritePending = isFavoritePending,
-                    onToggleCompleted = onToggleCompleted,
-                    onToggleFavorite = onToggleFavorite,
-                    onStartReading = onStartReading,
-                )
-            }
-            item(key = "content") {
-                CompositionLocalProvider(LocalVolumeMenuBackdrop provides menuBackdrop) {
-                    BookContentSection(
-                        bookId = book.id,
-                        bookType = book.type,
-                        chapters = chapters,
-                        isLoading = isContentLoading,
-                        isMutationPending = isContentMutationPending,
-                        error = contentError,
-                        onRetry = onRetryContent,
-                        onSelectChapter = onSelectContent,
-                        onSetVolumeCompleted = onSetContentCompleted,
-                    )
+        CompositionLocalProvider(LocalVolumeMenuBackdrop provides menuBackdrop) {
+            key(book.id, volume?.id) {
+                LazyColumn(
+                    modifier = Modifier
+                        .widthIn(max = KoyomiSizes.PageMaxWidth)
+                        .fillMaxSize(),
+                    contentPadding = PaddingValues(
+                        start = KoyomiSpacing.PageHorizontal,
+                        top = KoyomiSpacing.PageVertical,
+                        end = KoyomiSpacing.PageHorizontal,
+                        bottom = KoyomiSpacing.PageVertical,
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(24.dp),
+                ) {
+                    item(key = "back") {
+                        DetailBackButton(onClick = onBack)
+                    }
+                    item(key = "hero") {
+                        BookDetailHero(
+                            book = book,
+                            chapterCount = directory?.size ?: chapters.size,
+                            isChapterLoading = isContentLoading,
+                            isWide = isWide,
+                            isCompletedPending = isCompletedPending,
+                            isFavoritePending = isFavoritePending,
+                            onToggleCompleted = onToggleCompleted,
+                            onToggleFavorite = onToggleFavorite,
+                            onStartReading = start,
+                            resume = resume,
+                            currentPageIndex = currentPageIndex.takeIf { resume },
+                            volume = volume,
+                            volumes = chapters,
+                            isMutationPending = isContentMutationPending,
+                            onSetCompleted = onSetContentCompleted,
+                        )
+                    }
+                    if (hasDirectory || isContentLoading || contentError != null) {
+                        item(key = "content") {
+                            BookContentSection(
+                                chapters = chapters,
+                                entries = directory,
+                                isManga = manga,
+                                isLoading = isContentLoading,
+                                error = contentError,
+                                onRetry = onRetryContent,
+                                onSelectChapter = onSelectContent,
+                                onSelectEntry = onSelectEntry,
+                            )
+                        }
+                    }
+                    if (detail.siblings.isNotEmpty() || detail.related.isNotEmpty()) {
+                        item(key = "series") {
+                            SeriesShelf(
+                                detail = detail,
+                                volumes = chapters,
+                                isWide = isWide,
+                                isMutationPending = isContentMutationPending,
+                                onSelectVolume = onSelectVolume,
+                                onSelectBook = onSelectBook,
+                                onSetCompleted = onSetContentCompleted,
+                            )
+                        }
+                    }
                 }
             }
         }
