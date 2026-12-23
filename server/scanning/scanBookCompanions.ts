@@ -4,6 +4,7 @@ import path from 'node:path';
 import {companionSizeLimit} from '../../shared/library/companionUpload.js';
 import {getReaderZipArchive} from '../archive/readerZipArchiveCache.js';
 import {getActiveBookFileByBookId, listBookFilesByShelfId} from '../books/bookFileRepository.js';
+import {listBooksByShelfId} from '../books/bookRepository.js';
 import {readEpubSeries} from '../epub/epubSeries.js';
 import {findPackageDocumentPath, getRecord, parseXmlRecord, readZipText} from '../epub/epubXmlUtils.js';
 import {getCachedMangaVolumeSource} from '../manga/mangaSourceLoader.js';
@@ -14,6 +15,7 @@ import {resolveStoredShelfPath} from '../pathUtils.js';
 import {localMetadataReaders} from '../pluginRegistry.js';
 import {compareNaturalText} from '../sortUtils.js';
 import type {BookFileRecord, ShelfRecord} from '../types.js';
+import {inferNovelSeries} from './novelSeries.js';
 
 async function readCompanion(prefix: string, seen: Set<string>): Promise<BookCompanion | undefined> {
   for (const reader of localMetadataReaders) {
@@ -54,10 +56,18 @@ export async function scanBookCompanions(
     files.push(file);
     groups.set(file.bookId, files);
   }
+  const activeNovels = new Map<string, BookFileRecord>();
+  if (!manga) {
+    for (const [bookId, files] of groups) {
+      const active = files.length === 1 ? files[0] : getActiveBookFileByBookId(bookId);
+      if (active && encountered.has(active.storedPath)) activeNovels.set(bookId, active);
+    }
+  }
+  const inferred = manga ? undefined : inferNovelSeries(shelf, [...activeNovels.values()], listBooksByShelfId(shelf.id));
   for (const [bookId, files] of groups) {
     files.sort((a, b) => compareNaturalText(a.fileName, b.fileName));
-    const primary = manga ? files[0] : getActiveBookFileByBookId(bookId);
-    if (!primary || !encountered.has(primary.storedPath)) continue;
+    const primary = manga ? files[0] : activeNovels.get(bookId);
+    if (!primary) continue;
     const folder = path.dirname(resolveStoredShelfPath(primary.storedPath));
     const root = primary.sourceType === 'watch' ? shelf.watchedPath : shelf.uploadsPath;
     let group: BookCompanion | undefined;
@@ -94,7 +104,8 @@ export async function scanBookCompanions(
         if (file.id === primary.id) {
           const bookFields = manga && files.length > 1 ? group?.metadata :
             local?.metadata ? {...group?.metadata, ...local.metadata} : group?.metadata;
-          saveCompanion(bookId, bookFields, local?.series ?? group?.series ?? native.series);
+          const series = local?.series ?? group?.series ?? inferred?.get(bookId) ?? native.series;
+          saveCompanion(bookId, bookFields, series);
         }
       } catch {
         errors.push('Invalid metadata or chapter target for ' + file.fileName + '.');
@@ -102,7 +113,7 @@ export async function scanBookCompanions(
           const navigation = manga ? resolveMangaNavigation(file, native) : undefined;
           saveNavigation(file, {native, file: {navigation}});
         }
-        if (!cached && file.id === primary.id) saveCompanion(bookId, group?.metadata, group?.series ?? native?.series);
+        if (!cached && file.id === primary.id) saveCompanion(bookId, group?.metadata, group?.series ?? inferred?.get(bookId) ?? native?.series);
       }
     }
   }

@@ -79,7 +79,7 @@ internal fun SeriesShelf(
             }
             items(detail.related, key = { it.id }) { book ->
                 Box(Modifier.width(width).clickable { onSelectBook(book.id) }) {
-                    SeriesCover(book.title, book.coverThumbnailUrl, list)
+                    SeriesCover(book.title, book.coverThumbnailUrl, list, position = book.position)
                 }
             }
         }
@@ -92,6 +92,7 @@ private fun SeriesCover(
     url: String,
     list: Boolean,
     volume: CatalogChapter? = null,
+    position: Double? = null,
 ) {
     val cover: @Composable () -> Unit = {
         KoyomiBookCover(
@@ -107,14 +108,26 @@ private fun SeriesCover(
     }
     val label: @Composable () -> Unit = {
         Column {
+            val volumeLabel = position?.let {
+                stringResource(R.string.catalog_volume_label, it.toString().removeSuffix(".0"))
+            }
             Text(
-                text = title,
+                text = volumeLabel ?: title,
                 color = KoyomiColors.FgPrimary,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
+            if (list && volumeLabel != null) {
+                Text(
+                    text = title,
+                    color = KoyomiColors.FgSecondary,
+                    fontSize = 12.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
             VolumePageCount(volume?.pageCount)
         }
     }

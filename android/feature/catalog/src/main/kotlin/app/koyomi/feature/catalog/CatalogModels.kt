@@ -58,6 +58,7 @@ data class SeriesBook(
     val id: String,
     val title: String,
     val coverThumbnailUrl: String,
+    val position: Double? = null,
 )
 
 data class CatalogCollection(

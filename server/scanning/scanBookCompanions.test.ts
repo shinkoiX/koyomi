@@ -96,8 +96,12 @@ test('reversible series and chapter navigation does not replace saved content po
       contentRevision: textRevision, paragraphIndex: 2, paragraphOffsetPx: 15, chapterProgress: 0.7, bookProgress: 0.35,
     });
     const textProgress = getCurrentReadingProgress(novel.bookId);
-    await fs.unlink('novels/' + novel.fileName + '.koyomi.json');
-    await scanShelf(novels);
+    const pathToNovel = 'novels/' + novel.fileName;
+    await fs.unlink(pathToNovel + '.koyomi.json');
+    const touched = new Date(novel.fileMtime + 3000);
+    await fs.utimes(pathToNovel, touched, touched);
+    assert.deepEqual((await scanShelf(novels)).errors, []);
+    assert.equal(getBookContentRevision(novel.bookId), textRevision);
     const restored = await getReaderBook(novel.bookId);
     assert.equal(restored?.navigation, undefined);
     assert.notEqual(restored?.title, payload?.title);
@@ -114,6 +118,37 @@ test('reversible series and chapter navigation does not replace saved content po
     assert.deepEqual((await getBookChapters(plain.bookId))?.navigation, []);
     assert.equal((await getReaderBook(plain.bookId))?.chapterParagraphs.length, 2);
     assert.equal(listSeriesBooks(plain.bookId).length, 3);
+    const {getBookById, updateBookFromScan} = await import('../books/bookRepository.js');
+    await fs.mkdir('print/Garden', {recursive: true});
+    const print = createShelf({name: 'Books', bookType: 'NovelPublished', watchedPath: '', uploadsPath: './print'});
+    for (const number of [10, 3, 2, 1]) {
+      await fs.writeFile('print/Garden/Garden ' + number + '.txt', 'Scene ' + number);
+    }
+    assert.deepEqual((await scanShelf(print)).errors, []);
+    const third = listBookFilesByShelfId(print.id).find((item) => item.fileName === 'Garden 3.txt')!;
+    const original = getBookById(third.bookId)!;
+    const stamp = getBookContentRevision(third.bookId);
+    updateBookFromScan(third.bookId, {...original, author: 'Edited Author', description: 'Edited description'});
+    const thirdPath = 'print/Garden/Garden 3.txt';
+    const newDate = new Date(third.fileMtime + 5000);
+    await fs.utimes(thirdPath, newDate, newDate);
+    const rescan = await scanShelf(print);
+    assert.equal(rescan.unchangedFileCount, 4);
+    assert.equal(getBookById(third.bookId)?.author, 'Edited Author');
+    assert.equal(getBookById(third.bookId)?.description, 'Edited description');
+    assert.equal(getBookContentRevision(third.bookId), stamp);
+    assert.deepEqual(listSeriesBooks(third.bookId).map((item) => item.position), [1, 2, 3, 10]);
+    await fs.writeFile(thirdPath + '.koyomi.json', JSON.stringify({
+      version: 1, series: {name: 'Other', key: 'other', position: 9},
+    }));
+    await scanShelf(print);
+    assert.deepEqual(listSeriesBooks(third.bookId).map((item) => item.position), [9]);
+    await fs.unlink(thirdPath + '.koyomi.json');
+    await fs.writeFile(thirdPath, 'Scene X');
+    await fs.utimes(thirdPath, newDate, newDate);
+    await scanShelf(print);
+    assert.notEqual(getBookContentRevision(third.bookId), stamp);
+
     database.close();
   } finally {
     process.chdir(previous);

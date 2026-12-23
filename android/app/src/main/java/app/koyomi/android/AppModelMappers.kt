@@ -135,7 +135,7 @@ internal fun BookChaptersDto.toBookContent() = BookContentUiState(
     currentVolumeId = currentVolumeId,
     currentPageIndex = currentPageIndex,
     navigation = navigation?.map { it.toCatalogEntry() },
-    series = series.map { SeriesBook(it.id, it.title, it.coverThumbnail) },
+    series = series.map { SeriesBook(it.id, it.title, it.coverThumbnail, it.position) },
 )
 
 internal fun Throwable.userMessage(fallback: String): String =

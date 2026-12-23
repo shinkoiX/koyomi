@@ -177,9 +177,16 @@ async function prepareFileScan(
     const directoryStats = isDirectory
       ? await inspectDirectoryMangaVolume(candidate.absolutePath)
       : null;
-    const fileMtime = directoryStats ? directoryStats.fileMtime : Math.trunc(fileStat.mtimeMs);
+    let fileMtime = directoryStats ? directoryStats.fileMtime : Math.trunc(fileStat.mtimeMs);
     const fileName = path.basename(candidate.absolutePath);
     const fileSize = directoryStats ? directoryStats.fileSize : fileStat.size;
+    const previous = candidate.existingBookFile;
+    let fingerprint = directoryStats?.fileFingerprint;
+    if (candidate.bookType !== 'Manga' && previous && previous.fileSize === fileSize && previous.fileMtime !== fileMtime) {
+      // The original timestamp participates in the reader revision. A copy can lose subsecond precision.
+      fingerprint = await hashFile(candidate.absolutePath);
+      if (previous.contentFingerprint === fingerprint) fileMtime = previous.fileMtime;
+    }
 
     if (!candidate.shouldRescanMetadata && canSkipUnchangedBookFile(candidate.existingBookFile, {
       fileMtime,
@@ -207,9 +214,7 @@ async function prepareFileScan(
       };
     }
 
-    const fileFingerprint = directoryStats
-      ? directoryStats.fileFingerprint
-      : await hashFile(candidate.absolutePath);
+    const fileFingerprint = fingerprint ?? await hashFile(candidate.absolutePath);
     const bookFingerprint = candidate.bookFingerprint ?? fileFingerprint;
     const fallbackMetadata = buildFallbackBookMetadata(
       candidate.bookTitle ?? path.parse(candidate.absolutePath).name,

@@ -73,6 +73,8 @@ export function SeriesShelf({volumes, siblings, series, actions, onSelectVolume,
       <div ref={ref} className="flex snap-x gap-3 overflow-x-auto overscroll-x-contain pb-3 md:gap-5">
         {items.map((item: BookChapter | SeriesBook) => {
           const volume = 'order' in item ? item : null;
+          const position = 'position' in item ? item.position : undefined;
+          const label = position == null ? item.title : `${messages.book.volumeLabel} ${position}`;
           const card = (
             <button
               className={`group w-full text-left ${list ? 'flex items-center gap-3 rounded-xl bg-surface-muted p-2' : 'block'}`}
@@ -85,7 +87,8 @@ export function SeriesShelf({volumes, siblings, series, actions, onSelectVolume,
                 {volume?.isCompleted && <BookCompletionBadge className="absolute left-1 top-1" />}
               </span>
               <span className={`block min-w-0 ${list ? 'pr-7' : 'mt-2'}`}>
-                <span className="line-clamp-2 break-words text-sm font-semibold text-fg-primary group-hover:text-accent">{item.title}</span>
+                <span className="line-clamp-2 break-words text-sm font-semibold text-fg-primary group-hover:text-accent">{label}</span>
+                {list && position != null && <span className="mt-0.5 block truncate text-xs text-fg-secondary">{item.title}</span>}
                 {volume?.pageCount != null && <span className="text-xs text-fg-secondary">{messages.book.pageCount(volume.pageCount)}</span>}
               </span>
             </button>

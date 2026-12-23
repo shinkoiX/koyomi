@@ -28,7 +28,9 @@ The folder file applies only to direct children. Web uploads accept a named comp
 
 All sections except `version` are optional. The available metadata fields are `title`, `author`, `description`, `language`, `publisher`, `publishedAt`, `isbn` and `subjects`. Use strings except for `subjects`, an array of strings. Explicit fields override the catalog presentation. The metadata editor retains the base values. Removing the companion restores the underlying data.
 
-For individually cataloged books, give related books the same series key within one shelf. Set a numeric position for reading order or use natural title order. A folder file can set a common series. Explicit series data takes priority over EPUB series tags. Folders used to collect different works do not automatically create a series.
+For individually cataloged novels, the scanner matches the containing folder against book titles and filenames, or recognizes repeated titles with volume numbers. It understands full-width digits and Roman numerals. Automatic groups stay within one shelf, source and directory. A directory of unrelated titles does not by itself establish a series.
+
+To override a group, give related books the same series key within one shelf. Set a numeric position for reading order or use natural title order. A folder file can set a common series. File-specific declarations take priority over folder declarations. When neither is present, a matching local sequence takes priority over embedded EPUB series tags, which can be incomplete across editions.
 
 ## Add a manga directory
 

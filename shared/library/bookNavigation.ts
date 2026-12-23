@@ -9,6 +9,7 @@ export interface NavigationEntry extends ReadingTarget {
 }
 
 export interface SeriesBook {
+  position?: number;
   id: string;
   title: string;
   coverThumbnail: string;

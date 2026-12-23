@@ -147,6 +147,7 @@ data class SeriesBookDto(
     val id: String,
     val title: String,
     val coverThumbnail: String,
+    val position: Double? = null,
 )
 
 @Serializable

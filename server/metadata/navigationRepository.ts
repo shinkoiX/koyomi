@@ -58,8 +58,8 @@ export function listSeriesBooks(bookId: string): SeriesBook[] {
     JOIN catalog_books b ON b.id = c.book_id AND b.shelf_id = owner.shelf_id
     WHERE current.book_id = ? AND EXISTS
       (SELECT 1 FROM book_files f WHERE f.book_id = b.id AND f.is_missing = 0)
-  `).all(bookId) as Array<SeriesBook & {position: number | null}>;
+  `).all(bookId) as Array<Omit<SeriesBook, 'position'> & {position: number | null}>;
   return rows.sort((a, b) => (a.position ?? Infinity) - (b.position ?? Infinity)
     || compareNaturalText(a.title, b.title) || a.id.localeCompare(b.id))
-    .map(({position: _position, ...book}) => book);
+    .map(({position, ...book}) => position == null ? book : {...book, position});
 }
