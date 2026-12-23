@@ -1,3 +1,4 @@
+import {BookCaption} from '@/features/library/components/BookCaption';
 import {CoverImage} from '@/components/shared/CoverImage';
 import {selectBookListCover} from '@/features/library/models/coverPresentation';
 import type {BookSearchResult} from '@/features/library/models/types';
@@ -57,12 +58,7 @@ export function BookSearchResults({
             />
           </div>
           <div className="min-w-0">
-            <p className={variant === 'desktop'
-              ? 'truncate text-sm font-semibold text-fg-primary'
-              : 'line-clamp-2 text-sm font-semibold leading-snug text-fg-primary'}
-            >
-              {book.title}
-            </p>
+            <BookCaption title={book.title} volume={book.volume} />
             <p className={variant === 'desktop'
               ? 'truncate text-xs font-medium text-fg-secondary'
               : 'mt-1 truncate text-xs font-medium text-fg-secondary'}

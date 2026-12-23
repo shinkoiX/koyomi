@@ -1,5 +1,6 @@
 package app.koyomi.feature.catalog
 
+import app.koyomi.core.designsystem.VolumeInfo
 import app.koyomi.core.designsystem.KoyomiCoverPalette
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -25,6 +26,7 @@ data class CatalogBook(
     val isStandalone: Boolean,
     val progress: Int?,
     val lastRead: String,
+    val volume: VolumeInfo? = null,
 ) {
     val listCoverUrl: String
         get() = coverThumbnailUrl.ifBlank { coverUrl }
@@ -45,6 +47,7 @@ data class CatalogChapter(
     val bookTitle: String? = null,
     val author: String? = null,
     val description: String? = null,
+    val volume: VolumeInfo? = null,
 )
 
 data class CatalogEntry(
@@ -58,7 +61,7 @@ data class SeriesBook(
     val id: String,
     val title: String,
     val coverThumbnailUrl: String,
-    val position: Double? = null,
+    val volume: VolumeInfo? = null,
 )
 
 data class CatalogCollection(

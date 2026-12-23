@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import {afterCurrent} from '../../shared/library/bookNavigation.js';
 import type {ShelfRecord} from '../types.js';
 import {inferNovelSeries} from './novelSeries.js';
 
@@ -23,13 +22,20 @@ function infer(items: Array<{title: string; folder?: string; name?: string; watc
   return inferNovelSeries(shelf, files, books);
 }
 
-test('novel volumes wrap after the current book and retain their natural numerical order', () => {
+test('novel volumes retain their natural numerical order before extras', () => {
   const series = infer(['Garden', 'Garden １０', 'Garden ３', 'Garden 2', 'Garden 4', 'Garden: Extra']
     .map((title) => ({title, folder: 'Garden Vol. 1-10'})));
   const sorted = [...series].map(([id, entry]) => ({id, ...entry}))
     .sort((a, b) => (a.position ?? Infinity) - (b.position ?? Infinity));
   assert.equal(new Set(sorted.map((entry) => entry.key)).size, 1);
-  assert.deepEqual(afterCurrent(sorted, '2').map((item) => item.position), [4, 10, undefined, 1, 2]);
+  assert.deepEqual(sorted.map((item) => item.position), [1, 2, 3, 4, 10, undefined]);
+});
+
+test('keeps zero and fractional positions including full-width labels', () => {
+  const books = infer(['Garden 第０巻', 'Garden 第０．５巻', 'Garden １', 'Garden Vol. 1.5', 'Garden ２']
+    .map((title) => ({title})));
+  assert.deepEqual([...books.values()].map((item) => item.position), [0, 0.5, 1, 1.5, 2]);
+  assert.equal(new Set([...books.values()].map((item) => item.key)).size, 1);
 });
 
 test('matches Roman numerals, unnumbered first books and volume labels in filenames', () => {

@@ -57,7 +57,7 @@ internal fun MangaVolumeActionMenu(
         shadowElevation = 8.dp,
         border = BorderStroke(0.5.dp, KoyomiColors.BorderStrong.copy(alpha = 0.66f)),
     ) {
-        val throughVolumes = volumes.take(volumes.indexOfFirst { it.id == volume.id } + 1)
+        val batch = volumeBatch(volumes, volume.id)
         VolumeMenuItem(
             label = if (volume.isCompleted) {
                 stringResource(R.string.catalog_mark_volume_unread)
@@ -75,20 +75,24 @@ internal fun MangaVolumeActionMenu(
                 onSetCompleted(volume.id, !volume.isCompleted, false)
             },
         )
-        VolumeMenuDivider()
-        VolumeMenuItem(
-            label = stringResource(R.string.catalog_mark_through_volume_read),
-            icon = Icons.Outlined.DoneAll,
-            enabled = !isMutationPending && throughVolumes.any { !it.isCompleted },
-            onClick = {
-                onDismiss()
-                onSetCompleted(volume.id, true, true)
-            },
-        )
-        if (throughVolumes.any(CatalogChapter::isCompleted)) {
+        if (batch != null) {
             VolumeMenuDivider()
             VolumeMenuItem(
-                label = stringResource(R.string.catalog_mark_through_volume_unread),
+                label = batch.range?.let { stringResource(R.string.catalog_mark_range_read, it) }
+                    ?: stringResource(R.string.catalog_mark_count_read, batch.count),
+                icon = Icons.Outlined.DoneAll,
+                enabled = !isMutationPending && batch.canMark,
+                onClick = {
+                    onDismiss()
+                    onSetCompleted(volume.id, true, true)
+                },
+            )
+        }
+        if (batch?.canClear == true) {
+            VolumeMenuDivider()
+            VolumeMenuItem(
+                label = batch.range?.let { stringResource(R.string.catalog_mark_range_unread, it) }
+                    ?: stringResource(R.string.catalog_mark_count_unread, batch.count),
                 icon = Icons.Outlined.RadioButtonUnchecked,
                 enabled = !isMutationPending,
                 onClick = {

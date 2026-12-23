@@ -66,6 +66,13 @@ data class ShelfDto(
 )
 
 @Serializable
+data class VolumeInfoDto(
+    val number: Double? = null,
+    val title: String? = null,
+    val subtitle: String? = null,
+)
+
+@Serializable
 data class CatalogBookDto(
     val id: String,
     val shelfId: String,
@@ -88,6 +95,7 @@ data class CatalogBookDto(
     val progress: Int? = null,
     val chapter: String? = null,
     val lastRead: String? = null,
+    val volume: VolumeInfoDto? = null,
 )
 
 @Serializable
@@ -148,6 +156,7 @@ data class SeriesBookDto(
     val title: String,
     val coverThumbnail: String,
     val position: Double? = null,
+    val volume: VolumeInfoDto? = null,
 )
 
 @Serializable
@@ -168,6 +177,7 @@ data class ReaderChapterDto(
     val pageCount: Int? = null,
     val navigation: List<NavigationEntryDto> = emptyList(),
     val metadata: VolumeMetadataDto? = null,
+    val volume: VolumeInfoDto? = null,
 )
 
 @Serializable

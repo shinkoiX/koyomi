@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 
+import {volumeInfo} from '../books/volumeLabels.js';
 import {listBookFilesByBookId, updateBookFilePageCount} from '../books/bookFileRepository.js';
 import {getCoverThumbnailAssetPaths} from '../epub/coverAssetProcessor.js';
 import {getFileNavigation} from '../metadata/navigationRepository.js';
@@ -32,10 +33,11 @@ export async function getMangaBookVolumes(bookId: string): Promise<BookChaptersP
 }
 
 export async function getMangaBookVolumeRecords(bookId: string): Promise<MangaBookVolumeRecord[]> {
-  const bookFiles = getSortedActiveVolumeFiles(listBookFilesByBookId(bookId));
+  const volumes = getMangaBookVolumeFileRecords(bookId);
   const completedVolumeIds = new Set(listCompletedMangaVolumeIds(bookId));
 
-  return Promise.all(bookFiles.map(async (bookFile, index) => {
+  return Promise.all(volumes.map(async (volume) => {
+    const {bookFile} = volume;
     const filePath = resolveStoredShelfPath(bookFile.storedPath);
     const existingThumbnail = getCoverThumbnailAssetPaths({
       contentFingerprint: bookFile.contentFingerprint,
@@ -51,26 +53,37 @@ export async function getMangaBookVolumeRecords(bookId: string): Promise<MangaBo
     }
 
     return {
-      bookFile,
+      ...volume,
       coverThumbnail: pageEntries
         ? await getMangaVolumeCoverThumbnail(bookFile, filePath, pageEntries)
         : existingThumbnail.publicPath,
-      id: bookFile.id,
       isCompleted: completedVolumeIds.has(bookFile.id),
-      order: index,
       pageCount,
-      ...volumeNavigation(bookFile),
     };
   }));
 }
 
 export function getMangaBookVolumeFileRecords(bookId: string): MangaBookVolumeFileRecord[] {
-  return getSortedActiveVolumeFiles(listBookFilesByBookId(bookId)).map((bookFile, index) => ({
-    bookFile,
-    id: bookFile.id,
-    order: index,
-    ...volumeNavigation(bookFile),
-  }));
+  return listBookFilesByBookId(bookId)
+    .filter((file) => !file.isMissing)
+    .map((file) => {
+      const data = getFileNavigation(file);
+      const fileTitle = stripMangaArchiveExtension(file.fileName);
+      const title = data.title ?? fileTitle;
+      const volume = volumeInfo({fileTitle, title, position: data.position});
+      return {
+        id: file.id,
+        bookFile: file,
+        title,
+        ...(volume && {volume}),
+        ...(data.metadata && {metadata: data.metadata}),
+        ...(data.navigation?.length ? {navigation: data.navigation} : {}),
+      };
+    })
+    .sort((a, b) => (a.volume?.number ?? Infinity) - (b.volume?.number ?? Infinity)
+      || compareNaturalText(a.bookFile.fileName, b.bookFile.fileName)
+      || compareNaturalText(a.bookFile.storedPath, b.bookFile.storedPath))
+    .map((volume, order) => ({...volume, order}));
 }
 
 async function getMangaVolumeCoverThumbnail(
@@ -93,26 +106,4 @@ async function getMangaVolumeCoverThumbnail(
   });
 
   return coverAssets.coverThumbnail;
-}
-
-export function getSortedActiveVolumeFiles(bookFiles: BookFileRecord[]) {
-  return bookFiles
-    .filter((bookFile) => !bookFile.isMissing)
-    .sort((left, right) =>
-      compareNaturalText(getVolumeTitle(left.fileName), getVolumeTitle(right.fileName))
-      || compareNaturalText(left.storedPath, right.storedPath),
-    );
-}
-
-function volumeNavigation(file: BookFileRecord) {
-  const data = getFileNavigation(file);
-  return {
-    title: data.title ?? getVolumeTitle(file.fileName),
-    ...(data.metadata ? {metadata: data.metadata} : {}),
-    ...(data.navigation?.length ? {navigation: data.navigation} : {}),
-  };
-}
-
-function getVolumeTitle(fileName: string) {
-  return stripMangaArchiveExtension(fileName);
 }

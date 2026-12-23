@@ -32,6 +32,12 @@ For individually cataloged novels, the scanner matches the containing folder aga
 
 To override a group, give related books the same series key within one shelf. Set a numeric position for reading order or use natural title order. A folder file can set a common series. File-specific declarations take priority over folder declarations. When neither is present, a matching local sequence takes priority over embedded EPUB series tags, which can be incomplete across editions.
 
+## Volume labels
+
+In the library, search and favorites, the volume number has its own line above the title. The series grid places a single-line book title above a second line with the volume number and any distinct subtitle (e.g. “Vol. 2.5 · Interlude”). Manga cards without a subtitle show the page count beside the number. Files named only by volume number use the series title. The horizontal strip on detail pages keeps just the number and any distinct subtitle. Unnumbered extras keep their names. Detail pages retain the full title.
+
+Zero and half volumes are valid. For a novel, use `series.position` for an explicit number. For grouped manga, a volume entry can set `position` directly, for example `{"file":"Prelude.cbz","position":0.5,"title":"Prelude"}`. Numeric order applies to the volume grid, chapter navigation and completion actions. Existing book IDs and source file IDs are unchanged.
+
 ## Add a manga directory
 
 For a grouped work, put shared metadata and named volume entries into `koyomi.json`. Match volume filenames exactly. A file-specific companion can supply a volume label, its own details and a replacement chapter list. Unlisted volumes keep their native navigation.
@@ -73,7 +79,7 @@ The reader uses [EPUB NAV and NCX](../server/epub/epubTocParser.ts) for fixed-la
 ## Detail and reading state
 
 - Shelves and the library show a multi-volume manga as a series card. Its count is the number of active volumes. Open the card to browse the full cover grid in reading order, then select a volume to see its chapters. Single-volume titles open directly.
-- A direct link to a manga book starts at the last-read volume, or the first available volume. Both novels and manga show other volumes as a horizontal strip of covers. Long-press a manga volume for its actions. Browsing alone does not write progress.
-- The current book or volume is omitted from the horizontal strip. With seven volumes and volume three selected, the strip shows 4, 5, 6, 7, 1, 2. Reading, completion through a volume, and downloads keep their original order and scope.
+- A direct link to a manga book starts at the last-read volume, or the first available volume. Both novels and manga show the series in reading order, with the current cover highlighted and scrolled into view. Long-press a manga volume for its actions. Browsing alone does not write progress.
+- Bulk read and unread actions include the selected volume and all preceding volumes. The menu shows a range for consecutive volume numbers and a count for gaps or special editions.
 - A missing directory leaves the reading action available. The series strip follows the directory when present and the reading actions otherwise. Empty sections are hidden.
 - Reader positions retain their original content IDs, source pages or paragraphs and offsets. Navigation targets live separately from [content revisions](../server/books/bookContentRevision.ts). A companion change does not invalidate page images, replace the book or reset progress. Failed imports surface in the scan result. An invalid file-level update retains the last valid index for the same content.

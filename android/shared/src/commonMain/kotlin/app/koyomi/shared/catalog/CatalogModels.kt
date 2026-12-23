@@ -1,5 +1,7 @@
 package app.koyomi.shared.catalog
 
+import app.koyomi.shared.network.VolumeInfoDto
+
 data class LocalShelf(
     val id: String,
     val name: String,
@@ -35,6 +37,7 @@ data class LocalBook(
     val isCurrentlyReading: Boolean,
     val recentReadingOrder: Int?,
     val recentlyAddedOrder: Int?,
+    val volume: VolumeInfoDto? = null,
 )
 
 data class LocalCollection(

@@ -3,6 +3,7 @@ package app.koyomi.shared.catalog
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import app.koyomi.shared.database.KoyomiDatabase
 import app.koyomi.shared.network.LibraryCatalogDto
+import app.koyomi.shared.network.VolumeInfoDto
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -66,13 +67,27 @@ class CatalogRepositoryTest {
         assertTrue(repository.search("server-1", "c").isEmpty())
         assertTrue(repository.search("server-1", "%%").isEmpty())
 
-        val firstPercent = payload.shelfBooksByShelfId.getValue("shelf-1").single().copy(progress = 1)
+        val info = VolumeInfoDto(number = 0.5, title = "Contract Book", subtitle = "Prelude")
+        val firstPercent = payload.shelfBooksByShelfId.getValue("shelf-1").single().copy(progress = 1, volume = info)
         repository.replace(
             "server-1",
             payload.copy(shelfBooksByShelfId = mapOf("shelf-1" to listOf(firstPercent))),
             "2026-07-28T08:01:00.000Z",
         )
         assertEquals(1, repository.observe("server-1").first().currentlyReading?.progress)
+        assertEquals(info, repository.search("server-1", "contract").single().volume)
+        val volumes = listOf(10.0, 1.5, 0.5, 1.0, 0.0).map { number ->
+            firstPercent.copy(id = "part-$number", title = "Contract Book #$number", volume = info.copy(number = number))
+        }
+        repository.replace(
+            "server-1",
+            payload.copy(shelfBooksByShelfId = mapOf("shelf-1" to volumes)),
+            "2026-07-28T08:02:00.000Z",
+        )
+        assertEquals(
+            listOf(0.0, 0.5, 1.0, 1.5),
+            repository.search("server-1", "contract", 4).map { it.volume?.number },
+        )
         driver.close()
     }
 

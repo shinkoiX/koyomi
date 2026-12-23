@@ -1,13 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {afterCurrent} from './bookNavigation.js';
+import {selectSeries} from './bookNavigation.js';
 
-test('rotates siblings after the current volume without changing canonical reading order', () => {
-  const volumes = Array.from({length: 7}, (_, index) => ({id: String(index + 1)}));
-  assert.deepEqual(afterCurrent(volumes, '3').map((v) => v.id), ['4', '5', '6', '7', '1', '2']);
-  assert.equal(afterCurrent(volumes, '7')[0].id, '1');
-  assert.equal(afterCurrent(volumes, '1')[0].id, '2');
-  assert.equal(volumes[0].id, '1');
-  assert.deepEqual(afterCurrent(volumes.slice(0, 1), '1'), []);
-  assert.deepEqual(afterCurrent(volumes, 'absent'), []);
+test('series keeps all items in reading order and locates the current volume', () => {
+  const items = Array.from({length: 7}, (_, index) => ({id: String(index + 1)}));
+  assert.deepEqual(selectSeries(items, '3'), {items, currentIndex: 2});
+  assert.equal(selectSeries(items, '7')?.currentIndex, 6);
+  assert.equal(selectSeries(items, '1')?.currentIndex, 0);
+  assert.equal(selectSeries(items.slice(0, 1), '1'), undefined);
+  assert.equal(selectSeries(items, 'absent'), undefined);
 });

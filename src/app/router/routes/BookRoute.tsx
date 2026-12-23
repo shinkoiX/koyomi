@@ -1,7 +1,7 @@
 import {useEffect, useState} from 'react';
 import {useLocation, useNavigate, useParams} from 'react-router-dom';
 
-import {afterCurrent, mangaCollectionId, type ReadingTarget} from '@shared/library/bookNavigation.js';
+import {mangaCollectionId, selectSeries, type ReadingTarget, type SeriesBook} from '@shared/library/bookNavigation.js';
 import {appRoutes} from '@/app/router/paths';
 import {warmReaderRouteData} from '@/app/router/catalogRoutePreload';
 import {ErrorPanel, LoadingPanel} from '@/app/router/RoutePanels';
@@ -11,6 +11,7 @@ import type {BookRouteProps} from '@/app/router/routeTypes';
 import {useBookDetailRouteData} from '@/app/router/useCatalogRouteData';
 import {useBookChapters} from '@/features/library/hooks/useBookChapters';
 import {useMangaVolumeItems} from '@/features/library/hooks/useMangaVolumeItems';
+import type {BookChapter} from '@/features/library/models/types';
 import {getBookContentLabels} from '@/features/library/models/bookContentLabels';
 import {BookDetailView} from '@/features/library/pages/BookDetailView';
 import {messages} from '@/i18n';
@@ -91,7 +92,9 @@ export default function BookRoute({
   const currentVolumeId = book.lastReadChapterId ?? bookChapters.currentVolumeId;
   const volume = manga ? chapters.find((item) => item.id === requestedVolume)
     ?? chapters.find((item) => item.id === currentVolumeId) ?? chapters[0] : undefined;
-  const siblings = volume && chapters.length > 1 ? afterCurrent(chapters, volume.id) : [];
+  const series = volume && chapters.length > 1
+    ? selectSeries<BookChapter>(chapters, volume.id)
+    : selectSeries<SeriesBook>(bookChapters.series, book.id);
   const canResume = volume ? volume.id === currentVolumeId : hasReadingProgress(book);
   const showDetail = (id: string, volumeId?: string) => {
     const path = volumeId ? appRoutes.bookVolume(id, volumeId) : appRoutes.book(id);
@@ -144,8 +147,7 @@ export default function BookRoute({
       volume={volume}
       canResume={canResume}
       navigation={volume?.navigation ?? bookChapters.navigation}
-      siblings={siblings}
-      series={siblings.length ? [] : afterCurrent(bookChapters.series, book.id)}
+      series={series}
       onSelectSeriesBook={(id) => showDetail(id)}
       onSelectVolume={(id) => showDetail(book.id, id)}
       chapterError={bookChapters.error}

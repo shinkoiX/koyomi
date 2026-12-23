@@ -16,6 +16,7 @@ export interface CompanionChapter {
 }
 
 export interface CompanionVolume {
+  position?: number;
   title?: string;
   chapters?: CompanionChapter[];
 }
@@ -27,6 +28,7 @@ export interface BookCompanion extends CompanionVolume {
 }
 
 export interface FileNavigation {
+  position?: number;
   metadata?: CompanionFields;
   title?: string;
   navigation?: NavigationEntry[];

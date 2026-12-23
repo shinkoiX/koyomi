@@ -1,5 +1,6 @@
 package app.koyomi.feature.catalog
 
+import app.koyomi.core.designsystem.KoyomiBookCaption
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -58,6 +59,7 @@ internal fun CatalogBookCard(
     onToggleCompleted: () -> Unit = {},
     onSelect: () -> Unit = {},
     isFavoritePending: Boolean = false,
+    seriesTitle: String? = null,
     isCompletedPending: Boolean = false,
     isSelected: Boolean = false,
     selectionMode: Boolean = false,
@@ -121,17 +123,13 @@ internal fun CatalogBookCard(
             )
         }
         Spacer(Modifier.height(KoyomiSpacing.CardContentGap))
-        Text(
-            text = book.title,
+        KoyomiBookCaption(
+            title = book.title,
+            info = book.volume,
+            seriesTitle = seriesTitle,
             modifier = Modifier
                 .clickable(onClick = if (selectionMode) onSelect else onOpen)
                 .padding(horizontal = 4.dp),
-            color = KoyomiColors.FgPrimary,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.SemiBold,
-            lineHeight = 18.sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
         )
     }
 }

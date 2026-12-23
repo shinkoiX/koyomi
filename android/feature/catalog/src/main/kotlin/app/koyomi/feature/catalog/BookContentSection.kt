@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -59,35 +58,7 @@ internal fun BookContentSection(
             color = KoyomiColors.FgPrimary,
             style = KoyomiTextStyles.TextLg.copy(fontWeight = FontWeight.Bold),
         )
-        if (entries != null) {
-            entries.forEachIndexed { number, entry ->
-                if (number > 0) HorizontalDivider(color = KoyomiColors.BorderSubtle)
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onSelectEntry(entry) }
-                        .heightIn(min = 48.dp)
-                        .padding(vertical = 10.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = entry.title,
-                        modifier = Modifier.weight(1f),
-                        color = KoyomiColors.FgPrimary,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Medium,
-                    )
-                    if (isManga) Text(
-                        text = stringResource(R.string.catalog_source_page, entry.index + 1),
-                        color = KoyomiColors.FgSecondary,
-                        fontSize = 12.sp,
-                    )
-                }
-            }
-        } else {
-            ChapterDirectoryList(chapters, onSelectChapter)
-        }
+        ChapterDirectoryList(chapters, entries, onSelectChapter, onSelectEntry)
     }
 }
 
@@ -109,7 +80,9 @@ internal fun BookContentStatus(isManga: Boolean, error: String?, onRetry: () -> 
 @Composable
 private fun ChapterDirectoryList(
     chapters: List<CatalogChapter>,
+    entries: List<CatalogEntry>?,
     onSelectChapter: (String) -> Unit,
+    onSelectEntry: (CatalogEntry) -> Unit,
 ) {
     val expandedGroups = remember {
         mutableStateMapOf<String, Boolean>()
@@ -123,14 +96,16 @@ private fun ChapterDirectoryList(
             verticalArrangement = Arrangement.spacedBy(4.dp),
             maxItemsInEachRow = columns,
         ) {
+            if (entries != null) {
+                entries.forEach { entry ->
+                    ChapterRow(entry.title, Modifier.width(itemWidth)) { onSelectEntry(entry) }
+                }
+                return@FlowRow
+            }
             groupCatalogChapters(chapters).forEach { item ->
                 when (item) {
                     is CatalogChapterDirectoryItem.Chapter -> {
-                        ChapterRow(
-                            chapter = item.chapter,
-                            onSelectChapter = onSelectChapter,
-                            modifier = Modifier.width(itemWidth),
-                        )
+                        ChapterRow(item.chapter.title, Modifier.width(itemWidth)) { onSelectChapter(item.chapter.id) }
                     }
                     is CatalogChapterDirectoryItem.Group -> ChapterGroup(
                         group = item,
@@ -214,11 +189,7 @@ private fun ChapterGroup(
                     maxItemsInEachRow = columns,
                 ) {
                     group.chapters.forEach { chapter ->
-                        ChapterRow(
-                            chapter = chapter,
-                            onSelectChapter = onSelectChapter,
-                            modifier = Modifier.width(itemWidth),
-                        )
+                        ChapterRow(chapter.title, Modifier.width(itemWidth)) { onSelectChapter(chapter.id) }
                     }
                 }
             }
@@ -227,38 +198,14 @@ private fun ChapterGroup(
 }
 
 @Composable
-private fun ChapterRow(
-    chapter: CatalogChapter,
-    onSelectChapter: (String) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Row(
-        modifier = modifier
-            .clickable { onSelectChapter(chapter.id) }
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = chapter.title,
-            modifier = Modifier.weight(1f),
-            color = KoyomiColors.FgPrimary,
-            fontSize = 16.sp,
-            fontWeight = FontWeight.Medium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        chapter.pageCount?.let { pageCount ->
-            Text(
-                text = pluralStringResource(
-                    R.plurals.catalog_page_count,
-                    pageCount,
-                    pageCount,
-                ),
-                color = KoyomiColors.FgSecondary,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Medium,
-            )
-        }
-    }
+private fun ChapterRow(title: String, modifier: Modifier, onSelect: () -> Unit) {
+    Text(
+        text = title,
+        modifier = modifier.clickable(onClick = onSelect).padding(horizontal = 16.dp, vertical = 8.dp),
+        color = KoyomiColors.FgPrimary,
+        fontSize = 16.sp,
+        fontWeight = FontWeight.Medium,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
 }

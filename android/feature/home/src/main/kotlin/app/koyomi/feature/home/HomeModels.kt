@@ -1,5 +1,6 @@
 package app.koyomi.feature.home
 
+import app.koyomi.core.designsystem.VolumeInfo
 import app.koyomi.core.designsystem.KoyomiCoverPalette
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -24,6 +25,7 @@ data class HomeReadingBook(
     val isCompleted: Boolean,
     val isFavorite: Boolean,
     val isManga: Boolean,
+    val volume: VolumeInfo? = null,
 )
 
 data class HomeRecentBook(
@@ -33,6 +35,7 @@ data class HomeRecentBook(
     val added: String,
     val coverUrl: String,
     val coverPalette: KoyomiCoverPalette,
+    val volume: VolumeInfo? = null,
 )
 
 data class HomeUiState(

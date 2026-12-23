@@ -50,12 +50,20 @@ test('builds manga volumes from active book files in natural title order', async
       assert.deepEqual(await getMangaBookVolumes(book.id), {
         bookId: book.id,
         chapters: [
-          {coverThumbnail: '/api/assets/covers/series-vol-1.thumb.webp', id: volume1.id, isCompleted: false, order: 0, pageCount: 1, title: 'Series Vol 1'},
-          {coverThumbnail: '/api/assets/covers/series-vol-2.thumb.webp', id: volume2.id, isCompleted: false, order: 1, pageCount: 2, title: 'Series Vol 2'},
-          {coverThumbnail: '/api/assets/covers/series-vol-10.thumb.webp', id: volume10.id, isCompleted: false, order: 2, pageCount: 10, title: 'Series Vol 10'},
+          {coverThumbnail: '/api/assets/covers/series-vol-1.thumb.webp', id: volume1.id, isCompleted: false, order: 0, pageCount: 1, title: 'Series Vol 1', volume: {title: 'Series', number: 1}},
+          {coverThumbnail: '/api/assets/covers/series-vol-2.thumb.webp', id: volume2.id, isCompleted: false, order: 1, pageCount: 2, title: 'Series Vol 2', volume: {title: 'Series', number: 2}},
+          {coverThumbnail: '/api/assets/covers/series-vol-10.thumb.webp', id: volume10.id, isCompleted: false, order: 2, pageCount: 10, title: 'Series Vol 10', volume: {title: 'Series', number: 10}},
         ],
       });
       assert.ok((await fs.promises.stat(path.join(tempDirectoryPath, 'data/covers/series-vol-1.thumb.webp'))).size > 0);
+      for (const number of [1.5, 0.5, 0]) {
+        await createVolumeFile(createBookFile, shelf.id, book.id, `Series 第${number}巻.cbz`, `part-${number}`, 1);
+      }
+      const updated = await getMangaBookVolumes(book.id);
+      assert.deepEqual(updated.chapters.map((item) => item.volume?.number), [0, 0.5, 1, 1.5, 2, 10]);
+      assert.equal(updated.chapters[2].id, volume1.id);
+      const {getMangaBookVolumeFileRecords} = await import('./mangaVolumeService.js');
+      assert.deepEqual(getMangaBookVolumeFileRecords(book.id).map((v) => v.id), updated.chapters.map((v) => v.id));
     } finally {
       process.chdir(originalCwd);
     }

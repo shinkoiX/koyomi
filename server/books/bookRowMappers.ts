@@ -1,3 +1,4 @@
+import {volumeInfo} from './volumeLabels.js';
 import type {
   BookFileRecord,
   BookFileSourceType,
@@ -44,7 +45,17 @@ export interface BookFileRow {
   updated_at: string;
 }
 
+export const catalogVolumeColumns = `
+  c.series_name, c.series_position,
+  s.book_type = 'Manga' AND EXISTS (
+    SELECT 1 FROM book_files v WHERE v.book_id = b.id AND v.is_missing = 0 LIMIT 1 OFFSET 1
+  ) AS is_manga_series
+`;
+
 export interface CatalogBookRow {
+  series_name: string | null;
+  series_position: number | null;
+  is_manga_series: number;
   id: string;
   shelf_id: string;
   book_type: ShelfRecord['bookType'];
@@ -109,7 +120,13 @@ export function mapBookFileRow(row: BookFileRow): BookFileRecord {
 }
 
 export function mapCatalogBookRow(row: CatalogBookRow): CatalogBookRecord {
+  const volume = row.is_manga_series ? undefined : volumeInfo({
+    title: row.title,
+    position: row.series_position,
+    seriesName: row.series_name,
+  });
   return {
+    ...(volume && {volume}),
     id: row.id,
     shelfId: row.shelf_id,
     bookType: row.book_type,

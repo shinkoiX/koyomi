@@ -1,7 +1,14 @@
 package app.koyomi.feature.catalog
 
 internal fun List<CatalogBook>.sortedByCatalogTitle(): List<CatalogBook> =
-    sortedWith { left, right -> compareCatalogLabels(left.title, right.title) }
+    sortedWith { left, right ->
+        compareCatalogLabels(left.volume?.title ?: left.title, right.volume?.title ?: right.title)
+            .takeUnless { it == 0 }
+            ?: (left.volume?.number ?: Double.POSITIVE_INFINITY)
+                .compareTo(right.volume?.number ?: Double.POSITIVE_INFINITY)
+                .takeUnless { it == 0 }
+            ?: compareCatalogLabels(left.title, right.title)
+    }
 
 internal fun List<CatalogCollection>.sortedByCatalogIdentity(): List<CatalogCollection> =
     sortedWith { left, right ->

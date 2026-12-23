@@ -8,7 +8,14 @@ export interface NavigationEntry extends ReadingTarget {
   title: string;
 }
 
+export interface VolumeInfo {
+  number?: number;
+  title?: string;
+  subtitle?: string;
+}
+
 export interface SeriesBook {
+  volume?: VolumeInfo;
   position?: number;
   id: string;
   title: string;
@@ -26,7 +33,12 @@ export function mangaCollectionId(bookId: string) {
   return `manga:${bookId}`;
 }
 
-export function afterCurrent<T extends {id: string}>(items: readonly T[], id: string): T[] {
-  const index = items.findIndex((item) => item.id === id);
-  return index < 0 ? [] : [...items.slice(index + 1), ...items.slice(0, index)];
+export interface SeriesSelection<T> {
+  items: T[];
+  currentIndex: number;
+}
+
+export function selectSeries<T extends {id: string}>(items: T[], id: string): SeriesSelection<T> | undefined {
+  const currentIndex = items.findIndex((item) => item.id === id);
+  if (items.length > 1 && currentIndex >= 0) return {items, currentIndex};
 }

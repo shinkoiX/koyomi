@@ -1,5 +1,6 @@
 package app.koyomi.feature.home
 
+import app.koyomi.core.designsystem.KoyomiBookCaption
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -302,14 +303,7 @@ private fun ReadingBookCard(
                 .clickable(onClick = onOpen)
                 .padding(top = KoyomiSpacing.CardContentGap, start = 4.dp, end = 4.dp),
         ) {
-            Text(
-                text = book.title,
-                color = KoyomiColors.FgPrimary,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                style = MaterialTheme.typography.bodyMedium,
-            )
+            KoyomiBookCaption(book.title, book.volume)
             Spacer(Modifier.height(4.dp))
             Text(
                 text = stringResource(R.string.home_last_read, book.lastRead),
@@ -374,14 +368,7 @@ internal fun RecentlyAddedSection(
                 Column(
                     modifier = Modifier.weight(1f),
                 ) {
-                    Text(
-                        text = book.title,
-                        color = KoyomiColors.FgPrimary,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        style = MaterialTheme.typography.bodyLarge,
-                    )
+                    KoyomiBookCaption(book.title, book.volume)
                     Spacer(Modifier.height(3.dp))
                     Text(
                         text = book.author,

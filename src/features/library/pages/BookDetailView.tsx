@@ -2,7 +2,7 @@ import {useState} from 'react';
 
 import {ArrowLeft} from 'lucide-react';
 
-import type {NavigationEntry, ReadingTarget, SeriesBook} from '@shared/library/bookNavigation.js';
+import type {NavigationEntry, ReadingTarget, SeriesBook, SeriesSelection} from '@shared/library/bookNavigation.js';
 import {SeriesShelf} from '@/features/library/components/SeriesShelf';
 import {BookContentSection} from '@/features/library/components/BookContentSection';
 import {BookDeleteDialog} from '@/features/library/components/BookDeleteDialog';
@@ -22,8 +22,7 @@ interface BookDetailViewProps {
   navigation?: NavigationEntry[];
   volume?: BookChapter;
   canResume: boolean;
-  siblings: BookChapter[];
-  series: SeriesBook[];
+  series?: SeriesSelection<BookChapter | SeriesBook>;
   onSelectSeriesBook: (id: string) => void;
   onSelectVolume: (id: string) => void;
   chapterError: string | null;
@@ -74,15 +73,15 @@ export function BookDetailView(props: BookDetailViewProps) {
           onRetry={props.onRetryChapters}
           onSelectChapter={props.onSelectChapter}
         />
-        <SeriesShelf
-          key={props.volume?.id ?? props.book.id}
-          actions={props.mangaVolumeActions}
-          volumes={props.chapters}
-          siblings={props.siblings}
-          series={props.series}
-          onSelectVolume={props.onSelectVolume}
-          onSelectSeriesBook={props.onSelectSeriesBook}
-        />
+        {props.series && (
+          <SeriesShelf
+            actions={props.mangaVolumeActions}
+            volumes={props.chapters}
+            series={props.series}
+            onSelectVolume={props.onSelectVolume}
+            onSelectSeriesBook={props.onSelectSeriesBook}
+          />
+        )}
       </div>
 
       <BookDeleteDialog

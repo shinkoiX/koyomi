@@ -278,6 +278,7 @@ fun KoyomiApp(
                                     ),
                                 ),
                                 books = state.catalog.booksForCollection(shelf.id, collection.id),
+                                seriesTitle = collection.title,
                                 collections = emptyList(),
                                 navigation = navigation,
                                 onAction = { action -> handleCatalogAction(action, viewModel) },

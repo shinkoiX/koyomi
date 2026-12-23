@@ -4,7 +4,8 @@ import {createPortal} from 'react-dom';
 import {Check, CheckCheck, Circle, CircleOff, Download} from 'lucide-react';
 import {AnimatePresence, motion} from 'motion/react';
 
-import type {MangaVolumeItemActions} from '@/features/library/models/types';
+import {volumeBatch} from '../models/volumeCompletion';
+import type {BookChapter, MangaVolumeItemActions} from '@/features/library/models/types';
 import {messages} from '@/i18n';
 
 import type {BookActionMenuPosition} from './useBookActionMenu';
@@ -12,20 +13,18 @@ import './mangaVolumeMenu.css';
 
 interface MangaVolumeActionMenuProps {
   actions: MangaVolumeItemActions;
-  canClearThrough: boolean;
-  canMarkThrough: boolean;
+  volumes: BookChapter[];
   id: string;
   isOpen: boolean;
   menuRef: RefObject<HTMLDivElement | null>;
   onClose: (restoreFocus?: boolean) => void;
   position: BookActionMenuPosition;
-  volume: {id: string; isCompleted?: boolean; title: string};
+  volume: BookChapter;
 }
 
 export function MangaVolumeActionMenu({
   actions,
-  canClearThrough,
-  canMarkThrough,
+  volumes,
   id,
   isOpen,
   menuRef,
@@ -33,6 +32,8 @@ export function MangaVolumeActionMenu({
   position,
   volume,
 }: MangaVolumeActionMenuProps) {
+  const batch = isOpen ? volumeBatch(volumes, volume.id) : null;
+
   function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     const items = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)')];
     const activeIndex = items.indexOf(document.activeElement as HTMLButtonElement);
@@ -100,22 +101,24 @@ export function MangaVolumeActionMenu({
               actions.onToggle(volume.id);
             }}
           />
-          <VolumeMenuItem
-            busy={actions.isPending}
-            disabled={actions.isPending || !canMarkThrough}
-            icon={CheckCheck}
-            label={messages.book.markVolumesThroughCompleted}
-            onClick={() => {
-              onClose();
-              actions.onMarkThrough(volume.id);
-            }}
-          />
-          {canClearThrough ? (
+          {batch && (
+            <VolumeMenuItem
+              busy={actions.isPending}
+              disabled={actions.isPending || !batch.canMark}
+              icon={CheckCheck}
+              label={messages.book.markVolumesThroughCompleted(batch.range, batch.count)}
+              onClick={() => {
+                onClose();
+                actions.onMarkThrough(volume.id);
+              }}
+            />
+          )}
+          {batch?.canClear ? (
             <VolumeMenuItem
               busy={actions.isPending}
               disabled={actions.isPending}
               icon={CircleOff}
-              label={messages.book.markVolumesThroughNotCompleted}
+              label={messages.book.markVolumesThroughNotCompleted(batch.range, batch.count)}
               onClick={() => {
                 onClose();
                 actions.onClearThrough(volume.id);

@@ -1,27 +1,10 @@
 import {database} from '../database.js';
+import {catalogVolumeColumns, mapCatalogBookRow, type CatalogBookRow} from '../books/bookRowMappers.js';
 import {toCatalogLibraryBookRecord} from '../books/catalogBookRepository.js';
 import {createLogger} from '../logger.js';
 import type {CatalogLibraryBookRecord} from '../types.js';
 
-interface FavoriteBookRow {
-  id: string;
-  shelf_id: string;
-  book_type: CatalogLibraryBookRecord['bookType'];
-  is_completed: number;
-  title: string;
-  author: string;
-  cover: string;
-  cover_thumbnail: string;
-  description: string;
-  publisher: string;
-  language: string;
-  published_at: string;
-  isbn: string;
-  serial_url: string;
-  serial_started_at: string;
-  serial_updated_at: string;
-  subjects_json: string;
-  updated_at: string;
+interface FavoriteBookRow extends Omit<CatalogBookRow, 'is_favorite'> {
   favorite_created_at: string;
 }
 
@@ -53,6 +36,7 @@ const favoriteBookColumns = `
   b.serial_updated_at,
   b.subjects_json,
   b.updated_at,
+  ${catalogVolumeColumns},
   fb.created_at AS favorite_created_at
 `;
 
@@ -61,6 +45,7 @@ const listFavoriteBooksStatement = database.prepare(`
   FROM favorite_books fb
   JOIN catalog_books b ON b.id = fb.book_id
   JOIN shelves s ON s.id = b.shelf_id
+  LEFT JOIN book_companions c ON c.book_id = b.id
   WHERE EXISTS (
     SELECT 1
     FROM book_files f
@@ -112,42 +97,8 @@ export function listFavoriteBooksByShelfId() {
 
 function mapFavoriteBookRow(row: FavoriteBookRow): FavoriteBookRecord {
   return {
-    ...toCatalogLibraryBookRecord({
-      author: row.author || 'Unknown author',
-      cover: row.cover,
-      coverThumbnail: row.cover_thumbnail || undefined,
-      bookType: row.book_type,
-      description: row.description || undefined,
-      id: row.id,
-      isCompleted: row.is_completed === 1,
-      isFavorite: true,
-      isbn: row.isbn || undefined,
-      language: row.language || undefined,
-      publishedAt: row.published_at || undefined,
-      publisher: row.publisher || undefined,
-      serialUrl: row.serial_url || undefined,
-      serialStartedAt: row.serial_started_at || undefined,
-      serialUpdatedAt: row.serial_updated_at || undefined,
-      shelfId: row.shelf_id,
-      subjects: parseSubjectsJson(row.subjects_json),
-      title: row.title,
-      updatedAt: row.updated_at,
-    }),
+    ...toCatalogLibraryBookRecord(mapCatalogBookRow({...row, is_favorite: 1})),
     favoriteCreatedAt: row.favorite_created_at,
     shelfId: row.shelf_id,
   };
-}
-
-function parseSubjectsJson(value: string) {
-  try {
-    const subjects = JSON.parse(value) as unknown;
-
-    if (Array.isArray(subjects)) {
-      return subjects.filter((subject): subject is string => typeof subject === 'string');
-    }
-  } catch {
-    return [];
-  }
-
-  return [];
 }

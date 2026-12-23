@@ -49,8 +49,7 @@
     <string name="catalog_show_less">Show less</string>
     <string name="catalog_show_more">Show more</string>
     <string name="catalog_series_subtitle">%1$s · %2$s</string>
-    <string name="catalog_volume_label">Volume %1$s</string>
-    <string name="catalog_more_in_series">More in This Series</string>
+    <string name="catalog_series">Series</string>
     <string name="catalog_source_page">p. %1$d</string>
     <string name="catalog_chapters">Chapters</string>
     <string name="catalog_all_volumes">All Volumes</string>
@@ -67,6 +66,8 @@
     <string name="catalog_volume_actions_for">Volume actions for %1$s</string>
     <string name="catalog_mark_volume_unread">Mark This Volume as Unread</string>
     <string name="catalog_mark_volume_read">Mark This Volume as Read</string>
-    <string name="catalog_mark_through_volume_read">Mark This and Previous Volumes as Read</string>
-    <string name="catalog_mark_through_volume_unread">Mark This and Previous Volumes as Unread</string>
+    <string name="catalog_mark_range_read">Mark Volumes %1$s as Read</string>
+    <string name="catalog_mark_range_unread">Mark Volumes %1$s as Unread</string>
+    <string name="catalog_mark_count_read">Mark First %1$d Volumes as Read</string>
+    <string name="catalog_mark_count_unread">Mark First %1$d Volumes as Unread</string>
 </resources>

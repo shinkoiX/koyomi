@@ -2,7 +2,7 @@ import path from 'node:path';
 
 import {mangaCollectionId} from '../../shared/library/bookNavigation.js';
 import {getCoverThumbnailAssetPaths} from '../epub/coverAssetProcessor.js';
-import {getSortedActiveVolumeFiles} from '../manga/mangaVolumeService.js';
+import {compareVolumeTitles} from '../books/volumeLabels.js';
 import {listBookFilesByShelfId} from '../books/bookFileRepository.js';
 import {describeMangaBookFile} from '../manga/mangaBookGrouping.js';
 import {resolveStoredShelfPath} from '../pathUtils.js';
@@ -49,7 +49,7 @@ export function buildShelfCollectionView(
     if (volumes && volumes.length > 1) {
       const id = mangaCollectionId(book.id);
       if (!collections.has(id)) {
-        const covers = getSortedActiveVolumeFiles(volumes).map((file) => getCoverThumbnailAssetPaths(file).publicPath);
+        const covers = volumes.map((file) => getCoverThumbnailAssetPaths(file).publicPath);
         collections.set(id, {
           id,
           name: book.title,
@@ -57,7 +57,7 @@ export function buildShelfCollectionView(
           bookCount: volumes.length,
           bookIds: new Set([book.id]),
           books: [toProgressAwareBookRecord(book, progressByBookId.get(book.id) ?? null)],
-          cover: covers[0],
+          cover: book.coverThumbnail || covers[0],
           covers: [...new Set(covers)],
         });
       }
@@ -91,7 +91,7 @@ export function buildShelfCollectionView(
   const standaloneBooks = books
     .filter((book) => standaloneBookIds.has(book.id))
     .map((book) => toProgressAwareBookRecord(book, progressByBookId.get(book.id) ?? null))
-    .sort((left, right) => compareNaturalText(left.title, right.title));
+    .sort(compareVolumeTitles);
   const collectionList = [...collections.values()]
     .sort(compareCollections)
     .map((collection) => ({
@@ -131,7 +131,7 @@ function addBookToCollection(
   if (!collection.bookIds.has(book.id)) {
     collection.bookIds.add(book.id);
     collection.books.push(toProgressAwareBookRecord(book, progressByBookId.get(book.id) ?? null));
-    collection.books.sort((left, right) => compareNaturalText(left.title, right.title));
+    collection.books.sort(compareVolumeTitles);
     collection.bookCount += 1;
   }
 

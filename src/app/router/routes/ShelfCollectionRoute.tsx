@@ -75,6 +75,7 @@ export default function ShelfCollectionRoute({bookActions, mangaVolumeActions, r
       {mangaSeries && (
         <MangaSeriesGrid
           bookId={parent.id}
+          seriesTitle={parent.title}
           mutations={mangaVolumeActions}
           onSelect={(volumeId) => navigate(appRoutes.bookVolume(parent.id, volumeId), {
             state: {backTo: location.pathname + location.search, fromSeries: true} satisfies BookRouteState,

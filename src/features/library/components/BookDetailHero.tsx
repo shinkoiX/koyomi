@@ -63,6 +63,8 @@ export function BookDetailHero({
     />
   );
   const count = navigation?.length ?? chapters.length;
+  const position = volume?.volume?.number ?? book.volume?.number;
+  const volumeLabel = position == null ? volume?.title : messages.book.volumeNumber(position);
   return (
     <div className="grid grid-cols-[30%_minmax(0,1fr)] items-center gap-x-4 gap-y-5 md:grid-cols-[10rem_minmax(0,1fr)] md:gap-x-9">
       <div className="relative md:row-span-2">
@@ -82,16 +84,18 @@ export function BookDetailHero({
           <h1 className="mb-2 break-words text-xl font-bold tracking-tight text-fg-primary md:text-3xl">
             {book.title}
           </h1>
+          {volume?.volume?.subtitle && <p className="mb-2 break-words text-base text-fg-secondary">{volume.volume.subtitle}</p>}
           <p className="text-sm font-medium md:text-base text-accent">{book.author}</p>
         </div>
 
         <div className={`flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-medium md:text-sm ${themeClasses.textSecondary}`}>
-          {volume ? (
+          {volumeLabel && (
             <span className="flex items-center gap-1.5">
-              <BookOpen className="h-4 w-4 shrink-0" />{volume.title}
-              {volume.pageCount != null && ' · ' + messages.book.pageCount(volume.pageCount)}
+              <BookOpen className="h-4 w-4 shrink-0" />{volumeLabel}
+              {volume?.pageCount != null && ' · ' + messages.book.pageCount(volume.pageCount)}
             </span>
-          ) : !isManga && count > 0 && <span>{count} {contentLabels.itemPlural}</span>}
+          )}
+          {!isManga && count > 0 && <span>{count} {contentLabels.itemPlural}</span>}
           {canResume && <>
             <span className="flex items-center gap-1.5">
               <Gauge className="h-4 w-4" />

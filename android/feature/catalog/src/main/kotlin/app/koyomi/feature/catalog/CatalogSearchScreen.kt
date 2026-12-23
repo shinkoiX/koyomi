@@ -1,5 +1,6 @@
 package app.koyomi.feature.catalog
 
+import app.koyomi.core.designsystem.KoyomiBookCaption
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -361,13 +362,7 @@ private fun CatalogSearchResultRow(
             ),
         )
         Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = book.title,
-                color = KoyomiColors.FgPrimary,
-                maxLines = if (isDesktop) 1 else 2,
-                overflow = TextOverflow.Ellipsis,
-                style = MaterialTheme.typography.titleSmall,
-            )
+            KoyomiBookCaption(book.title, book.volume)
             Spacer(Modifier.height(if (isDesktop) 2.dp else 4.dp))
             Text(
                 text = book.author,

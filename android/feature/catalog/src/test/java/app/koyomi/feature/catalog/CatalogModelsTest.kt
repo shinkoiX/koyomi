@@ -1,5 +1,6 @@
 package app.koyomi.feature.catalog
 
+import app.koyomi.core.designsystem.VolumeInfo
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -16,7 +17,7 @@ class CatalogModelsTest {
     }
 
     @Test
-    fun focusesLastReadVolumeAndRotatesOnlySiblings() {
+    fun keepsTheSeriesInOrderAndFocusesTheSelectedVolume() {
         val book = CatalogFixtures.populated.books.first().copy(type = CatalogBookType.Manga)
         val volumes = (1..7).map {
             CatalogChapter("$it", "Volume $it", null, it - 1, 180, "", false,
@@ -24,16 +25,38 @@ class CatalogModelsTest {
         }
         val detail = detailSeries(book, volumes, emptyList(), null, "3")
         assertEquals("Story", detail.selected?.entries?.single()?.title)
-        assertEquals(listOf("4", "5", "6", "7", "1", "2"), detail.siblings.map { it.id })
+        assertEquals(volumes, detail.volumes)
+        assertEquals(2, detail.currentIndex)
+        assertEquals(1, detail.firstVisibleIndex(3))
         val other = detailSeries(book, volumes, emptyList(), "7", "3")
         assertEquals(emptyList<CatalogEntry>(), other.selected?.entries)
-        assertEquals("1", other.siblings.first().id)
+        assertEquals(6, other.currentIndex)
+        assertEquals(volumes, other.volumes)
         assertEquals("1", detailSeries(book, volumes, emptyList(), null, null).selected?.id)
-        assertEquals(emptyList<CatalogChapter>(), detailSeries(book, volumes.take(1), emptyList(), null, null).siblings)
-        assertEquals(listOf("2", "3", "4", "5", "6", "7"), afterCurrent(volumes) { it.id == "1" }.map { it.id })
+        assertEquals(emptyList<CatalogChapter>(), detailSeries(book, volumes.take(1), emptyList(), null, null).volumes)
         val series = volumes.map { SeriesBook(it.id, it.title, "") }
         val novel = book.copy(type = CatalogBookType.Epub, id = "3")
-        assertEquals(detail.siblings.map { it.id }, detailSeries(novel, emptyList(), series, null, null).related.map { it.id })
+        val novelDetail = detailSeries(novel, emptyList(), series, null, null)
+        assertEquals(series, novelDetail.related)
+        assertEquals(2, novelDetail.currentIndex)
+        assertEquals(0, novelDetail.firstVisibleIndex(6))
+        assertEquals(emptyList<SeriesBook>(), detailSeries(novel, emptyList(), series.take(2), null, null).related)
+    }
+
+    @Test
+    fun volumeActionsUseRangesForConsecutiveVolumesAndCountsForGaps() {
+        val items = listOf("第０１巻", "第02巻", "Volume 3", "第05巻", "Bonus").mapIndexed { index, title ->
+            CatalogChapter("$index", title, null, index, 15, "", index == 0,
+                volume = VolumeInfo(listOf(1.0, 2.0, 3.0, 5.0, null)[index], null, null))
+        }
+        val fractional = listOf(0.0, 0.5, 1.0, 1.5).mapIndexed { index, number ->
+            items[index].copy(volume = VolumeInfo(number, null, null))
+        }
+        assertEquals("0–1.5", volumeBatch(fractional, "3")?.range)
+        assertEquals(null, volumeBatch(items, "0"))
+        assertEquals(VolumeBatch(3, "1–3", canMark = true, canClear = true), volumeBatch(items, "2"))
+        assertEquals(VolumeBatch(4, null, canMark = true, canClear = true), volumeBatch(items, "3"))
+        assertEquals(VolumeBatch(2, null, canMark = true, canClear = false), volumeBatch(items.takeLast(2), "4"))
     }
 
     @Test

@@ -1,3 +1,4 @@
+import {useMemo} from 'react';
 import type {NavigationEntry, ReadingTarget} from '@shared/library/bookNavigation.js';
 import type {BookContentLabels} from '../models/bookContentLabels';
 import type {BookChapter} from '../models/types';
@@ -17,6 +18,9 @@ export function BookContentSection({
   onRetry: () => void;
   onSelectChapter: (target: ReadingTarget) => void;
 }) {
+  const directory = useMemo(() => navigation
+    ? navigation.map((entry, index) => ({id: String(index), title: entry.title}))
+    : chapters, [chapters, navigation]);
   if (error) return (
     <div className="flex items-center justify-between gap-4 text-sm text-fg-secondary">
       {error}
@@ -26,33 +30,17 @@ export function BookContentSection({
     </div>
   );
   if (isLoading) return <p className="text-sm text-fg-secondary">{contentLabels.loading}</p>;
-  if (navigation ? !navigation.length : isManga || !chapters.length) return null;
+  if (!directory.length || (isManga && !navigation)) return null;
   return (
     <section className="border-t border-border-subtle pt-6">
       <h2 className="mb-3 text-lg font-bold text-fg-primary">{messages.book.chapters}</h2>
-      {navigation ? (
-        <div className="divide-y divide-border-subtle">
-          {navigation.map((entry) => (
-            <button
-              className="flex min-h-11 w-full items-center justify-between gap-4 py-3 text-left text-sm font-medium text-fg-primary hover:text-accent"
-              key={JSON.stringify([entry.chapterId, entry.index, entry.side])}
-              onClick={() => onSelectChapter(entry)}
-              type="button"
-            >
-              <span className="min-w-0 break-words">{entry.title}</span>
-              {isManga && <span className="shrink-0 text-xs text-fg-secondary">{messages.book.sourcePage(entry.index + 1)}</span>}
-            </button>
-          ))}
-        </div>
-      ) : (
-        <ChapterDirectoryList
-          chapters={chapters}
-          defaultExpandedGroups="none"
-          itemPluralLabel={contentLabels.itemPlural}
-          onSelectChapter={(chapterId) => onSelectChapter({chapterId, index: 0})}
-          variant="detail"
-        />
-      )}
+      <ChapterDirectoryList
+        chapters={directory}
+        defaultExpandedGroups="none"
+        itemPluralLabel={messages.book.chapters}
+        onSelectChapter={(id) => onSelectChapter(navigation ? navigation[Number(id)] : {chapterId: id, index: 0})}
+        variant="detail"
+      />
     </section>
   );
 }

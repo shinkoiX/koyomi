@@ -1,7 +1,9 @@
+import type {VolumeInfo} from '../../shared/library/bookNavigation.js';
 import type {BookFileSourceType} from './bookTypes.js';
 import type {ShelfRecord} from './shelfTypes.js';
 
 export interface CatalogLibraryBookRecord {
+  volume?: VolumeInfo;
   id: string;
   shelfId: string;
   bookType: ShelfRecord['bookType'];
@@ -29,6 +31,7 @@ export interface CatalogLibraryBookRecord {
 }
 
 export interface CatalogBookRecord {
+  volume?: VolumeInfo;
   id: string;
   shelfId: string;
   bookType: ShelfRecord['bookType'];
@@ -91,6 +94,7 @@ export interface LibraryCatalogPayload {
   favoriteBooksByShelfId: Record<string, CatalogLibraryBookRecord[]>;
   recentlyReading: ReadingBookRecord[];
   recentlyAdded: Array<{
+    volume?: VolumeInfo;
     id: string;
     shelfId: string;
     bookType: ShelfRecord['bookType'];

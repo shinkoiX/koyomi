@@ -56,6 +56,7 @@ export function ShelfCollectionDetailView({
             <LibraryBookCard
               actions={bookActions}
               book={book}
+              seriesTitle={collection.name}
               index={index}
               onOpenBook={onOpenBook}
               onPrefetchBook={onPrefetchBook}

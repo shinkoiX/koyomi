@@ -1,5 +1,6 @@
 package app.koyomi.feature.catalog
 
+import app.koyomi.core.designsystem.volumeLabel
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -105,6 +106,9 @@ internal fun BookDetailHero(
                         fontSize = 21.sp, fontWeight = FontWeight.Bold,
                     ),
                 )
+                volume?.volume?.subtitle?.let {
+                    Text(it, color = KoyomiColors.FgSecondary, fontSize = 14.sp)
+                }
                 Spacer(Modifier.height(6.dp))
                 Text(volume?.author ?: book.author, color = KoyomiColors.Accent, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                 Spacer(Modifier.height(14.dp))
@@ -116,9 +120,12 @@ internal fun BookDetailHero(
                         )
                     } else if (volume != null) {
                         val count = volume.pageCount?.let { pluralStringResource(R.plurals.catalog_page_count, it, it) }
-                        MetadataItem(Icons.AutoMirrored.Outlined.MenuBook, listOfNotNull(volume.title, count).joinToString(" · "))
+                        val label = volume.volume?.number?.let { volumeLabel(it) } ?: volume.title
+                        MetadataItem(Icons.AutoMirrored.Outlined.MenuBook, listOfNotNull(label, count).joinToString(" · "))
                     } else if (chapterCount > 0) {
-                        MetadataItem(Icons.AutoMirrored.Outlined.MenuBook, pluralStringResource(R.plurals.catalog_chapter_count, chapterCount, chapterCount))
+                        val label = book.volume?.number?.let { volumeLabel(it) }
+                        val count = pluralStringResource(R.plurals.catalog_chapter_count, chapterCount, chapterCount)
+                        MetadataItem(Icons.AutoMirrored.Outlined.MenuBook, listOfNotNull(label, count).joinToString(" · "))
                     }
                     if (resume) {
                         val position = currentPageIndex?.let { stringResource(R.string.catalog_source_page, it + 1) }

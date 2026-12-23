@@ -1,3 +1,4 @@
+import {compareVolumeTitles} from '../books/volumeLabels.js';
 import {listCatalogBooks, listRecentCatalogBooks} from '../books/catalogBookRepository.js';
 import {listFavoriteBooksByShelfId} from '../library/favoriteBookRepository.js';
 import {listCurrentReadingProgress} from '../library/readingProgressQueryService.js';
@@ -44,7 +45,7 @@ export function getFavoriteCatalogPage(
   limit: number,
 ): PaginatedCatalogPayload<CatalogLibraryBookRecord> {
   const favoriteBooks = Object.values(getFavoriteBooksByShelfIdRecord(listShelves())).flat()
-    .sort((left, right) => compareCatalogLabels(left.title, right.title));
+    .sort(compareVolumeTitles);
 
   return paginateCatalogItems(favoriteBooks, offset, limit);
 }
@@ -100,6 +101,7 @@ export function getLibraryCatalog(): LibraryCatalogPayload {
       shelfId: book.shelfId,
       bookType: book.bookType,
       title: book.title,
+      ...(book.volume && {volume: book.volume}),
       author: book.author,
       cover: book.cover,
       coverThumbnail: book.coverThumbnail,

@@ -50,6 +50,10 @@ function start(value: unknown): ChapterStart {
 function volume(item: Record<string, unknown>): CompanionVolume {
   const result: CompanionVolume = {};
   if ('title' in item) result.title = text(item.title);
+  if ('position' in item) {
+    if (typeof item.position !== 'number' || !Number.isFinite(item.position) || item.position < 0) invalid();
+    result.position = item.position;
+  }
   if ('chapters' in item) {
     if (!Array.isArray(item.chapters)) invalid();
     result.chapters = item.chapters.map((value) => {

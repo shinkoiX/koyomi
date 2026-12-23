@@ -2,9 +2,13 @@ package app.koyomi.feature.catalog
 
 internal data class BookSeries(
     val selected: CatalogChapter?,
-    val siblings: List<CatalogChapter>,
+    val volumes: List<CatalogChapter>,
     val related: List<SeriesBook>,
-)
+    val currentIndex: Int,
+) {
+    fun firstVisibleIndex(visibleCount: Int): Int =
+        (currentIndex - visibleCount / 3).coerceAtLeast(0)
+}
 
 internal fun detailSeries(
     book: CatalogBook,
@@ -17,16 +21,10 @@ internal fun detailSeries(
     val selected = volumes.find { it.id == selectedVolumeId }
         ?: volumes.find { it.id == currentVolumeId }
         ?: volumes.firstOrNull()
-    val siblings = afterCurrent(volumes) { it.id == selected?.id }
-    return BookSeries(
-        selected = selected,
-        siblings = siblings,
-        related = if (siblings.isEmpty()) afterCurrent(series) { it.id == book.id } else emptyList(),
-    )
-}
-
-internal fun <T> afterCurrent(items: List<T>, isCurrent: (T) -> Boolean): List<T> {
-    val index = items.indexOfFirst(isCurrent)
-    if (index < 0) return emptyList()
-    return items.drop(index + 1) + items.take(index)
+    if (volumes.size > 1) {
+        return BookSeries(selected, volumes, emptyList(), volumes.indexOf(selected))
+    }
+    val currentIndex = series.indexOfFirst { it.id == book.id }
+    val related = if (series.size > 1 && currentIndex >= 0) series else emptyList()
+    return BookSeries(selected, emptyList(), related, currentIndex)
 }

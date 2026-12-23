@@ -16,7 +16,6 @@ export function VolumeCover({actions, children, volume, volumes}: {
   const cardRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menu = useBookActionMenu({cardRef, triggerRef});
-  const through = volumes.slice(0, volume.order + 1);
   return (
     <div
       {...menu.cardInteractionProps}
@@ -41,8 +40,7 @@ export function VolumeCover({actions, children, volume, volumes}: {
       </button>
       <MangaVolumeActionMenu
         actions={actions}
-        canClearThrough={through.some((item) => item.isCompleted)}
-        canMarkThrough={through.some((item) => !item.isCompleted)}
+        volumes={volumes}
         id={menu.menuId}
         isOpen={menu.isOpen}
         menuRef={menu.menuRef}

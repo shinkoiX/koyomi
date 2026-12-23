@@ -1,4 +1,4 @@
-import type {NavigationEntry, SeriesBook} from '@shared/library/bookNavigation.js';
+import type {NavigationEntry, SeriesBook, VolumeInfo} from '@shared/library/bookNavigation.js';
 import type {BookBase} from './bookTypes';
 
 export interface TocChapter {
@@ -47,6 +47,7 @@ export interface ReaderBookChaptersPayload {
 }
 
 export interface BookChapter {
+  volume?: VolumeInfo;
   metadata?: Partial<Pick<BookBase,
     'title' | 'author' | 'description' | 'language' | 'publisher' | 'publishedAt' | 'isbn' | 'subjects'>>;
   navigation?: NavigationEntry[];

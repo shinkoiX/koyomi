@@ -5,6 +5,7 @@ import type {
   RecentCatalogBookRecord,
 } from '../types.js';
 import {
+  catalogVolumeColumns,
   escapeSqlLikePattern,
   mapCatalogBookRow,
   type CatalogBookRow,
@@ -40,9 +41,11 @@ export function listCatalogBooks() {
         b.serial_started_at,
         b.serial_updated_at,
         b.subjects_json,
-        b.updated_at
+        b.updated_at,
+        ${catalogVolumeColumns}
       FROM catalog_books b
       JOIN shelves s ON s.id = b.shelf_id
+      LEFT JOIN book_companions c ON c.book_id = b.id
       WHERE EXISTS (
         SELECT 1
         FROM book_files f
@@ -86,9 +89,11 @@ export function getCatalogBookById(bookId: string, source: 'catalog' | 'base' = 
         b.serial_started_at,
         b.serial_updated_at,
         b.subjects_json,
-        b.updated_at
+        b.updated_at,
+        ${catalogVolumeColumns}
       FROM ${source === 'base' ? 'books' : 'catalog_books'} b
       JOIN shelves s ON s.id = b.shelf_id
+      LEFT JOIN book_companions c ON c.book_id = b.id
       WHERE b.id = ?
         AND EXISTS (
           SELECT 1
@@ -143,9 +148,11 @@ export function searchCatalogBooks(query: string, limit: number) {
         b.serial_started_at,
         b.serial_updated_at,
         b.subjects_json,
-        b.updated_at
+        b.updated_at,
+        ${catalogVolumeColumns}
       FROM catalog_books b
       JOIN shelves s ON s.id = b.shelf_id
+      LEFT JOIN book_companions c ON c.book_id = b.id
       WHERE EXISTS (
         SELECT 1
         FROM book_files f
@@ -170,6 +177,8 @@ export function searchCatalogBooks(query: string, limit: number) {
           WHEN LOWER(b.isbn) LIKE @containsPattern ESCAPE '\\' THEN 3
           ELSE 4
         END,
+        LOWER(COALESCE(c.series_name, b.title)) ASC,
+        c.series_position IS NULL, c.series_position,
         LOWER(b.title) ASC,
         b.id ASC
       LIMIT @limit
@@ -197,6 +206,7 @@ export function toCatalogLibraryBookRecord(book: CatalogBookRecord): CatalogLibr
     isCompleted: book.isCompleted,
     isFavorite: book.isFavorite,
     title: book.title,
+    ...(book.volume && {volume: book.volume}),
     author: book.author,
     cover: book.cover,
     coverThumbnail: book.coverThumbnail,

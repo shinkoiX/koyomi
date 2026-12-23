@@ -97,9 +97,10 @@ export async function scanBookCompanions(
           : input && (cached && JSON.stringify(input) === JSON.stringify(cached.input)
             ? cached.file.navigation : await resolveNovelNavigation(file, input));
         const title = local?.title ?? volume?.title;
+        const position = local?.position ?? volume?.position;
         const metadata = manga && files.length > 1 ? local?.metadata : undefined;
-        if (cached || local || navigation || title || file.fileName.toLowerCase().endsWith('.epub')) {
-          saveNavigation(file, {native, input, file: {title, navigation, metadata}});
+        if (cached || local || navigation || title || position != null || file.fileName.toLowerCase().endsWith('.epub')) {
+          saveNavigation(file, {native, input, file: {title, position, navigation, metadata}});
         }
         if (file.id === primary.id) {
           const bookFields = manga && files.length > 1 ? group?.metadata :

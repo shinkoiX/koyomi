@@ -46,6 +46,7 @@ fun MangaSeriesScreen(
                         CatalogGridEntrance(index, animationsEnabled) {
                             MangaVolumeCard(
                                 volume = volume,
+                                seriesTitle = collection.title,
                                 volumes = volumes,
                                 isMutationPending = isMutationPending,
                                 onSelect = onSelectVolume,

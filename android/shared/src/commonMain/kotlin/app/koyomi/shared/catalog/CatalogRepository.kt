@@ -4,6 +4,7 @@ import app.cash.sqldelight.coroutines.asFlow
 import app.cash.sqldelight.coroutines.mapToList
 import app.koyomi.shared.database.Catalog_book
 import app.koyomi.shared.database.KoyomiDatabase
+import app.koyomi.shared.network.CatalogBookDto
 import app.koyomi.shared.network.LibraryCatalogDto
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
@@ -65,6 +66,16 @@ class CatalogRepository(
                 .flatten()
                 .mapTo(mutableSetOf()) { it.id }
             val shelfCardsById = payload.shelfCards.associateBy { it.id }
+            // Rank complete series before the offline search applies its result limit.
+            val catalogOrder = payload.shelfBooksByShelfId.values.flatten()
+                .sortedWith(
+                    compareBy<CatalogBookDto> { (it.volume?.title ?: it.title).lowercase() }
+                        .thenBy { it.volume?.number ?: Double.POSITIVE_INFINITY }
+                        .thenBy { it.title.lowercase() }
+                        .thenBy { it.id },
+                )
+                .mapIndexed { index, book -> book.id to index.toLong() }
+                .toMap()
 
             database.transaction {
                 queries.deleteCollections(serverId)
@@ -95,7 +106,7 @@ class CatalogRepository(
                         sort_order = shelfIndex.toLong(),
                     )
 
-                    shelfBooks.forEachIndexed { bookIndex, book ->
+                    shelfBooks.forEach { book ->
                         val added = recentlyAdded[book.id]
                         queries.insertBook(
                             server_id = serverId,
@@ -128,7 +139,8 @@ class CatalogRepository(
                             is_currently_reading = (book.id == currentId).toSqlLong(),
                             recent_reading_order = recentReadingOrder[book.id],
                             recently_added_order = added?.second,
-                            sort_order = shelfIndex * 100_000L + bookIndex,
+                            sort_order = catalogOrder.getValue(book.id),
+                            volume_json = book.volume?.let { Json.encodeToString(it) },
                         )
                     }
 
@@ -209,6 +221,7 @@ private fun Catalog_book.toLocalBook() = LocalBook(
     isCurrentlyReading = is_currently_reading == 1L,
     recentReadingOrder = recent_reading_order?.toInt(),
     recentlyAddedOrder = recently_added_order?.toInt(),
+    volume = volume_json?.let { Json.decodeFromString(it) },
 )
 
 private fun String.escapeSqlLikePattern(): String =

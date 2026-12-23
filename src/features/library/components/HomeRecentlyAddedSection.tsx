@@ -1,3 +1,4 @@
+import {BookCaption} from './BookCaption';
 import {CoverImage} from '@/components/shared/CoverImage';
 import type {RecentBook} from '@/features/library/models/types';
 import {selectBookListCover} from '@/features/library/models/coverPresentation';
@@ -35,12 +36,7 @@ export function HomeRecentlyAddedSection({
               title={book.title}
             />
             <div className="min-w-0 flex-1">
-              <h4
-                className="line-clamp-2 break-words font-semibold leading-snug text-fg-primary transition-colors group-hover:text-accent"
-                title={book.title}
-              >
-                {book.title}
-              </h4>
+              <BookCaption title={book.title} volume={book.volume} />
               <p className={`line-clamp-1 break-words text-sm font-medium ${themeClasses.textSecondary}`}>
                 {book.author}
               </p>

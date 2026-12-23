@@ -1,3 +1,4 @@
+import {BookCaption} from './BookCaption';
 import {HorizontalScroller} from '@/components/shared/HorizontalScroller';
 import {LibraryBookCard} from '@/features/library/components/LibraryBookCard';
 import type {BookCardActions, ReadingBook} from '@/features/library/models/types';
@@ -84,12 +85,7 @@ function ReadingCoverCard({
       />
 
       <div className="px-1 text-left">
-        <h3
-          className="line-clamp-2 text-sm font-semibold leading-snug text-fg-primary"
-          title={book.title}
-        >
-          {book.title}
-        </h3>
+        <BookCaption title={book.title} volume={book.volume} />
         <p className={`mt-1 line-clamp-1 text-[11px] font-medium ${themeClasses.textTertiary}`}>
           {messages.home.lastRead} {book.lastRead}
         </p>

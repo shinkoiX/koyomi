@@ -120,11 +120,10 @@ fun BookDetailScreen(
                             )
                         }
                     }
-                    if (detail.siblings.isNotEmpty() || detail.related.isNotEmpty()) {
+                    if (detail.volumes.isNotEmpty() || detail.related.isNotEmpty()) {
                         item(key = "series") {
                             SeriesShelf(
                                 detail = detail,
-                                volumes = chapters,
                                 isWide = isWide,
                                 isMutationPending = isContentMutationPending,
                                 onSelectVolume = onSelectVolume,

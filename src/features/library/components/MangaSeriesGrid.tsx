@@ -5,11 +5,12 @@ import {messages} from '@/i18n';
 import {CollectionGrid} from './CollectionGrid';
 import {MangaVolumeCard} from './SeriesCoverCard';
 
-export function MangaSeriesGrid({bookId, mutations, onSelect, refreshVersion}: {
+export function MangaSeriesGrid({bookId, mutations, onSelect, refreshVersion, seriesTitle}: {
   bookId: string;
   mutations: MangaVolumeMutationActions;
   onSelect: (volumeId: string) => void;
   refreshVersion: number;
+  seriesTitle: string;
 }) {
   const content = useBookChapters({
     bookId, enabled: true, loadFailedMessage: messages.book.volumesLoadFailed, refreshVersion,
@@ -30,7 +31,13 @@ export function MangaSeriesGrid({bookId, mutations, onSelect, refreshVersion}: {
       items={items}
       stateKey={`volumes:${bookId}`}
       renderItem={(volume) => (
-        <MangaVolumeCard actions={actions} onSelect={onSelect} volume={volume} volumes={items} />
+        <MangaVolumeCard
+          actions={actions}
+          onSelect={onSelect}
+          seriesTitle={seriesTitle}
+          volume={volume}
+          volumes={items}
+        />
       )}
     />
   );

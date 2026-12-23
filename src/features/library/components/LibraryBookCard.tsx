@@ -12,6 +12,7 @@ import {messages} from '@/i18n';
 import {themeClasses} from '@/theme/tokens';
 
 import type {BookCardActions, LibraryBook} from '../models/types';
+import {BookCaption} from './BookCaption';
 import {useBookActionMenu} from './useBookActionMenu';
 
 interface LibraryBookCardProps {
@@ -24,6 +25,7 @@ interface LibraryBookCardProps {
   onOpenBook: (book: LibraryBook) => void;
   onPrefetchBook?: (book: LibraryBook) => void;
   showTitle?: boolean;
+  seriesTitle?: string;
 }
 
 export function LibraryBookCard({
@@ -36,6 +38,7 @@ export function LibraryBookCard({
   onOpenBook,
   onPrefetchBook,
   showTitle = true,
+  seriesTitle,
 }: LibraryBookCardProps) {
   const cardRef = useRef<HTMLDivElement | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
@@ -230,12 +233,12 @@ export function LibraryBookCard({
       {showTitle ? (
         <div className="px-1">
           <button
-            className="book-card-title line-clamp-1 cursor-pointer text-left text-sm font-semibold leading-snug text-fg-primary transition-colors"
+            className="book-card-title block w-full cursor-pointer text-left text-fg-primary transition-colors"
             onClick={handleOpenTitle}
             title={book.title}
             type="button"
           >
-            {book.title}
+            <BookCaption title={book.title} volume={book.volume} seriesTitle={seriesTitle} />
           </button>
         </div>
       ) : null}

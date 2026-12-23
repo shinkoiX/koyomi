@@ -1,7 +1,8 @@
-import type {NavigationEntry, SeriesBook} from '../../shared/library/bookNavigation.js';
+import type {NavigationEntry, SeriesBook, VolumeInfo} from '../../shared/library/bookNavigation.js';
 import type {CompanionFields} from '../metadata/companionTypes.js';
 
 export interface ReaderChapterRecord {
+  volume?: VolumeInfo;
   metadata?: CompanionFields;
   navigation?: NavigationEntry[];
   coverThumbnail?: string;

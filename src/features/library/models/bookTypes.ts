@@ -1,7 +1,9 @@
+import type {VolumeInfo} from '@shared/library/bookNavigation.js';
 import type {ShelfBookType} from './shelfTypes';
 import type {MangaVolumeCompletionScope} from './readerTypes';
 
 export interface BookBase {
+  volume?: VolumeInfo;
   id: string;
   shelfId: string;
   bookType: ShelfBookType;

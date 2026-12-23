@@ -1,3 +1,4 @@
+import {volumeInfo} from '../books/volumeLabels.js';
 import {database} from '../database.js';
 import {compareNaturalText} from '../sortUtils.js';
 import type {BookFileRecord} from '../types.js';
@@ -51,15 +52,19 @@ export function getCompanionInfo(bookId: string) {
 
 export function listSeriesBooks(bookId: string): SeriesBook[] {
   const rows = database.prepare(`
-    SELECT b.id, b.title, b.cover_thumbnail AS coverThumbnail, c.series_position AS position
+    SELECT b.id, b.title, b.cover_thumbnail AS coverThumbnail, c.series_position AS position, c.series_name AS seriesName
     FROM book_companions current
     JOIN books owner ON owner.id = current.book_id
     JOIN book_companions c ON c.series_key = current.series_key
     JOIN catalog_books b ON b.id = c.book_id AND b.shelf_id = owner.shelf_id
     WHERE current.book_id = ? AND EXISTS
       (SELECT 1 FROM book_files f WHERE f.book_id = b.id AND f.is_missing = 0)
-  `).all(bookId) as Array<Omit<SeriesBook, 'position'> & {position: number | null}>;
+  `).all(bookId) as Array<Omit<SeriesBook, 'position'> & {position: number | null; seriesName: string}>;
   return rows.sort((a, b) => (a.position ?? Infinity) - (b.position ?? Infinity)
     || compareNaturalText(a.title, b.title) || a.id.localeCompare(b.id))
-    .map(({position, ...book}) => position == null ? book : {...book, position});
+    .map(({position, seriesName, ...book}) => ({
+      ...book,
+      ...(position != null && {position}),
+      volume: volumeInfo({title: book.title, seriesName, position}),
+    }));
 }

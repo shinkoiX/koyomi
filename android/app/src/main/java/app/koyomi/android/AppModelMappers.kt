@@ -7,6 +7,8 @@ import app.koyomi.feature.catalog.CatalogBookType
 import app.koyomi.feature.catalog.CatalogChapter
 import app.koyomi.feature.catalog.CatalogEntry
 import app.koyomi.feature.catalog.SeriesBook
+import app.koyomi.core.designsystem.VolumeInfo
+import app.koyomi.shared.network.VolumeInfoDto
 import app.koyomi.shared.network.BookChaptersDto
 import app.koyomi.shared.network.NavigationEntryDto
 import app.koyomi.feature.catalog.CatalogCollection
@@ -69,6 +71,7 @@ internal fun LocalCatalog.toHomeUiState(): HomeUiState {
             HomeReadingBook(
                 id = book.id,
                 title = book.title,
+                volume = book.volume?.toVolumeInfo(),
                 author = book.author,
                 chapter = book.chapter.ifBlank { "Continue reading" },
                 lastRead = book.lastRead.ifBlank { "Recently" },
@@ -84,6 +87,7 @@ internal fun LocalCatalog.toHomeUiState(): HomeUiState {
             HomeRecentBook(
                 id = book.id,
                 title = book.title,
+                volume = book.volume?.toVolumeInfo(),
                 author = book.author,
                 added = book.added.ifBlank { "Recently" },
                 coverUrl = book.listCoverUrl,
@@ -111,6 +115,7 @@ internal fun LocalBook.toCatalogBook() = CatalogBook(
     isStandalone = isStandalone,
     progress = progress,
     lastRead = lastRead,
+    volume = volume?.toVolumeInfo(),
 )
 
 internal fun ReaderChapterDto.toCatalogChapter() = CatalogChapter(
@@ -125,7 +130,10 @@ internal fun ReaderChapterDto.toCatalogChapter() = CatalogChapter(
     bookTitle = metadata?.title,
     author = metadata?.author,
     description = metadata?.description,
+    volume = volume?.toVolumeInfo(),
 )
+
+private fun VolumeInfoDto.toVolumeInfo() = VolumeInfo(number, title, subtitle)
 
 private fun NavigationEntryDto.toCatalogEntry() = CatalogEntry(chapterId, title, index, side)
 
@@ -135,7 +143,7 @@ internal fun BookChaptersDto.toBookContent() = BookContentUiState(
     currentVolumeId = currentVolumeId,
     currentPageIndex = currentPageIndex,
     navigation = navigation?.map { it.toCatalogEntry() },
-    series = series.map { SeriesBook(it.id, it.title, it.coverThumbnail, it.position) },
+    series = series.map { SeriesBook(it.id, it.title, it.coverThumbnail, it.volume?.toVolumeInfo()) },
 )
 
 internal fun Throwable.userMessage(fallback: String): String =

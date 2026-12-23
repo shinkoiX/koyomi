@@ -39,6 +39,7 @@ CREATE TABLE catalog_book (
   recent_reading_order INTEGER,
   recently_added_order INTEGER,
   sort_order INTEGER NOT NULL,
+  volume_json TEXT,
   PRIMARY KEY (server_id, id)
 );
 
@@ -102,7 +103,7 @@ ORDER BY
     WHEN lower(b.author) LIKE '%' || lower(:query) || '%' ESCAPE '\' THEN 2
     ELSE 3
   END,
-  lower(b.title),
+  b.sort_order,
   b.id
 LIMIT :result_limit;
 
@@ -138,8 +139,8 @@ INSERT INTO catalog_book (
   published_at, isbn, serial_url, serial_started_at, serial_updated_at, subjects_json,
   collection_names, cover_url, cover_thumbnail_url,
   is_favorite, is_completed, is_standalone, progress, chapter, last_read, added,
-  is_currently_reading, recent_reading_order, recently_added_order, sort_order
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+  is_currently_reading, recent_reading_order, recently_added_order, sort_order, volume_json
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 insertCollection:
 INSERT INTO catalog_collection (

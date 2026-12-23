@@ -54,6 +54,7 @@ fun CatalogGridScreen(
     pendingCompletedBookIds: Set<String> = emptySet(),
     pendingFavoriteBookIds: Set<String> = emptySet(),
     subtitle: String? = null,
+    seriesTitle: String? = null,
     modifier: Modifier = Modifier,
 ) {
     var selectedBookIds by rememberSaveable(title, subtitle) {
@@ -120,6 +121,7 @@ fun CatalogGridScreen(
                     CatalogGridEntrance(collections.size + index, animationsEnabled) {
                         CatalogBookCard(
                             book = book,
+                            seriesTitle = seriesTitle,
                             animationsEnabled = animationsEnabled,
                             isCompletedPending = book.id in pendingCompletedBookIds,
                             isFavoritePending = book.id in pendingFavoriteBookIds,
