@@ -6,14 +6,12 @@ import {messages} from '@/i18n';
 import {themeClasses} from '@/theme/tokens';
 import {MangaVolumeActionMenu} from './MangaVolumeActionMenu';
 import {useBookActionMenu} from './useBookActionMenu';
-import type {BookContentView} from './BookContentViewToggle';
 
-export function VolumeCover({actions, children, volume, volumes, view = 'covers'}: {
+export function VolumeCover({actions, children, volume, volumes}: {
   actions: MangaVolumeItemActions;
   children: ReactNode;
   volume: BookChapter;
   volumes: BookChapter[];
-  view?: BookContentView;
 }) {
   const cardRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -50,7 +48,6 @@ export function VolumeCover({actions, children, volume, volumes, view = 'covers'
         menuRef={menu.menuRef}
         onClose={menu.closeMenu}
         position={menu.position}
-        view={view}
         volume={volume}
       />
     </div>

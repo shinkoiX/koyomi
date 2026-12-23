@@ -88,7 +88,7 @@ class CatalogRepository(
                         id = shelf.id,
                         name = shelf.name,
                         book_type = shelf.bookType,
-                        book_count = shelfBooks.size.toLong(),
+                        book_count = (shelfCardsById[shelf.id]?.count ?: shelfBooks.size).toLong(),
                         cover_urls = Json.encodeToString(
                             shelfCardsById[shelf.id]?.covers.orEmpty(),
                         ),

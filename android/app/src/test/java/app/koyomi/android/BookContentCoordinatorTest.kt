@@ -12,6 +12,36 @@ import org.junit.Test
 
 class BookContentCoordinatorTest {
     @Test
+    fun openingAVolumeSetsTheDetailRootAndOnlySiblingSelectionsPushHistory() = runTest {
+        var state = BookContentUiState()
+        val coordinator = BookContentCoordinator(
+            scope = this,
+            loadChapters = {
+                BookContentUiState(
+                    chapters = (1..4).map { chapter("volume-$it", it - 1) },
+                    currentVolumeId = "volume-2",
+                )
+            },
+            updateVolumeCompletion = { _, _, _, _ -> error("Browsing must not change completion") },
+            refreshCatalog = {},
+            onMessage = {},
+            onStateChange = { state = it },
+        )
+        coordinator.load("series")
+        testScheduler.runCurrent()
+        coordinator.openVolume("volume-3")
+        assertEquals("volume-3", state.selectedVolumeId)
+        assertEquals("volume-2", state.currentVolumeId)
+        coordinator.selectVolume("volume-4")
+        assertEquals("volume-4", state.selectedVolumeId)
+        assertTrue(coordinator.previousVolume())
+        assertEquals("volume-3", state.selectedVolumeId)
+        assertFalse(coordinator.previousVolume())
+        coordinator.openVolume("volume-1")
+        assertFalse(coordinator.previousVolume())
+    }
+
+    @Test
     fun loadsRealContentsAndPublishesLoadingState() = runBlocking {
         var state = BookContentUiState()
         val coordinator = BookContentCoordinator(

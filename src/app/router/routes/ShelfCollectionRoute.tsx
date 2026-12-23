@@ -1,17 +1,19 @@
 import {useLocation, useNavigate, useParams} from 'react-router-dom';
 
+import {mangaCollectionId} from '@shared/library/bookNavigation.js';
 import {appRoutes} from '@/app/router/paths';
 import {warmBookRouteData} from '@/app/router/catalogRoutePreload';
 import {ErrorPanel, LoadingPanel, NotFoundRoute} from '@/app/router/RoutePanels';
-import {getBackTarget, navigateToBook} from '@/app/router/routeNavigation';
-import type {BookCardRouteProps} from '@/app/router/routeTypes';
+import {getBackTarget, navigateToBook, type BookRouteState} from '@/app/router/routeNavigation';
+import type {BookRouteProps} from '@/app/router/routeTypes';
 import {useShelfCatalogRouteData} from '@/app/router/useCatalogRouteData';
 import {useShelfCollectionRouteViewModel} from '@/app/router/useShelfCollectionRouteViewModel';
+import {MangaSeriesGrid} from '@/features/library/components/MangaSeriesGrid';
 import {ShelfCollectionDetailView} from '@/features/library/pages/ShelfCollectionDetailView';
 import {messages} from '@/i18n';
 import {themeClasses} from '@/theme/tokens';
 
-export default function ShelfCollectionRoute({bookActions, refreshVersion}: BookCardRouteProps) {
+export default function ShelfCollectionRoute({bookActions, mangaVolumeActions, refreshVersion}: BookRouteProps) {
   const location = useLocation();
   const navigate = useNavigate();
   const {collectionId = '', shelfId = ''} = useParams();
@@ -57,14 +59,29 @@ export default function ShelfCollectionRoute({bookActions, refreshVersion}: Book
     );
   }
 
+  const collection = collectionViewModel.collection;
+  const parent = collection.books[0];
+  const mangaSeries = parent?.bookType === 'Manga' && mangaCollectionId(parent.id) === collection.id;
+
   return (
     <ShelfCollectionDetailView
       bookActions={bookActions}
-      collection={collectionViewModel.collection}
+      collection={collection}
       onBack={() => navigate(getBackTarget(location.state, appRoutes.shelf(shelfData.data.shelf.id)))}
       onOpenBook={(book) => navigateToBook(navigate, book.id, location)}
       onPrefetchBook={(book) => warmBookRouteData(book.id)}
       shelf={shelfData.data.shelf}
-    />
+    >
+      {mangaSeries && (
+        <MangaSeriesGrid
+          bookId={parent.id}
+          mutations={mangaVolumeActions}
+          onSelect={(volumeId) => navigate(appRoutes.bookVolume(parent.id, volumeId), {
+            state: {backTo: location.pathname + location.search, fromSeries: true} satisfies BookRouteState,
+          })}
+          refreshVersion={refreshVersion}
+        />
+      )}
+    </ShelfCollectionDetailView>
   );
 }

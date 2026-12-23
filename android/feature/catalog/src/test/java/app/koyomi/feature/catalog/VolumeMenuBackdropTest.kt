@@ -20,10 +20,9 @@ class VolumeMenuBackdropTest {
     }
 
     @Test
-    fun darkBackgroundIsMoreVisibleInListThanGrid() {
+    fun gridMenuUsesTheSelectedCoverOpacity() {
         val dark = channel(0, 0f, 0f, 0f)
         fun onWhite(opacity: Float) = 255f * opacity + dark * (1 - opacity)
-        assertEquals(223.34f, onWhite(KoyomiRatios.VolumeMenuListOpacity), 0.01f)
         assertEquals(242.34f, onWhite(KoyomiRatios.VolumeMenuGridOpacity), 0.01f)
     }
 }

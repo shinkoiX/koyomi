@@ -6,27 +6,15 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -48,10 +36,7 @@ import app.koyomi.core.designsystem.KoyomiAppNavigation
 import app.koyomi.core.designsystem.KoyomiAppShell
 import app.koyomi.core.designsystem.KoyomiColors
 import app.koyomi.core.designsystem.KoyomiRadii
-import app.koyomi.core.designsystem.KoyomiSizes
-import app.koyomi.core.designsystem.KoyomiSpacing
 import app.koyomi.core.designsystem.KoyomiTheme
-import app.koyomi.core.designsystem.KoyomiTextStyles
 import app.koyomi.core.designsystem.KoyomiTopLevelDestination
 
 @Composable
@@ -91,170 +76,117 @@ fun CatalogGridScreen(
         modifier = modifier,
         hideFloatingNavigation = selectedBookIds.isNotEmpty(),
     ) {
-        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-            val columnCount = catalogGridColumnCount(maxWidth)
-            Box(modifier = Modifier.fillMaxSize()) {
-                LazyVerticalGrid(
-                    columns = GridCells.Fixed(columnCount),
-                    state = gridState,
-                    modifier = Modifier
-                        .widthIn(max = KoyomiSizes.PageMaxWidth)
-                        .fillMaxSize(),
-                    contentPadding = PaddingValues(
-                        start = KoyomiSpacing.PageHorizontal,
-                        top = KoyomiSpacing.PageVertical,
-                        end = KoyomiSpacing.PageHorizontal,
-                        bottom = KoyomiSpacing.PageVertical,
-                    ),
-                    horizontalArrangement = Arrangement.spacedBy(KoyomiSpacing.CatalogGrid),
-                    verticalArrangement = Arrangement.spacedBy(KoyomiSpacing.CatalogGrid),
-                ) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            CatalogGrid(title, subtitle, onBack, gridState) {
+                if (collections.isEmpty() && books.isEmpty()) {
                     item(
-                        key = "title",
+                        key = "empty",
                         span = { GridItemSpan(maxLineSpan) },
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            if (onBack != null) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                                    contentDescription = stringResource(R.string.catalog_back),
-                                    modifier = Modifier.clickable(onClick = onBack),
-                                    tint = KoyomiColors.FgTertiary,
+                        CatalogEmptyState(
+                            title = resolvedEmptyTitle,
+                            description = resolvedEmptyDescription,
+                            actionLabel = emptyActionLabel,
+                            onAction = onEmptyAction,
+                        )
+                    }
+                }
+                itemsIndexed(
+                    items = collections,
+                    key = { _, collection ->
+                        "collection:${collection.shelfId}:${collection.id}"
+                    },
+                ) { index, collection ->
+                    CatalogGridEntrance(index, animationsEnabled) {
+                        CatalogCollectionCard(
+                            collection = collection,
+                            staggerIndex = index,
+                            animationsEnabled = animationsEnabled,
+                            onOpen = {
+                                onAction(
+                                    CatalogAction.OpenCollection(
+                                        shelfId = collection.shelfId,
+                                        collectionId = collection.id,
+                                    ),
                                 )
-                                Spacer(Modifier.width(16.dp))
-                            }
-                            Column {
-                                Text(
-                                    text = title,
-                                    color = KoyomiColors.FgPrimary,
-                                    style = if (onBack == null) {
-                                        MaterialTheme.typography.headlineMedium
-                                    } else {
-                                        KoyomiTextStyles.Title2Xl
-                                    },
-                                )
-                                if (subtitle != null) {
-                                    Text(
-                                        text = subtitle,
-                                        color = KoyomiColors.FgSecondary,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                    )
-                                }
-                            }
-                        }
+                            },
+                        )
                     }
-                    if (collections.isEmpty() && books.isEmpty()) {
-                        item(
-                            key = "empty",
-                            span = { GridItemSpan(maxLineSpan) },
-                        ) {
-                            CatalogEmptyState(
-                                title = resolvedEmptyTitle,
-                                description = resolvedEmptyDescription,
-                                actionLabel = emptyActionLabel,
-                                onAction = onEmptyAction,
-                            )
-                        }
-                    }
-                    itemsIndexed(
-                        items = collections,
-                        key = { _, collection ->
-                            "collection:${collection.shelfId}:${collection.id}"
-                        },
-                    ) { index, collection ->
-                        CatalogGridEntrance(index, animationsEnabled) {
-                            CatalogCollectionCard(
-                                collection = collection,
-                                staggerIndex = index,
-                                animationsEnabled = animationsEnabled,
-                                onOpen = {
-                                    onAction(
-                                        CatalogAction.OpenCollection(
-                                            shelfId = collection.shelfId,
-                                            collectionId = collection.id,
-                                        ),
-                                    )
-                                },
-                            )
-                        }
-                    }
-                    itemsIndexed(
-                        items = books,
-                        key = { _, book -> "book:${book.id}" },
-                    ) { index, book ->
-                        CatalogGridEntrance(collections.size + index, animationsEnabled) {
-                            CatalogBookCard(
-                                book = book,
-                                animationsEnabled = animationsEnabled,
-                                isCompletedPending = book.id in pendingCompletedBookIds,
-                                isFavoritePending = book.id in pendingFavoriteBookIds,
-                                isSelected = book.id in selectedBookIds,
-                                selectionMode = selectedBookIds.isNotEmpty(),
-                                onOpen = {
-                                    if (selectedBookIds.isEmpty()) {
-                                        onAction(CatalogAction.OpenBook(book.id))
-                                    } else {
-                                        selectedBookIds = selectedBookIds.toggle(book.id)
-                                    }
-                                },
-                                onSelect = {
+                }
+                itemsIndexed(
+                    items = books,
+                    key = { _, book -> "book:${book.id}" },
+                ) { index, book ->
+                    CatalogGridEntrance(collections.size + index, animationsEnabled) {
+                        CatalogBookCard(
+                            book = book,
+                            animationsEnabled = animationsEnabled,
+                            isCompletedPending = book.id in pendingCompletedBookIds,
+                            isFavoritePending = book.id in pendingFavoriteBookIds,
+                            isSelected = book.id in selectedBookIds,
+                            selectionMode = selectedBookIds.isNotEmpty(),
+                            onOpen = {
+                                if (selectedBookIds.isEmpty()) {
+                                    onAction(CatalogAction.OpenBook(book.id))
+                                } else {
                                     selectedBookIds = selectedBookIds.toggle(book.id)
-                                },
-                                onToggleCompleted = {
-                                    onAction(CatalogAction.ToggleCompleted(book.id))
-                                },
-                                onToggleFavorite = {
-                                    onAction(CatalogAction.ToggleFavorite(book.id))
-                                },
-                            )
-                        }
+                                }
+                            },
+                            onSelect = {
+                                selectedBookIds = selectedBookIds.toggle(book.id)
+                            },
+                            onToggleCompleted = {
+                                onAction(CatalogAction.ToggleCompleted(book.id))
+                            },
+                            onToggleFavorite = {
+                                onAction(CatalogAction.ToggleFavorite(book.id))
+                            },
+                        )
                     }
                 }
-                AnimatedVisibility(
-                    visible = selectedBooks.isNotEmpty(),
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(16.dp),
-                    enter = fadeIn(tween(180)) +
-                        slideInVertically(tween(180)) { fullHeight -> fullHeight / 3 },
-                    exit = fadeOut(tween(180)) +
-                        slideOutVertically(tween(180)) { fullHeight -> fullHeight / 3 },
-                    label = "Catalog selection bar",
-                ) {
-                    CatalogSelectionBar(
-                        books = selectionBarBooks,
-                        allBookIds = books.map(CatalogBook::id),
-                        isPending = selectionBarBooks.any {
-                            it.id in pendingCompletedBookIds || it.id in pendingFavoriteBookIds
-                        },
-                        onClear = { selectedBookIds = emptyList() },
-                        onSetCompleted = { completed ->
-                            onAction(
-                                CatalogAction.SetCompleted(
-                                    bookIds = selectionBarBooks.map(CatalogBook::id),
-                                    completed = completed,
-                                ),
-                            )
-                        },
-                        onSetFavorite = { favorite ->
-                            onAction(
-                                CatalogAction.SetFavorite(
-                                    bookIds = selectionBarBooks.map(CatalogBook::id),
-                                    favorite = favorite,
-                                ),
-                            )
-                        },
-                        onToggleCurrentPage = {
-                            selectedBookIds = if (selectedBookIds.size == books.size) {
-                                emptyList()
-                            } else {
-                                books.map(CatalogBook::id)
-                            }
-                        },
-                    )
-                }
+            }
+            AnimatedVisibility(
+                visible = selectedBooks.isNotEmpty(),
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(16.dp),
+                enter = fadeIn(tween(180)) +
+                    slideInVertically(tween(180)) { fullHeight -> fullHeight / 3 },
+                exit = fadeOut(tween(180)) +
+                    slideOutVertically(tween(180)) { fullHeight -> fullHeight / 3 },
+                label = "Catalog selection bar",
+            ) {
+                CatalogSelectionBar(
+                    books = selectionBarBooks,
+                    allBookIds = books.map(CatalogBook::id),
+                    isPending = selectionBarBooks.any {
+                        it.id in pendingCompletedBookIds || it.id in pendingFavoriteBookIds
+                    },
+                    onClear = { selectedBookIds = emptyList() },
+                    onSetCompleted = { completed ->
+                        onAction(
+                            CatalogAction.SetCompleted(
+                                bookIds = selectionBarBooks.map(CatalogBook::id),
+                                completed = completed,
+                            ),
+                        )
+                    },
+                    onSetFavorite = { favorite ->
+                        onAction(
+                            CatalogAction.SetFavorite(
+                                bookIds = selectionBarBooks.map(CatalogBook::id),
+                                favorite = favorite,
+                            ),
+                        )
+                    },
+                    onToggleCurrentPage = {
+                        selectedBookIds = if (selectedBookIds.size == books.size) {
+                            emptyList()
+                        } else {
+                            books.map(CatalogBook::id)
+                        }
+                    },
+                )
             }
         }
     }

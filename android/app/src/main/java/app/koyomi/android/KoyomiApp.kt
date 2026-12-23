@@ -29,6 +29,7 @@ import app.koyomi.core.designsystem.KoyomiAppNavigation
 import app.koyomi.core.designsystem.LocalKoyomiCoverImageLoader
 import app.koyomi.core.designsystem.KoyomiTopLevelDestination
 import app.koyomi.feature.catalog.BookDetailScreen
+import app.koyomi.feature.catalog.MangaSeriesScreen
 import app.koyomi.feature.catalog.CatalogAction
 import app.koyomi.feature.catalog.CatalogDesktopSearch
 import app.koyomi.feature.catalog.CatalogGridScreen
@@ -246,7 +247,25 @@ fun KoyomiApp(
                         val collection = state.catalog.collections.firstOrNull {
                             it.shelfId == state.selectedShelfId && it.id == state.selectedCollectionId
                         }
-                        if (shelf != null && collection != null) {
+                        val mangaBookId = collection?.mangaBookId
+                        if (shelf != null && collection != null && mangaBookId != null) {
+                            LaunchedEffect(mangaBookId) { viewModel.loadSeries(mangaBookId) }
+                            val content = state.bookContent.takeIf { it.bookId == mangaBookId }
+                            MangaSeriesScreen(
+                                shelfName = shelf.title,
+                                collection = collection,
+                                volumes = content?.chapters.orEmpty(),
+                                isLoading = content == null || content.isLoading,
+                                error = content?.error,
+                                isMutationPending = content?.isMutationPending == true,
+                                navigation = navigation,
+                                onBack = viewModel::goBack,
+                                onRetry = viewModel::retryBookContent,
+                                onSelectVolume = { volumeId -> viewModel.openVolume(mangaBookId, volumeId) },
+                                onSetCompleted = viewModel::updateMangaVolumeCompletion,
+                                modifier = modifier,
+                            )
+                        } else if (shelf != null && collection != null) {
                             CatalogGridScreen(
                                 title = collection.title,
                                 subtitle = stringResource(

@@ -1,5 +1,8 @@
 import path from 'node:path';
 
+import {mangaCollectionId} from '../../shared/library/bookNavigation.js';
+import {getCoverThumbnailAssetPaths} from '../epub/coverAssetProcessor.js';
+import {getSortedActiveVolumeFiles} from '../manga/mangaVolumeService.js';
 import {listBookFilesByShelfId} from '../books/bookFileRepository.js';
 import {describeMangaBookFile} from '../manga/mangaBookGrouping.js';
 import {resolveStoredShelfPath} from '../pathUtils.js';
@@ -26,11 +29,38 @@ export function buildShelfCollectionView(
   const booksById = new Map(books.map((book) => [book.id, book]));
   const collections = new Map<string, CollectionAccumulator>();
   const standaloneBookIds = new Set<string>();
+  const volumesByBook = new Map<string, BookFileRecord[]>();
+  if (shelf.bookType === 'Manga') {
+    for (const file of activeBookFiles) {
+      const volumes = volumesByBook.get(file.bookId) ?? [];
+      volumes.push(file);
+      volumesByBook.set(file.bookId, volumes);
+    }
+  }
 
   for (const bookFile of activeBookFiles) {
     const book = booksById.get(bookFile.bookId);
 
     if (!book) {
+      continue;
+    }
+
+    const volumes = volumesByBook.get(book.id);
+    if (volumes && volumes.length > 1) {
+      const id = mangaCollectionId(book.id);
+      if (!collections.has(id)) {
+        const covers = getSortedActiveVolumeFiles(volumes).map((file) => getCoverThumbnailAssetPaths(file).publicPath);
+        collections.set(id, {
+          id,
+          name: book.title,
+          sourceType: bookFile.sourceType,
+          bookCount: volumes.length,
+          bookIds: new Set([book.id]),
+          books: [toProgressAwareBookRecord(book, progressByBookId.get(book.id) ?? null)],
+          cover: covers[0],
+          covers: [...new Set(covers)],
+        });
+      }
       continue;
     }
 
@@ -75,6 +105,7 @@ export function buildShelfCollectionView(
     }));
 
   return {
+    totalBookCount: shelf.bookType === 'Manga' ? activeBookFiles.length : books.length,
     collectionById: new Map(collectionList.map((collection) => [collection.id, collection])),
     collections: collectionList,
     standaloneBooks,

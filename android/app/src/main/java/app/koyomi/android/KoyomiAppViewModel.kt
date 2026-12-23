@@ -356,6 +356,16 @@ class KoyomiAppViewModel(application: Application) : AndroidViewModel(applicatio
         openReader()
     }
 
+    fun loadSeries(bookId: String) {
+        if (state.value.bookContent.bookId != bookId) bookContentCoordinator.load(bookId)
+    }
+
+    fun openVolume(bookId: String, volumeId: String) {
+        seriesHistory.clear()
+        bookContentCoordinator.openVolume(volumeId)
+        mutableState.update { it.selectBook(bookId).navigateToBook(bookId) }
+    }
+
     fun selectVolume(id: String) = bookContentCoordinator.selectVolume(id)
 
     fun retryBookContent() = bookContentCoordinator.retry()

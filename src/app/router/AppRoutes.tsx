@@ -95,7 +95,7 @@ export function AppRoutes({
           path={appRoutes.settings}
         />
         <Route element={<ShelfRoute bookActions={bookActions} refreshVersion={refreshVersion} />} path="/shelf/:shelfId" />
-        <Route element={<ShelfCollectionRoute bookActions={bookActions} refreshVersion={refreshVersion} />} path="/shelf/:shelfId/collection/:collectionId" />
+        <Route element={<ShelfCollectionRoute bookActions={bookActions} mangaVolumeActions={mangaVolumeActions} refreshVersion={refreshVersion} />} path="/shelf/:shelfId/collection/:collectionId" />
         <Route
           element={(
             <BookRoute

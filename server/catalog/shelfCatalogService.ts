@@ -28,7 +28,7 @@ export function getShelfCatalogPage(
     books: paginateCatalogItems(collectionView.standaloneBooks, offset, limit),
     collections: collectionView.collections.map(stripCollectionBooks),
     shelf,
-    totalBookCount: books.length,
+    totalBookCount: collectionView.totalBookCount,
   };
 }
 
@@ -65,7 +65,7 @@ export function listShelfCards(): ShelfCardRecord[] {
       bookType: shelf.bookType,
       cover: covers[0] ?? '',
       covers,
-      count: shelfBooks.length,
+      count: collectionView.totalBookCount,
     };
   });
 }

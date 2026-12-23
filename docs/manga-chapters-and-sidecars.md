@@ -72,7 +72,8 @@ The reader uses [EPUB NAV and NCX](../server/epub/epubTocParser.ts) for fixed-la
 
 ## Detail and reading state
 
-- A manga detail page starts at the last-read volume, or the first available volume. Picking a sibling opens its details. Browsing alone does not write progress.
+- Shelves and the library show a multi-volume manga as a series card. Its count is the number of active volumes. Open the card to browse the full cover grid in reading order, then select a volume to see its chapters. Single-volume titles open directly.
+- A direct link to a manga book starts at the last-read volume, or the first available volume. Both novels and manga show other volumes as a horizontal strip of covers. Long-press a manga volume for its actions. Browsing alone does not write progress.
 - The current book or volume is omitted from the horizontal strip. With seven volumes and volume three selected, the strip shows 4, 5, 6, 7, 1, 2. Reading, completion through a volume, and downloads keep their original order and scope.
 - A missing directory leaves the reading action available. The series strip follows the directory when present and the reading actions otherwise. Empty sections are hidden.
 - Reader positions retain their original content IDs, source pages or paragraphs and offsets. Navigation targets live separately from [content revisions](../server/books/bookContentRevision.ts). A companion change does not invalidate page images, replace the book or reset progress. Failed imports surface in the scan result. An invalid file-level update retains the last valid index for the same content.

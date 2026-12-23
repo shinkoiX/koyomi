@@ -21,6 +21,11 @@ export interface SeriesMembership {
   position?: number;
 }
 
+// A manga collection has one catalog book. Its grid is keyed by that book's volume IDs.
+export function mangaCollectionId(bookId: string) {
+  return `manga:${bookId}`;
+}
+
 export function afterCurrent<T extends {id: string}>(items: readonly T[], id: string): T[] {
   const index = items.findIndex((item) => item.id === id);
   return index < 0 ? [] : [...items.slice(index + 1), ...items.slice(0, index)];

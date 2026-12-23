@@ -95,7 +95,7 @@ async function getMangaVolumeCoverThumbnail(
   return coverAssets.coverThumbnail;
 }
 
-function getSortedActiveVolumeFiles(bookFiles: BookFileRecord[]) {
+export function getSortedActiveVolumeFiles(bookFiles: BookFileRecord[]) {
   return bookFiles
     .filter((bookFile) => !bookFile.isMissing)
     .sort((left, right) =>

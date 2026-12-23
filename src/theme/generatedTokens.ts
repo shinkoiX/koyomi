@@ -111,7 +111,6 @@ export const designTokens = {
   },
   "ratios": {
     "bookCover": 0.6666666667,
-    "volumeMenuListOpacity": 0.8,
     "volumeMenuGridOpacity": 0.92,
     "volumeMenuSaturation": 0,
     "volumeMenuContrast": 0.45,

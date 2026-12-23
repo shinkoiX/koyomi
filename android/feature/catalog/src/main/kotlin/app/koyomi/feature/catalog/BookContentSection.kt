@@ -1,11 +1,8 @@
 package app.koyomi.feature.catalog
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -15,34 +12,21 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.outlined.List
-import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -51,8 +35,6 @@ import app.koyomi.core.designsystem.KoyomiColors
 import app.koyomi.core.designsystem.KoyomiRadii
 import app.koyomi.core.designsystem.KoyomiTextStyles
 import app.koyomi.core.designsystem.KoyomiSizes
-
-internal enum class BookContentView { Covers, List }
 
 @Composable
 internal fun BookContentSection(
@@ -65,122 +47,62 @@ internal fun BookContentSection(
     onSelectChapter: (String) -> Unit,
     onSelectEntry: (CatalogEntry) -> Unit,
 ) {
+    if (isLoading || error != null) {
+        BookContentStatus(isManga, error, onRetry)
+        return
+    }
     Column {
-        when {
-            error != null -> {
-                ContentStateText(error)
-                OutlinedButton(onClick = onRetry) { Text(stringResource(R.string.catalog_retry)) }
-            }
-            isLoading -> ContentStateText(
-                stringResource(if (isManga) R.string.catalog_loading_volumes else R.string.catalog_loading_chapters),
-            )
-            else -> {
-                HorizontalDivider(color = KoyomiColors.BorderSubtle)
-                Text(
-                    text = stringResource(R.string.catalog_chapters),
-                    modifier = Modifier.padding(top = 20.dp, bottom = 12.dp),
-                    color = KoyomiColors.FgPrimary,
-                    style = KoyomiTextStyles.TextLg.copy(fontWeight = FontWeight.Bold),
-                )
-                if (entries != null) {
-                    entries.forEachIndexed { number, entry ->
-                        if (number > 0) HorizontalDivider(color = KoyomiColors.BorderSubtle)
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { onSelectEntry(entry) }
-                                .heightIn(min = 48.dp)
-                                .padding(vertical = 10.dp),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                text = entry.title,
-                                modifier = Modifier.weight(1f),
-                                color = KoyomiColors.FgPrimary,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Medium,
-                            )
-                            if (isManga) Text(
-                                text = stringResource(R.string.catalog_source_page, entry.index + 1),
-                                color = KoyomiColors.FgSecondary,
-                                fontSize = 12.sp,
-                            )
-                        }
-                    }
-                } else {
-                    ChapterDirectoryList(chapters, onSelectChapter)
+        HorizontalDivider(color = KoyomiColors.BorderSubtle)
+        Text(
+            text = stringResource(R.string.catalog_chapters),
+            modifier = Modifier.padding(top = 20.dp, bottom = 12.dp),
+            color = KoyomiColors.FgPrimary,
+            style = KoyomiTextStyles.TextLg.copy(fontWeight = FontWeight.Bold),
+        )
+        if (entries != null) {
+            entries.forEachIndexed { number, entry ->
+                if (number > 0) HorizontalDivider(color = KoyomiColors.BorderSubtle)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onSelectEntry(entry) }
+                        .heightIn(min = 48.dp)
+                        .padding(vertical = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = entry.title,
+                        modifier = Modifier.weight(1f),
+                        color = KoyomiColors.FgPrimary,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium,
+                    )
+                    if (isManga) Text(
+                        text = stringResource(R.string.catalog_source_page, entry.index + 1),
+                        color = KoyomiColors.FgSecondary,
+                        fontSize = 12.sp,
+                    )
                 }
             }
+        } else {
+            ChapterDirectoryList(chapters, onSelectChapter)
         }
     }
 }
 
 @Composable
-private fun ContentStateText(text: String) {
-    Text(
-        text = text,
-        color = KoyomiColors.FgSecondary,
-        fontSize = 14.sp,
-    )
-}
-
-@Composable
-internal fun BookContentViewToggle(
-    value: BookContentView,
-    onChange: (BookContentView) -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .background(KoyomiColors.SurfaceMuted, CircleShape)
-            .border(1.dp, KoyomiColors.BorderSubtle, CircleShape)
-            .padding(4.dp),
-    ) {
-        ContentViewOption(
-            selected = value == BookContentView.Covers,
-            label = stringResource(R.string.catalog_cover_view),
-            onClick = { onChange(BookContentView.Covers) },
-        ) {
-            Icon(Icons.Outlined.GridView, contentDescription = null, modifier = Modifier.size(16.dp))
-        }
-        ContentViewOption(
-            selected = value == BookContentView.List,
-            label = stringResource(R.string.catalog_list_view),
-            onClick = { onChange(BookContentView.List) },
-        ) {
-            Icon(
-                Icons.AutoMirrored.Outlined.List,
-                contentDescription = null,
-                modifier = Modifier.size(16.dp),
-            )
-        }
-    }
-}
-
-@Composable
-private fun ContentViewOption(
-    selected: Boolean,
-    label: String,
-    onClick: () -> Unit,
-    icon: @Composable () -> Unit,
-) {
-    Box(
-        modifier = Modifier
-            .size(40.dp)
-            .clip(CircleShape)
-            .then(if (selected) Modifier.background(KoyomiColors.Surface) else Modifier)
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
-            .semantics { contentDescription = label },
-        contentAlignment = Alignment.Center,
-    ) {
-        CompositionLocalProvider(
-            androidx.compose.material3.LocalContentColor provides if (selected) {
-                KoyomiColors.Accent
-            } else {
-                KoyomiColors.FgTertiary
-            },
-            content = icon,
+internal fun BookContentStatus(isManga: Boolean, error: String?, onRetry: () -> Unit) {
+    val loading = if (isManga) R.string.catalog_loading_volumes else R.string.catalog_loading_chapters
+    Column {
+        Text(
+            text = error ?: stringResource(loading),
+            color = KoyomiColors.FgSecondary,
+            fontSize = 14.sp,
         )
+        if (error != null) {
+            OutlinedButton(onClick = onRetry) { Text(stringResource(R.string.catalog_retry)) }
+        }
     }
 }
 

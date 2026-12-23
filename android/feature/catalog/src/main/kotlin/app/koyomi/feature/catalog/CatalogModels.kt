@@ -70,7 +70,10 @@ data class CatalogCollection(
     val coverUrls: List<String>,
     val palettes: List<KoyomiCoverPalette>,
     val sourceType: String,
-)
+) {
+    val mangaBookId: String?
+        get() = bookIds.singleOrNull()?.takeIf { id == "manga:$it" }
+}
 
 data class CatalogShelf(
     val id: String,

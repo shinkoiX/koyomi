@@ -1,10 +1,9 @@
-import {useMemo} from 'react';
+import type {ReactNode} from 'react';
 
 import {ArrowLeft} from 'lucide-react';
 
-import {CatalogGridItem} from '@/features/library/components/CatalogGridItem';
+import {CollectionGrid} from '@/features/library/components/CollectionGrid';
 import {LibraryBookCard} from '@/features/library/components/LibraryBookCard';
-import {useIncrementalVisibleItems} from '@/features/library/hooks/useIncrementalVisibleItems';
 import {messages} from '@/i18n';
 import {themeClasses} from '@/theme/tokens';
 
@@ -12,6 +11,7 @@ import type {BookCardActions, LibraryBook, Shelf, ShelfCollectionDetail} from '.
 
 interface ShelfCollectionDetailViewProps {
   bookActions: BookCardActions;
+  children?: ReactNode;
   collection: ShelfCollectionDetail;
   onBack: () => void;
   onOpenBook: (book: LibraryBook) => void;
@@ -21,28 +21,13 @@ interface ShelfCollectionDetailViewProps {
 
 export function ShelfCollectionDetailView({
   bookActions,
+  children,
   collection,
   onBack,
   onOpenBook,
   onPrefetchBook,
   shelf,
 }: ShelfCollectionDetailViewProps) {
-  const bookResetKey = useMemo(
-    () => `${shelf.id}:${collection.id}:${collection.books.map((book) => book.id).join('|')}`,
-    [collection.books, collection.id, shelf.id],
-  );
-  const {
-    hasMore,
-    sentinelRef,
-    visibleItems: visibleBooks,
-  } = useIncrementalVisibleItems({
-    incrementCount: 60,
-    initialCount: 60,
-    items: collection.books,
-    resetKey: bookResetKey,
-    stateKey: `collection:${shelf.id}:${collection.id}`,
-  });
-
   return (
     <div className="space-y-8">
       <div className="mb-10 flex items-center gap-4">
@@ -58,33 +43,25 @@ export function ShelfCollectionDetailView({
           <p className={`text-sm font-medium ${themeClasses.textSecondary}`}>{shelf.name}</p>
           <h2 className="text-2xl font-bold text-fg-primary">{collection.name}</h2>
           <p className={`text-sm font-medium ${themeClasses.textSecondary}`}>
-            {collection.bookCount} {messages.shelf.booksInCollection}
+            {collection.bookCount} {children ? messages.book.volumes : messages.shelf.booksInCollection}
           </p>
         </div>
       </div>
 
-      {collection.books.length === 0 ? (
-        <div className={`rounded-3xl p-10 text-center ${themeClasses.panel}`}>
-          <h3 className="text-xl font-semibold text-fg-primary">{messages.shelf.collectionEmptyTitle}</h3>
-          <p className={`mt-3 text-sm ${themeClasses.textSecondary}`}>{messages.shelf.collectionEmptyDescription}</p>
-        </div>
-      ) : (
-        <>
-          <div className="grid grid-cols-2 gap-6 md:grid-cols-3 lg:grid-cols-5">
-            {visibleBooks.map((book, index) => (
-              <CatalogGridItem key={book.id} index={index}>
-                <LibraryBookCard
-                  actions={bookActions}
-                  book={book}
-                  index={index}
-                  onOpenBook={onOpenBook}
-                  onPrefetchBook={onPrefetchBook}
-                />
-              </CatalogGridItem>
-            ))}
-          </div>
-          {hasMore ? <div ref={sentinelRef} aria-hidden="true" className="h-1" /> : null}
-        </>
+      {children || (
+        <CollectionGrid
+          items={collection.books}
+          stateKey={`collection:${shelf.id}:${collection.id}`}
+          renderItem={(book, index) => (
+            <LibraryBookCard
+              actions={bookActions}
+              book={book}
+              index={index}
+              onOpenBook={onOpenBook}
+              onPrefetchBook={onPrefetchBook}
+            />
+          )}
+        />
       )}
     </div>
   );

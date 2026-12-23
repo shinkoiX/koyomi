@@ -1,5 +1,5 @@
 .manga-volume-menu {
-  --paper-opacity: var(--koyomi-ratio-volume-menu-list-opacity);
+  --paper-opacity: var(--koyomi-ratio-volume-menu-grid-opacity);
   --contrast: var(--koyomi-ratio-volume-menu-contrast);
   width: min(var(--koyomi-size-volume-menu-width), 100vw - 24px);
   max-height: calc(100dvh - 24px);
@@ -14,10 +14,6 @@
   box-shadow:
     0 3px 7px -3px color-mix(in srgb, var(--color-fg-primary) 13%, transparent),
     0 8px 18px -5px color-mix(in srgb, var(--color-fg-primary) 20%, transparent);
-}
-
-.manga-volume-menu[data-view="covers"] {
-  --paper-opacity: var(--koyomi-ratio-volume-menu-grid-opacity);
 }
 
 .manga-volume-menu button {

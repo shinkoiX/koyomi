@@ -15,7 +15,7 @@ test('skips unchanged EPUB files on subsequent scans', async () => {
 
       const {listBookFilesByShelfId} = await import('../books/bookFileRepository.js');
       const {listBooksByShelfId} = await import('../books/bookRepository.js');
-      const {getShelfCatalogPage, getShelfCollectionDetail} = await import('../catalogService.js');
+      const {getLibraryCatalog, getShelfCatalogPage, getShelfCollectionDetail} = await import('../catalogService.js');
       const {database} = await import('../database.js');
       const {isBookCompleted} = await import('../library/completedBookRepository.js');
       const {createShelf} = await import('../library/shelfRepository.js');
@@ -97,9 +97,21 @@ test('skips unchanged EPUB files on subsequent scans', async () => {
 
         assert.ok((await fs.promises.stat(thumbnailPath)).size > 0);
       }
-      assert.equal(mangaCatalogPage?.collections.length, 0);
-      assert.equal(mangaCatalogPage?.books.items.length, 1);
-      assert.equal(mangaCatalogPage?.books.items[0].title, 'OnePiece');
+      assert.equal(mangaCatalogPage?.collections.length, 1);
+      assert.equal(mangaCatalogPage?.books.items.length, 0);
+      assert.equal(mangaCatalogPage?.totalBookCount, 2);
+      const series = mangaCatalogPage!.collections[0];
+      assert.equal(series.name, 'OnePiece');
+      assert.equal(series.bookCount, 2);
+      assert.equal(series.id, 'manga:' + mangaBooks[0].id);
+      const overview = getShelfCollectionDetail(mangaShelf.id, series.id);
+      assert.deepEqual(overview?.books.map((book) => book.id), [mangaBooks[0].id]);
+      assert.equal(overview?.covers.length, 2);
+      const snapshot = getLibraryCatalog();
+      assert.equal(snapshot.shelfCards.find((item) => item.id === mangaShelf.id)?.count, 2);
+      assert.deepEqual(snapshot.shelfCollectionBookIdsByShelfId[mangaShelf.id][series.id], [mangaBooks[0].id]);
+      assert.equal(snapshot.shelfBooksByShelfId[mangaShelf.id].length, 1);
+      assert.deepEqual(snapshot.shelfStandaloneBooksByShelfId[mangaShelf.id], []);
 
       const mangaBook = mangaBooks[0];
       markAllMangaVolumesCompleted(mangaBook.id);
@@ -121,6 +133,7 @@ test('skips unchanged EPUB files on subsequent scans', async () => {
       const completedAfterNewVolume = new Set(listCompletedMangaVolumeIds(mangaBook.id));
 
       assert.ok(newVolume);
+      assert.equal(getShelfCollectionDetail(mangaShelf.id, series.id)?.bookCount, 3);
       assert.equal(completedAfterNewVolume.has(newVolume.id), false);
       assert.equal(completedAfterNewVolume.size, 2);
       assert.equal(isBookCompleted(mangaBook.id), false);
@@ -146,6 +159,7 @@ test('skips unchanged EPUB files on subsequent scans', async () => {
 
       await fs.promises.unlink(volume3Path);
       await scanShelf(mangaShelf);
+      assert.equal(getShelfCollectionDetail(mangaShelf.id, series.id)?.bookCount, 2);
       assert.equal(isBookCompleted(mangaBook.id), true);
 
       await writeMangaArchive(volume3Path, {
@@ -336,6 +350,12 @@ test('skips unchanged EPUB files on subsequent scans', async () => {
       await fs.promises.unlink(addedPath);
       await scanShelf(looseMangaShelf);
       assert.equal(currentPosition()?.bookProgress, 0.75);
+      await fs.promises.unlink(path.join(mixedSeriesPath, '[Author] MixedSeries Vol.01.cbz'));
+      await scanShelf(looseMangaShelf);
+      const single = getShelfCatalogPage(looseMangaShelf.id, 0, 20);
+      assert.equal(single?.collections.length, 0);
+      assert.equal(single?.books.items[0].id, looseMangaBooks[0].id);
+      assert.equal(currentPosition()?.chapterId, looseVolumeFile.id);
       assert.equal(currentPosition()?.updatedAt, position.updatedAt);
 
       await fs.promises.writeFile(path.join(looseVolDirPath, 'added.png'), onePixelPngBuffer);

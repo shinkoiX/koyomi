@@ -122,7 +122,6 @@ object KoyomiDurations {
 
 object KoyomiRatios {
   const val BookCover = 0.6666666667f
-  const val VolumeMenuListOpacity = 0.8f
   const val VolumeMenuGridOpacity = 0.92f
   const val VolumeMenuSaturation = 0f
   const val VolumeMenuContrast = 0.45f

@@ -40,6 +40,11 @@ internal class BookContentCoordinator(
         refreshChapters(bookId)
     }
 
+    fun openVolume(id: String) {
+        previousVolumes.clear()
+        publish(state.copy(selectedVolumeId = id))
+    }
+
     fun selectVolume(id: String) {
         previousVolumes.add(state.selectedVolumeId)
         publish(state.copy(selectedVolumeId = id))

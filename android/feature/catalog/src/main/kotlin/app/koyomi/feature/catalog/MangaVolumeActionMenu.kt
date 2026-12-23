@@ -41,7 +41,6 @@ internal fun MangaVolumeActionMenu(
     volume: CatalogChapter,
     volumes: List<CatalogChapter>,
     expanded: Boolean,
-    menuOpacity: Float,
     isMutationPending: Boolean,
     onDismiss: () -> Unit,
     onSetCompleted: (String, Boolean, Boolean) -> Unit,
@@ -51,7 +50,7 @@ internal fun MangaVolumeActionMenu(
         onDismissRequest = onDismiss,
         modifier = Modifier
             .width(KoyomiSizes.VolumeMenuWidth)
-            .volumeMenuSurface(menuOpacity),
+            .volumeMenuSurface(KoyomiRatios.VolumeMenuGridOpacity),
         shape = RoundedCornerShape(KoyomiRadii.Panel),
         containerColor = Color.Transparent,
         tonalElevation = 0.dp,

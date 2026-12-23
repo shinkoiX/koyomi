@@ -4,6 +4,7 @@ export const appRoutes = {
   favorite: '/favorite',
   library: '/library',
   book: (bookId: string) => `/book/${bookId}`,
+  bookVolume: (bookId: string, volumeId: string) => `/book/${bookId}?volume=${encodeURIComponent(volumeId)}`,
   shelf: (shelfId: string) => `/shelf/${shelfId}`,
   shelfCollection: (shelfId: string, collectionId: string) =>
     `/shelf/${shelfId}/collection/${encodeURIComponent(collectionId)}`,

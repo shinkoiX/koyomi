@@ -6,6 +6,16 @@ import org.junit.Test
 
 class CatalogModelsTest {
     @Test
+    fun onlyACollectionBoundToItsSingleMangaBookOpensAVolumeGrid() {
+        val series = CatalogFixtures.populated.collections.first().copy(
+            id = "manga:book", bookIds = listOf("book"), bookCount = 7,
+        )
+        assertEquals("book", series.mangaBookId)
+        assertEquals(null, series.copy(id = "upload:book").mangaBookId)
+        assertEquals(null, series.copy(bookIds = listOf("other")).mangaBookId)
+    }
+
+    @Test
     fun focusesLastReadVolumeAndRotatesOnlySiblings() {
         val book = CatalogFixtures.populated.books.first().copy(type = CatalogBookType.Manga)
         val volumes = (1..7).map {

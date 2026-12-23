@@ -46,7 +46,6 @@ import app.koyomi.core.designsystem.KoyomiBookCover
 import app.koyomi.core.designsystem.KoyomiColors
 import app.koyomi.core.designsystem.KoyomiCompletionBadge
 import app.koyomi.core.designsystem.KoyomiRadii
-import app.koyomi.core.designsystem.KoyomiRatios
 import app.koyomi.core.designsystem.KoyomiSizes
 import app.koyomi.core.designsystem.KoyomiTextStyles
 import app.koyomi.core.designsystem.koyomiShadow
@@ -92,7 +91,6 @@ internal fun BookDetailHero(
                 MangaVolumeItem(
                     volume = volume,
                     volumes = volumes,
-                    menuOpacity = KoyomiRatios.VolumeMenuGridOpacity,
                     isMutationPending = isMutationPending,
                     onSelect = onStartReading,
                     onSetCompleted = onSetCompleted,
