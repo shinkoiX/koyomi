@@ -25,6 +25,7 @@ import {exitReaderFullscreen, handleReaderCenterDoubleClick} from './readerFulls
 import {useReaderPullNavigation} from './readerPullNavigation';
 import {useReaderDesktopSidebar} from './useReaderDesktopSidebar';
 import {useReaderTouchSelection} from './useReaderTouchSelection';
+import '../reader.css';
 
 export function ReaderOverlay({
   activeBook,

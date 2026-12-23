@@ -11,6 +11,8 @@
   --color-fg-primary: #111827;
   --color-fg-secondary: #6b7280;
   --color-fg-tertiary: #9ca3af;
+  --color-menu-text: #334155;
+  --color-menu-icon: #526175;
   --color-border-subtle: #f1f5f9;
   --color-border-strong: #cbd5e1;
   --color-accent: #ec4899;
@@ -83,6 +85,8 @@
   --koyomi-size-icon-small: 1rem;
   --koyomi-size-icon-default: 1.25rem;
   --koyomi-size-book-action: 2.25rem;
+  --koyomi-size-volume-menu-width: 17rem;
+  --koyomi-size-volume-menu-blur: 0.75rem;
   --koyomi-size-mobile-navigation-item: 2.75rem;
   --koyomi-font-size-caption: 0.75rem;
   --koyomi-font-size-body-small: 0.875rem;
@@ -97,4 +101,9 @@
   --koyomi-duration-page: 300ms;
   --koyomi-duration-cover: 500ms;
   --koyomi-ratio-book-cover: 0.6666666667;
+  --koyomi-ratio-volume-menu-list-opacity: 0.8;
+  --koyomi-ratio-volume-menu-grid-opacity: 0.92;
+  --koyomi-ratio-volume-menu-saturation: 0;
+  --koyomi-ratio-volume-menu-contrast: 0.45;
+  --koyomi-ratio-volume-menu-divider-opacity: 0.64;
 }

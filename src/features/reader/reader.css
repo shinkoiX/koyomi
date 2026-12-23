@@ -1,0 +1,296 @@
+.reader-content {
+  overflow-wrap: break-word;
+  -webkit-touch-callout: default;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.reader-viewport[data-reader-selection-input="touch"] .reader-content {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.reader-touch-selection-highlight {
+  border-radius: 0.2rem;
+  background: color-mix(in srgb, var(--color-accent) 32%, transparent);
+}
+
+.reader-touch-selection-handle {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  touch-action: none;
+}
+
+.reader-touch-selection-handle-stem {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 0.125rem;
+  height: 0.75rem;
+  background: var(--color-accent);
+  transform: translateX(-50%);
+}
+
+.reader-touch-selection-handle-dot {
+  position: absolute;
+  top: 0.65rem;
+  left: 50%;
+  width: 0.9rem;
+  height: 0.9rem;
+  border: 0.125rem solid var(--color-surface);
+  border-radius: 9999px;
+  background: var(--color-accent);
+  box-shadow: 0 0.125rem 0.35rem color-mix(in srgb, var(--color-overlay) 25%, transparent);
+  transform: translateX(-50%);
+}
+
+.reader-mobile-book-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.reader-mobile-chapter-title {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.reader-viewport {
+  height: 100vh;
+  height: 100dvh;
+  max-height: 100dvh;
+  width: 100vw;
+  width: 100dvw;
+}
+
+.reader-scroll-horizontal {
+  direction: rtl;
+  touch-action: pan-x;
+}
+
+.reader-scroll-horizontal > * {
+  direction: ltr;
+}
+
+.reader-horizontal-page-turn,
+.reader-vertical-page-turn {
+  touch-action: none;
+}
+
+.reader-page-track {
+  will-change: transform;
+}
+
+.reader-cross-page-selection-track {
+  scrollbar-width: none;
+  will-change: auto;
+}
+
+.reader-cross-page-selection-track::-webkit-scrollbar {
+  display: none;
+}
+
+.reader-chapter-turn-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.reader-chapter-turn-clone {
+  position: absolute;
+  inset: 0;
+  will-change: transform;
+}
+
+.reader-page-content {
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.reader-horizontal-page-content {
+  overflow-wrap: anywhere;
+  writing-mode: horizontal-tb;
+}
+
+.reader-vertical-page-content {
+  text-orientation: mixed;
+  writing-mode: vertical-rl;
+}
+
+.reader-vertical-page-content .reader-chapter-heading,
+.reader-vertical-page-content .reader-section-heading,
+.reader-vertical-page-content img.reader-image-block {
+  break-inside: avoid;
+}
+
+.reader-vertical-page-content .reader-paragraph {
+  text-indent: 1em;
+}
+
+.reader-vertical-page-content .reader-paragraph:has(img.reader-image-block) {
+  text-indent: 0;
+}
+
+.reader-vertical-page-content br {
+  line-height: 1.8;
+}
+
+.reader-vertical-page-content img,
+.reader-vertical-page-content svg {
+  max-height: 100%;
+  max-width: 100%;
+}
+
+.reader-vertical-page-content img.reader-image-block {
+  max-height: 100%;
+  max-width: 100%;
+}
+
+.reader-horizontal-page-content img,
+.reader-horizontal-page-content svg {
+  max-height: 100%;
+  max-width: 100%;
+}
+
+.reader-horizontal-page-content img.reader-image-block {
+  max-height: 100%;
+  max-width: 100%;
+}
+
+.reader-settings-scroll {
+  scrollbar-width: none;
+}
+
+.reader-settings-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.reader-content .reader-chapter-heading {
+  margin-bottom: 3rem;
+  text-align: center;
+  font-family: ui-sans-serif, system-ui, sans-serif;
+  font-size: 1.875rem;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--color-fg-primary);
+}
+
+.reader-content .reader-chapter-heading .reader-link,
+.reader-content .reader-chapter-heading .reader-link:hover,
+.reader-content .reader-section-heading .reader-link,
+.reader-content .reader-section-heading .reader-link:hover {
+  color: inherit;
+  text-decoration: none;
+}
+
+.reader-content .reader-chapter-heading ruby {
+  ruby-align: center;
+  ruby-position: over;
+}
+
+.reader-content .reader-chapter-heading rt {
+  color: var(--color-fg-secondary);
+  font-size: 0.42em;
+  font-weight: 500;
+  line-height: 1;
+}
+
+.reader-content .reader-chapter-heading img.reader-image-inline {
+  display: inline-block;
+  width: auto;
+  height: 0.8em;
+  max-width: none;
+  max-height: 0.9em;
+  margin: 0 0.08em;
+  vertical-align: -0.04em;
+}
+
+.reader-content .reader-chapter-heading .reader-anchor-target,
+.reader-content .reader-section-heading .reader-anchor-target {
+  display: inline-block;
+  position: relative;
+  top: -1.5rem;
+  height: 0;
+  width: 0;
+  overflow: hidden;
+  vertical-align: baseline;
+}
+
+.reader-content .reader-section-heading {
+  margin-bottom: 1.5rem;
+  font-family: inherit;
+  font-size: 1.35rem;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--color-fg-primary);
+}
+
+.reader-content .reader-paragraph ruby {
+  ruby-align: center;
+  ruby-position: over;
+}
+
+.reader-content .reader-paragraph rt {
+  color: var(--color-fg-secondary);
+  font-size: 0.62em;
+  line-height: 1;
+}
+
+.reader-content .reader-paragraph rp {
+  color: var(--color-fg-tertiary);
+  font-size: 0.7em;
+}
+
+.reader-content .reader-paragraph img.reader-image-inline {
+  display: inline-block;
+  width: auto;
+  height: 0.95em;
+  max-width: none;
+  max-height: 1em;
+  margin: 0 0.08em;
+  vertical-align: -0.08em;
+}
+
+.reader-content img.reader-image-block {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: min(80vh, 42rem);
+  margin: 0 auto;
+  object-fit: contain;
+}
+
+.reader-content.reader-page-content .reader-illustration-block {
+  align-items: center;
+  box-sizing: border-box;
+  display: flex;
+  inline-size: 100%;
+  justify-content: center;
+}
+
+.reader-content .reader-paragraph .reader-link {
+  color: var(--color-accent-strong);
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+.reader-content .reader-paragraph .reader-link:hover {
+  color: var(--color-accent);
+}
+
+.reader-content .reader-paragraph .reader-anchor-target {
+  display: inline-block;
+  position: relative;
+  top: -1.5rem;
+  height: 0;
+  width: 0;
+  overflow: hidden;
+  vertical-align: baseline;
+}

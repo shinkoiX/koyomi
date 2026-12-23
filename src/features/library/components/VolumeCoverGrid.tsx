@@ -105,6 +105,7 @@ function MangaVolumeCoverCard({
         ) : null}
       </button>
       <MangaVolumeActionMenu
+        view="covers"
         actions={actions}
         canClearThrough={canClearThrough}
         canMarkThrough={canMarkThrough}

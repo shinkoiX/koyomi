@@ -33,6 +33,7 @@ import {exitReaderFullscreen, handleReaderCenterDoubleClick} from './readerFulls
 import {useMangaReaderPageImageLoader} from './useMangaReaderPageImageLoader';
 import {useMangaImageContextMenu} from './useMangaImageContextMenu';
 import {useReaderDesktopSidebar} from './useReaderDesktopSidebar';
+import '../reader.css';
 
 interface MangaReaderOverlayProps {
   activeBook: SelectableBook | null;

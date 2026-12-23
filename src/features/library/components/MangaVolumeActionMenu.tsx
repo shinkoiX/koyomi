@@ -6,9 +6,10 @@ import {AnimatePresence, motion} from 'motion/react';
 
 import type {MangaVolumeItemActions} from '@/features/library/models/types';
 import {messages} from '@/i18n';
-import {themeClasses} from '@/theme/tokens';
 
+import type {BookContentView} from './BookContentViewToggle';
 import type {BookActionMenuPosition} from './useBookActionMenu';
+import './mangaVolumeMenu.css';
 
 interface MangaVolumeActionMenuProps {
   actions: MangaVolumeItemActions;
@@ -19,6 +20,7 @@ interface MangaVolumeActionMenuProps {
   menuRef: RefObject<HTMLDivElement | null>;
   onClose: (restoreFocus?: boolean) => void;
   position: BookActionMenuPosition;
+  view: BookContentView;
   volume: {id: string; isCompleted?: boolean; title: string};
 }
 
@@ -31,6 +33,7 @@ export function MangaVolumeActionMenu({
   menuRef,
   onClose,
   position,
+  view,
   volume,
 }: MangaVolumeActionMenuProps) {
   function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
@@ -69,7 +72,8 @@ export function MangaVolumeActionMenu({
           ref={menuRef}
           animate={{opacity: 1, scale: 1, y: 0}}
           aria-label={messages.book.volumeActionsFor(volume.title)}
-          className={`fixed z-[100] w-56 overflow-hidden rounded-xl p-1.5 text-sm ${themeClasses.floatingPanel}`}
+          className="manga-volume-menu fixed z-[100] overflow-x-hidden overflow-y-auto text-sm"
+          data-view={view}
           exit={{opacity: 0, scale: 0.98, y: -4}}
           id={id}
           initial={{opacity: 0, scale: 0.98, y: -4}}
@@ -145,13 +149,15 @@ function VolumeMenuItem({
   return (
     <button
       aria-busy={busy}
-      className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left font-medium text-fg-secondary transition-colors hover:bg-surface hover:text-fg-primary disabled:cursor-not-allowed disabled:opacity-50"
+      className="relative flex w-full items-center gap-3 py-2.5 text-left font-medium transition-colors hover:text-fg-primary disabled:cursor-not-allowed"
       disabled={disabled}
       onClick={onClick}
       role="menuitem"
       type="button"
     >
-      <Icon className="h-4 w-4 shrink-0" />
+      <span className="grid h-5 w-5 shrink-0 place-items-center">
+        <Icon size={18} strokeWidth={1.8} />
+      </span>
       <span>{label}</span>
     </button>
   );

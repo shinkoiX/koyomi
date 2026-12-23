@@ -15,6 +15,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -46,9 +47,10 @@ fun BookDetailScreen(
     onStartReading: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val menuBackdrop = rememberVolumeMenuBackdrop(book.type)
     KoyomiAppShell(
         navigation = navigation,
-        modifier = modifier,
+        modifier = modifier.captureVolumeMenuBackdrop(menuBackdrop),
     ) { isWide ->
         LazyColumn(
             modifier = Modifier
@@ -79,17 +81,19 @@ fun BookDetailScreen(
                 )
             }
             item(key = "content") {
-                BookContentSection(
-                    bookId = book.id,
-                    bookType = book.type,
-                    chapters = chapters,
-                    isLoading = isContentLoading,
-                    isMutationPending = isContentMutationPending,
-                    error = contentError,
-                    onRetry = onRetryContent,
-                    onSelectChapter = onSelectContent,
-                    onSetVolumeCompleted = onSetContentCompleted,
-                )
+                CompositionLocalProvider(LocalVolumeMenuBackdrop provides menuBackdrop) {
+                    BookContentSection(
+                        bookId = book.id,
+                        bookType = book.type,
+                        chapters = chapters,
+                        isLoading = isContentLoading,
+                        isMutationPending = isContentMutationPending,
+                        error = contentError,
+                        onRetry = onRetryContent,
+                        onSelectChapter = onSelectContent,
+                        onSetVolumeCompleted = onSetContentCompleted,
+                    )
+                }
             }
         }
     }

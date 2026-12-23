@@ -13,13 +13,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.DoneAll
-import androidx.compose.material.icons.outlined.RadioButtonUnchecked
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -39,6 +32,7 @@ import app.koyomi.core.designsystem.KoyomiBookCover
 import app.koyomi.core.designsystem.KoyomiColors
 import app.koyomi.core.designsystem.KoyomiCompletionBadge
 import app.koyomi.core.designsystem.KoyomiCoverPalette
+import app.koyomi.core.designsystem.KoyomiRatios
 
 @Composable
 internal fun MangaVolumeCoverGrid(
@@ -66,6 +60,7 @@ internal fun MangaVolumeCoverGrid(
                 MangaVolumeItem(
                     volume = volume,
                     volumes = sortedVolumes,
+                    menuOpacity = KoyomiRatios.VolumeMenuGridOpacity,
                     isMutationPending = isMutationPending,
                     onSelect = { onSelectVolume(volume.id) },
                     onSetCompleted = onSetCompleted,
@@ -131,6 +126,7 @@ internal fun MangaVolumeListRow(
     MangaVolumeItem(
         volume = volume,
         volumes = volumes,
+        menuOpacity = KoyomiRatios.VolumeMenuListOpacity,
         isMutationPending = isMutationPending,
         onSelect = onSelect,
         onSetCompleted = onSetCompleted,
@@ -176,6 +172,7 @@ private fun VolumePageCount(pageCount: Int?) {
 private fun MangaVolumeItem(
     volume: CatalogChapter,
     volumes: List<CatalogChapter>,
+    menuOpacity: Float,
     isMutationPending: Boolean,
     onSelect: () -> Unit,
     onSetCompleted: (String, Boolean, Boolean) -> Unit,
@@ -192,77 +189,16 @@ private fun MangaVolumeItem(
         ),
     ) {
         content()
-        DropdownMenu(
+        MangaVolumeActionMenu(
+            volume = volume,
+            volumes = volumes,
             expanded = expanded,
-            onDismissRequest = { expanded = false },
-        ) {
-            val throughVolumes = volumes.take(volumes.indexOfFirst { it.id == volume.id } + 1)
-            VolumeMenuItem(
-                label = if (volume.isCompleted) {
-                    stringResource(R.string.catalog_mark_volume_unread)
-                } else {
-                    stringResource(R.string.catalog_mark_volume_read)
-                },
-                icon = if (volume.isCompleted) {
-                    Icons.Outlined.RadioButtonUnchecked
-                } else {
-                    Icons.Outlined.Check
-                },
-                enabled = !isMutationPending,
-                onClick = {
-                    expanded = false
-                    onSetCompleted(volume.id, !volume.isCompleted, false)
-                },
-            )
-            VolumeMenuItem(
-                label = stringResource(R.string.catalog_mark_through_volume_read),
-                icon = Icons.Outlined.DoneAll,
-                enabled = !isMutationPending && throughVolumes.any { !it.isCompleted },
-                onClick = {
-                    expanded = false
-                    onSetCompleted(volume.id, true, true)
-                },
-            )
-            if (throughVolumes.any(CatalogChapter::isCompleted)) {
-                VolumeMenuItem(
-                    label = stringResource(R.string.catalog_mark_through_volume_unread),
-                    icon = Icons.Outlined.RadioButtonUnchecked,
-                    enabled = !isMutationPending,
-                    onClick = {
-                        expanded = false
-                        onSetCompleted(volume.id, false, true)
-                    },
-                )
-            }
-        }
+            menuOpacity = menuOpacity,
+            isMutationPending = isMutationPending,
+            onDismiss = { expanded = false },
+            onSetCompleted = onSetCompleted,
+        )
     }
-}
-
-@Composable
-private fun VolumeMenuItem(
-    label: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    enabled: Boolean = true,
-    onClick: () -> Unit,
-) {
-    DropdownMenuItem(
-        text = {
-            Text(
-                text = label,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Medium,
-            )
-        },
-        onClick = onClick,
-        enabled = enabled,
-        leadingIcon = {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                modifier = Modifier.size(16.dp),
-            )
-        },
-    )
 }
 
 private fun volumeCoverPalette(order: Int): KoyomiCoverPalette {

@@ -13,6 +13,8 @@ export const designTokens = {
     "fgPrimary": "#111827",
     "fgSecondary": "#6b7280",
     "fgTertiary": "#9ca3af",
+    "menuText": "#334155",
+    "menuIcon": "#526175",
     "borderSubtle": "#f1f5f9",
     "borderStrong": "#cbd5e1",
     "accent": "#ec4899",
@@ -85,6 +87,8 @@ export const designTokens = {
     "iconSmall": 16,
     "iconDefault": 20,
     "bookAction": 36,
+    "volumeMenuWidth": 272,
+    "volumeMenuBlur": 12,
     "mobileNavigationItem": 44
   },
   "fontSizesSp": {
@@ -106,6 +110,11 @@ export const designTokens = {
     "cover": 500
   },
   "ratios": {
-    "bookCover": 0.6666666667
+    "bookCover": 0.6666666667,
+    "volumeMenuListOpacity": 0.8,
+    "volumeMenuGridOpacity": 0.92,
+    "volumeMenuSaturation": 0,
+    "volumeMenuContrast": 0.45,
+    "volumeMenuDividerOpacity": 0.64
   }
 } as const;

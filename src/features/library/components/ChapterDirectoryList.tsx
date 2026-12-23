@@ -264,6 +264,7 @@ function MangaVolumeListButton({
         <Ellipsis className="h-4 w-4" />
       </button>
       <MangaVolumeActionMenu
+        view="list"
         actions={actions}
         canClearThrough={canClearThrough}
         canMarkThrough={canMarkThrough}

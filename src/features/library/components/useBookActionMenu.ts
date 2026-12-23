@@ -44,6 +44,10 @@ export function useBookActionMenu({cardRef, triggerRef}: UseBookActionMenuInput)
   const [isOpen, setIsOpen] = useState(false);
   const [position, setPosition] = useState<BookActionMenuPosition>({left: viewportMargin, top: viewportMargin});
 
+  const focusFirstItem = useCallback(() => {
+    menuRef.current?.querySelector<HTMLButtonElement>('[role="menuitem"]:not(:disabled)')?.focus({preventScroll: true});
+  }, []);
+
   const clearLongPress = useCallback(() => {
     if (longPressTimerRef.current !== null) {
       window.clearTimeout(longPressTimerRef.current);
@@ -123,8 +127,8 @@ export function useBookActionMenu({cardRef, triggerRef}: UseBookActionMenuInput)
     }
 
     setPosition(calculatePosition(menuAnchorRef.current, menuRef.current.offsetWidth, menuRef.current.offsetHeight));
-    menuRef.current.querySelector<HTMLButtonElement>('[role="menuitem"]:not(:disabled)')?.focus();
-  }, [calculatePosition, isOpen]);
+    focusFirstItem();
+  }, [calculatePosition, focusFirstItem, isOpen]);
 
   useEffect(() => {
     if (!isOpen) {
@@ -148,7 +152,8 @@ export function useBookActionMenu({cardRef, triggerRef}: UseBookActionMenuInput)
       }
     }
 
-    function closeOnViewportChange() {
+    function closeOnViewportChange(event: Event) {
+      if (event.target === menuRef.current) return;
       closeMenu();
     }
 
@@ -211,13 +216,11 @@ export function useBookActionMenu({cardRef, triggerRef}: UseBookActionMenuInput)
       return;
     }
 
-    suppressNextClickRef.current = false;
-    if (suppressClickTimerRef.current !== null) {
-      window.clearTimeout(suppressClickTimerRef.current);
-      suppressClickTimerRef.current = null;
-    }
+    clearClickSuppression();
     event.preventDefault();
     event.stopPropagation();
+    // A synthesized click after a long press can move focus back to the card.
+    focusFirstItem();
   }
 
   function handlePointerEnd() {
