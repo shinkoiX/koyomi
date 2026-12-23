@@ -85,7 +85,7 @@ data class CatalogBookDto(
     val serialStartedAt: String? = null,
     val serialUpdatedAt: String? = null,
     val subjects: List<String> = emptyList(),
-    val progress: Double? = null,
+    val progress: Int? = null,
     val chapter: String? = null,
     val lastRead: String? = null,
 )

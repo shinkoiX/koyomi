@@ -46,7 +46,7 @@
         "serialStartedAt": "2025-01-01",
         "serialUpdatedAt": "2026-07-01",
         "subjects": ["Fantasy", "Archive"],
-        "progress": 0.42,
+        "progress": 42,
         "chapter": "Chapter 4",
         "lastRead": "2026-07-28T07:00:00.000Z"
       }
@@ -79,7 +79,7 @@
     "title": "Contract Book",
     "author": "Contract Author",
     "cover": "/covers/book-1.webp",
-    "progress": 0.42,
+    "progress": 42,
     "chapter": "Chapter 4",
     "lastRead": "2026-07-28T07:00:00.000Z"
   },

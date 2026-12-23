@@ -373,7 +373,6 @@ private fun MangaReaderScreen(
                     onNext = onNext,
                     onToggleReaderUi = chromeState::toggle,
                     onReaderActivity = chromeState::activity,
-                    viewportHeight = maxHeight,
                     tablet = tablet,
                     modifier = Modifier.fillMaxSize(),
                 )

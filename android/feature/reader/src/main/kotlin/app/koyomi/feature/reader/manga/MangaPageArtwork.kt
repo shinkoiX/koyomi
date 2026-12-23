@@ -57,7 +57,7 @@ internal fun MangaSpreadArtwork(
 ) {
     Row(
         modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterHorizontally),
+        horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         spread.pages.forEach { page ->
@@ -225,7 +225,7 @@ private fun MangaPageTransferState(
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 Button(onClick = onRetry) {
-                    Text(stringResource(R.string.reader_retry))
+                    Text(stringResource(R.string.reader_retry), color = KoyomiColors.Surface)
                 }
             }
         }

@@ -280,7 +280,7 @@ async function assertTransformedMangaReaderPages(input: {
   );
   assert.equal(
     includedCoverPayload?.volumes.find((readerVolume) => readerVolume.id === volume.id)?.pageCount,
-    undefined,
+    5,
   );
   assert.equal(
     includedCoverPayload?.pages[0]?.imageUrl,

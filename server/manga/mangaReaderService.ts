@@ -225,7 +225,9 @@ async function getMangaReaderVolumePageCounts(
       doublePageIncludesCover,
     );
 
-    return pageCount === null ? null : [volume.id, pageCount] as const;
+    // A cold layout has no manifest yet. Use the scan count without decoding every other volume.
+    const count = pageCount ?? volume.bookFile.pageCount;
+    return count > 0 ? [volume.id, count] as const : null;
   }));
 
   return new Map(pageCountEntries.filter((entry): entry is readonly [string, number] => entry !== null));

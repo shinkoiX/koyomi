@@ -141,6 +141,7 @@ test('rejects stale progress before it overwrites the current reading position',
         ...progressInput,
         bookProgress: 0.1,
         contentRevision: currentRevision,
+        expectedUpdatedAt: null,
       }).progress;
 
       assert.equal(currentProgress.bookProgress, 0.1);

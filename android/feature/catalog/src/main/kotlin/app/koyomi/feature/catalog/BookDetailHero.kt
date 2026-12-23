@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -176,18 +177,20 @@ private fun DetailSummary(
         Spacer(Modifier.height(24.dp))
         BookDescription(book.id, book.description)
         Spacer(Modifier.height(32.dp))
+        val actionWidth = if (isWide) Modifier.width(224.dp) else Modifier.fillMaxWidth()
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Button(
                 onClick = onStartReading,
+                modifier = actionWidth,
                 shape = CircleShape,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = KoyomiColors.FgPrimary,
                     contentColor = KoyomiColors.Surface,
                 ),
-                contentPadding = PaddingValues(horizontal = 32.dp, vertical = 12.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
             ) {
                 Text(
                     text = if (book.hasReadingProgress) {
@@ -201,13 +204,14 @@ private fun DetailSummary(
             }
             OutlinedButton(
                 onClick = onToggleFavorite,
+                modifier = actionWidth,
                 enabled = !isFavoritePending,
                 shape = CircleShape,
                 border = BorderStroke(1.dp, KoyomiColors.BorderSubtle),
                 colors = ButtonDefaults.outlinedButtonColors(
                     contentColor = KoyomiColors.FgPrimary,
                 ),
-                contentPadding = PaddingValues(horizontal = 32.dp, vertical = 12.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
             ) {
                 Icon(
                     imageVector = if (book.isFavorite) {

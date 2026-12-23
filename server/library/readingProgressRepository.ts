@@ -141,6 +141,18 @@ function getNextUpdatedAt(previousUpdatedAt: string | undefined) {
   return new Date(Number.isFinite(previous) && previous >= now ? previous + 1 : now).toISOString();
 }
 
+export function updateMangaProgressAfterScan(
+  bookId: string,
+  contentRevision: string,
+  bookProgress: number,
+) {
+  database.prepare(`
+    UPDATE reading_progress
+    SET content_revision = ?, book_progress = ?
+    WHERE book_id = ?
+  `).run(contentRevision, bookProgress, bookId);
+}
+
 export function updateReadingProgressContentRevision(
   bookId: string,
   contentRevision: string,

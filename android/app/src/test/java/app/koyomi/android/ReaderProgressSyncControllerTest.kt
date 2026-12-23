@@ -1,5 +1,6 @@
 package app.koyomi.android
 
+import app.koyomi.shared.network.KoyomiApiException
 import app.koyomi.shared.reader.ReaderPosition
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runCurrent
@@ -10,6 +11,61 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ReaderProgressSyncControllerTest {
+    @Test
+    fun refreshesCatalogOnceWhenTheLastSaveFinishedBeforeLeaving() = runTest {
+        val local = position(anchorIndex = 3, updatedAt = null)
+        var refreshes = 0
+        val controller = ReaderProgressSyncController(
+            scope = this,
+            loadReadingProgress = { null },
+            saveReadingProgress = { saved, _ -> saved },
+            scheduleLocalPosition = { _, _ -> },
+            persistLocalPosition = { _, _ -> },
+            currentSuggestion = { null },
+            showSuggestion = {},
+            onSavedPosition = { true },
+            onProgressProjectionChanged = { refreshes++ },
+            saveDelayMillis = 0,
+        )
+        controller.switchBook(local.bookId)
+        controller.update(local)
+        runCurrent()
+        assertEquals(0, refreshes)
+        controller.flush()
+        controller.flush()
+        runCurrent()
+        assertEquals(1, refreshes)
+    }
+
+    @Test
+    fun stopsReplayingAnOutdatedRevisionWhenNoServerPositionIsVisible() = runTest {
+        val local = position(anchorIndex = 6, updatedAt = null)
+        val attempts = mutableListOf<String?>()
+        val controller = ReaderProgressSyncController(
+            scope = this,
+            loadReadingProgress = { null },
+            saveReadingProgress = { _, version ->
+                attempts.add(version)
+                if (attempts.size > 2) error("Repeated conflict")
+                throw KoyomiApiException(409, "Content changed")
+            },
+            scheduleLocalPosition = { _, _ -> },
+            persistLocalPosition = { _, _ -> },
+            currentSuggestion = { null },
+            showSuggestion = {},
+            onSavedPosition = { true },
+            onProgressProjectionChanged = {},
+            saveDelayMillis = 0,
+        )
+        controller.switchBook(local.bookId)
+        controller.restoreBaseline(null, "previous")
+        controller.update(local)
+        runCurrent()
+
+        assertEquals(listOf("previous", null), attempts)
+        assertEquals(local, controller.latestPosition)
+    }
+
     @Test
     fun keepsOfflinePositionUsingTheNewRemoteVersion() = runTest {
         val local = position(anchorIndex = 6, updatedAt = null)

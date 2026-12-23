@@ -65,6 +65,14 @@ class CatalogRepositoryTest {
         assertEquals(null, repository.getBook("server-1", "missing"))
         assertTrue(repository.search("server-1", "c").isEmpty())
         assertTrue(repository.search("server-1", "%%").isEmpty())
+
+        val firstPercent = payload.shelfBooksByShelfId.getValue("shelf-1").single().copy(progress = 1)
+        repository.replace(
+            "server-1",
+            payload.copy(shelfBooksByShelfId = mapOf("shelf-1" to listOf(firstPercent))),
+            "2026-07-28T08:01:00.000Z",
+        )
+        assertEquals(1, repository.observe("server-1").first().currentlyReading?.progress)
         driver.close()
     }
 

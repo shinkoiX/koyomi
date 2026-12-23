@@ -99,6 +99,16 @@ export function getVisibleMangaDisplayPageIndex(input: {
     : input.currentPageIndex;
 }
 
+export function getMangaLayoutRestoreTarget(readerData: MangaReaderPayload | null, pageIndex: number) {
+  // Initial layout settings may arrive after saved progress. Only a displayed page can replace it.
+  if (!readerData?.pages[pageIndex]) return null;
+
+  return {
+    pageIndex: getMangaDisplayPageSourceIndex(readerData, pageIndex),
+    pageOffset: getMangaDisplayPageSourceOffset(readerData, pageIndex),
+  };
+}
+
 export function getMangaInitialProgressRestoreKey(
   bookId: string,
   target: {pageIndex: number; pageOffset: number; volumeId: string},

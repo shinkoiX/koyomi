@@ -673,6 +673,80 @@ class ReaderContentCoordinatorTest {
     }
 
     @Test
+    fun showsTheMangaSnapshotThenSavesAgainstTheRescannedRevision() {
+        val old = mangaReader("manga-1")
+        val oldPosition = position(0.3f, 0.2f).copy(
+            bookId = old.bookId,
+            contentId = old.selectedVolumeId,
+            anchorIndex = 7,
+        )
+        val freshReader = CompletableDeferred<MangaReaderDto>()
+        val saved = mutableListOf<ReaderPosition>()
+        var remote: ReaderPosition? = null
+        var state = ReaderContentUiState()
+        val coordinator = coordinator(
+            loadMangaReader = { _, _, _ -> freshReader.await() },
+            loadReadingProgress = { remote },
+            saveReadingProgress = { position, _ -> position.also(saved::add) },
+            snapshotServerId = { "server-1" },
+            snapshotRepository = FakeReaderSnapshotRepository(
+                ReaderDiskSnapshot(
+                    bookId = old.bookId,
+                    bookType = CatalogBookType.Manga,
+                    position = oldPosition,
+                    serverUpdatedAt = "previous",
+                    savedAtMillis = 42,
+                    mangaReader = old,
+                    mangaImages = mapOf(7 to byteArrayOf(9)),
+                    mangaImageIndexes = setOf(7),
+                ),
+            ),
+            onStateChange = { state = it },
+        )
+
+        coordinator.open(old.bookId, CatalogBookType.Manga, null)
+        assertEquals(oldPosition, state.restoredPosition)
+        assertArrayEquals(byteArrayOf(9), state.mangaPageImages[7])
+
+        val updated = oldPosition.copy(contentRevision = "revision-2", bookProgress = 0.1f)
+        remote = updated
+        freshReader.complete(old.copy(contentRevision = updated.contentRevision))
+        assertEquals(updated, state.restoredPosition)
+        assertEquals(updated.contentRevision, state.mangaReader?.contentRevision)
+        val next = updated.copy(anchorIndex = 8)
+        coordinator.updateProgress(next)
+        assertEquals(listOf(next), saved)
+    }
+
+    @Test
+    fun doesNotFetchThePreviousArtworkUnderNewLayoutOptions() {
+        val nextReader = CompletableDeferred<MangaReaderDto>()
+        val requests = mutableListOf<String>()
+        val coordinator = coordinator(
+            loadMangaReader = { bookId, _, options ->
+                val reader = mangaReader(bookId)
+                val page = reader.pages.single()
+                if (options.pageLayout == MangaResolvedPageLayout.Double) nextReader.await()
+                else reader.copy(pages = listOf(page, page.copy(index = 8, imageUrl = "/single-8")))
+            },
+            loadBytes = { path ->
+                requests.add(path)
+                byteArrayOf(1)
+            },
+            onStateChange = {},
+        )
+        coordinator.open("manga-1", CatalogBookType.Manga, "volume-1")
+        coordinator.updateMangaOptions(
+            DefaultMangaReaderRequestOptions.copy(pageLayout = MangaResolvedPageLayout.Double),
+            null,
+        )
+        coordinator.loadMangaPage(8)
+        nextReader.complete(mangaReader("manga-1"))
+
+        assertFalse("/single-8" in requests)
+    }
+
+    @Test
     fun boundsDecodedMangaPagesAroundTheLatestRequest() {
         var state = ReaderContentUiState()
         val coordinator = coordinator(
@@ -833,6 +907,7 @@ private class FakeReaderSnapshotRepository(
         bookId: String,
         contentRevision: String,
         volumeId: String,
+        options: MangaReaderRequestOptions,
         pageIndex: Int,
     ): ByteArray? = null
 

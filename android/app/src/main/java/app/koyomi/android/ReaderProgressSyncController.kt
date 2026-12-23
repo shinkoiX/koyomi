@@ -31,7 +31,7 @@ internal class ReaderProgressSyncController(
     private var hasLoadedServerProgressVersion = false
     private var allowAdoptServerVersionOnFirstSave = false
     private var ignoredRemoteProgressKey: String? = null
-    private var lastProjectionRefreshKey: String? = null
+    private var projectionNeedsRefresh = false
     private var refreshProjectionWhenIdle = false
 
     val latestPosition: ReaderPosition?
@@ -159,6 +159,9 @@ internal class ReaderProgressSyncController(
     fun flush() {
         if (pendingPosition != null || saveJob?.isActive == true) {
             refreshProjectionWhenIdle = true
+        } else if (projectionNeedsRefresh) {
+            projectionNeedsRefresh = false
+            scope.launch { onProgressProjectionChanged() }
         }
         debounceJob?.cancel()
         debounceJob = null
@@ -195,14 +198,15 @@ internal class ReaderProgressSyncController(
         pendingPosition = null
         val job = scope.launch(start = CoroutineStart.LAZY) {
             if (!ensureServerVersion(position)) return@launch
-            runCatching { saveReadingProgress(position, serverProgressUpdatedAt) }
+            val expectedVersion = serverProgressUpdatedAt
+            runCatching { saveReadingProgress(position, expectedVersion) }
                 .onSuccess { savedPosition ->
                     if (activeBookId == savedPosition.bookId) {
                         serverProgressUpdatedAt = savedPosition.updatedAt
                         hasLoadedServerProgressVersion = true
                         allowAdoptServerVersionOnFirstSave = false
                         val isCurrentReader = onSavedPosition(savedPosition)
-                        persistLocalPosition(savedPosition, serverProgressUpdatedAt)
+                        persistLocalPosition(latestLocalPosition ?: savedPosition, serverProgressUpdatedAt)
                         refreshProjection(savedPosition, isCurrentReader)
                     }
                 }
@@ -212,7 +216,7 @@ internal class ReaderProgressSyncController(
                         error is KoyomiApiException &&
                         error.statusCode == HttpConflictStatusCode
                     ) {
-                        reconcileWriteConflict(position)
+                        reconcileWriteConflict(position, expectedVersion)
                     }
                 }
         }
@@ -224,7 +228,7 @@ internal class ReaderProgressSyncController(
         job.start()
     }
 
-    private suspend fun reconcileWriteConflict(position: ReaderPosition) {
+    private suspend fun reconcileWriteConflict(position: ReaderPosition, expectedVersion: String?) {
         val result = runCatching { loadReadingProgress(position.bookId) }
         if (result.isFailure || activeBookId != position.bookId) return
         val remote = result.getOrNull()
@@ -232,7 +236,8 @@ internal class ReaderProgressSyncController(
         allowAdoptServerVersionOnFirstSave = false
         if (remote == null) {
             serverProgressUpdatedAt = null
-            pendingPosition = latestLocalPosition ?: position
+            // A conflict with an already-null version cannot be resolved by replaying it.
+            if (expectedVersion != null) pendingPosition = latestLocalPosition ?: position
             return
         }
         val local = latestLocalPosition ?: position
@@ -266,11 +271,8 @@ internal class ReaderProgressSyncController(
     ) {
         val isTerminal = position.contentProgress == 1f || position.bookProgress == 1f
         val isForcedRefresh = refreshProjectionWhenIdle && pendingPosition == null
-        if (isCurrentReader && !isTerminal && !isForcedRefresh) return
-        val key = "${position.bookId}:${position.contentId}:${position.contentRevision}:" +
-            "${position.contentProgress}:${position.bookProgress}"
-        if (lastProjectionRefreshKey == key) return
-        lastProjectionRefreshKey = key
+        projectionNeedsRefresh = isCurrentReader && !isTerminal && !isForcedRefresh
+        if (projectionNeedsRefresh) return
         if (isForcedRefresh) refreshProjectionWhenIdle = false
         onProgressProjectionChanged()
     }

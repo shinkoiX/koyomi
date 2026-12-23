@@ -133,7 +133,7 @@ internal class ReaderContentCoordinator(
         )
         readerPayloadCache.prepareForOpen(
             currentRequest = state.request,
-            currentReader = state.mangaReader,
+            currentReader = activeMangaReader,
             currentImages = state.mangaPageImages,
             nextRequest = request,
         )
@@ -235,8 +235,12 @@ internal class ReaderContentCoordinator(
         )
     }
 
+    // While a layout is loading the old artwork remains visible but belongs to the old request.
+    private val activeMangaReader: MangaReaderDto?
+        get() = state.mangaReader?.takeUnless { state.isLoading || state.error != null }
+
     fun loadMangaPage(index: Int) {
-        val reader = state.mangaReader ?: return
+        val reader = activeMangaReader ?: return
         if (index in state.mangaPageImages || index in state.loadingMangaPageIndexes) return
         val page = reader.pages.firstOrNull { it.index == index } ?: return
         val request = state.request ?: return
@@ -364,7 +368,7 @@ internal class ReaderContentCoordinator(
             loadCacheSettings(request)
             if (state.request != request) return@launch
             state.epubReader?.let(readerPayloadCache::loadedEpub)
-            state.mangaReader?.let { reader ->
+            activeMangaReader?.let { reader ->
                 readerPayloadCache.loadedManga(
                     request = request,
                     reader = reader,
@@ -623,53 +627,60 @@ internal class ReaderContentCoordinator(
                 restorePosition = progress,
                 restoreToken = snapshot.savedAtMillis.toString(),
             )
+        }
+
+        val cached = runCatching {
+            if (snapshotReader != null) {
+                CachedMangaVolume(
+                    reader = loadMangaReader(
+                        request.bookId,
+                        snapshotReader.selectedVolumeId,
+                        request.mangaOptions,
+                    ),
+                    images = emptyMap(),
+                )
+            } else {
+                readerPayloadCache.loadManga(
+                    request.bookId,
+                    request.contentId ?: progress?.contentId,
+                    request.mangaOptions,
+                )
+            }
+        }.getOrElse { error ->
+            if (snapshotReader == null) publishReaderFailure(request, error)
+            return
+        }
+        if (state.request != request) return
+        val reader = cached.reader
+        if (snapshotReader != null && reader.contentRevision == snapshotReader.contentRevision) {
+            // Refresh signed URLs and volume metadata without resetting a reader already on screen.
+            publish(state.copy(mangaReader = reader))
+            persistMangaSnapshot()
             refreshProgress()
             return
         }
-        runCatching {
-            val volumeId = request.contentId ?: progress?.contentId
-            readerPayloadCache.loadManga(
-                request.bookId,
-                volumeId,
-                request.mangaOptions,
-            )
+
+        val revisionChanged = (snapshotReader?.contentRevision ?: progress?.contentRevision)
+            ?.let { it != reader.contentRevision } == true
+        val baseline = if (revisionChanged) {
+            readerPayloadCache.clear()
+            val remote = runCatching { loadReadingProgress(request.bookId) }.getOrNull()
+            if (state.request != request) return
+            progressSync.recordLoadedServerProgress(remote)
+            remote
+        } else {
+            progress
         }
-            .onSuccess { cached ->
-                val reader = cached.reader
-                if (state.request == request) {
-                    diskMangaPageIndexes = cached.images.keys
-                    val restoredPosition = progress?.takeIf {
-                        it.contentRevision == reader.contentRevision &&
-                            it.contentId == reader.selectedVolumeId
-                    }
-                    progressSync.restoreBaseline(
-                        restoredPosition,
-                        progress?.updatedAt ?: snapshot?.serverUpdatedAt ?: progressSync.serverUpdatedAt,
-                    )
-                    publish(
-                        state.copy(
-                            mangaReader = reader,
-                            mangaPageImages = cached.images,
-                            loadingMangaPageIndexes = emptySet(),
-                            mangaPageProgress = emptyMap(),
-                            mangaPageErrors = emptyMap(),
-                            restoredPosition = restoredPosition,
-                            positionRestoreToken = restoredPosition?.updatedAt,
-                            remoteProgressSuggestion = null,
-                            isLoading = false,
-                            error = null,
-                        ),
-                    )
-                    reader.pages.firstOrNull { page ->
-                        restoredPosition?.anchorIndex?.let { it in page.sourcePageIndexes } == true
-                    }?.let { page -> loadMangaPage(page.index) }
-                        ?: reader.pages.firstOrNull()?.let { page -> loadMangaPage(page.index) }
-                    readerPayloadCache.loadedManga(request, reader, cached.images)
-                    persistMangaSnapshot()
-                    persistLatestLocalPosition()
-                }
-            }
-            .onFailure { error -> publishReaderFailure(request, error) }
+        val restored = baseline?.takeIf {
+            it.contentRevision == reader.contentRevision && it.contentId == reader.selectedVolumeId
+        }
+        diskMangaPageIndexes = cached.images.keys
+        progressSync.restoreBaseline(
+            restored,
+            if (revisionChanged) baseline?.updatedAt else progress?.updatedAt ?: snapshot?.serverUpdatedAt,
+        )
+        publishCachedManga(request, cached, restored)
+        persistLatestLocalPosition()
     }
 
     private suspend fun loadRestorableProgress(
@@ -718,7 +729,7 @@ internal class ReaderContentCoordinator(
 
     private fun persistMangaSnapshot() {
         val request = state.request ?: return
-        val reader = state.mangaReader ?: return
+        val reader = activeMangaReader ?: return
         val images = state.mangaPageImages
         val retainedPageIndexes = (diskMangaPageIndexes + images.keys).filterTo(mutableSetOf()) {
             activeMangaPageIndexes.isEmpty() ||

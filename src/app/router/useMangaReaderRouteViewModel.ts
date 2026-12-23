@@ -12,6 +12,7 @@ import {
   getMangaDisplayPageSourceOffset,
   getMangaDisplayPageSourceIndex,
   getMangaInitialProgressRestoreKey,
+  getMangaLayoutRestoreTarget,
   getMangaSourcePageProgress,
   getVisibleMangaDisplayPageIndex,
   scrollMangaPageIntoView,
@@ -173,8 +174,7 @@ export function useMangaReaderRouteViewModel({
     }
 
     if (resolvedPageLayoutRef.current !== resolvedPageLayout) {
-      setPendingRestoreSourcePageIndex(getCurrentMangaSourcePageIndex());
-      setPendingRestoreSourcePageOffset(getCurrentMangaSourcePageOffset());
+      rememberMangaSourcePage();
       resolvedPageLayoutRef.current = resolvedPageLayout;
     }
   }, [resolvedPageLayout]);
@@ -357,8 +357,7 @@ export function useMangaReaderRouteViewModel({
 
   function prepareAppearanceChangeRestore(nextSettings: MangaReaderAppearanceSettings) {
     if (shouldRestoreMangaPageSourceAfterAppearanceChange(mangaReaderAppearance.settings, nextSettings)) {
-      setPendingRestoreSourcePageIndex(getCurrentMangaSourcePageIndex());
-      setPendingRestoreSourcePageOffset(getCurrentMangaSourcePageOffset());
+      rememberMangaSourcePage();
     } else if (shouldRestoreMangaPagePositionAfterAppearanceChange(mangaReaderAppearance.settings, nextSettings)) {
       setPendingRestorePageIndex(currentPageIndexRef.current);
     }
@@ -443,19 +442,18 @@ export function useMangaReaderRouteViewModel({
       return 0;
     }
 
-    const pageCount = readerDataRef.current?.volumes.find((volume) => volume.id === volumeId)?.pageCount;
+    // Only the loaded layout knows the last display page after spreads are split or paired.
+    const pageCount = reader.preloadedVolumePayloads[volumeId]?.pages.length;
 
     return pageCount !== undefined ? Math.max(pageCount - 1, 0) : Number.MAX_SAFE_INTEGER;
   }
 
-  function getCurrentMangaSourcePageIndex() {
-    return getMangaDisplayPageSourceIndex(readerDataRef.current, currentPageIndexRef.current);
-  }
-
-  function getCurrentMangaSourcePageOffset() {
-    const readerData = readerDataRef.current;
-
-    return readerData ? getMangaDisplayPageSourceOffset(readerData, currentPageIndexRef.current) : 0;
+  function rememberMangaSourcePage() {
+    const target = getMangaLayoutRestoreTarget(readerDataRef.current, currentPageIndexRef.current);
+    if (target) {
+      setPendingRestoreSourcePageIndex(target.pageIndex);
+      setPendingRestoreSourcePageOffset(target.pageOffset);
+    }
   }
 
   function clearReaderUiHideTimer() {

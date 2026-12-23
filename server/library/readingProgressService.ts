@@ -4,7 +4,8 @@ import {database} from '../database.js';
 import {markMangaVolumeCompletedFromProgress} from '../manga/mangaVolumeCompletionService.js';
 import type {UpdateReadingProgressInput} from '../types.js';
 import {markBookCompleted} from './completedBookRepository.js';
-import {getReadingProgress, upsertReadingProgress} from './readingProgressRepository.js';
+import {getReadingProgressForRevision} from './readingProgressQueryService.js';
+import {upsertReadingProgress} from './readingProgressRepository.js';
 
 const saveReadingProgressTransaction = database.transaction((input: UpdateReadingProgressInput) => {
   const currentContentRevision = getBookContentRevision(input.bookId);
@@ -15,7 +16,7 @@ const saveReadingProgressTransaction = database.transaction((input: UpdateReadin
 
   if (
     input.expectedUpdatedAt !== undefined &&
-    input.expectedUpdatedAt !== (getReadingProgress(input.bookId)?.updatedAt ?? null)
+    input.expectedUpdatedAt !== (getReadingProgressForRevision(input.bookId, currentContentRevision)?.updatedAt ?? null)
   ) {
     throw new ReadingProgressWriteConflictError();
   }

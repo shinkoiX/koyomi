@@ -300,6 +300,51 @@ test('skips unchanged EPUB files on subsequent scans', async () => {
       const volumeDownload = getMangaVolumeDownload(looseMangaBooks[0].id, looseVolumeFile.id);
       assert.equal(volumeDownload.isDirectory, true);
       assert.equal(volumeDownload.archiveFileName, '[Author] MixedSeries Vol.02.cbz');
+
+      const {saveReadingProgress} = await import('../library/readingProgressService.js');
+      const {getCurrentReadingProgress} = await import('../library/readingProgressQueryService.js');
+      const position = saveReadingProgress({
+        bookId: readerPayload.bookId,
+        chapterId: looseVolumeFile.id,
+        chapterTitle: readerPayload.selectedVolumeTitle,
+        contentRevision: readerPayload.contentRevision,
+        chapterProgress: 0.5,
+        bookProgress: 0.75,
+        paragraphIndex: 1,
+        paragraphOffsetPx: 0,
+        expectedUpdatedAt: null,
+      }).progress;
+      const currentPosition = () => getCurrentReadingProgress(readerPayload.bookId);
+
+      await scanShelf(looseMangaShelf);
+      assert.deepEqual(currentPosition(), position);
+      const later = new Date(Date.now() + 2000);
+      await fs.promises.utimes(looseVolDirPath, later, later);
+      await scanShelf(looseMangaShelf);
+      assert.notEqual(currentPosition()?.contentRevision, position.contentRevision);
+      assert.equal(currentPosition()?.updatedAt, position.updatedAt);
+
+      const addedPath = path.join(mixedSeriesPath, '[Author] MixedSeries Vol.03.zip');
+      await writeMangaArchive(addedPath, {'001.png': onePixelPngBuffer});
+      await scanShelf(looseMangaShelf);
+      assert.equal(currentPosition()?.bookProgress, 0.5);
+      assert.equal(currentPosition()?.paragraphIndex, 1);
+      const restored = await getMangaReaderBook(readerPayload.bookId, undefined, 'single');
+      assert.equal(restored?.selectedVolumeId, looseVolumeFile.id);
+      assert.deepEqual(restored?.volumes.map((volume) => volume.pageCount), [1, 2, 1]);
+
+      await fs.promises.unlink(addedPath);
+      await scanShelf(looseMangaShelf);
+      assert.equal(currentPosition()?.bookProgress, 0.75);
+      assert.equal(currentPosition()?.updatedAt, position.updatedAt);
+
+      await fs.promises.writeFile(path.join(looseVolDirPath, 'added.png'), onePixelPngBuffer);
+      await scanShelf(looseMangaShelf);
+      assert.equal(currentPosition(), null);
+      const replaced = await getMangaReaderBook(readerPayload.bookId, looseVolumeFile.id);
+      assert.ok(replaced);
+      saveReadingProgress({...position, contentRevision: replaced.contentRevision, expectedUpdatedAt: null});
+      assert.equal(currentPosition()?.paragraphIndex, 1);
     } finally {
       process.chdir(originalCwd);
     }

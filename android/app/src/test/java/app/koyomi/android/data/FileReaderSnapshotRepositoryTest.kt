@@ -6,6 +6,7 @@ import app.koyomi.shared.network.EpubReaderDto
 import app.koyomi.shared.network.MangaPageDto
 import app.koyomi.shared.network.MangaReaderDto
 import app.koyomi.shared.network.ReaderChapterDto
+import app.koyomi.shared.reader.MangaResolvedPageLayout
 import app.koyomi.shared.reader.ReaderPosition
 import java.nio.file.Files
 import kotlinx.coroutines.Dispatchers
@@ -125,6 +126,17 @@ class FileReaderSnapshotRepositoryTest {
                 bookId = "book-2",
                 contentRevision = "revision-1",
                 volumeId = "volume-1",
+                options = DefaultMangaReaderRequestOptions,
+                pageIndex = 2,
+            ),
+        )
+        assertNull(
+            repository.loadMangaPage(
+                serverId = "server-1",
+                bookId = "book-2",
+                contentRevision = "revision-1",
+                volumeId = "volume-1",
+                options = DefaultMangaReaderRequestOptions.copy(pageLayout = MangaResolvedPageLayout.Double),
                 pageIndex = 2,
             ),
         )

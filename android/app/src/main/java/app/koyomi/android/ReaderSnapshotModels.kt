@@ -51,6 +51,7 @@ internal interface ReaderSnapshotRepository {
         bookId: String,
         contentRevision: String,
         volumeId: String,
+        options: MangaReaderRequestOptions,
         pageIndex: Int,
     ): ByteArray?
 
@@ -96,6 +97,7 @@ internal object NoOpReaderSnapshotRepository : ReaderSnapshotRepository {
         bookId: String,
         contentRevision: String,
         volumeId: String,
+        options: MangaReaderRequestOptions,
         pageIndex: Int,
     ): ByteArray? = null
 

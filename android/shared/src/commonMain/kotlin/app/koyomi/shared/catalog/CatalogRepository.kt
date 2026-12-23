@@ -121,10 +121,7 @@ class CatalogRepository(
                             is_favorite = book.isFavorite.toSqlLong(),
                             is_completed = book.isCompleted.toSqlLong(),
                             is_standalone = (book.id in standaloneBookIds).toSqlLong(),
-                            progress = book.progress?.let { progress ->
-                                if (progress <= 1.0) (progress * 100).toLong()
-                                else progress.toLong()
-                            },
+                            progress = book.progress?.toLong(),
                             chapter = book.chapter.orEmpty(),
                             last_read = book.lastRead.orEmpty(),
                             added = added?.first.orEmpty(),

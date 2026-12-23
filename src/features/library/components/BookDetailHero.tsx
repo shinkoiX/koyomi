@@ -62,7 +62,7 @@ export function BookDetailHero({
         />
       </div>
 
-      <div className="flex-1 space-y-6">
+      <div className="w-full min-w-0 flex-1 space-y-6">
         <div>
           <h1 className="mb-2 text-3xl font-bold tracking-tight text-fg-primary md:text-4xl">
             {book.title}
@@ -89,7 +89,7 @@ export function BookDetailHero({
 
         <div className="flex flex-wrap gap-3 pt-2">
           <button
-            className={`rounded-full px-8 py-3 text-sm font-semibold ${themeClasses.primaryButton}`}
+            className={`w-full rounded-full px-8 py-3 text-sm font-semibold sm:w-56 ${themeClasses.primaryButton}`}
             onClick={onStartReading}
             type="button"
           >
@@ -97,7 +97,7 @@ export function BookDetailHero({
           </button>
           <button
             aria-busy={isFavoritePending}
-            className={`inline-flex items-center gap-2 rounded-full px-8 py-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60 ${themeClasses.secondaryButton}`}
+            className={`inline-flex w-full items-center justify-center gap-2 rounded-full px-5 py-3 text-sm font-semibold sm:w-56 disabled:cursor-not-allowed disabled:opacity-60 ${themeClasses.secondaryButton}`}
             disabled={isFavoritePending}
             onClick={onToggleFavorite}
             type="button"
@@ -107,7 +107,7 @@ export function BookDetailHero({
           </button>
           <button
             aria-busy={isDeletingBook}
-            className="inline-flex items-center gap-2 rounded-full px-8 py-3 text-sm font-semibold text-danger transition-colors hover:bg-danger-soft disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex w-full items-center justify-center gap-2 rounded-full px-8 py-3 text-sm font-semibold text-danger sm:w-auto transition-colors hover:bg-danger-soft disabled:cursor-not-allowed disabled:opacity-60"
             disabled={isDeletingBook}
             onClick={onOpenDelete}
             type="button"

@@ -190,6 +190,7 @@ internal class FileReaderSnapshotRepository(
         bookId: String,
         contentRevision: String,
         volumeId: String,
+        options: MangaReaderRequestOptions,
         pageIndex: Int,
     ): ByteArray? = withRepositoryLock {
         val identity = readJson<StoredReaderIdentity>(stateDirectory.resolve(IdentityFileName))
@@ -200,7 +201,8 @@ internal class FileReaderSnapshotRepository(
             identity?.serverId != serverId ||
             identity.bookId != bookId ||
             content?.reader?.contentRevision != contentRevision ||
-            content.reader.selectedVolumeId != volumeId
+            content.reader.selectedVolumeId != volumeId ||
+            content.options.toRequestOptions() != options
         ) {
             return@withRepositoryLock null
         }

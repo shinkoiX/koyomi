@@ -52,6 +52,7 @@ internal class ReaderLocalSnapshotController(
             bookId = request.bookId,
             contentRevision = reader.contentRevision,
             volumeId = reader.selectedVolumeId,
+            options = request.mangaOptions,
             pageIndex = pageIndex,
         )
     }

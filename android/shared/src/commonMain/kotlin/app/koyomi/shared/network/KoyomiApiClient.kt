@@ -305,16 +305,15 @@ class KoyomiApiClient(
     suspend fun getBytes(
         pathOrUrl: String,
         onProgress: suspend (receivedBytes: Long, totalBytes: Long?) -> Unit,
-    ): ByteArray {
-        val resolvedUrl = resolveUrl(pathOrUrl)
-        val response = httpClient.get(resolvedUrl) {
-            if (resolvedUrl == baseUrl || resolvedUrl.startsWith("$baseUrl/")) {
+    ): ByteArray = loadMangaMedia(resolveUrl(pathOrUrl), baseUrl) { requestUrl ->
+        val response = httpClient.get(requestUrl) {
+            if (requestUrl == baseUrl || requestUrl.startsWith("$baseUrl/")) {
                 accessToken()?.let(::bearerAuth)
             }
             onDownload(onProgress)
         }
         response.requireSuccess()
-        return response.bodyAsBytes()
+        response.bodyAsBytes()
     }
 
     fun oidcLoginUrl(): String {

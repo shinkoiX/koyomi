@@ -23,6 +23,8 @@ test('scans and renders RAR, CBR, 7Z, CB7, EPUB, and PDF manga formats', async (
       const {database} = await import('../database.js');
       const {createShelf} = await import('../library/shelfRepository.js');
       const {scanShelf} = await import('../scanning/shelfScanner.js');
+      const {saveReadingProgress} = await import('../library/readingProgressService.js');
+      const {getCurrentReadingProgress} = await import('../library/readingProgressQueryService.js');
       const {getMangaReaderBook, getMangaReaderPage} = await import('./mangaReaderService.js');
       const {clearMangaSourceCache, detectMangaFormat} = await import('./mangaSourceLoader.js');
       const {resolveSevenZipBinary} = await import('./sources/sevenZipMangaSource.js');
@@ -94,6 +96,22 @@ test('scans and renders RAR, CBR, 7Z, CB7, EPUB, and PDF manga formats', async (
         const page1 = await getMangaReaderPage(book.id, payload.selectedVolumeId, 1, 'original', 'rightToLeft');
         assertWebpBuffer(page0.buffer);
         assertWebpBuffer(page1.buffer);
+        saveReadingProgress({
+          bookId: book.id,
+          contentRevision: payload.contentRevision,
+          chapterId: payload.selectedVolumeId,
+          chapterTitle: payload.selectedVolumeTitle,
+          paragraphIndex: 1,
+          paragraphOffsetPx: 0,
+          chapterProgress: 1,
+          bookProgress: 1,
+          expectedUpdatedAt: null,
+        });
+      }
+
+      await scanShelf(shelf);
+      for (const book of books) {
+        assert.equal(getCurrentReadingProgress(book.id)?.paragraphIndex, 1, book.title);
       }
 
       const epubBook = booksByTitle.get('EpubManga');

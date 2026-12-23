@@ -22,6 +22,7 @@ import {
 } from '../manga/mangaVolumeCompletionService.js';
 import {isPathWithinDirectory, resolveStoredShelfPath, toClientPath} from '../pathUtils.js';
 import {compareNaturalText} from '../sortUtils.js';
+import {reconcileScannedMangaProgress} from './scannedMangaProgress.js';
 import {applyPreparedScanResult} from './shelfScanMerge.js';
 import {
   collectSupportedFiles,
@@ -68,6 +69,7 @@ export function pruneOutOfScopeShelfBookFiles(shelf: ShelfRecord) {
     : 0;
 
   if (shelf.bookType === 'Manga' && affectedBookIds.size > 0) {
+    reconcileScannedMangaProgress(existingBookFiles, affectedBookIds);
     const survivingBookIds = new Set(listBooksByShelfId(shelf.id).map((book) => book.id));
 
     for (const bookId of affectedBookIds) {
@@ -214,6 +216,7 @@ export async function scanShelf(shelf: ShelfRecord): Promise<ShelfScanResult> {
       logger,
     });
 
+    const changedMangaBooks = new Set<string>();
     for (const preparedScanResult of preparedScanResults) {
       result.errors.push(...preparedScanResult.errorMessages);
 
@@ -244,7 +247,11 @@ export async function scanShelf(shelf: ShelfRecord): Promise<ShelfScanResult> {
         shelf,
       });
 
+      if (shelf.bookType === 'Manga' && preparedScanResult.existingBookFile) {
+        changedMangaBooks.add(preparedScanResult.existingBookFile.bookId);
+      }
       if (appliedScanResult?.mangaContentChange) {
+        changedMangaBooks.add(appliedScanResult.mangaContentChange.bookId);
         resetMangaVolumeCompletion(
           appliedScanResult.mangaContentChange.bookId,
           appliedScanResult.mangaContentChange.volumeId,
@@ -271,10 +278,12 @@ export async function scanShelf(shelf: ShelfRecord): Promise<ShelfScanResult> {
       markBookFileMissing(bookFile.id, scanTimestamp);
 
       if (shelf.bookType === 'Manga') {
+        if (!bookFile.isMissing) changedMangaBooks.add(bookFile.bookId);
         synchronizeMangaBookCompletion(bookFile.bookId);
       }
     }
 
+    reconcileScannedMangaProgress(existingBookFiles, changedMangaBooks);
     logger.info(
       {
         durationMs: Number(process.hrtime.bigint() - startedAt) / 1_000_000,

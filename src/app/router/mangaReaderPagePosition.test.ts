@@ -6,6 +6,7 @@ import {
   findMangaDisplayPageIndexBySourcePage,
   getMangaDisplayPageSourceOffset,
   getMangaDisplayPageSourceIndex,
+  getMangaLayoutRestoreTarget,
   getMangaSourcePageProgress,
   getVisibleMangaDisplayPageIndex,
 } from './mangaReaderPagePosition';
@@ -34,6 +35,12 @@ test('maps manga display pages to source image page progress', () => {
     pendingRestoreSourcePageOffset: 0,
     readerData: doublePageReaderData,
   }), 2);
+});
+
+test('a late layout setting cannot replace saved progress before the reader loads', () => {
+  assert.equal(getMangaLayoutRestoreTarget(null, 0), null);
+  const split = createMangaReaderPayload([[0], [1], [1], [2]]);
+  assert.deepEqual(getMangaLayoutRestoreTarget(split, 2), {pageIndex: 1, pageOffset: 1});
 });
 
 test('treats the only source page in a manga volume as complete', () => {

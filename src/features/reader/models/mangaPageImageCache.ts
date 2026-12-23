@@ -1,4 +1,5 @@
 import type {MangaReaderPage, MangaReaderPagePart} from '@/features/library/models/types';
+import {fetchMangaPageImage} from '@/services/library/mangaMedia';
 import {
   buildPreloadIndexSequence,
   buildRetainedIndexSet,
@@ -498,10 +499,7 @@ async function fetchImageBlobWithProgress(
   startedAt: number,
   onProgress: (progress: MangaReaderPageImageProgress) => void,
 ): Promise<{blob: Blob; totalBytes: number | null}> {
-  const response = await fetch(imageUrl, {
-    credentials: 'same-origin',
-    ...(signal ? {signal} : {}),
-  });
+  const response = await fetchMangaPageImage(imageUrl, signal);
 
   if (!response.ok) {
     throw new Error('Manga page image request failed.');
