@@ -30,6 +30,7 @@ data class MangaReaderUiState(
     val selectedVolumeTitle: String = "",
     val previousVolumeId: String? = null,
     val nextVolumeId: String? = null,
+    val pendingVolumeId: String? = null,
     val pages: List<MangaPage> = emptyList(),
     val pageCount: Int = 0,
     val readingMode: MangaReadingMode = MangaReadingMode.PageTurn,
@@ -82,6 +83,10 @@ class MangaReaderViewModel : ViewModel() {
                 volumes = publication.volumes,
                 selectedVolumeId = publication.selectedVolumeId,
                 selectedVolumeTitle = publication.selectedVolumeTitle,
+                pendingVolumeId = current.pendingVolumeId?.takeIf { target ->
+                    val offset = if (target == current.nextVolumeId) 1 else -1
+                    isSameContent && publication.volumes.getOrNull(volumeIndex + offset)?.id == target
+                },
                 previousVolumeId = publication.volumes.getOrNull(volumeIndex - 1)?.id,
                 nextVolumeId = publication.volumes.getOrNull(volumeIndex + 1)?.id,
                 pages = publication.pages,
@@ -91,6 +96,24 @@ class MangaReaderViewModel : ViewModel() {
                 position = if (shouldApplyRestore) publication.restoredPosition else current.position,
             )
         }
+    }
+
+    fun requestVolumeChange(id: String) {
+        mutableState.update { current ->
+            if (current.pendingVolumeId == null && (id == current.nextVolumeId || id == current.previousVolumeId)) {
+                current.copy(pendingVolumeId = id)
+            } else current
+        }
+    }
+
+    fun dismissVolumeChange() {
+        mutableState.update { it.copy(pendingVolumeId = null) }
+    }
+
+    fun confirmVolumeChange(): String? {
+        val id = state.value.pendingVolumeId ?: return null
+        dismissVolumeChange()
+        return id
     }
 
     fun setReadingMode(readingMode: MangaReadingMode) {

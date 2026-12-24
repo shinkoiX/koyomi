@@ -100,13 +100,13 @@ function ReadingProgressOverlay({
   book: ReadingBook;
 }) {
   return (
-    <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-overlay/70 to-transparent px-3 pb-3 pr-12 pt-8">
+    <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-overlay/80 via-overlay/60 via-60% to-transparent px-3 pb-3 pr-12 pt-8">
       <div className="mb-1.5 truncate text-left text-[11px] font-semibold text-surface">
         {book.chapter}
       </div>
       <div className="flex items-center gap-2">
         <div className="h-1 min-w-0 flex-1 overflow-hidden rounded-full bg-surface/40">
-          <div className="h-full rounded-full bg-accent" style={{width: `${book.progress}%`}} />
+          <div className="h-full rounded-full bg-accent-vivid" style={{width: `${book.progress}%`}} />
         </div>
         <span className="shrink-0 text-[10px] font-semibold text-surface">{book.progress}%</span>
       </div>

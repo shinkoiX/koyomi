@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -28,8 +29,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import app.koyomi.core.designsystem.KoyomiColors
 import app.koyomi.feature.reader.R
 import app.koyomi.feature.reader.ReaderIcons
+import app.koyomi.shared.reader.MangaBackgroundColor
 import app.koyomi.shared.reader.MangaPageLoadProgress
 
 @Composable
@@ -83,6 +86,11 @@ internal fun MangaScrollContent(
         }
     }
 
+    val dark = state.backgroundColor == MangaBackgroundColor.Black
+    val volumeColors = ButtonDefaults.textButtonColors(
+        contentColor = if (dark) KoyomiColors.Surface else KoyomiColors.FgPrimary,
+        disabledContentColor = if (dark) KoyomiColors.BorderStrong else KoyomiColors.FgSecondary,
+    )
     LazyColumn(
         modifier = modifier,
         state = listState,
@@ -95,6 +103,7 @@ internal fun MangaScrollContent(
     ) {
         item(key = "previous-volume") {
             TextButton(
+                colors = volumeColors,
                 onClick = onPrevious,
                 enabled = state.previousVolumeId != null,
                 modifier = Modifier.fillMaxWidth(),
@@ -140,6 +149,7 @@ internal fun MangaScrollContent(
         }
         item(key = "next-volume") {
             TextButton(
+                colors = volumeColors,
                 onClick = onNext,
                 enabled = state.nextVolumeId != null || hasNextBook,
                 modifier = Modifier.fillMaxWidth(),

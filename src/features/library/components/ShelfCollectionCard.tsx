@@ -50,7 +50,7 @@ export function ShelfCollectionCard({
           staggerIndex={index}
           title={collection.name}
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-overlay/75 via-overlay/20 to-transparent transition-colors duration-300 group-hover:from-overlay/80" />
+        <div className="absolute inset-0 bg-gradient-to-t from-overlay/80 via-overlay/60 via-30% to-transparent" />
         <div className="absolute left-3 top-3 rounded-full bg-overlay/60 px-2.5 py-1 text-[11px] font-semibold text-surface backdrop-blur-sm">
           {collection.bookCount}
         </div>

@@ -332,7 +332,7 @@ export function ReaderOverlay({
               style={getReaderContentContainerStyle(readerAppearanceSettings)}
             >
               {!isVerticalScroll && !hasPageTurnMode && (
-              <div className="mb-16 hidden items-center justify-between gap-6 md:flex">
+              <div className="reader-scroll-actions mb-16 hidden items-center justify-between gap-6 md:flex">
                 <button
                   className="group flex items-center gap-2 text-sm font-semibold text-fg-secondary transition-colors hover:text-fg-primary"
                   onClick={(event) => {

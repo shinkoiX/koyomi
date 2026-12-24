@@ -6,13 +6,13 @@ import {
   getTextColorForBackground,
   readerAppearanceRanges,
   readerBackgroundThemes,
-  readerColorThemes,
   readerFontFamilies,
   readerReadingDirections,
   readerReadingModes,
   type ReaderAppearanceSettingKey,
   type ReaderAppearanceSettings,
 } from '@/features/reader/config/appearanceSettings';
+import {getReaderTextPalette} from '@/features/reader/models/readerTextPalette';
 import type {ReaderAppearanceScope} from '@/features/reader/models/readerAppearanceSettings';
 import {messages} from '@/i18n';
 import {ReaderMarginSettingsSection} from './ReaderMarginSettingsSection';
@@ -41,6 +41,7 @@ export function ReaderSettingsSheet({
   showScopeSelector = true,
   showDoubleClickFullscreenSetting,
 }: ReaderSettingsSheetProps) {
+  const palette = getReaderTextPalette(settings);
   return (
     <AnimatePresence>
       {isOpen && (
@@ -155,11 +156,13 @@ export function ReaderSettingsSheet({
                   <div className="flex items-center justify-between rounded-xl bg-surface-muted p-3">
                     <span className="text-sm font-medium text-fg-secondary">{messages.reader.textColor}</span>
                     <div className="flex gap-2">
-                      {readerColorThemes.map((textColor) => (
+                      {palette.choices.map(({id: textColor, color}) => (
                         <button
                           key={textColor}
-                          className={`h-6 w-6 rounded-full ${getTextColorClassName(textColor)} ${
-                            settings.textColor === textColor ? 'ring-2 ring-accent ring-offset-1' : ''
+                          aria-label={textColor}
+                          style={{backgroundColor: color}}
+                          className={`h-6 w-6 rounded-full border border-border-subtle ${
+                            palette.selected.id === textColor ? 'ring-2 ring-accent ring-offset-1' : ''
                           }`}
                           onClick={() => onUpdateSetting('textColor', textColor)}
                           type="button"
@@ -363,20 +366,4 @@ function getBackgroundClassName(backgroundColor: string) {
   }
 
   return 'border-border-subtle bg-surface-reader';
-}
-
-function getTextColorClassName(textColor: string) {
-  if (textColor === 'secondary') {
-    return 'bg-fg-secondary';
-  }
-
-  if (textColor === 'tertiary') {
-    return 'bg-fg-tertiary';
-  }
-
-  if (textColor === 'white') {
-    return 'border border-border-subtle bg-surface';
-  }
-
-  return 'bg-fg-primary';
 }

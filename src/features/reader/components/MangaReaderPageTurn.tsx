@@ -18,6 +18,7 @@ import {
 } from './readerPageTurnPointer';
 import {ReaderPageProgress} from './ReaderPageProgress';
 import {handleReaderCenterDoubleClick} from './readerFullscreen';
+import type {RequestVolume} from './useMangaVolumePrompt';
 import {useReaderChapterTurn} from './useReaderChapterTurn';
 import {
   getReaderPageSurfaceOffset,
@@ -45,9 +46,8 @@ interface MangaReaderPageTurnProps {
   isPreviousVolumeAvailable: boolean;
   nextVolumePages: MangaReaderPage[];
   onBookEnd?: () => void;
-  onNextVolume: () => void;
+  onRequestVolume: RequestVolume;
   onPageImageLoad: (pageIndex: number) => void;
-  onPreviousVolume: () => void;
   onReaderActivity: () => void;
   onSelectPage: (pageIndex: number) => void;
   onShowReaderUI: () => void;
@@ -67,9 +67,8 @@ export function MangaReaderPageTurn({
   isPreviousVolumeAvailable,
   nextVolumePages,
   onBookEnd,
-  onNextVolume,
+  onRequestVolume,
   onPageImageLoad,
-  onPreviousVolume,
   onReaderActivity,
   onSelectPage,
   onShowReaderUI,
@@ -168,8 +167,10 @@ export function MangaReaderPageTurn({
     }
 
     if (isNextVolumeAvailable) {
-      pageZoom.resetZoom();
-      turnToAdjacentChapter('next', onNextVolume);
+      onRequestVolume('next', (open) => {
+        pageZoom.resetZoom();
+        turnToAdjacentChapter('next', open);
+      });
       return;
     }
 
@@ -189,8 +190,10 @@ export function MangaReaderPageTurn({
     }
 
     if (isPreviousVolumeAvailable) {
-      pageZoom.resetZoom();
-      turnToAdjacentChapter('previous', onPreviousVolume);
+      onRequestVolume('previous', (open) => {
+        pageZoom.resetZoom();
+        turnToAdjacentChapter('previous', open);
+      });
       return;
     }
 
@@ -232,7 +235,7 @@ export function MangaReaderPageTurn({
       style={{touchAction: 'none'}}
     >
       {isPagePending ? (
-        <div className="flex h-full w-full items-center justify-center px-6 text-sm text-fg-secondary">
+        <div className="reader-loading-label flex h-full w-full items-center justify-center px-6 text-sm text-fg-primary">
           {messages.reader.loading}
         </div>
       ) : (

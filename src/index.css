@@ -2,6 +2,10 @@
 @import "./theme/generatedTokens.css";
 
 @layer base {
+  ::placeholder {
+    color: var(--color-fg-tertiary);
+  }
+
   :where(
     a[href], button, summary, select,
     input:is([type="checkbox"], [type="radio"], [type="range"]),

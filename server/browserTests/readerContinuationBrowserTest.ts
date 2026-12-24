@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {launchChromeDevTools, type LaunchedChromeDevTools} from '../benchmarks/chromeDevToolsClient.js';
 import {createBrowserTestAuthCookie, createBrowserTestTarget, listenOnRandomPort} from './readerBrowserSession.js';
+import {checkMangaVolumePrompt} from './readerMangaVolumeBrowserScenario.js';
 import {dispatchMouse, evaluate, navigate, wait, waitForExpression} from './readerSelectionBrowserInput.js';
 
 const root = await fs.mkdtemp(path.join(os.tmpdir(), 'reader-continuation-'));
@@ -108,6 +109,7 @@ try {
     assert.equal(getCurrentReadingProgress(first.id)?.bookProgress, 1);
   }
   console.log('Series continuation passed for scroll, page turn, cancel, resume, request reuse and return.');
+  await checkMangaVolumePrompt(client, sessionId, url, root);
 } finally {
   await chrome?.close();
   server?.closeAllConnections();

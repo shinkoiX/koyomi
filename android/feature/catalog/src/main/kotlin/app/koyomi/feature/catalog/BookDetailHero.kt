@@ -49,6 +49,7 @@ import app.koyomi.core.designsystem.KoyomiCompletionBadge
 import app.koyomi.core.designsystem.KoyomiRadii
 import app.koyomi.core.designsystem.KoyomiSizes
 import app.koyomi.core.designsystem.KoyomiTextStyles
+import app.koyomi.core.designsystem.koyomiButtonColors
 import app.koyomi.core.designsystem.koyomiShadow
 
 @Composable
@@ -146,7 +147,7 @@ internal fun BookDetailHero(
                 onClick = onStartReading,
                 modifier = Modifier.weight(1f).height(48.dp),
                 enabled = canRead,
-                colors = ButtonDefaults.buttonColors(containerColor = KoyomiColors.FgPrimary, contentColor = KoyomiColors.Surface),
+                colors = koyomiButtonColors(),
             ) {
                 Text(
                     stringResource(if (resume) R.string.catalog_continue_reading else R.string.catalog_start_reading),

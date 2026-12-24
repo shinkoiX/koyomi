@@ -430,7 +430,7 @@ export function ReaderPageTurn({
         style={pageFrameStyle}
       />
       {isReaderPagePending || pages.length === 0 || activePage >= pages.length ? (
-        <div className="flex h-full w-full items-center justify-center px-6 text-sm text-fg-secondary">
+        <div className="reader-loading-label flex h-full w-full items-center justify-center px-6 text-sm text-fg-secondary">
           {messages.reader.loading}
         </div>
       ) : (

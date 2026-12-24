@@ -132,7 +132,7 @@ function ProgressBar({progress}: {progress: number}) {
   return (
     <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-surface">
       <div
-        className="h-full rounded-full bg-accent transition-[width] duration-150"
+        className="h-full rounded-full bg-accent-vivid transition-[width] duration-150"
         style={{width: formatUploadPercent(progress)}}
       />
     </div>

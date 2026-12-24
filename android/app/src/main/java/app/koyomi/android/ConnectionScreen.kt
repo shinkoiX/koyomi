@@ -11,8 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonColors
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -26,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.koyomi.core.designsystem.KoyomiColors
+import app.koyomi.core.designsystem.koyomiButtonColors
 import app.koyomi.core.designsystem.KoyomiSpacing
 import app.koyomi.core.designsystem.KoyomiTextStyles
 
@@ -142,12 +142,9 @@ fun ConnectionScreen(
             confirmButton = {
                 Button(
                     onClick = onConfirmSecurityWarning,
-                    colors = connectionButtonColors(),
+                    colors = koyomiButtonColors(),
                 ) {
-                    Text(
-                        stringResource(R.string.koyomi_trust_and_continue),
-                        color = KoyomiColors.Surface,
-                    )
+                    Text(stringResource(R.string.koyomi_trust_and_continue))
                 }
             },
             dismissButton = {
@@ -187,20 +184,12 @@ private fun ServerSetupForm(
         onClick = onConnect,
         modifier = Modifier.fillMaxWidth(),
         enabled = state.serverAddress.isNotBlank() && !state.isBusy,
-        colors = connectionButtonColors(),
+        colors = koyomiButtonColors(),
     ) {
         if (state.isBusy) {
-            CircularProgressIndicator(Modifier.height(18.dp), color = KoyomiColors.Surface)
-        }
-        else {
-            Text(
-                stringResource(R.string.koyomi_connect),
-                color = if (state.serverAddress.isNotBlank()) {
-                    KoyomiColors.Surface
-                } else {
-                    KoyomiColors.FgTertiary
-                },
-            )
+            CircularProgressIndicator(Modifier.height(18.dp), color = LocalContentColor.current)
+        } else {
+            Text(stringResource(R.string.koyomi_connect))
         }
     }
     Spacer(Modifier.height(12.dp))
@@ -210,11 +199,3 @@ private fun ServerSetupForm(
         style = MaterialTheme.typography.bodySmall,
     )
 }
-
-@Composable
-internal fun connectionButtonColors(): ButtonColors = ButtonDefaults.buttonColors(
-    containerColor = KoyomiColors.FgPrimary,
-    contentColor = KoyomiColors.Surface,
-    disabledContainerColor = KoyomiColors.SurfaceMuted,
-    disabledContentColor = KoyomiColors.FgTertiary,
-)

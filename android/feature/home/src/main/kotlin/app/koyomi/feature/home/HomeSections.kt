@@ -240,7 +240,9 @@ private fun ReadingBookCard(
                     .fillMaxWidth()
                     .background(
                         Brush.verticalGradient(
-                            colors = listOf(Color.Transparent, KoyomiColors.Overlay.copy(alpha = 0.70f)),
+                            0f to Color.Transparent,
+                            0.4f to KoyomiColors.Overlay.copy(alpha = 0.60f),
+                            1f to KoyomiColors.Overlay.copy(alpha = 0.80f),
                         ),
                     )
                     .padding(start = 12.dp, top = 32.dp, end = 48.dp, bottom = 12.dp),
@@ -333,7 +335,7 @@ private fun ReadingProgressBar(
             modifier = Modifier
                 .fillMaxHeight()
                 .fillMaxWidth(progress / 100f)
-                .background(KoyomiColors.Accent, shape),
+                .background(KoyomiColors.AccentVivid, shape),
         )
     }
 }

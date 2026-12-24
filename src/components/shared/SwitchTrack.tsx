@@ -6,7 +6,7 @@ export function SwitchTrack({enabled}: SwitchTrackProps) {
   return (
     <span
       className={`relative block h-6 w-12 shrink-0 rounded-full shadow-inner transition-colors ${
-        enabled ? 'bg-accent' : 'bg-surface-muted'
+        enabled ? 'bg-accent-vivid' : 'bg-surface-muted'
       }`}
     >
       <span

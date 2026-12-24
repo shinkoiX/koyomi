@@ -179,26 +179,20 @@ fun MangaReaderRoute(
             onBack = onBack,
             onPrevious = {
                 when {
-                    state.spreadIndex > 0 ->
+                    state.readingMode == MangaReadingMode.PageTurn && state.spreadIndex > 0 ->
                         viewModel.previousSpread()?.let(onPositionChanged)
                     state.previousVolumeId != null ->
-                        onNavigateToVolume(
-                            checkNotNull(state.previousVolumeId),
-                            viewModel.readerRequestOptions(),
-                        )
+                        viewModel.requestVolumeChange(checkNotNull(state.previousVolumeId))
                     else -> boundaryMessage = startMessage
                 }
             },
             hasNextBook = onBookEnd != null,
             onNext = {
                 when {
-                    state.spreadIndex + 1 < state.spreads.size ->
+                    state.readingMode == MangaReadingMode.PageTurn && state.spreadIndex + 1 < state.spreads.size ->
                         viewModel.nextSpread()?.let(onPositionChanged)
                     state.nextVolumeId != null ->
-                        onNavigateToVolume(
-                            checkNotNull(state.nextVolumeId),
-                            viewModel.readerRequestOptions(),
-                        )
+                        viewModel.requestVolumeChange(checkNotNull(state.nextVolumeId))
                     onBookEnd != null && !isContentLoading -> viewModel.currentPosition()?.let(onBookEnd)
                     else -> boundaryMessage = endMessage
                 }
@@ -238,6 +232,13 @@ fun MangaReaderRoute(
         )
     }
 
+    MangaVolumeDialog(
+        state = state,
+        onDismiss = viewModel::dismissVolumeChange,
+        onConfirm = {
+            viewModel.confirmVolumeChange()?.let { onNavigateToVolume(it, viewModel.readerRequestOptions()) }
+        },
+    )
     imageActionPageIndex?.let { pageIndex ->
         MangaImageActionSheet(
             pageIndex = pageIndex,

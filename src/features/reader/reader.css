@@ -178,7 +178,7 @@
   font-size: 1.875rem;
   font-weight: 700;
   line-height: 1.2;
-  color: var(--color-fg-primary);
+  color: inherit;
 }
 
 .reader-content .reader-chapter-heading .reader-link,
@@ -228,7 +228,7 @@
   font-size: 1.35rem;
   font-weight: 700;
   line-height: 1.35;
-  color: var(--color-fg-primary);
+  color: inherit;
 }
 
 .reader-content .reader-paragraph ruby {
@@ -283,6 +283,18 @@
 
 .reader-content .reader-paragraph .reader-link:hover {
   color: var(--color-accent);
+}
+
+.bg-surface-reader-dark .reader-content :is(rt, rp, .reader-link),
+.bg-surface-reader-dark .reader-loading-label,
+.bg-surface-manga-black .reader-loading-label,
+.bg-surface-reader-dark .reader-pull-label,
+.bg-surface-reader-dark .reader-scroll-actions button {
+  color: var(--color-surface-muted);
+}
+
+.bg-surface-reader-dark .reader-content .reader-paragraph .reader-link {
+  color: var(--color-accent-vivid);
 }
 
 .reader-content .reader-paragraph .reader-anchor-target {

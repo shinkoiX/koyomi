@@ -13,7 +13,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -27,6 +26,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.koyomi.core.designsystem.KoyomiColors
+import app.koyomi.core.designsystem.koyomiButtonColors
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -225,10 +225,7 @@ private fun PrimaryUpdateButton(
         onClick = onClick,
         enabled = enabled,
         shape = CircleShape,
-        colors = ButtonDefaults.buttonColors(
-            containerColor = KoyomiColors.Accent,
-            contentColor = KoyomiColors.Surface,
-        ),
+        colors = koyomiButtonColors(KoyomiColors.Accent),
     ) {
         Icon(
             imageVector = Icons.Outlined.Download,

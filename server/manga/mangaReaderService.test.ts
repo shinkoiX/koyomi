@@ -96,8 +96,8 @@ test('builds manga reader payload and serves cached webp pages', async () => {
         selectedVolumeTitle: 'Series Vol 2',
         title: 'Series',
         volumes: [
-          {id: volume1.id, order: 0, pageCount: 1, title: 'Series Vol 1'},
-          {id: volume2.id, order: 1, pageCount: 2, title: 'Series Vol 2'},
+          {id: volume1.id, order: 0, pageCount: 1, title: 'Series Vol 1', volume: {number: 1, title: 'Series'}},
+          {id: volume2.id, order: 1, pageCount: 2, title: 'Series Vol 2', volume: {number: 2, title: 'Series'}},
         ],
       });
 

@@ -27,7 +27,7 @@ export function ShelfGrid({shelves, onOpenSettings, onOpenUpload}: ShelfGridProp
               title={shelf.name}
               variant="landscape"
             />
-            <div className="absolute inset-0 bg-overlay/35 transition-colors group-hover:bg-overlay/45" />
+            <div className="absolute inset-0 bg-overlay/60 transition-colors group-hover:bg-overlay/70" />
             <h4 className="absolute inset-0 flex items-center justify-center px-4 text-center text-2xl font-bold tracking-wide text-surface drop-shadow-md">
               {shelf.name}
             </h4>

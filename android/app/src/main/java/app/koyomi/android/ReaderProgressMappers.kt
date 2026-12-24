@@ -43,6 +43,8 @@ internal fun ReaderChapterDto.toReaderContentItem() = ReaderContentItem(
     pageCount = pageCount,
     coverThumbnail = coverThumbnail,
     entries = navigation.map { it.toReaderEntry() },
+    volumeNumber = volume?.number,
+    volumeSubtitle = volume?.subtitle,
 )
 
 internal fun NavigationEntryDto.toReaderEntry() = ReaderEntry(chapterId, title, index, side)

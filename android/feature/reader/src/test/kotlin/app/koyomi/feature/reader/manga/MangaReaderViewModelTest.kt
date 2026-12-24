@@ -16,6 +16,34 @@ import org.junit.Test
 
 class MangaReaderViewModelTest {
     @Test
+    fun volumeChangeWaitsForConfirmationAndCancelKeepsThePage() {
+        val model = MangaReaderViewModel()
+        val first = volume(2).copy(volumeNumber = 0.0)
+        val second = first.copy(id = "volume-2", order = 1, volumeNumber = 0.5)
+        val book = publication(pages(2)).copy(volumes = listOf(first, second))
+        model.setPublication(book)
+        model.goToSpread(1)
+        val initial = model.state.value
+
+        model.requestVolumeChange(second.id)
+        assertEquals(initial.copy(pendingVolumeId = second.id), model.state.value)
+        model.dismissVolumeChange()
+        assertEquals(initial, model.state.value)
+        assertEquals(null, model.confirmVolumeChange())
+
+        model.requestVolumeChange(second.id)
+        assertEquals(second.id, model.confirmVolumeChange())
+        assertEquals(null, model.confirmVolumeChange())
+        model.setPublication(book.copy(selectedVolumeId = second.id))
+        model.requestVolumeChange(first.id)
+        assertEquals(first.id, model.confirmVolumeChange())
+
+        model.requestVolumeChange(first.id)
+        model.setPublication(book)
+        assertEquals(null, model.confirmVolumeChange())
+    }
+
+    @Test
     fun adaptiveLayoutRequestsServerDoublePagesAtDesktopWidth() {
         val viewModel = MangaReaderViewModel()
         viewModel.setPublication(publication(pages(24)))

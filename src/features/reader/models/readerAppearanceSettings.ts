@@ -14,6 +14,7 @@ import {
   getReaderHorizontalScrollMargins,
   getReaderVerticalScrollMargins,
 } from '@/features/reader/models/readerMargins';
+import {getReaderTextPalette} from './readerTextPalette';
 import {isVerticalScrollReader} from './readerScrollAxis';
 
 const bookAppearanceOverridesStorageKey = 'koyomi.reader.bookAppearanceOverrides.v1';
@@ -24,13 +25,6 @@ const fontFamilyValues: Record<ReaderAppearanceSettings['fontFamily'], string> =
   mono: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
   sans: 'ui-sans-serif, system-ui, sans-serif',
   serif: 'ui-serif, Georgia, Cambria, "Times New Roman", Times, serif',
-};
-
-const textColorValues: Record<ReaderAppearanceSettings['textColor'], string> = {
-  primary: 'var(--color-reader-text)',
-  secondary: 'var(--color-fg-secondary)',
-  tertiary: 'var(--color-fg-tertiary)',
-  white: 'var(--color-surface)',
 };
 
 export function readBookReaderAppearanceOverrides(bookId: string): ReaderAppearanceOverrides {
@@ -132,7 +126,7 @@ export function getReaderContentStyle(settings: ReaderAppearanceSettings): CSSPr
     `max(12rem, calc(100dvh - ${verticalScrollMargins.top + verticalScrollMargins.bottom}rem))`;
 
   return {
-    color: textColorValues[settings.textColor],
+    color: getReaderTextPalette(settings).selected.color,
     fontFamily: fontFamilyValues[settings.fontFamily],
     fontSize: `${settings.fontSize}px`,
     height: isVerticalScroll ? verticalContentHeight : undefined,
@@ -163,7 +157,7 @@ export function getReaderHeadingStyle(settings: ReaderAppearanceSettings): CSSPr
   const headingSpacing = Math.max(settings.paragraphSpacing + 1, 2);
 
   return {
-    color: textColorValues[settings.textColor],
+    color: getReaderTextPalette(settings).selected.color,
     fontFamily: fontFamilyValues.sans,
     fontSize: `${Math.max(settings.fontSize + 8, 24)}px`,
     fontWeight: 700,

@@ -3,16 +3,15 @@ import {
   getTextColorForBackground,
   readerAppearanceRanges,
   readerBackgroundThemes,
-  readerColorThemes,
   readerFontFamilies,
   readerReadingDirections,
   readerReadingModes,
 } from '@/features/reader/config/appearanceSettings';
+import {getReaderTextPalette} from '@/features/reader/models/readerTextPalette';
 import type {ReadingSettingsViewModel} from '@/features/settings/hooks/useReadingSettingsViewModel';
 import {
   getReaderBackgroundClassName,
   getReaderFontFamilyLabel,
-  getReaderTextColorClassName,
 } from '@/features/settings/models/readingSettingsPresentation';
 import {messages} from '@/i18n';
 import {themeClasses} from '@/theme/tokens';
@@ -27,6 +26,7 @@ export function TextReadingSettingsSection({
   viewModel: ReadingSettingsViewModel;
 }) {
   const {isLoading, settings} = viewModel;
+  const palette = getReaderTextPalette(settings);
 
   return (
     <>
@@ -91,12 +91,13 @@ export function TextReadingSettingsSection({
         <div>
           <SectionLabel>{messages.settings.readingForm.textColor}</SectionLabel>
           <div className="mt-4 flex gap-4">
-            {readerColorThemes.map((textColor) => (
+            {palette.choices.map(({id: textColor, color}) => (
               <button
                 key={textColor}
                 aria-label={textColor}
-                className={`h-12 w-12 rounded-full transition-shadow ${getReaderTextColorClassName(textColor)} ${
-                  settings.textColor === textColor ? 'ring-2 ring-accent ring-offset-2' : ''
+                style={{backgroundColor: color}}
+                className={`h-12 w-12 rounded-full border border-border-subtle transition-shadow ${
+                  palette.selected.id === textColor ? 'ring-2 ring-accent ring-offset-2' : ''
                 }`}
                 disabled={isLoading}
                 onClick={() => viewModel.updateSetting('textColor', textColor)}

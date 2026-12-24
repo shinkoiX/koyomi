@@ -24,22 +24,6 @@ export function getReaderBackgroundClassName(backgroundColor: string) {
   return 'border-border-subtle bg-surface-reader';
 }
 
-export function getReaderTextColorClassName(textColor: string) {
-  if (textColor === 'secondary') {
-    return 'bg-fg-secondary';
-  }
-
-  if (textColor === 'tertiary') {
-    return 'bg-fg-tertiary';
-  }
-
-  if (textColor === 'white') {
-    return 'border border-border-subtle bg-surface';
-  }
-
-  return 'bg-fg-primary';
-}
-
 export function getMangaBackgroundClassName(backgroundColor: string) {
   if (backgroundColor === 'gray') {
     return 'border-border-subtle bg-surface-manga-gray';

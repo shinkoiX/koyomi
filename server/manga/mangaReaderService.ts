@@ -343,6 +343,7 @@ function toReaderChapterRecord(volume: MangaReaderVolumeRecord, pageCountOverrid
     id: volume.id,
     order: volume.order,
     title: volume.title,
+    ...(volume.volume && {volume: volume.volume}),
     ...(volume.navigation ? {navigation: volume.navigation} : {}),
   };
 

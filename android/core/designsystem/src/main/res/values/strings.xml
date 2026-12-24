@@ -20,4 +20,6 @@
     <string name="koyomi_add_to_favorite">Add to Favorite</string>
     <string name="koyomi_remove_from_favorite">Remove from Favorite</string>
     <string name="koyomi_completed">Completed</string>
+    <string name="koyomi_stay_here">Stay Here</string>
+    <string name="koyomi_book_progress_percent">%1$d%%</string>
 </resources>

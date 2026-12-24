@@ -347,6 +347,7 @@
     const style = document.documentElement.style;
     style.setProperty("--reader-bg", appearance.backgroundColor);
     style.setProperty("--reader-text", appearance.textColor);
+    style.setProperty("--reader-link", appearance.linkColor);
     style.setProperty("--reader-font-family", appearance.fontFamily);
     style.setProperty("--reader-font-size", `${appearance.fontSize}px`);
     style.setProperty("--reader-letter-spacing", `${appearance.letterSpacing}em`);

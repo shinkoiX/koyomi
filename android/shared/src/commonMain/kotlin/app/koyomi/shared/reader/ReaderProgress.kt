@@ -9,6 +9,8 @@ data class ReaderContentItem(
     val pageCount: Int?,
     val coverThumbnail: String?,
     val entries: List<ReaderEntry> = emptyList(),
+    val volumeNumber: Double? = null,
+    val volumeSubtitle: String? = null,
 )
 
 data class ReaderEntry(

@@ -1,5 +1,6 @@
 package app.koyomi.core.designsystem
 
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
@@ -7,6 +8,15 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class KoyomiTypographyTest {
+    @Test
+    fun `text inherits the button and surface content color`() {
+        for (typography in listOf(KoyomiAppTypography, KoyomiLegacyReaderTypography)) {
+            assertEquals(Color.Unspecified, typography.bodyLarge.color)
+            assertEquals(Color.Unspecified, typography.bodyMedium.color)
+            assertEquals(Color.Unspecified, typography.labelLarge.color)
+        }
+    }
+
     @Test
     fun `header brand matches web typography metrics`() {
         assertEquals(20.sp, KoyomiTextStyles.BrandHeader.fontSize)

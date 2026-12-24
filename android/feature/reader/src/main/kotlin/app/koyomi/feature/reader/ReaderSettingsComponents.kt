@@ -321,7 +321,7 @@ internal fun ReaderSwitchSetting(
                 modifier = Modifier
                     .size(width = 48.dp, height = 24.dp)
                     .background(
-                        if (enabled) KoyomiColors.Accent else KoyomiColors.BorderStrong,
+                        if (enabled) KoyomiColors.AccentVivid else KoyomiColors.BorderStrong,
                         CircleShape,
                     ),
             ) {

@@ -136,6 +136,15 @@ internal fun MangaPageTurnContent(
         transitionBaseIndex = gestureBaseIndex
         dragDirection = 0
         gestureActive = false
+        if (gestureBaseIndex + direction !in latestState.spreads.indices) {
+            // Keep the last page mounted while the volume confirmation is visible.
+            dragOffsetPx = 0f
+            totalDrag = Offset.Zero
+            if (commit) {
+                if (direction > 0) latestOnNext() else latestOnPrevious()
+            }
+            return
+        }
         transitionDirection = direction
         transitionCommits = commit
         transitionActive = true
@@ -173,14 +182,6 @@ internal fun MangaPageTurnContent(
         val baseIndex = visualBaseIndexOverride
             ?: interruptedIndex
             ?: latestState.spreadIndex
-        if (
-            latestState.spreads.getOrNull(
-                baseIndex + direction,
-            ) == null
-        ) {
-            if (direction > 0) latestOnNext() else latestOnPrevious()
-            return
-        }
         gestureBaseIndex = baseIndex
         gestureActive = true
         dragDirection = direction
@@ -289,10 +290,10 @@ internal fun MangaPageTurnContent(
                         if (dragDirection != 0) {
                             change.consume()
                             onReaderActivity()
-                            dragOffsetPx = totalDrag.x.coerceIn(
-                                -viewportSize.width.toFloat(),
-                                viewportSize.width.toFloat(),
-                            )
+                            if (gestureBaseIndex + dragDirection in latestState.spreads.indices) {
+                                val width = viewportSize.width.toFloat()
+                                dragOffsetPx = totalDrag.x.coerceIn(-width, width)
+                            }
                         }
                     },
                     onDragCancel = {

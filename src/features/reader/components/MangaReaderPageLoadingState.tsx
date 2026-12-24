@@ -62,7 +62,7 @@ export function MangaReaderPageLoadingState({
         {percent !== null && !isError ? (
           <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-surface-muted">
             <div
-              className="h-full rounded-full bg-accent transition-[width] duration-150"
+              className="h-full rounded-full bg-accent-vivid transition-[width] duration-150"
               style={{width: `${percent}%`}}
             />
           </div>

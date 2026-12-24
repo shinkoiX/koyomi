@@ -439,7 +439,7 @@ private fun ReaderMessageSurface(
             label?.let {
                 Text(
                     text = it,
-                    color = KoyomiColors.Accent,
+                    color = KoyomiColors.AccentVivid,
                     style = MaterialTheme.typography.labelMedium,
                 )
             }

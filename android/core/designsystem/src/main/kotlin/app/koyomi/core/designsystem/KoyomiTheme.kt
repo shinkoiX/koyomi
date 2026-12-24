@@ -1,8 +1,10 @@
 package app.koyomi.core.designsystem
 
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
 
 private val KoyomiLightColors = lightColorScheme(
     primary = KoyomiColors.FgPrimary,
@@ -25,6 +27,14 @@ private val KoyomiLightColors = lightColorScheme(
     onError = KoyomiColors.Surface,
     errorContainer = KoyomiColors.DangerSoft,
     onErrorContainer = KoyomiColors.Danger,
+)
+
+@Composable
+fun koyomiButtonColors(container: Color = KoyomiColors.FgPrimary) = ButtonDefaults.buttonColors(
+    containerColor = container,
+    contentColor = KoyomiColors.Surface,
+    disabledContainerColor = KoyomiColors.SurfaceMuted,
+    disabledContentColor = KoyomiColors.FgTertiary,
 )
 
 @Composable

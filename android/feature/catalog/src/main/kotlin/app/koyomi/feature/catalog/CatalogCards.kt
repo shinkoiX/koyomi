@@ -163,11 +163,9 @@ internal fun CatalogCollectionCard(
                 .fillMaxSize()
                 .background(
                     Brush.verticalGradient(
-                        listOf(
-                            Color.Transparent,
-                            KoyomiColors.Overlay.copy(alpha = 0.2f),
-                            KoyomiColors.Overlay.copy(alpha = 0.75f),
-                        ),
+                        0f to Color.Transparent,
+                        0.7f to KoyomiColors.Overlay.copy(alpha = 0.60f),
+                        1f to KoyomiColors.Overlay.copy(alpha = 0.80f),
                     ),
                 ),
         )

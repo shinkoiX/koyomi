@@ -146,18 +146,12 @@ private fun EpubTextColorSetting(
     onUpdate: (EpubAppearanceSettingKey, EpubReaderAppearanceSettings) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val palette = settings.backgroundColor.textPalette()
     ReaderColorSetting(
         title = stringResource(R.string.reader_text_color),
-        values = ReaderTextColor.entries,
-        selected = settings.textColor,
-        color = {
-            when (it) {
-                ReaderTextColor.Primary -> KoyomiColors.FgPrimary
-                ReaderTextColor.Secondary -> KoyomiColors.FgSecondary
-                ReaderTextColor.Tertiary -> KoyomiColors.FgTertiary
-                ReaderTextColor.White -> KoyomiColors.Surface
-            }
-        },
+        values = palette.choices,
+        selected = palette.selected(settings.textColor),
+        color = palette::color,
         description = { it.localizedName() },
         onSelect = {
             onUpdate(EpubAppearanceSettingKey.TextColor, settings.copy(textColor = it))

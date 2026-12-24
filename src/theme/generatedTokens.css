@@ -9,13 +9,14 @@
   --color-surface-manga-gray: #d1d5db;
   --color-surface-manga-black: #000000;
   --color-fg-primary: #111827;
-  --color-fg-secondary: #6b7280;
-  --color-fg-tertiary: #9ca3af;
+  --color-fg-secondary: #505b6c;
+  --color-fg-tertiary: #5d6776;
   --color-menu-text: #334155;
   --color-menu-icon: #526175;
   --color-border-subtle: #f1f5f9;
   --color-border-strong: #cbd5e1;
-  --color-accent: #ec4899;
+  --color-accent: #c21b66;
+  --color-accent-vivid: #ec4899;
   --color-accent-soft: #fce7f3;
   --color-accent-strong: #9d174d;
   --color-danger: #b91c1c;
@@ -29,6 +30,7 @@
   --color-reader-pull: #cbd5e1;
   --color-reader-pull-text: #334155;
   --color-reader-text: #1f2937;
+  --color-reader-text-muted-dark: #9ca3af;
   --color-default-cover-walnut-background: #5b4636;
   --color-default-cover-walnut-foreground: #fff7e6;
   --color-default-cover-walnut-rule: rgba(255, 247, 230, 0.42);

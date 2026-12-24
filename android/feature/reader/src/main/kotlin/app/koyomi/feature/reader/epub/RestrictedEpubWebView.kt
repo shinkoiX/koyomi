@@ -21,12 +21,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.webkit.JavaScriptReplyProxy
 import androidx.webkit.WebMessageCompat
 import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
+import app.koyomi.core.designsystem.KoyomiColors
 import app.koyomi.shared.reader.EpubNavigationTarget
 import app.koyomi.shared.reader.EpubReadingDirection
 import app.koyomi.shared.reader.EpubReadingMode
@@ -34,7 +36,6 @@ import app.koyomi.shared.reader.EpubReaderAppearanceSettings
 import app.koyomi.shared.reader.ReaderBackgroundColor
 import app.koyomi.shared.reader.ReaderFontFamily
 import app.koyomi.shared.reader.ReaderPosition
-import app.koyomi.shared.reader.ReaderTextColor
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayInputStream
@@ -433,7 +434,8 @@ private fun EpubReaderAppearanceSettings.toJavaScript(): String {
     }
     return JSONObject()
         .put("backgroundColor", backgroundColor.cssColor())
-        .put("textColor", textColor.cssColor())
+        .put("textColor", backgroundColor.textPalette().color(textColor).toCss())
+        .put("linkColor", (if (backgroundColor == ReaderBackgroundColor.Dark) KoyomiColors.AccentVivid else KoyomiColors.AccentStrong).toCss())
         .put("fontFamily", fontFamily.cssValue())
         .put("fontSize", fontSize)
         .put("letterSpacing", letterSpacing)
@@ -457,17 +459,13 @@ private data class ReaderPhysicalMargins(
 )
 
 private fun ReaderBackgroundColor.cssColor(): String = when (this) {
-    ReaderBackgroundColor.Light -> "#fafafa"
-    ReaderBackgroundColor.Warm -> "#f4ecd8"
-    ReaderBackgroundColor.Dark -> "#1a1a1a"
-}
+    ReaderBackgroundColor.Light -> KoyomiColors.SurfaceReader
+    ReaderBackgroundColor.Warm -> KoyomiColors.SurfaceReaderWarm
+    ReaderBackgroundColor.Dark -> KoyomiColors.SurfaceReaderDark
+}.toCss()
 
-private fun ReaderTextColor.cssColor(): String = when (this) {
-    ReaderTextColor.Primary -> "#1f2937"
-    ReaderTextColor.Secondary -> "#6b7280"
-    ReaderTextColor.Tertiary -> "#9ca3af"
-    ReaderTextColor.White -> "#ffffff"
-}
+private fun androidx.compose.ui.graphics.Color.toCss() =
+    "#" + (toArgb() and 0xffffff).toString(16).padStart(6, '0')
 
 private fun ReaderFontFamily.cssValue(): String = when (this) {
     ReaderFontFamily.Serif ->

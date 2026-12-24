@@ -23,6 +23,8 @@ import {
 import type {ReaderAppearanceScope} from '@/features/reader/models/readerAppearanceSettings';
 import {messages} from '@/i18n';
 
+import {ReaderContinuationDialog} from './ReaderContinuationDialog';
+import {useMangaVolumePrompt} from './useMangaVolumePrompt';
 import {MangaReaderPageTurn} from './MangaReaderPageTurn';
 import {MangaReaderPageLoadingState} from './MangaReaderPageLoadingState';
 import {MangaImageContextMenu} from './MangaImageContextMenu';
@@ -120,6 +122,7 @@ export function MangaReaderOverlay({
   volumes,
 }: MangaReaderOverlayProps) {
   const isStandaloneDisplayMode = useStandaloneDisplayMode();
+  const volumePrompt = useMangaVolumePrompt(readerData, onNextVolume, onPreviousVolume);
   const readerTitle = readerData?.title ?? activeBook?.title ?? messages.header.brand;
   const hasChapters = volumes.some((item) => item.majorTitle);
   const directoryLabel = hasChapters ? messages.reader.tableOfContents : messages.reader.volumes;
@@ -257,6 +260,7 @@ export function MangaReaderOverlay({
           {renderReaderContent()}
           <MangaImageContextMenu viewModel={mangaImageContextMenu} />
 
+          {volumePrompt.dialog && <ReaderContinuationDialog {...volumePrompt.dialog} />}
           <ReaderTocDrawer
             chapters={volumes}
             isOpen={isTocOpen}
@@ -339,9 +343,8 @@ export function MangaReaderOverlay({
             isPointerInteractionBlocked={mangaImageContextMenu.isPointerInteractionBlocked}
             isPreviousVolumeAvailable={isPreviousVolumeAvailable}
             onBookEnd={onBookEnd}
-            onNextVolume={onNextVolume}
+            onRequestVolume={volumePrompt.request}
             onPageImageLoad={onPageImageLoad}
-            onPreviousVolume={onPreviousVolume}
             onReaderActivity={onReaderActivity}
             onSelectPage={onSelectPage}
             onShowReaderUI={onShowReaderUI}
@@ -373,7 +376,7 @@ export function MangaReaderOverlay({
         <VolumeNavigationButton
           disabled={!isPreviousVolumeAvailable}
           direction="previous"
-          onClick={onPreviousVolume}
+          onClick={() => volumePrompt.request('previous')}
         />
 
         <MangaReaderScrollPages
@@ -391,7 +394,7 @@ export function MangaReaderOverlay({
           disabled={!isNextVolumeAvailable && !onBookEnd}
           nextBook={!!onBookEnd}
           direction="next"
-          onClick={onBookEnd ?? onNextVolume}
+          onClick={onBookEnd ?? (() => volumePrompt.request('next'))}
         />
       </div>
     );

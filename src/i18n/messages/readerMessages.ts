@@ -16,6 +16,8 @@ export const readerMessages = {
   continuationUnavailable: 'This book is no longer next in the series.',
   continuationSaveFailed: 'Could not save your position. Please try again.',
   continuationOpenFailed: 'Could not open the next book. Please try again.',
+  confirmNextVolume: 'Continue to the next volume?',
+  confirmPreviousVolume: 'Return to the previous volume?',
   nextVolume: 'Next Volume',
   previousVolume: 'Previous Volume',
   pageLabel: 'Page',

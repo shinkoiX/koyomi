@@ -52,6 +52,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.koyomi.core.designsystem.KoyomiColors
+import app.koyomi.core.designsystem.koyomiButtonColors
 import app.koyomi.core.designsystem.KoyomiRadii
 
 @Composable
@@ -80,7 +81,7 @@ internal fun LoginForm(
                 modifier = Modifier.fillMaxWidth(),
                 enabled = !state.isBusy,
                 shape = RoundedCornerShape(KoyomiRadii.Control),
-                colors = connectionButtonColors(),
+                colors = koyomiButtonColors(),
             ) {
                 Icon(
                     imageVector = Icons.Outlined.Shield,
@@ -96,7 +97,6 @@ internal fun LoginForm(
                             R.string.koyomi_continue_unified_sign_in
                         },
                     ),
-                    color = KoyomiColors.Surface,
                 )
             }
         } else {
@@ -215,13 +215,12 @@ private fun PasswordLoginForm(
             .padding(top = 20.dp),
         enabled = !state.isBusy,
         shape = RoundedCornerShape(KoyomiRadii.Control),
-        colors = connectionButtonColors(),
+        colors = koyomiButtonColors(),
     ) {
         Text(
             text = stringResource(
                 if (state.isBusy) R.string.koyomi_signing_in else R.string.koyomi_sign_in,
             ),
-            color = KoyomiColors.Surface,
             fontSize = 14.sp,
             fontWeight = FontWeight.SemiBold,
         )
