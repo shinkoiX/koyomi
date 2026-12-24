@@ -131,7 +131,7 @@ function UploadCardContent({
   title: string;
 }) {
   return (
-    <div className="group relative flex h-full cursor-pointer flex-col items-center justify-center overflow-hidden">
+    <div className="group relative flex h-full flex-col items-center justify-center overflow-hidden">
       <div className="pointer-events-none relative z-10 flex flex-col items-center">
         <div className="mb-6 flex h-16 w-16 items-center justify-center rounded-2xl border border-border-subtle bg-surface text-fg-secondary shadow-sm transition-all duration-300 group-hover:scale-110 group-hover:border-fg-primary group-hover:bg-fg-primary group-hover:text-surface group-data-[active=true]:scale-110 group-data-[active=true]:border-fg-primary group-data-[active=true]:bg-fg-primary group-data-[active=true]:text-surface">
           {icon}

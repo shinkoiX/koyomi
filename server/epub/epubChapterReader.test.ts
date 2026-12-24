@@ -3,7 +3,7 @@ import test from 'node:test';
 
 import JSZip from 'jszip';
 
-import {readEpubChapters} from './epubChapterReader.js';
+import {readEpubChapters, readEpubChapterStructure} from './epubChapterReader.js';
 
 test('splits multiple NCX fragment entries in one spine document into chapters', async () => {
   const zip = new JSZip();
@@ -61,6 +61,11 @@ test('splits multiple NCX fragment entries in one spine document into chapters',
   `);
 
   const chapters = await readEpubChapters('book-1', zip, 'Fragment Book', 'revision-1');
+  const structure = await readEpubChapterStructure('book-1', zip, 'Fragment Book', 'revision-1');
+  assert.deepEqual(
+    structure.map(({id, title, order, sourceSpans}) => ({id, title, order, sourceSpans})),
+    chapters.map(({id, title, order, sourceSpans}) => ({id, title, order, sourceSpans})),
+  );
 
   assert.deepEqual(
     chapters.map(({id, title}) => ({id, title})),

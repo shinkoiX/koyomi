@@ -6,6 +6,15 @@ internal data class BookSeries(
     val related: List<SeriesBook>,
     val currentIndex: Int,
 ) {
+    fun directionTo(targetId: String): Int {
+        val nextIndex = if (volumes.isNotEmpty()) {
+            volumes.indexOfFirst { it.id == targetId }
+        } else {
+            related.indexOfFirst { it.id == targetId }
+        }
+        return if (nextIndex < 0) 0 else nextIndex.compareTo(currentIndex)
+    }
+
     fun firstVisibleIndex(visibleCount: Int): Int =
         (currentIndex - visibleCount / 3).coerceAtLeast(0)
 }

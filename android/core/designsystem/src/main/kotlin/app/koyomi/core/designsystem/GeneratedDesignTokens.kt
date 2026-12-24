@@ -94,8 +94,11 @@ object KoyomiSizes {
   val IconSmall = 16.dp
   val IconDefault = 20.dp
   val BookAction = 36.dp
-  val VolumeMenuWidth = 272.dp
-  val VolumeMenuBlur = 12.dp
+  val LibraryMenuMinWidth = 176.dp
+  val LibraryMenuMaxWidth = 236.dp
+  val LibraryMenuItemHeight = 34.dp
+  val LibraryMenuBlur = 12.dp
+  val SeriesTransitionOffset = 32.dp
   val MobileNavigationItem = 44.dp
 }
 
@@ -122,8 +125,8 @@ object KoyomiDurations {
 
 object KoyomiRatios {
   const val BookCover = 0.6666666667f
-  const val VolumeMenuGridOpacity = 0.92f
-  const val VolumeMenuSaturation = 0f
-  const val VolumeMenuContrast = 0.45f
-  const val VolumeMenuDividerOpacity = 0.64f
+  const val LibraryMenuGridOpacity = 0.92f
+  const val LibraryMenuSaturation = 0f
+  const val LibraryMenuContrast = 0.45f
+  const val LibraryMenuDividerOpacity = 0.64f
 }

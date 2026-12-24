@@ -10,6 +10,8 @@ import {
   type RefObject,
 } from 'react';
 
+import {designTokens} from '@/theme/tokens';
+
 interface BookActionMenuPosition {
   left: number;
   top: number;
@@ -28,7 +30,7 @@ const longPressDelayMs = 500;
 const longPressMovementThreshold = 10;
 const menuGap = 8;
 const viewportMargin = 12;
-const defaultMenuWidth = 208;
+const defaultMenuWidth = designTokens.sizesDp.libraryMenuMaxWidth;
 const defaultMenuHeight = 224;
 const actionMenuOpenedEventName = 'koyomi:action-menu-opened';
 

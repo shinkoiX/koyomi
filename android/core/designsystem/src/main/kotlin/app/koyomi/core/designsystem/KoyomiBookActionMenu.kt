@@ -16,10 +16,7 @@ import androidx.compose.material.icons.outlined.CheckBox
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.HeartBroken
 import androidx.compose.material.icons.outlined.RadioButtonUnchecked
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -28,14 +25,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.delay
 
 @Composable
 fun KoyomiBookActionMenu(
@@ -94,23 +85,10 @@ fun KoyomiBookActionMenu(
     }
 
     var expanded by remember { mutableStateOf(false) }
-    var menuMounted by remember { mutableStateOf(false) }
-    val menuProgress by animateFloatAsState(
-        targetValue = if (expanded) 1f else 0f,
-        animationSpec = tween(120),
-        label = "Book action menu",
-    )
     LaunchedEffect(openRequest) {
         if (openRequest > 0) {
-            menuMounted = true
             expanded = true
             onVisibilityChange(true)
-        }
-    }
-    LaunchedEffect(expanded, menuMounted) {
-        if (!expanded && menuMounted) {
-            delay(120)
-            menuMounted = false
         }
     }
     fun dismissMenu() {
@@ -123,19 +101,9 @@ fun KoyomiBookActionMenu(
             .padding(12.dp)
             .size(KoyomiSizes.BookAction),
     ) {
-        DropdownMenu(
-            expanded = menuMounted,
-            onDismissRequest = ::dismissMenu,
-            modifier = Modifier.graphicsLayer {
-                alpha = menuProgress
-                scaleX = 0.96f + menuProgress * 0.04f
-                scaleY = 0.96f + menuProgress * 0.04f
-                translationY = 4.dp.toPx() * (1f - menuProgress)
-                compositingStrategy = CompositingStrategy.ModulateAlpha
-            },
-        ) {
+        KoyomiActionMenu(expanded = expanded, onDismissRequest = ::dismissMenu) {
             if (onSelect != null) {
-                BookActionMenuItem(
+                KoyomiMenuItem(
                     label = stringResource(R.string.koyomi_select),
                     icon = Icons.Outlined.CheckBox,
                     onClick = {
@@ -143,8 +111,9 @@ fun KoyomiBookActionMenu(
                         onSelect()
                     },
                 )
+                KoyomiMenuDivider()
             }
-            BookActionMenuItem(
+            KoyomiMenuItem(
                 label = stringResource(R.string.koyomi_view_details),
                 icon = Icons.AutoMirrored.Outlined.MenuBook,
                 onClick = {
@@ -152,7 +121,8 @@ fun KoyomiBookActionMenu(
                     onOpen()
                 },
             )
-            BookActionMenuItem(
+            KoyomiMenuDivider()
+            KoyomiMenuItem(
                 label = stringResource(
                     if (isCompleted) {
                         R.string.koyomi_mark_as_not_completed
@@ -171,7 +141,8 @@ fun KoyomiBookActionMenu(
                     onToggleCompleted()
                 },
             )
-            BookActionMenuItem(
+            KoyomiMenuDivider()
+            KoyomiMenuItem(
                 label = stringResource(
                     if (isFavorite) {
                         R.string.koyomi_remove_from_favorite
@@ -192,31 +163,4 @@ fun KoyomiBookActionMenu(
             )
         }
     }
-}
-
-@Composable
-private fun BookActionMenuItem(
-    label: String,
-    icon: ImageVector,
-    enabled: Boolean = true,
-    onClick: () -> Unit,
-) {
-    DropdownMenuItem(
-        text = {
-            Text(
-                text = label,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Medium,
-            )
-        },
-        onClick = onClick,
-        enabled = enabled,
-        leadingIcon = {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                modifier = Modifier.size(KoyomiSizes.IconSmall),
-            )
-        },
-    )
 }

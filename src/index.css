@@ -1,6 +1,21 @@
 @import "tailwindcss";
 @import "./theme/generatedTokens.css";
 
+@layer base {
+  :where(
+    a[href], button, summary, select,
+    input:is([type="checkbox"], [type="radio"], [type="range"]),
+    label:has(> input:is([type="checkbox"], [type="radio"])),
+    [role="button"], [role="menuitem"], [role="option"]
+  ) {
+    cursor: pointer;
+  }
+
+  :where(:disabled, [aria-disabled="true"], label:has(> input:disabled)) {
+    cursor: not-allowed;
+  }
+}
+
 :root {
   color-scheme: light;
 }

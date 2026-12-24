@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -29,6 +30,7 @@ import app.koyomi.core.designsystem.KoyomiAppNavigation
 import app.koyomi.core.designsystem.LocalKoyomiCoverImageLoader
 import app.koyomi.core.designsystem.KoyomiTopLevelDestination
 import app.koyomi.feature.catalog.BookDetailScreen
+import app.koyomi.feature.catalog.BookSeriesTransition
 import app.koyomi.feature.catalog.MangaSeriesScreen
 import app.koyomi.feature.catalog.CatalogAction
 import app.koyomi.feature.catalog.CatalogDesktopSearch
@@ -150,6 +152,7 @@ fun KoyomiApp(
         },
     )
     val saveableStateHolder = rememberSaveableStateHolder()
+    val seriesTransition = remember(state.destination) { BookSeriesTransition() }
 
     BackHandler(enabled = state.search.isOpen) {
         viewModel.closeSearch()
@@ -308,6 +311,7 @@ fun KoyomiApp(
                         if (book != null) {
                             val content = state.bookContent.takeIf { it.bookId == book.id }
                             BookDetailScreen(
+                                seriesTransition = seriesTransition,
                                 book = book,
                                 chapters = content?.chapters.orEmpty(),
                                 currentVolumeId = content?.currentVolumeId,

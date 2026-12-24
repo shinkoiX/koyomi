@@ -18,7 +18,7 @@ import {BookDeleteDialog} from '@/features/library/components/BookDeleteDialog';
 import {useBookSelectionActions} from '@/features/library/hooks/useBookSelectionActions';
 import type {BookCardActions} from '@/features/library/models/types';
 import {messages} from '@/i18n';
-import {themeClasses} from '@/theme/tokens';
+import {LibraryMenuItem} from './LibraryActionMenu';
 
 export function BookSelectionBar({
   actions,
@@ -140,30 +140,18 @@ export function BookSelectionBar({
                 {isMoreMenuOpen ? (
                   <div
                     ref={moreMenuRef}
-                    className={`absolute bottom-[calc(100%+0.75rem)] right-0 w-52 rounded-xl p-1.5 text-sm ${themeClasses.floatingPanel}`}
+                    className="library-action-menu absolute bottom-[calc(100%+0.75rem)] right-0 max-w-[calc(100vw-3rem)]"
                     role="menu"
                   >
-                    <button
-                      className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left font-medium text-fg-secondary transition-colors hover:bg-surface hover:text-fg-primary"
+                    <LibraryMenuItem
+                      icon={CurrentPageIcon}
+                      label={currentPageLabel}
                       onClick={() => {
                         viewModel.toggleCurrentPage();
                         setIsMoreMenuOpen(false);
                       }}
-                      role="menuitem"
-                      type="button"
-                    >
-                      <CurrentPageIcon className="h-4 w-4" />
-                      <span>{currentPageLabel}</span>
-                    </button>
-                    <button
-                      className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left font-medium text-danger transition-colors hover:bg-danger-soft"
-                      onClick={handleOpenDeleteDialog}
-                      role="menuitem"
-                      type="button"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                      <span>{messages.book.deleteSelectionAction}</span>
-                    </button>
+                    />
+                    <LibraryMenuItem danger icon={Trash2} label={messages.book.deleteSelectionAction} onClick={handleOpenDeleteDialog} />
                   </div>
                 ) : null}
               </div>

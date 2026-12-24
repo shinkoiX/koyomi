@@ -30,13 +30,48 @@ interface NormalizedMobiChapterDocument {
   markup: string;
 }
 
-export async function buildMobiReaderDocument(input: {
+interface MobiDocumentInput {
   bookId: string;
   fallbackTitle: string;
   loaded: LoadedMobiParser;
   resourceDirectoryPath: string;
   resourceVersion: string;
-}): Promise<{bookStylesheet: string; chapters: ParsedChapter[]}> {
+}
+
+export async function buildMobiReaderDocument(input: MobiDocumentInput) {
+  const spine = await readMobiSpine(input);
+  const {documents} = spine;
+  const bookStylesheet = await buildEpubBookStylesheet({
+    documents: documents.map((document) => ({
+      markup: document.markup,
+      path: document.documentPath,
+    })),
+    readStylesheet: async (stylesheetPath) => readRelativeTextResource(
+      input.resourceDirectoryPath,
+      stylesheetPath,
+    ),
+    resolveResourceUrl: (resourcePath) => {
+      const normalized = normalizeRelativeResourcePath(resourcePath);
+
+      if (!normalized || !hasRelativeResourceFile(input.resourceDirectoryPath, normalized)) {
+        return null;
+      }
+
+      return buildReaderResourceUrl(input.bookId, normalized, input.resourceVersion);
+    },
+  });
+
+  return {
+    bookStylesheet: bookStylesheet.css,
+    chapters: collectMobiChapters(input, spine, bookStylesheet.embeddedFontFamilies),
+  };
+}
+
+export async function readMobiChapterStructure(input: MobiDocumentInput) {
+  return collectMobiChapters(input, await readMobiSpine(input));
+}
+
+async function readMobiSpine(input: MobiDocumentInput) {
   const {parser} = input.loaded;
   const spine = parser.getSpine();
   const tocTitlesByChapterId = buildTocTitlesByChapterId(input.loaded);
@@ -76,26 +111,14 @@ export async function buildMobiReaderDocument(input: {
     throw new ReaderBookUnavailableError('This MOBI/AZW3 book does not contain readable chapters.');
   }
 
-  const bookStylesheet = await buildEpubBookStylesheet({
-    documents: documents.map((document) => ({
-      markup: document.markup,
-      path: document.documentPath,
-    })),
-    readStylesheet: async (stylesheetPath) => readRelativeTextResource(
-      input.resourceDirectoryPath,
-      stylesheetPath,
-    ),
-    resolveResourceUrl: (resourcePath) => {
-      const normalized = normalizeRelativeResourcePath(resourcePath);
+  return {documents, chapterIdByPath, tocTitlesByChapterId};
+}
 
-      if (!normalized || !hasRelativeResourceFile(input.resourceDirectoryPath, normalized)) {
-        return null;
-      }
-
-      return buildReaderResourceUrl(input.bookId, normalized, input.resourceVersion);
-    },
-  });
-
+function collectMobiChapters(
+  input: MobiDocumentInput,
+  {documents, chapterIdByPath, tocTitlesByChapterId}: Awaited<ReturnType<typeof readMobiSpine>>,
+  embeddedFontFamilies?: ReadonlySet<string>,
+) {
   const chapters: ParsedChapter[] = [];
 
   for (const document of documents) {
@@ -105,7 +128,7 @@ export async function buildMobiReaderDocument(input: {
       document.markup,
       chapterIdByPath,
       input.resourceVersion,
-      bookStylesheet.embeddedFontFamilies,
+      embeddedFontFamilies,
     );
 
     if (paragraphs.length === 0) {
@@ -114,12 +137,12 @@ export async function buildMobiReaderDocument(input: {
 
     const rawSpineId = document.chapterId.replace(/^mobi-chapter-/, '');
     const tocTitle = tocTitlesByChapterId.get(rawSpineId);
-    const title = tocTitle?.title
-      || extractDocumentTitle(document.markup)
-      || (documents.length === 1 ? input.fallbackTitle : `Chapter ${chapters.length + 1}`);
+    const sourceTitle = tocTitle?.title || extractDocumentTitle(document.markup);
+    const title = sourceTitle || (documents.length === 1 ? input.fallbackTitle : `Chapter ${chapters.length + 1}`);
 
     chapters.push({
       id: document.chapterId,
+      ...(!sourceTitle && documents.length === 1 && {bookTitleSuffix: ''}),
       sourceSpine: document.sourceSpine,
       ...(tocTitle?.majorTitle ? {majorTitle: tocTitle.majorTitle} : {}),
       order: chapters.length + 1,
@@ -132,10 +155,7 @@ export async function buildMobiReaderDocument(input: {
     throw new ReaderBookUnavailableError('This MOBI/AZW3 book does not contain readable paragraph content.');
   }
 
-  return {
-    bookStylesheet: bookStylesheet.css,
-    chapters,
-  };
+  return chapters;
 }
 
 function safeLoadMobiChapter(parser: LoadedMobiParser['parser'], chapterId: string) {

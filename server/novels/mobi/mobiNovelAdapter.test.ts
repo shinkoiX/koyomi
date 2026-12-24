@@ -18,7 +18,7 @@ test('scans and reads MOBI and AZW3 novels with metadata, covers, chapters, and 
       const {createShelf} = await import('../../library/shelfRepository.js');
       const {ReaderBookUnavailableError} = await import('../../readerErrors.js');
       const {scanShelf} = await import('../../scanning/shelfScanner.js');
-      const {getReaderBook, getReaderResource} = await import('../novelReaderService.js');
+      const {getBookChapters, getReaderBook, getReaderResource} = await import('../novelReaderService.js');
       const {openMobiOrKf8File} = await import('./mobiDocumentLoader.js');
 
       const uploadsDirectoryPath = path.join(tempDirectoryPath, 'novel-uploads');
@@ -91,6 +91,7 @@ test('scans and reads MOBI and AZW3 novels with metadata, covers, chapters, and 
 
       const mobiReader = await getReaderBook(mobiBook.id);
       assert.ok(mobiReader);
+      assert.deepEqual((await getBookChapters(mobiBook.id))?.chapters, mobiReader.chapters);
       assert.equal(mobiReader.chapters.length, 2);
       assert.equal(mobiReader.chapters[0].title, 'Chapter One');
       assert.equal(mobiReader.chapters[1].title, 'Chapter Two');
@@ -113,6 +114,7 @@ test('scans and reads MOBI and AZW3 novels with metadata, covers, chapters, and 
       assert.ok(azw3Book);
       assert.equal(azw3Book.author, 'AZW3 Author');
       const azw3Reader = await getReaderBook(azw3Book.id);
+      assert.deepEqual((await getBookChapters(azw3Book.id))?.chapters, azw3Reader?.chapters);
       assert.ok(azw3Reader?.chapterParagraphs.some((paragraph) => paragraph.includes('Content from AZW3 file.')));
 
       const drmPath = path.join(tempDirectoryPath, 'drm.azw3');

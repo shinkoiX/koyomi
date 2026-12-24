@@ -6,6 +6,7 @@ import {selectChapter} from '../epub/epubChapterReader.js';
 import type {CachedReaderDocument} from '../epub/epubReaderTypes.js';
 import {ReaderBookUnavailableError, ReaderResourceUnavailableError} from '../readerErrors.js';
 import type {BookChaptersPayload, ReaderBookChaptersPayload, ReaderBookPayload} from '../types.js';
+import {chapterSummaries, chapterTitle, getNovelChapterIndex} from './novelChapterIndex.js';
 import {getNovelFormatAdapter} from './novelFormatRegistry.js';
 
 const maxCachedReaderDocuments = 24;
@@ -28,10 +29,10 @@ export async function getReaderBook(bookId: string, chapterId?: string): Promise
     navigation: readerDocument.navigation,
     bookStylesheet: readerDocument.bookStylesheet,
     chapterParagraphs: selectedChapter.paragraphs,
-    chapters: readerDocument.chapters.map(({id, majorTitle, order, title}) => ({id, majorTitle, order, title})),
+    chapters: chapterSummaries(readerDocument.chapters, readerDocument.title),
     contentRevision: getBookContentRevision(bookId),
     selectedChapterId: selectedChapter.id,
-    selectedChapterTitle: selectedChapter.title,
+    selectedChapterTitle: chapterTitle(selectedChapter, readerDocument.title),
     title: readerDocument.title,
   };
 }
@@ -46,7 +47,7 @@ export async function getReaderBookChapters(
     return null;
   }
 
-  const chapters = readerDocument.chapters.map(({id, majorTitle, order, title}) => ({id, majorTitle, order, title}));
+  const chapters = chapterSummaries(readerDocument.chapters, readerDocument.title);
   const chaptersById = new Map(readerDocument.chapters.map((chapter) => [chapter.id, chapter]));
   const chapterContents = chapterIds.flatMap((chapterId) => {
     const chapter = chaptersById.get(chapterId);
@@ -55,7 +56,7 @@ export async function getReaderBookChapters(
       ? [{
         chapterId: chapter.id,
         chapterParagraphs: chapter.paragraphs,
-        chapterTitle: chapter.title,
+        chapterTitle: chapterTitle(chapter, readerDocument.title),
       }]
       : [];
   });
@@ -73,16 +74,15 @@ export async function getReaderBookChapters(
 }
 
 export async function getBookChapters(bookId: string): Promise<BookChaptersPayload | null> {
-  const readerDocument = await getCachedReaderDocument(bookId);
+  const book = getCatalogBookById(bookId);
+  const file = getActiveBookFileByBookId(bookId);
+  if (!book || !file) return null;
 
-  if (!readerDocument) {
-    return null;
-  }
-
+  const index = await getNovelChapterIndex(file);
   return {
     bookId,
-    navigation: readerDocument.navigation ?? (readerDocument.chapters.every((chapter) => chapter.implicitTitle) ? [] : undefined),
-    chapters: readerDocument.chapters.map(({id, majorTitle, order, title}) => ({id, majorTitle, order, title})),
+    navigation: getFileNavigation(file).navigation ?? (index.implicit ? [] : undefined),
+    chapters: chapterSummaries(index.chapters, book.title),
   };
 }
 

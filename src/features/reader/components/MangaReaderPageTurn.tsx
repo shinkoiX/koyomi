@@ -13,11 +13,8 @@ import {
 import {messages} from '@/i18n';
 
 import {
-  getReaderPageTurnPointerZone,
-  isReaderPageTurnControlTarget,
-  pageTurnNextCursor,
-  pageTurnPreviousCursor,
   resetReaderPageTurnHoverCursor,
+  updateReaderPageTurnHoverCursor,
 } from './readerPageTurnPointer';
 import {ReaderPageProgress} from './ReaderPageProgress';
 import {handleReaderCenterDoubleClick} from './readerFullscreen';
@@ -222,23 +219,7 @@ export function MangaReaderPageTurn({
           return;
         }
 
-        const targetElement = document.elementFromPoint(event.clientX, event.clientY);
-
-        if (isReaderPageTurnControlTarget(targetElement)) {
-          resetReaderPageTurnHoverCursor(event);
-          return;
-        }
-
-        const pointerZone = getReaderPageTurnPointerZone(event.clientX);
-
-        if (pointerZone === 'center') {
-          resetReaderPageTurnHoverCursor(event);
-          return;
-        }
-
-        event.currentTarget.style.cursor = pointerZone === 'right'
-          ? pageTurnNextCursor
-          : pageTurnPreviousCursor;
+        updateReaderPageTurnHoverCursor(event);
       }}
       onPointerCancel={handlePointerCancel}
       onPointerDown={handlePointerDown}

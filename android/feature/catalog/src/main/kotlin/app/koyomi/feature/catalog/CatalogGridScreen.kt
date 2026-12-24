@@ -33,7 +33,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import app.koyomi.core.designsystem.KoyomiAppNavigation
-import app.koyomi.core.designsystem.KoyomiAppShell
+import app.koyomi.core.designsystem.KoyomiLibraryShell
 import app.koyomi.core.designsystem.KoyomiColors
 import app.koyomi.core.designsystem.KoyomiRadii
 import app.koyomi.core.designsystem.KoyomiTheme
@@ -72,7 +72,7 @@ fun CatalogGridScreen(
     val resolvedEmptyDescription = emptyDescription
         ?: stringResource(R.string.catalog_no_books_description)
     val resolvedEmptyTitle = emptyTitle ?: stringResource(R.string.catalog_no_books)
-    KoyomiAppShell(
+    KoyomiLibraryShell(
         navigation = navigation,
         modifier = modifier,
         hideFloatingNavigation = selectedBookIds.isNotEmpty(),

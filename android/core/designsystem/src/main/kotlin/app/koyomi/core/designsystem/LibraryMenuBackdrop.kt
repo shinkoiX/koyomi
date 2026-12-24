@@ -1,8 +1,11 @@
-package app.koyomi.feature.catalog
+package app.koyomi.core.designsystem
 
 import androidx.compose.foundation.background
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -23,46 +26,69 @@ import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntSize
-import app.koyomi.core.designsystem.KoyomiColors
-import app.koyomi.core.designsystem.KoyomiRatios
-import app.koyomi.core.designsystem.KoyomiSizes
 import kotlin.math.ceil
 
-internal val LocalVolumeMenuBackdrop = staticCompositionLocalOf<VolumeMenuBackdrop?> { null }
+@Composable
+fun KoyomiLibraryShell(
+    navigation: KoyomiAppNavigation,
+    modifier: Modifier = Modifier,
+    hideFloatingNavigation: Boolean = false,
+    content: @Composable (isWide: Boolean) -> Unit,
+) {
+    val backdrop = rememberLibraryMenuBackdrop()
+    CompositionLocalProvider(LocalLibraryMenuBackdrop provides backdrop) {
+        KoyomiAppShell(
+            navigation = navigation,
+            modifier = modifier.captureLibraryMenuBackdrop(backdrop),
+            hideFloatingNavigation = hideFloatingNavigation,
+            content = content,
+        )
+    }
+}
 
-internal class VolumeMenuBackdrop(
+private val LocalLibraryMenuBackdrop = staticCompositionLocalOf<LibraryMenuBackdrop?> { null }
+
+private class LibraryMenuBackdrop(
     val source: GraphicsLayer,
     val blur: BlurEffect,
     val margin: Int,
 ) {
+    var activeMenus by mutableIntStateOf(0)
     var origin by mutableStateOf(Offset.Zero)
 }
 
 @Composable
-internal fun rememberVolumeMenuBackdrop(bookType: CatalogBookType): VolumeMenuBackdrop? {
-    if (bookType != CatalogBookType.Manga) return null
-    val radius = with(LocalDensity.current) { KoyomiSizes.VolumeMenuBlur.toPx() }
+private fun rememberLibraryMenuBackdrop(): LibraryMenuBackdrop? {
+    val radius = with(LocalDensity.current) { KoyomiSizes.LibraryMenuBlur.toPx() }
     val blur = remember(radius) { BlurEffect(radius, radius, TileMode.Clamp) }
     if (!blur.isSupported()) return null
     val source = rememberGraphicsLayer()
     return remember(source, blur) {
-        VolumeMenuBackdrop(source, blur, ceil(radius * 3).toInt())
+        LibraryMenuBackdrop(source, blur, ceil(radius * 3).toInt())
     }
 }
 
-internal fun Modifier.captureVolumeMenuBackdrop(backdrop: VolumeMenuBackdrop?): Modifier {
+private fun Modifier.captureLibraryMenuBackdrop(backdrop: LibraryMenuBackdrop?): Modifier {
     if (backdrop == null) return this
     return onGloballyPositioned { backdrop.origin = it.localToScreen(Offset.Zero) }
         .drawWithContent {
-            backdrop.source.record { this@drawWithContent.drawContent() }
-            drawLayer(backdrop.source)
+            if (backdrop.activeMenus == 0) {
+                drawContent()
+            } else {
+                backdrop.source.record { this@drawWithContent.drawContent() }
+                drawLayer(backdrop.source)
+            }
         }
 }
 
 // The popup lives in a separate window. Sample only its bounds plus the blur margin.
-internal fun Modifier.volumeMenuSurface(opacity: Float): Modifier = composed {
-    val backdrop = LocalVolumeMenuBackdrop.current
+internal fun Modifier.libraryMenuSurface(): Modifier = composed {
+    val backdrop = LocalLibraryMenuBackdrop.current
         ?: return@composed Modifier.background(KoyomiColors.Surface)
+    DisposableEffect(backdrop) {
+        backdrop.activeMenus++
+        onDispose { backdrop.activeMenus-- }
+    }
     var origin by remember { mutableStateOf(Offset.Zero) }
     Modifier.onGloballyPositioned { origin = it.localToScreen(Offset.Zero) }
         .drawWithCache {
@@ -74,7 +100,7 @@ internal fun Modifier.volumeMenuSurface(opacity: Float): Modifier = composed {
             )
             val sample = obtainGraphicsLayer().apply {
                 renderEffect = backdrop.blur
-                colorFilter = ColorFilter.colorMatrix(volumeMenuColorMatrix())
+                colorFilter = ColorFilter.colorMatrix(libraryMenuColorMatrix())
             }
             onDrawBehind {
                 sample.record(size = bounds) {
@@ -83,17 +109,17 @@ internal fun Modifier.volumeMenuSurface(opacity: Float): Modifier = composed {
                     }
                 }
                 translate(-margin.toFloat(), -margin.toFloat()) { drawLayer(sample) }
-                drawRect(KoyomiColors.Surface.copy(alpha = opacity))
+                drawRect(KoyomiColors.Surface.copy(alpha = KoyomiRatios.LibraryMenuGridOpacity))
             }
         }
 }
 
-internal fun volumeMenuColorMatrix(): ColorMatrix {
+internal fun libraryMenuColorMatrix(): ColorMatrix {
     // Normalize contrast around white, matching contrast(c) brightness(2 / (1 + c)) on Web.
-    val contrast = KoyomiRatios.VolumeMenuContrast
+    val contrast = KoyomiRatios.LibraryMenuContrast
     val scale = 2f * contrast / (1f + contrast)
     return ColorMatrix().apply {
-        setToSaturation(KoyomiRatios.VolumeMenuSaturation)
+        setToSaturation(KoyomiRatios.LibraryMenuSaturation)
         for (row in 0..2) {
             for (column in 0..2) this[row, column] *= scale
             this[row, 4] = 255f * (1f - scale)

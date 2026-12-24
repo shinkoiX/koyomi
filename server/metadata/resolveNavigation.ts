@@ -1,9 +1,7 @@
 import fs from 'node:fs/promises';
 import type {NavigationEntry} from '../../shared/library/bookNavigation.js';
-import {getReaderZipArchiveVersion} from '../archive/readerZipArchiveCache.js';
 import type {ParsedChapter} from '../epub/epubReaderTypes.js';
 import {readParagraphAnchorTargets} from '../epub/epubTocChapterReader.js';
-import {getNovelFormatAdapter} from '../novels/novelFormatRegistry.js';
 import {decodeTextBuffer} from '../novels/txt/txtEncoding.js';
 import {resolveStoredShelfPath} from '../pathUtils.js';
 import type {BookFileRecord} from '../types.js';
@@ -24,13 +22,7 @@ export function resolveMangaNavigation(file: BookFileRecord, native: EmbeddedNav
   });
 }
 
-export async function resolveNovelNavigation(file: BookFileRecord, entries: CompanionChapter[]) {
-  const {chapters} = await getNovelFormatAdapter(file.storedPath).readDocument({
-    bookFile: file,
-    bookId: file.bookId,
-    fallbackTitle: file.fileName,
-    resourceVersion: getReaderZipArchiveVersion(file),
-  });
+export async function resolveNovelNavigation(file: BookFileRecord, entries: CompanionChapter[], chapters: ParsedChapter[]) {
   const lines = file.fileName.toLowerCase().endsWith('.txt')
     ? decodeTextBuffer(await fs.readFile(resolveStoredShelfPath(file.storedPath))).split('\n')
     : [];

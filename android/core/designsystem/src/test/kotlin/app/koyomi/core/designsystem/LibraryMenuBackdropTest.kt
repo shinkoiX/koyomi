@@ -1,11 +1,10 @@
-package app.koyomi.feature.catalog
+package app.koyomi.core.designsystem
 
-import app.koyomi.core.designsystem.KoyomiRatios
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-class VolumeMenuBackdropTest {
-    private val filter = volumeMenuColorMatrix()
+class LibraryMenuBackdropTest {
+    private val filter = libraryMenuColorMatrix()
 
     private fun channel(row: Int, r: Float, g: Float, b: Float): Float =
         filter[row, 0] * r + filter[row, 1] * g + filter[row, 2] * b + filter[row, 4]
@@ -23,6 +22,6 @@ class VolumeMenuBackdropTest {
     fun gridMenuUsesTheSelectedCoverOpacity() {
         val dark = channel(0, 0f, 0f, 0f)
         fun onWhite(opacity: Float) = 255f * opacity + dark * (1 - opacity)
-        assertEquals(242.34f, onWhite(KoyomiRatios.VolumeMenuGridOpacity), 0.01f)
+        assertEquals(242.34f, onWhite(KoyomiRatios.LibraryMenuGridOpacity), 0.01f)
     }
 }

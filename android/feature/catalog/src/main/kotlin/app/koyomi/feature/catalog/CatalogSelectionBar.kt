@@ -19,8 +19,6 @@ import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material.icons.outlined.RadioButtonUnchecked
 import androidx.compose.material.icons.outlined.TaskAlt
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -37,7 +35,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.koyomi.core.designsystem.KoyomiColors
-import app.koyomi.core.designsystem.KoyomiSizes
+import app.koyomi.core.designsystem.KoyomiActionMenu
+import app.koyomi.core.designsystem.KoyomiMenuItem
 import app.koyomi.core.designsystem.koyomiShadow
 
 @Composable
@@ -117,31 +116,16 @@ internal fun CatalogSelectionBar(
                 enabled = !isPending,
                 onClick = { moreExpanded = true },
             )
-            DropdownMenu(
+            KoyomiActionMenu(
                 expanded = moreExpanded,
                 onDismissRequest = { moreExpanded = false },
             ) {
-                DropdownMenuItem(
-                    text = {
-                        Text(
-                            if (books.size == allBookIds.size) {
-                                stringResource(R.string.catalog_deselect_all)
-                            } else {
-                                stringResource(R.string.catalog_select_current_page)
-                            },
-                        )
-                    },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = if (books.size == allBookIds.size) {
-                                Icons.Outlined.CheckBoxOutlineBlank
-                            } else {
-                                Icons.Outlined.CheckBox
-                            },
-                            contentDescription = null,
-                            modifier = Modifier.size(KoyomiSizes.IconSmall),
-                        )
-                    },
+                val allSelected = books.size == allBookIds.size
+                KoyomiMenuItem(
+                    label = stringResource(
+                        if (allSelected) R.string.catalog_deselect_all else R.string.catalog_select_current_page,
+                    ),
+                    icon = if (allSelected) Icons.Outlined.CheckBoxOutlineBlank else Icons.Outlined.CheckBox,
                     onClick = {
                         moreExpanded = false
                         onToggleCurrentPage()

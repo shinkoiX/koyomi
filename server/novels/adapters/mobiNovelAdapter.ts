@@ -13,7 +13,7 @@ import {isPathWithinDirectory, resolveStoredShelfPath} from '../../pathUtils.js'
 import {ReaderResourceUnavailableError} from '../../readerErrors.js';
 import type {ScannedBookMetadata} from '../../scanning/scannedBookMetadata.js';
 import {openMobiOrKf8File, readMobiHeaderExtras} from '../mobi/mobiDocumentLoader.js';
-import {buildMobiReaderDocument} from '../mobi/mobiHtmlNormalizer.js';
+import {buildMobiReaderDocument, readMobiChapterStructure} from '../mobi/mobiHtmlNormalizer.js';
 import {guessNovelResourceContentType, type NovelFormatAdapter} from '../novelFormatTypes.js';
 
 export const mobiNovelAdapter: NovelFormatAdapter = {
@@ -51,6 +51,16 @@ export const mobiNovelAdapter: NovelFormatAdapter = {
       };
     } finally {
       await fs.promises.rm(tempResourceDir, {force: true, recursive: true});
+    }
+  },
+
+  async readChapterStructure(input) {
+    const resourceDirectoryPath = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'koyomi-mobi-index-'));
+    try {
+      const loaded = await openMobiOrKf8File(resolveStoredShelfPath(input.bookFile.storedPath), resourceDirectoryPath);
+      return await readMobiChapterStructure({...input, loaded, resourceDirectoryPath});
+    } finally {
+      await fs.promises.rm(resourceDirectoryPath, {force: true, recursive: true});
     }
   },
 

@@ -10,7 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import app.koyomi.core.designsystem.KoyomiAppNavigation
-import app.koyomi.core.designsystem.KoyomiAppShell
+import app.koyomi.core.designsystem.KoyomiLibraryShell
 import app.koyomi.core.designsystem.KoyomiSizes
 import app.koyomi.core.designsystem.KoyomiSpacing
 import app.koyomi.core.designsystem.KoyomiTheme
@@ -25,7 +25,7 @@ fun HomeScreen(
     pendingFavoriteBookIds: Set<String> = emptySet(),
     modifier: Modifier = Modifier,
 ) {
-    KoyomiAppShell(
+    KoyomiLibraryShell(
         navigation = navigation,
         modifier = modifier,
     ) {

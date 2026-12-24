@@ -109,7 +109,7 @@ function MetadataColumnPicker({
 }) {
   return (
     <details className="relative shrink-0">
-      <summary className={`${themeClasses.controlButtonCompact} list-none cursor-pointer`}>
+      <summary className={`${themeClasses.controlButtonCompact} list-none`}>
         <Columns3 className="h-4 w-4 shrink-0" />
         <span>{messages.settings.metadataForm.columns}</span>
         <span className="rounded-full bg-surface px-1.5 py-0.5 text-xs font-semibold text-fg-secondary">
@@ -137,7 +137,7 @@ function MetadataColumnPicker({
             return (
               <label
                 key={definition.id}
-                className="flex cursor-pointer items-center gap-3 rounded-xl px-2 py-2 text-sm text-fg-primary hover:bg-surface-muted"
+                className="flex items-center gap-3 rounded-xl px-2 py-2 text-sm text-fg-primary hover:bg-surface-muted"
               >
                 <input
                   checked={checked}

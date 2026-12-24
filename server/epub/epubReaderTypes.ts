@@ -4,6 +4,8 @@ export interface ParsedChapter extends ReaderChapterRecord {
   sourceSpans?: {path: string; index: number; length: number}[];
   sourceSpine?: number;
   implicitTitle?: boolean;
+  // Title tracks the catalog book name, optionally followed by a split-part suffix.
+  bookTitleSuffix?: string;
   paragraphs: string[];
 }
 

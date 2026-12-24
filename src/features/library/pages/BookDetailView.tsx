@@ -1,4 +1,4 @@
-import {useState} from 'react';
+import {type RefObject, useState} from 'react';
 
 import {ArrowLeft} from 'lucide-react';
 
@@ -17,6 +17,7 @@ import {messages} from '@/i18n';
 import {themeClasses} from '@/theme/tokens';
 
 interface BookDetailViewProps {
+  detailRef: RefObject<HTMLDivElement | null>;
   book: LibraryBook;
   chapters: BookChapter[];
   navigation?: NavigationEntry[];
@@ -48,7 +49,7 @@ export function BookDetailView(props: BookDetailViewProps) {
 
   return (
     <>
-      <div className="min-w-0 space-y-7 md:space-y-9">
+      <div ref={props.detailRef} className="min-w-0 space-y-7 md:space-y-9">
         <div>
           <button
             className={`group mb-8 flex items-center gap-2 text-sm font-semibold transition-colors hover:text-fg-primary ${themeClasses.textSecondary}`}

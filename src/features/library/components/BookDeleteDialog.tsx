@@ -92,7 +92,7 @@ export function BookDeleteDialog({
               </div>
             </div>
 
-            <label className="mt-6 flex cursor-pointer items-center gap-3 px-1">
+            <label className="mt-6 flex items-center gap-3 px-1">
               <input
                 checked={deleteSourceFiles}
                 className="mt-1 h-4 w-4 accent-current"

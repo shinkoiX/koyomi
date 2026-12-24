@@ -9,7 +9,7 @@ import {
   markLeadingChapterTitleParagraph,
 } from './epubChapterHtml.js';
 import {createEpubDocumentImageDimensionResolver} from './epubDocumentImageDimensions.js';
-import {readTocGroupedChapters} from './epubTocChapterReader.js';
+import {readTocGroupedChapters, readTocStructure} from './epubTocChapterReader.js';
 import type {
   ManifestItem,
   ParsedChapter,
@@ -46,6 +46,35 @@ export async function readEpubReaderDocument(
   fallbackTitle: string,
   resourceVersion: string,
 ): Promise<{bookStylesheet: string; chapters: ParsedChapter[]}> {
+  const {documents, tocEntries} = await readEpubSpine(zip, createEpubDocumentImageDimensionResolver(zip));
+  const bookStylesheet = await buildEpubBookStylesheet({
+    documents,
+    resolveResourceUrl: (resourcePath) => buildReaderResourceUrl(bookId, resourcePath, resourceVersion),
+    zip,
+  });
+  const {embeddedFontFamilies} = bookStylesheet;
+  const chapters = tocEntries.length === 0
+    ? readSpineAsStandaloneChapters(bookId, documents, fallbackTitle, resourceVersion, embeddedFontFamilies)
+    : readTocGroupedChapters({bookId, documents, embeddedFontFamilies, fallbackTitle, tocEntries, resourceVersion});
+
+  return {bookStylesheet: bookStylesheet.css, chapters};
+}
+
+export async function readEpubChapterStructure(
+  bookId: string,
+  zip: JSZip,
+  fallbackTitle: string,
+  resourceVersion: string,
+) {
+  const {documents, tocEntries} = await readEpubSpine(zip);
+  return tocEntries.length === 0
+    ? readSpineAsStandaloneChapters(bookId, documents, fallbackTitle, resourceVersion)
+    : readTocStructure({bookId, documents, fallbackTitle, tocEntries, resourceVersion});
+}
+
+type ImageResolver = ReturnType<typeof createEpubDocumentImageDimensionResolver>;
+
+async function readEpubSpine(zip: JSZip, resolveImages?: ImageResolver) {
   const opfPath = await findPackageDocumentPath(zip);
   const opfDocument = await readZipText(zip, opfPath);
   const opf = parseXmlRecord(opfDocument);
@@ -70,31 +99,8 @@ export async function readEpubReaderDocument(
     .filter((item): item is SpineItemRef => item.itemIdRef.length > 0);
   const opfDirectoryPath = path.posix.dirname(opfPath);
   const tocEntries = await buildTocEntries(zip, opfDirectoryPath, manifestItems, spine);
-  const documents = await readSpineDocuments(zip, opfDirectoryPath, manifestById, spineItems);
-  const bookStylesheet = await buildEpubBookStylesheet({
-    documents,
-    resolveResourceUrl: (resourcePath) => buildReaderResourceUrl(bookId, resourcePath, resourceVersion),
-    zip,
-  });
-  const chapters = tocEntries.length === 0
-    ? await readSpineAsStandaloneChapters(
-      bookId,
-      documents,
-      fallbackTitle,
-      buildStandaloneChapterIdByPath(documents),
-      resourceVersion,
-      bookStylesheet.embeddedFontFamilies,
-    )
-    : await readTocGroupedChapters({
-      bookId,
-      documents,
-      embeddedFontFamilies: bookStylesheet.embeddedFontFamilies,
-      fallbackTitle,
-      tocEntries,
-      resourceVersion,
-    });
-
-  return {bookStylesheet: bookStylesheet.css, chapters};
+  const documents = await readSpineDocuments(zip, opfDirectoryPath, manifestById, spineItems, resolveImages);
+  return {documents, tocEntries};
 }
 
 export function selectChapter(chapters: ParsedChapter[], chapterId?: string) {
@@ -109,14 +115,14 @@ export function selectChapter(chapters: ParsedChapter[], chapterId?: string) {
   return chapters[0];
 }
 
-async function readSpineAsStandaloneChapters(
+function readSpineAsStandaloneChapters(
   bookId: string,
   documents: ReadableSpineDocument[],
   fallbackTitle: string,
-  chapterIdByPath: Map<string, string>,
   resourceVersion: string,
-  embeddedFontFamilies: ReadonlySet<string>,
+  embeddedFontFamilies?: ReadonlySet<string>,
 ) {
+  const chapterIdByPath = buildStandaloneChapterIdByPath(documents);
   const chapters: ParsedChapter[] = [];
 
   for (const document of documents) {
@@ -153,9 +159,9 @@ async function readSpineDocuments(
   opfDirectoryPath: string,
   manifestById: Map<string, ManifestItem>,
   spineItems: SpineItemRef[],
+  resolveImages?: ImageResolver,
 ) {
   const documents: ReadableSpineDocument[] = [];
-  const resolveImageDimensions = createEpubDocumentImageDimensionResolver(zip);
 
   for (const [index, spineItem] of spineItems.entries()) {
     const manifestItem = manifestById.get(spineItem.itemIdRef);
@@ -169,7 +175,7 @@ async function readSpineDocuments(
     documents.push({
       index,
       manifestItem,
-      markup: await resolveImageDimensions(documentPath, markup),
+      markup: resolveImages ? await resolveImages(documentPath, markup) : markup,
       path: documentPath,
     });
   }
@@ -204,5 +210,6 @@ function buildEmptyFallbackChapter(fallbackTitle: string): ParsedChapter {
     order: 1,
     paragraphs: [`${fallbackTitle} does not include readable paragraph content yet.`],
     title: fallbackTitle,
+    bookTitleSuffix: '',
   };
 }

@@ -76,6 +76,7 @@ export function splitTxtIntoChapters(text: string, fallbackTitle: string): Parse
       chapters.push({
         id: `txt-chapter-${order}`,
         implicitTitle: !section.hasExplicitHeading,
+        ...(!section.hasExplicitHeading && {bookTitleSuffix: chunk.title.slice(section.title.length)}),
         order,
         paragraphs: renderedParagraphs,
         title: chunk.title,
@@ -89,6 +90,7 @@ export function splitTxtIntoChapters(text: string, fallbackTitle: string): Parse
       order: 1,
       paragraphs: [`${escapeHtml(fallbackTitle)} does not include readable paragraph content yet.`],
       title: fallbackTitle,
+      bookTitleSuffix: '',
     }];
   }
 

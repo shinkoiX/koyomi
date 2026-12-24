@@ -31,7 +31,7 @@ export const txtNovelAdapter: NovelFormatAdapter = {
     };
   },
 
-  async readDocument(input) {
+  async readChapterStructure(input) {
     const filePath = resolveStoredShelfPath(input.bookFile.storedPath);
     const buffer = await fs.promises.readFile(filePath);
     const decodedText = decodeTextBuffer(buffer);
@@ -40,10 +40,11 @@ export const txtNovelAdapter: NovelFormatAdapter = {
       throw new ReaderBookUnavailableError('This TXT file does not contain readable content.');
     }
 
-    return {
-      bookStylesheet: '',
-      chapters: splitTxtIntoChapters(decodedText, input.fallbackTitle),
-    };
+    return splitTxtIntoChapters(decodedText, input.fallbackTitle);
+  },
+
+  async readDocument(input) {
+    return {bookStylesheet: '', chapters: await this.readChapterStructure(input)};
   },
 
   async readResource() {

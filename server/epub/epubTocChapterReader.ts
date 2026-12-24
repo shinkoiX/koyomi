@@ -18,16 +18,33 @@ interface PlannedSpineDocument {
   starts: PlannedChapterStart[];
 }
 
-export async function readTocGroupedChapters(input: {
+interface TocInput {
   bookId: string;
   documents: ReadableSpineDocument[];
   embeddedFontFamilies?: ReadonlySet<string>;
   fallbackTitle: string;
   resourceVersion: string;
   tocEntries: TocEntry[];
-}) {
+}
+
+// The planning pass already locates every fragment. Indexing needs no second render for links or fonts.
+export function readTocStructure(input: TocInput) {
+  return groupChapters(input.fallbackTitle, buildDocumentPlans(input), (plan) => plan.previewParagraphs);
+}
+
+export function readTocGroupedChapters(input: TocInput) {
   const plans = buildDocumentPlans(input);
   const chapterIdByTarget = buildChapterIdByTarget(plans);
+  return groupChapters(input.fallbackTitle, plans, ({document}) => extractParagraphsFromMarkup(
+    input.bookId, document.path, document.markup, chapterIdByTarget, input.resourceVersion, input.embeddedFontFamilies,
+  ));
+}
+
+function groupChapters(
+  fallbackTitle: string,
+  plans: PlannedSpineDocument[],
+  paragraphsFor: (plan: PlannedSpineDocument) => string[],
+) {
   const chapters: ParsedChapter[] = [];
   let currentChapter: ParsedChapter | null = null;
   let frontMatterParagraphs: string[] = [];
@@ -38,14 +55,7 @@ export async function readTocGroupedChapters(input: {
       continue;
     }
 
-    const paragraphs = extractParagraphsFromMarkup(
-      input.bookId,
-      plan.document.path,
-      plan.document.markup,
-      chapterIdByTarget,
-      input.resourceVersion,
-      input.embeddedFontFamilies,
-    );
+    const paragraphs = paragraphsFor(plan);
 
     if (paragraphs.length === 0) {
       continue;
@@ -65,7 +75,7 @@ export async function readTocGroupedChapters(input: {
   pushFrontMatter();
   pushCurrentChapter();
 
-  return chapters.length > 0 ? chapters : [buildEmptyFallbackChapter(input.fallbackTitle)];
+  return chapters.length > 0 ? chapters : [buildEmptyFallbackChapter(fallbackTitle)];
 
   function appendParagraphs(path: string, paragraphs: string[]) {
     if (!paragraphs.length) return;
@@ -101,7 +111,8 @@ export async function readTocGroupedChapters(input: {
       sourceSpans: frontSpans,
       order: chapters.length + 1,
       paragraphs: frontMatterParagraphs,
-      title: input.fallbackTitle,
+      title: fallbackTitle,
+      bookTitleSuffix: '',
     });
     frontMatterParagraphs = [];
     frontSpans = [];
@@ -244,5 +255,6 @@ function buildEmptyFallbackChapter(fallbackTitle: string): ParsedChapter {
     order: 1,
     paragraphs: [`${fallbackTitle} does not include readable paragraph content yet.`],
     title: fallbackTitle,
+    bookTitleSuffix: '',
   };
 }

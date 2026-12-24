@@ -6,11 +6,13 @@ import {appRoutes} from '@/app/router/paths';
 import {warmReaderRouteData} from '@/app/router/catalogRoutePreload';
 import {ErrorPanel, LoadingPanel} from '@/app/router/RoutePanels';
 import {getBackTarget, type BookRouteState} from '@/app/router/routeNavigation';
+import {setRouteScrollPosition} from '@/app/router/routeScrollPositionCache';
 import {getRouteErrorMessage, hasReadingProgress} from '@/app/router/routeStateHelpers';
 import type {BookRouteProps} from '@/app/router/routeTypes';
 import {useBookDetailRouteData} from '@/app/router/useCatalogRouteData';
 import {useBookChapters} from '@/features/library/hooks/useBookChapters';
 import {useMangaVolumeItems} from '@/features/library/hooks/useMangaVolumeItems';
+import {useSeriesTransition} from '@/features/library/hooks/useSeriesTransition';
 import type {BookChapter} from '@/features/library/models/types';
 import {getBookContentLabels} from '@/features/library/models/bookContentLabels';
 import {BookDetailView} from '@/features/library/pages/BookDetailView';
@@ -39,6 +41,16 @@ export default function BookRoute({
   });
   const {items: chapters, actions: volumeActions} = useMangaVolumeItems(bookId, bookChapters.chapters, mangaVolumeActions);
 
+  const manga = serverBook?.bookType === 'Manga';
+  const requestedVolume = new URLSearchParams(location.search).get('volume');
+  const currentVolumeId = serverBook?.lastReadChapterId ?? bookChapters.currentVolumeId;
+  const volume = manga ? chapters.find((item) => item.id === requestedVolume)
+    ?? chapters.find((item) => item.id === currentVolumeId) ?? chapters[0] : undefined;
+  const series = volume && chapters.length > 1
+    ? selectSeries<BookChapter>(chapters, volume.id)
+    : selectSeries<SeriesBook>(bookChapters.series, bookId);
+  const detailRef = useSeriesTransition(series, serverBook?.id);
+
   useEffect(() => {
     if (
       completedOverride &&
@@ -62,7 +74,7 @@ export default function BookRoute({
   }, [favoriteOverride, serverBook]);
 
   useEffect(() => {
-    if (serverBook) {
+    if (serverBook?.bookType === 'Manga') {
       warmReaderRouteData(serverBook);
     }
   }, [serverBook]);
@@ -87,19 +99,11 @@ export default function BookRoute({
         : sourceBook.isFavorite,
   };
   const isFavorite = book.isFavorite;
-  const manga = book.bookType === 'Manga';
-  const requestedVolume = new URLSearchParams(location.search).get('volume');
-  const currentVolumeId = book.lastReadChapterId ?? bookChapters.currentVolumeId;
-  const volume = manga ? chapters.find((item) => item.id === requestedVolume)
-    ?? chapters.find((item) => item.id === currentVolumeId) ?? chapters[0] : undefined;
-  const series = volume && chapters.length > 1
-    ? selectSeries<BookChapter>(chapters, volume.id)
-    : selectSeries<SeriesBook>(bookChapters.series, book.id);
   const canResume = volume ? volume.id === currentVolumeId : hasReadingProgress(book);
   const showDetail = (id: string, volumeId?: string) => {
     const path = volumeId ? appRoutes.bookVolume(id, volumeId) : appRoutes.book(id);
+    setRouteScrollPosition(path, 0);
     void navigate(path, {state: {backTo, fromSeries: true} satisfies BookRouteState});
-    window.scrollTo(0, 0);
   };
   const read = (target?: ReadingTarget) => {
     void navigate(appRoutes.reader(book.id), {
@@ -143,6 +147,7 @@ export default function BookRoute({
 
   return (
     <BookDetailView
+      detailRef={detailRef}
       book={volume?.metadata ? {...book, ...volume.metadata} : book}
       volume={volume}
       canResume={canResume}

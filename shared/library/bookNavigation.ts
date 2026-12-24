@@ -42,3 +42,9 @@ export function selectSeries<T extends {id: string}>(items: T[], id: string): Se
   const currentIndex = items.findIndex((item) => item.id === id);
   if (items.length > 1 && currentIndex >= 0) return {items, currentIndex};
 }
+
+export function seriesDirection(previous: SeriesSelection<{id: string}> | undefined, targetId: string) {
+  if (!previous || previous.items[previous.currentIndex].id === targetId) return 0;
+  const nextIndex = previous.items.findIndex((item) => item.id === targetId);
+  return nextIndex < 0 ? 0 : Math.sign(nextIndex - previous.currentIndex);
+}

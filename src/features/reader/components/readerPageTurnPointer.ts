@@ -2,8 +2,11 @@ import type {MouseEvent} from 'react';
 
 export type ReaderPageTurnPointerZone = 'center' | 'left' | 'right';
 
-export const pageTurnPreviousCursor = buildPageTurnCursor('M14 6l-6 6 6 6', 'w-resize');
-export const pageTurnNextCursor = buildPageTurnCursor('M10 6l6 6-6 6', 'e-resize');
+const pageTurnCursors = {
+  left: buildPageTurnCursor('M14 6l-6 6 6 6', 'w-resize'),
+  center: 'pointer',
+  right: buildPageTurnCursor('M10 6l6 6-6 6', 'e-resize'),
+};
 
 const readerPageTurnSideZoneRatio = 0.35;
 
@@ -30,16 +33,7 @@ export function updateReaderPageTurnHoverCursor(event: MouseEvent<HTMLElement>) 
     return;
   }
 
-  const pointerZone = getReaderPageTurnPointerZone(event.clientX);
-
-  if (pointerZone === 'center') {
-    resetReaderPageTurnHoverCursor(event);
-    return;
-  }
-
-  event.currentTarget.style.cursor = pointerZone === 'right'
-    ? pageTurnNextCursor
-    : pageTurnPreviousCursor;
+  event.currentTarget.style.cursor = pageTurnCursors[getReaderPageTurnPointerZone(event.clientX)];
 }
 
 export function resetReaderPageTurnHoverCursor(event: MouseEvent<HTMLElement>) {

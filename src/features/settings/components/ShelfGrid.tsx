@@ -17,7 +17,7 @@ export function ShelfGrid({shelves, onOpenSettings, onOpenUpload}: ShelfGridProp
   return (
     <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-3">
       {shelves.map((shelf) => (
-        <div key={shelf.id} className="group flex cursor-pointer flex-col items-center">
+        <div key={shelf.id} className="group flex flex-col items-center">
           <div className="relative mb-4 aspect-[3/2] w-full overflow-hidden rounded-2xl bg-surface-muted shadow-sm transition-all group-hover:shadow-md">
             <ShelfCoverCollage
               cover={shelf.cover}

@@ -5,12 +5,15 @@ import {companionSizeLimit} from '../../shared/library/companionUpload.js';
 import {getReaderZipArchive} from '../archive/readerZipArchiveCache.js';
 import {getActiveBookFileByBookId, listBookFilesByShelfId} from '../books/bookFileRepository.js';
 import {listBooksByShelfId} from '../books/bookRepository.js';
+import type {ParsedChapter} from '../epub/epubReaderTypes.js';
 import {readEpubSeries} from '../epub/epubSeries.js';
 import {findPackageDocumentPath, getRecord, parseXmlRecord, readZipText} from '../epub/epubXmlUtils.js';
 import {getCachedMangaVolumeSource} from '../manga/mangaSourceLoader.js';
 import type {BookCompanion, EmbeddedNavigation} from '../metadata/companionTypes.js';
 import {readIndex, saveCompanion, saveNavigation} from '../metadata/navigationRepository.js';
 import {resolveMangaNavigation, resolveNovelNavigation} from '../metadata/resolveNavigation.js';
+import {indexNovelChapters, readNovelStructure} from '../novels/novelChapterIndex.js';
+import {hasNovelChapterIndex} from '../novels/novelChapterIndexRepository.js';
 import {resolveStoredShelfPath} from '../pathUtils.js';
 import {localMetadataReaders} from '../pluginRegistry.js';
 import {compareNaturalText} from '../sortUtils.js';
@@ -68,6 +71,15 @@ export async function scanBookCompanions(
     files.sort((a, b) => compareNaturalText(a.fileName, b.fileName));
     const primary = manga ? files[0] : activeNovels.get(bookId);
     if (!primary) continue;
+    // Index the native structure even when a companion is missing or malformed.
+    let structure: ParsedChapter[] | undefined;
+    if (!manga && !hasNovelChapterIndex(primary)) {
+      try {
+        structure = (await indexNovelChapters(primary)).structure;
+      } catch {
+        errors.push('Could not index chapters for ' + primary.fileName + '.');
+      }
+    }
     const folder = path.dirname(resolveStoredShelfPath(primary.storedPath));
     const root = primary.sourceType === 'watch' ? shelf.watchedPath : shelf.uploadsPath;
     let group: BookCompanion | undefined;
@@ -95,7 +107,8 @@ export async function scanBookCompanions(
         const input = local?.chapters ?? volume?.chapters;
         const navigation = manga ? resolveMangaNavigation(file, native, input)
           : input && (cached && JSON.stringify(input) === JSON.stringify(cached.input)
-            ? cached.file.navigation : await resolveNovelNavigation(file, input));
+            ? cached.file.navigation
+            : await resolveNovelNavigation(file, input, structure ?? await readNovelStructure(file)));
         const title = local?.title ?? volume?.title;
         const position = local?.position ?? volume?.position;
         const metadata = manga && files.length > 1 ? local?.metadata : undefined;

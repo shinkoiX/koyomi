@@ -85,8 +85,11 @@
   --koyomi-size-icon-small: 1rem;
   --koyomi-size-icon-default: 1.25rem;
   --koyomi-size-book-action: 2.25rem;
-  --koyomi-size-volume-menu-width: 17rem;
-  --koyomi-size-volume-menu-blur: 0.75rem;
+  --koyomi-size-library-menu-min-width: 11rem;
+  --koyomi-size-library-menu-max-width: 14.75rem;
+  --koyomi-size-library-menu-item-height: 2.125rem;
+  --koyomi-size-library-menu-blur: 0.75rem;
+  --koyomi-size-series-transition-offset: 2rem;
   --koyomi-size-mobile-navigation-item: 2.75rem;
   --koyomi-font-size-caption: 0.75rem;
   --koyomi-font-size-body-small: 0.875rem;
@@ -101,8 +104,8 @@
   --koyomi-duration-page: 300ms;
   --koyomi-duration-cover: 500ms;
   --koyomi-ratio-book-cover: 0.6666666667;
-  --koyomi-ratio-volume-menu-grid-opacity: 0.92;
-  --koyomi-ratio-volume-menu-saturation: 0;
-  --koyomi-ratio-volume-menu-contrast: 0.45;
-  --koyomi-ratio-volume-menu-divider-opacity: 0.64;
+  --koyomi-ratio-library-menu-grid-opacity: 0.92;
+  --koyomi-ratio-library-menu-saturation: 0;
+  --koyomi-ratio-library-menu-contrast: 0.45;
+  --koyomi-ratio-library-menu-divider-opacity: 0.64;
 }

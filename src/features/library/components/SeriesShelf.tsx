@@ -2,6 +2,7 @@ import {useLayoutEffect, useRef, useState} from 'react';
 import {ChevronLeft, ChevronRight} from 'lucide-react';
 import type {SeriesBook, SeriesSelection} from '@shared/library/bookNavigation.js';
 import type {BookChapter, MangaVolumeItemActions} from '../models/types';
+import {warmBookRouteData} from '@/app/router/catalogRoutePreload';
 import {messages} from '@/i18n';
 import {MangaVolumeCard, SeriesCoverCard} from './SeriesCoverCard';
 
@@ -70,7 +71,11 @@ export function SeriesShelf({volumes, series, actions, onSelectVolume, onSelectS
       </div>
       <div ref={ref} className="relative flex snap-x gap-3 overflow-x-auto overscroll-x-contain pb-3 md:gap-5">
         {items.map((item, index) => (
-          <div key={item.id} className="w-24 shrink-0 snap-start sm:w-28 lg:w-32">
+          <div
+            key={item.id}
+            className="w-24 shrink-0 snap-start sm:w-28 lg:w-32"
+            onPointerEnter={'order' in item || index === currentIndex ? undefined : () => warmBookRouteData(item.id)}
+          >
             {'order' in item ? (
               <MangaVolumeCard
                 actions={actions}

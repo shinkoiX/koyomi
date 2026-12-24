@@ -40,6 +40,12 @@ class CatalogModelsTest {
         assertEquals(series, novelDetail.related)
         assertEquals(2, novelDetail.currentIndex)
         assertEquals(0, novelDetail.firstVisibleIndex(6))
+        for (selection in listOf(detail, novelDetail)) {
+            assertEquals(0, selection.directionTo("3"))
+            assertEquals(0, selection.directionTo("outside"))
+            assertEquals(1, selection.directionTo("6"))
+            assertEquals(-1, selection.directionTo("2"))
+        }
         assertEquals(emptyList<SeriesBook>(), detailSeries(novel, emptyList(), series.take(2), null, null).related)
     }
 

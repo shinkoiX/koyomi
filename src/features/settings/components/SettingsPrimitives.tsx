@@ -157,7 +157,7 @@ export function UploadChoicePanel({
 }) {
   return (
     <div
-      className={`group relative flex flex-1 cursor-pointer flex-col items-center justify-center overflow-hidden bg-surface p-8 transition-colors duration-300 hover:bg-surface-muted ${
+      className={`group relative flex flex-1 flex-col items-center justify-center overflow-hidden bg-surface p-8 transition-colors duration-300 hover:bg-surface-muted ${
         withBorder ? 'border-b border-border-subtle md:border-b-0 md:border-r' : ''
       }`}
     >
@@ -188,10 +188,8 @@ export function SettingsToggleRow({
   return (
     <button
       aria-pressed={enabled}
-      className={`group flex w-full items-center justify-between gap-4 text-left ${
-        disabled ? 'cursor-not-allowed opacity-70' : 'cursor-pointer'
-      }`}
-      disabled={disabled}
+      className="group flex w-full items-center justify-between gap-4 text-left disabled:opacity-70"
+      disabled={disabled || !onChange}
       onClick={() => onChange?.(!enabled)}
       type="button"
     >

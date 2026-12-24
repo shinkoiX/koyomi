@@ -36,6 +36,7 @@ export interface NovelReaderResource {
 
 export interface NovelFormatAdapter {
   readonly extensions: readonly string[];
+  readChapterStructure(input: ReadNovelDocumentInput): Promise<ParsedChapter[]>;
   readDocument(input: ReadNovelDocumentInput): Promise<NovelReaderDocument>;
   readResource(bookFile: BookFileRecord, resourcePath: string): Promise<NovelReaderResource>;
   scanMetadata(input: ScanNovelMetadataInput): Promise<ScannedBookMetadata>;

@@ -1,5 +1,5 @@
 import {getReaderZipArchive, getReaderZipArchiveVersion} from '../../archive/readerZipArchiveCache.js';
-import {readEpubReaderDocument} from '../../epub/epubChapterReader.js';
+import {readEpubChapterStructure, readEpubReaderDocument} from '../../epub/epubChapterReader.js';
 import {scanEpubMetadata} from '../../epub/epubMetadataScanner.js';
 import {normalizeZipPath} from '../../epub/epubXmlUtils.js';
 import {ReaderBookUnavailableError, ReaderResourceUnavailableError} from '../../readerErrors.js';
@@ -17,6 +17,11 @@ export const epubNovelAdapter: NovelFormatAdapter = {
       filePath: input.filePath,
       logger: input.logger,
     });
+  },
+
+  async readChapterStructure(input) {
+    const archive = await getReaderZipArchive(input.bookFile);
+    return readEpubChapterStructure(input.bookId, archive, input.fallbackTitle, input.resourceVersion);
   },
 
   async readDocument(input) {

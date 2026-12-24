@@ -65,6 +65,12 @@ export function createDatabaseSchema(database: Database.Database) {
       data TEXT NOT NULL
     );
 
+    CREATE TABLE IF NOT EXISTS novel_chapter_indexes (
+      file_id TEXT PRIMARY KEY REFERENCES book_files(id) ON DELETE CASCADE,
+      fingerprint TEXT NOT NULL,
+      data TEXT NOT NULL
+    );
+
     CREATE TABLE IF NOT EXISTS book_companions (
       book_id TEXT PRIMARY KEY REFERENCES books(id) ON DELETE CASCADE,
       metadata TEXT NOT NULL,
