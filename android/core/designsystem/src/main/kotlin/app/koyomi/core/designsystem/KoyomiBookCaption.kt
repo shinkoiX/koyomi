@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -68,7 +69,7 @@ fun KoyomiBookCaption(
     val caption = bookCaptionText(title, info, info?.number?.let { volumeLabel(it) }, compact, seriesTitle, detail)
     val seriesGrid = seriesTitle != null
     Column(modifier = modifier) {
-        CaptionHeading(caption.heading, current, singleLine = seriesGrid)
+        CaptionHeading(caption.heading, current, singleLine = seriesGrid || (current && info?.number != null))
         if (seriesGrid && caption.subtitle != null) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
@@ -100,12 +101,13 @@ private fun CaptionDetail(text: String, modifier: Modifier = Modifier, maxLines:
 
 @Composable
 private fun CaptionHeading(primary: String, current: Boolean, singleLine: Boolean) {
-    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(
             text = primary,
             modifier = Modifier.weight(1f, fill = false),
             color = KoyomiColors.FgPrimary,
             fontSize = 14.sp,
+            autoSize = if (current && singleLine) TextAutoSize.StepBased(11.sp, 14.sp, 1.sp) else null,
             lineHeight = 20.sp,
             fontWeight = FontWeight.SemiBold,
             maxLines = if (singleLine) 1 else 2,
@@ -116,9 +118,10 @@ private fun CaptionHeading(primary: String, current: Boolean, singleLine: Boolea
                 text = stringResource(R.string.koyomi_current),
                 modifier = Modifier.padding(top = 2.dp)
                     .background(KoyomiColors.AccentSoft, CircleShape)
-                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                    .padding(horizontal = 4.dp, vertical = 2.dp),
                 color = KoyomiColors.AccentStrong,
                 fontSize = 10.sp,
+                letterSpacing = (-0.25).sp,
                 lineHeight = 12.sp,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,

@@ -40,7 +40,7 @@ export const bookMessages = {
   notStarted: 'Not started',
   neverRead: 'Never read',
   series: 'Series',
-  current: '当前',
+  current: 'Current',
   scrollBack: 'Show previous books',
   scrollForward: 'Show more books',
   sourcePage: (page: number) => `p. ${page}`,
