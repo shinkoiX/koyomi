@@ -2,7 +2,9 @@ package app.koyomi.android
 
 import app.koyomi.shared.network.KoyomiApiException
 import app.koyomi.shared.reader.ReaderPosition
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -11,6 +13,44 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ReaderProgressSyncControllerTest {
+    @Test
+    fun waitsForTheTerminalWriteEvenWhenThePreviousOneIsInFlight() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val sent = mutableListOf<Int>()
+        var fail = false
+        val sync = ReaderProgressSyncController(
+            scope = this,
+            loadReadingProgress = { null },
+            saveReadingProgress = { saved, _ ->
+                if (fail) error("offline")
+                sent.add(saved.anchorIndex)
+                if (sent.size == 1) gate.await()
+                saved
+            },
+            scheduleLocalPosition = { _, _ -> },
+            persistLocalPosition = { _, _ -> },
+            currentSuggestion = { null },
+            showSuggestion = {},
+            onSavedPosition = { true },
+            onProgressProjectionChanged = {},
+            saveDelayMillis = 0,
+        )
+        val last = position(10, null)
+        sync.switchBook(last.bookId)
+        sync.update(position(9, null))
+        runCurrent()
+        val finish = async { sync.finishBook(last) }
+        runCurrent()
+        assertEquals(false, finish.isCompleted)
+        gate.complete(Unit)
+        assertEquals(true, finish.await())
+        assertEquals(listOf(9, 10), sent)
+        fail = true
+        assertEquals(false, sync.finishBook(last))
+        sync.switchBook("another")
+        assertEquals(false, sync.finishBook(last))
+    }
+
     @Test
     fun refreshesCatalogOnceWhenTheLastSaveFinishedBeforeLeaving() = runTest {
         val local = position(anchorIndex = 3, updatedAt = null)

@@ -54,6 +54,7 @@ interface ReaderRouteViewModelInput {
   bookId: string;
   closeTo?: string | null;
   initialChapterId?: string | null;
+  resumeChapterId?: string;
   initialIndex?: number;
   isTemporary?: boolean;
   navigate: NavigateFunction;
@@ -67,6 +68,7 @@ export function useReaderRouteViewModel({
   bookId,
   closeTo = null,
   initialChapterId,
+  resumeChapterId,
   initialIndex,
   isTemporary = false,
   navigate,
@@ -90,7 +92,7 @@ export function useReaderRouteViewModel({
     bookId,
     enabled: isReaderEnabled,
     gateway: readerGateway,
-    initialChapterId,
+    initialChapterId: initialChapterId ?? resumeChapterId,
     useRoutePayloadCache: !isTemporary,
   });
   const readerAppearance = useReaderAppearanceSettings(
@@ -329,6 +331,12 @@ export function useReaderRouteViewModel({
 
   return {
     book,
+    continuation: book && reader.readerData && !isTemporary && !isReaderLoading && !reader.readerError &&
+      !readingProgress.isRestoringProgress && activeChapterIndex >= 0 && nextChapterId === null ? {
+        revision: reader.readerData.contentRevision,
+        canPreload: reader.canPreload,
+        finishBook: readingProgress.finishBook,
+      } : null,
     bookStylesheet: reader.readerData?.bookStylesheet ?? null,
     readerOverlayProps: {
       activeBook: isTemporary

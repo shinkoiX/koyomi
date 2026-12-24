@@ -105,32 +105,29 @@ async function prefetchReaderRouteData(book: BookBase) {
     return;
   }
 
-  const [globalSettings, shelfSettings, progress] = await Promise.all([
-    libraryGateway.getMangaReaderAppearanceSettings(),
-    libraryGateway.getShelfMangaReaderAppearanceSettings(book.shelfId),
+  const [options, progress] = await Promise.all([
+    getMangaPreloadOptions(book.id, book.shelfId),
     progressRequest,
     readerCacheSettingsRequest,
   ]);
-  const settings = mergeMangaReaderAppearanceSettings(
-    shelfSettings ?? globalSettings,
-    readBookMangaReaderAppearanceOverrides(book.id),
-  );
-  const pageLayout = resolveMangaReaderPreloadPageLayout(
-    settings.pageLayoutMode,
-  );
-
   await prefetchMangaReaderRoutePayload({
-    bookId: book.id,
-    doublePageIncludesCover: settings.doublePageIncludesCover,
-    pageLayout,
-    pageTurnDirection: settings.pageTurnDirection,
-    volumeId: progress?.chapterId ?? null,
+    bookId: book.id, ...options, volumeId: progress?.chapterId ?? null,
   }, () => libraryGateway.getMangaReaderBook(book.id, {
-    doublePageIncludesCover: settings.doublePageIncludesCover,
-    pageLayout,
-    pageTurnDirection: settings.pageTurnDirection,
-    volumeId: progress?.chapterId ?? undefined,
+    ...options, volumeId: progress?.chapterId ?? undefined,
   }));
+}
+
+export async function getMangaPreloadOptions(bookId: string, shelfId: string) {
+  const [global, shelf] = await Promise.all([
+    libraryGateway.getMangaReaderAppearanceSettings(),
+    libraryGateway.getShelfMangaReaderAppearanceSettings(shelfId),
+  ]);
+  const settings = mergeMangaReaderAppearanceSettings(shelf ?? global, readBookMangaReaderAppearanceOverrides(bookId));
+  return {
+    pageLayout: resolveMangaReaderPreloadPageLayout(settings.pageLayoutMode),
+    pageTurnDirection: settings.pageTurnDirection,
+    doublePageIncludesCover: settings.doublePageIncludesCover,
+  };
 }
 
 function resolveMangaReaderPreloadPageLayout(

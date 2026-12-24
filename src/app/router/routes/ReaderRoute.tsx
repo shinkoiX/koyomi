@@ -1,11 +1,14 @@
-import {useLayoutEffect, useRef} from 'react';
+import {useLayoutEffect, useRef, useState} from 'react';
 
-import {useLocation, useNavigate, useParams} from 'react-router-dom';
+import {useLocation, useNavigate, useNavigationType, useParams} from 'react-router-dom';
 
+import {resumeChapter} from '@/features/reader/models/seriesContinuation';
+import {SeriesContinuationDialog} from '@/features/reader/components/SeriesContinuationDialog';
+import {useSeriesContinuation} from '@/app/router/useSeriesContinuation';
 import {appRoutes} from '@/app/router/paths';
 import {ensureReaderHomeFallbackHistory} from '@/app/router/readerHomeFallback';
 import {ErrorPanel, LoadingPanel} from '@/app/router/RoutePanels';
-import {getBackTarget, hasBookRouteState} from '@/app/router/routeNavigation';
+import {getBackTarget, hasBookRouteState, type BookRouteState} from '@/app/router/routeNavigation';
 import {getCloseTarget, getInitialChapterId, getRestoreProgress} from '@/app/router/routeStateHelpers';
 import type {RefreshableRouteProps} from '@/app/router/routeTypes';
 import {useBookDetailRouteData} from '@/app/router/useCatalogRouteData';
@@ -16,15 +19,32 @@ import {ReaderBookStylesheet} from '@/features/reader/components/ReaderBookStyle
 import {ReaderOverlay} from '@/features/reader/components/ReaderOverlay';
 
 export default function ReaderRoute({refreshVersion}: RefreshableRouteProps) {
+  const {bookId} = useParams();
+  const [finished, setFinished] = useState<string[]>([]);
   const location = useLocation();
+  return <ReaderSession
+    key={bookId}
+    refreshVersion={refreshVersion}
+    returning={finished.includes(location.key)}
+    markFinished={() => setFinished((keys) => [...keys, location.key])}
+  />;
+}
+
+function ReaderSession({refreshVersion, returning, markFinished}: RefreshableRouteProps & {
+  key?: string;
+  returning: boolean;
+  markFinished: () => void;
+}) {
+  const location = useLocation();
+  const pushed = useNavigationType() === 'PUSH';
   const navigate = useNavigate();
   const hasSeededHomeFallbackRef = useRef(false);
   const {bookId = ''} = useParams();
   const hasRouteState = hasBookRouteState(location.state);
   const backTo = getBackTarget(location.state, appRoutes.home);
   const closeTo = getCloseTarget(location.state) ?? (hasRouteState ? null : appRoutes.home);
-  const initialChapterId = getInitialChapterId(location.state);
-  const shouldRestoreProgress = !initialChapterId && (getRestoreProgress(location.state) || !hasRouteState);
+  const initialChapterId = returning ? undefined : getInitialChapterId(location.state);
+  const shouldRestoreProgress = !initialChapterId && (returning || getRestoreProgress(location.state) || !hasRouteState);
   const bookDetail = useBookDetailRouteData(bookId, refreshVersion);
   const book = bookDetail.data?.book ?? null;
   const mangaBook = book?.bookType === 'Manga' ? book : null;
@@ -43,6 +63,7 @@ export default function ReaderRoute({refreshVersion}: RefreshableRouteProps) {
     bookId,
     closeTo,
     initialChapterId,
+    resumeChapterId: pushed && shouldRestoreProgress ? location.state?.resumeChapterId : undefined,
     initialIndex: location.state?.initialIndex,
     navigate,
     restoreProgress: shouldRestoreProgress,
@@ -59,6 +80,21 @@ export default function ReaderRoute({refreshVersion}: RefreshableRouteProps) {
     restoreProgress: shouldRestoreProgress,
   });
 
+  const continuation = useSeriesContinuation(
+    book,
+    mangaBook ? mangaReaderRouteViewModel.continuation : readerRouteViewModel.continuation,
+    (target) => {
+      markFinished();
+      void navigate(appRoutes.reader(target.id), {state: {
+        backTo,
+        closeTo: closeTo ?? undefined,
+        restoreProgress: !target.isCompleted && !!target.progress,
+        resumeChapterId: resumeChapter(target) ?? undefined,
+      } satisfies BookRouteState});
+    },
+    refreshVersion,
+  );
+
   if (bookDetail.error && !bookDetail.data) {
     return <ErrorPanel message={bookDetail.error} onRetry={() => void bookDetail.retry()} />;
   }
@@ -66,14 +102,17 @@ export default function ReaderRoute({refreshVersion}: RefreshableRouteProps) {
     return <LoadingPanel />;
   }
 
-  if (bookDetail.data.book.bookType === 'Manga') {
-    return <MangaReaderOverlay {...mangaReaderRouteViewModel.mangaReaderOverlayProps} />;
-  }
-
   return (
     <>
-      <ReaderBookStylesheet css={readerRouteViewModel.bookStylesheet} />
-      <ReaderOverlay {...readerRouteViewModel.readerOverlayProps} />
+      {mangaBook ? (
+        <MangaReaderOverlay {...mangaReaderRouteViewModel.mangaReaderOverlayProps} onBookEnd={continuation.onBookEnd} />
+      ) : (
+        <>
+          <ReaderBookStylesheet css={readerRouteViewModel.bookStylesheet} />
+          <ReaderOverlay {...readerRouteViewModel.readerOverlayProps} onBookEnd={continuation.onBookEnd} />
+        </>
+      )}
+      {continuation.dialog && <SeriesContinuationDialog {...continuation.dialog} />}
     </>
   );
 }

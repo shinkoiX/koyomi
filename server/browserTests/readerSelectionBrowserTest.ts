@@ -5,11 +5,10 @@ import type {Server} from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 
-import type {Express} from 'express';
+import {createBrowserTestAuthCookie, createBrowserTestTarget, listenOnRandomPort} from './readerBrowserSession.js';
 
 import {
   launchChromeDevTools,
-  type ChromeDevToolsClient,
   type LaunchedChromeDevTools,
 } from '../benchmarks/chromeDevToolsClient.js';
 import {writeReaderSelectionEpub} from './readerSelectionBrowserFixture.js';
@@ -110,7 +109,7 @@ try {
 
   assert.ok(address && typeof address === 'object');
   const baseUrl = `http://127.0.0.1:${address.port}`;
-  const authCookie = await createBrowserTestAuthCookie(baseUrl);
+  const authCookie = await createBrowserTestAuthCookie(baseUrl, browserTestUsername, browserTestPassword);
   chrome = await launchChromeDevTools();
   const target = await createBrowserTestTarget(chrome.client, baseUrl, authCookie);
   await navigate(
@@ -363,72 +362,4 @@ try {
 
   closeDatabase?.();
   fs.rmSync(fixtureRootDirectoryPath, {force: true, recursive: true});
-}
-
-async function createBrowserTestTarget(
-  client: ChromeDevToolsClient,
-  baseUrl: string,
-  authCookie: {name: string; value: string},
-) {
-  const {targetId} = await client.send<{targetId: string}>('Target.createTarget', {url: 'about:blank'});
-  const {sessionId} = await client.send<{sessionId: string}>('Target.attachToTarget', {
-    flatten: true,
-    targetId,
-  });
-
-  await Promise.all([
-    client.send('Page.enable', {}, sessionId),
-    client.send('Runtime.enable', {}, sessionId),
-    client.send('Network.enable', {}, sessionId),
-    client.send('Emulation.setDeviceMetricsOverride', {
-      deviceScaleFactor: 2,
-      height: 844,
-      mobile: true,
-      width: 390,
-    }, sessionId),
-    client.send('Emulation.setTouchEmulationEnabled', {
-      enabled: true,
-      maxTouchPoints: 1,
-    }, sessionId),
-  ]);
-  const cookieResult = await client.send<{success: boolean}>('Network.setCookie', {
-    name: authCookie.name,
-    sameSite: 'Lax',
-    url: baseUrl,
-    value: authCookie.value,
-  }, sessionId);
-
-  assert.equal(cookieResult.success, true);
-  return {sessionId, targetId};
-}
-
-async function createBrowserTestAuthCookie(baseUrl: string) {
-  const response = await fetch(`${baseUrl}/api/auth/login`, {
-    body: JSON.stringify({
-      password: browserTestPassword,
-      username: browserTestUsername,
-    }),
-    headers: {
-      'content-type': 'application/json',
-      origin: baseUrl,
-    },
-    method: 'POST',
-  });
-  const setCookie = response.headers.getSetCookie()[0];
-  const cookiePair = setCookie?.split(';', 1)[0];
-  const separatorIndex = cookiePair?.indexOf('=') ?? -1;
-
-  assert.equal(response.status, 200);
-  assert.ok(cookiePair && separatorIndex > 0);
-
-  return {
-    name: cookiePair.slice(0, separatorIndex),
-    value: decodeURIComponent(cookiePair.slice(separatorIndex + 1)),
-  };
-}
-
-function listenOnRandomPort(app: Express) {
-  return new Promise<Server>((resolve) => {
-    const nextServer = app.listen(0, '127.0.0.1', () => resolve(nextServer));
-  });
 }

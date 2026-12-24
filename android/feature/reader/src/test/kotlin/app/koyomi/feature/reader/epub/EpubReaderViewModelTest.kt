@@ -13,6 +13,22 @@ import org.junit.Test
 
 class EpubReaderViewModelTest {
     @Test
+    fun aSinglePageRestoredAtBookEndDoesNotResetToZero() {
+        val viewModel = EpubReaderViewModel()
+        val end = ReaderPosition("book", "last", "Last", "v1", 0, 0f, 1f, 1f)
+        viewModel.setPublication(
+            EpubPublication(
+                bookId = "book", title = "Title", author = "Author", chapters = listOf(chapter("last", "Last")),
+                selectedChapterId = "last", chapterTitle = "Last", contentRevision = "v1",
+                paragraphs = listOf("End"), restoredPosition = end, navigationTarget = null,
+            ),
+        )
+        val restored = viewModel.onBridgeEvent(EpubBridgeEvent.Progress(0, 1, 0, 0f, 0f))
+        assertEquals(1f, restored?.bookProgress)
+        assertEquals(EpubReaderNavigation.BookBoundary, viewModel.navigateNext())
+    }
+
+    @Test
     fun appliesInitialPublicationAndAppearanceTogether() {
         val viewModel = EpubReaderViewModel()
         val appearance = epubReaderAppearanceDefaults.copy(fontSize = 23f, lineHeight = 2f)

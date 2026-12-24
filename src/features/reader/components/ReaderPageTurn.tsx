@@ -46,6 +46,7 @@ export function ReaderPageTurn({
   isPreviousChapterAvailable,
   isRestoringProgress,
   nextChapterId,
+  onBookEnd,
   onNextChapter,
   onPreviousChapter,
   onReaderActivity,
@@ -241,7 +242,8 @@ export function ReaderPageTurn({
       return;
     }
 
-    showToast(messages.reader.lastPage);
+    if (onBookEnd) onBookEnd();
+    else showToast(messages.reader.lastPage);
   };
 
   const goToPreviousPage = () => {

@@ -17,6 +17,7 @@ interface UseReaderPullNavigationInput {
   isEnabled?: boolean;
   isLoading: boolean;
   isNextChapterAvailable: boolean;
+  hasNextBook?: boolean;
   isPreviousChapterAvailable: boolean;
   onNextChapter: () => void;
   onPreviousChapter: () => void;
@@ -30,6 +31,7 @@ export function useReaderPullNavigation({
   isEnabled = true,
   isLoading,
   isNextChapterAvailable,
+  hasNextBook,
   isPreviousChapterAvailable,
   onNextChapter,
   onPreviousChapter,
@@ -72,7 +74,7 @@ export function useReaderPullNavigation({
       return;
     }
 
-    applyReaderPullPresentation(axis, pendingPullUiRef.current, topIndicatorElement, bottomIndicatorElement, contentElement);
+    applyReaderPullPresentation(axis, pendingPullUiRef.current, topIndicatorElement, bottomIndicatorElement, contentElement, hasNextBook);
   };
 
   const schedulePullUi = (input: ReaderPullUiState) => {

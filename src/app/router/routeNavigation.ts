@@ -6,6 +6,7 @@ export interface BookRouteState {
   backTo?: string;
   closeTo?: string;
   initialChapterId?: string;
+  resumeChapterId?: string;
   initialIndex?: number;
   initialSide?: 'left' | 'right';
   fromSeries?: boolean;

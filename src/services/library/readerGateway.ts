@@ -1,3 +1,4 @@
+import type {NextSeriesBook} from '@shared/library/bookNavigation.js';
 import type {
   MangaReaderPayload,
   MangaReaderPageTurnDirection,
@@ -25,6 +26,7 @@ export interface ReaderDocumentGateway {
 }
 
 export interface ReaderGateway extends ReaderDocumentGateway {
+  getNextSeriesBook(bookId: string, signal: AbortSignal): Promise<NextSeriesBook | null>;
   getMangaReaderBook(bookId: string, options?: {
     doublePageIncludesCover?: boolean;
     pageLayout?: MangaReaderResolvedPageLayout;
@@ -38,6 +40,9 @@ export interface ReaderGateway extends ReaderDocumentGateway {
 }
 
 export const readerGateway: ReaderGateway = {
+  getNextSeriesBook(bookId, signal) {
+    return apiRequest<NextSeriesBook | null>(`/api/books/${bookId}/next-book`, {signal});
+  },
   async getMangaReaderBook(bookId, options) {
     const searchParams = new URLSearchParams();
 

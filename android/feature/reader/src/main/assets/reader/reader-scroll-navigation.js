@@ -22,6 +22,7 @@
     let labels = null;
     let hasPreviousChapter = false;
     let hasNextChapter = false;
+    let nextBook = "";
     const indicators = createPullIndicators(viewport);
 
     function onTouchStart(event) {
@@ -225,13 +226,14 @@
       if (direction === "previous") {
         return isReady ? labels.releasePrevious : labels.pullPrevious;
       }
+      if (nextBook && !hasNextChapter) return nextBook;
       return isReady ? labels.releaseNext : labels.pullNext;
     }
 
     function canNavigate(direction) {
       return direction === "previous"
         ? hasPreviousChapter
-        : hasNextChapter;
+        : hasNextChapter || !!nextBook;
     }
 
     function axisOffset(touch) {
@@ -277,6 +279,7 @@
         hasPreviousChapter = previous;
         hasNextChapter = next;
       },
+      setNextBook: (label) => { nextBook = label; },
       setLabels: (nextLabels) => {
         labels = nextLabels;
       }

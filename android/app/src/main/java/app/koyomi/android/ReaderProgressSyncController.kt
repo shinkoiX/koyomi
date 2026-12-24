@@ -22,6 +22,8 @@ internal class ReaderProgressSyncController(
     private val saveDelayMillis: Long,
 ) {
     private var activeBookId: String? = null
+    private var acknowledged: ReaderPosition? = null
+    private var finishing = false
     private var debounceJob: Job? = null
     private var saveJob: Job? = null
     private var refreshJob: Job? = null
@@ -48,6 +50,7 @@ internal class ReaderProgressSyncController(
         refreshJob = null
         pendingPosition = null
         activeBookId = bookId
+        acknowledged = null
         latestLocalPosition = null
         serverProgressUpdatedAt = null
         hasLoadedServerProgressVersion = false
@@ -140,6 +143,7 @@ internal class ReaderProgressSyncController(
     }
 
     fun update(position: ReaderPosition) {
+        if (finishing) return
         if (position.sameLocationAs(pendingPosition) || position.sameLocationAs(latestLocalPosition)) {
             return
         }
@@ -154,6 +158,26 @@ internal class ReaderProgressSyncController(
         }
         debounceJob = job
         job.start()
+    }
+
+    suspend fun finishBook(position: ReaderPosition): Boolean {
+        if (finishing || position.bookId != activeBookId || currentSuggestion() != null) return false
+        val terminal = position.copy(contentProgress = 1f, bookProgress = 1f)
+        finishing = true
+        acknowledged = null
+        try {
+            latestLocalPosition = terminal
+            pendingPosition = terminal
+            flush()
+            // An earlier save can schedule the terminal one from its completion callback.
+            while (true) {
+                val job = saveJob ?: break
+                job.join()
+            }
+            return terminal.sameLocationAs(acknowledged) && currentSuggestion() == null
+        } finally {
+            finishing = false
+        }
     }
 
     fun flush() {
@@ -202,6 +226,7 @@ internal class ReaderProgressSyncController(
             runCatching { saveReadingProgress(position, expectedVersion) }
                 .onSuccess { savedPosition ->
                     if (activeBookId == savedPosition.bookId) {
+                        acknowledged = savedPosition
                         serverProgressUpdatedAt = savedPosition.updatedAt
                         hasLoadedServerProgressVersion = true
                         allowAdoptServerVersionOnFirstSave = false

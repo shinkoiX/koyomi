@@ -197,6 +197,17 @@ class KoyomiAppViewModel(application: Application) : AndroidViewModel(applicatio
             mutableState.update { it.copy(readerPreferences = preferences) }
         },
     )
+    internal val readerSeries = ReaderSeriesNavigation(
+        services = { connectedServices },
+        state = { state.value },
+        content = readerContentCoordinator,
+        mangaSettings = readerPreferencesCoordinator::mangaSettingsForBook,
+        select = { id ->
+            mutableState.update { it.selectBook(id) }
+            readerStartupCoordinator.readerOpened(id)
+            readerPreferencesCoordinator.load(id, checkNotNull(state.value.selectedBookSnapshot).shelfId)
+        },
+    )
     internal val readerActions = ReaderActions(
         content = readerContentCoordinator,
         preferences = readerPreferencesCoordinator,
@@ -397,8 +408,14 @@ class KoyomiAppViewModel(application: Application) : AndroidViewModel(applicatio
         readerContentCoordinator.open(selectedBook.id, selectedBook.type, chapterId, entry = entry)
     }
 
+    fun closeReader() {
+        readerSeries.clear()
+        goBack()
+    }
+
     fun goBack() {
         val leaving = state.value.destination
+        if ((leaving == AppDestination.EpubReader || leaving == AppDestination.MangaReader) && readerSeries.back()) return
         if (leaving == AppDestination.BookDetail && bookContentCoordinator.previousVolume()) return
         leaveReaderIfOpen()
         mutableState.update(AppUiState::navigateBack)
@@ -454,6 +471,7 @@ class KoyomiAppViewModel(application: Application) : AndroidViewModel(applicatio
         val services = connectedServices ?: return
         if (signOutJob?.isActive == true) return
         signOutJob = viewModelScope.launch {
+            readerSeries.clear()
             readerStartupCoordinator.readerClosed()
             readerContentCoordinator.flushProgress()
             container.readerSnapshots.clear()
@@ -618,6 +636,7 @@ class KoyomiAppViewModel(application: Application) : AndroidViewModel(applicatio
         ) {
             return
         }
+        readerSeries.clear()
         readerStartupCoordinator.readerClosed()
         readerContentCoordinator.reset()
     }

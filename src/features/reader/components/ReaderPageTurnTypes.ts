@@ -21,6 +21,7 @@ export interface ReaderPageTurnProps {
   isPreviousChapterAvailable: boolean;
   isRestoringProgress: boolean;
   nextChapterId: string | null;
+  onBookEnd?: () => void;
   onNextChapter: () => void;
   onPreviousChapter: () => void;
   onReaderActivity: () => void;

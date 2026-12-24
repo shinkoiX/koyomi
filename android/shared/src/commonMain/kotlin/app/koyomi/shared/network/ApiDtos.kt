@@ -151,6 +151,18 @@ data class NavigationEntryDto(
 )
 
 @Serializable
+data class NextSeriesBookDto(
+    val id: String,
+    val title: String,
+    val volume: VolumeInfoDto? = null,
+    val contentRevision: String,
+    val sourceRevision: String,
+    val isCompleted: Boolean,
+    val progress: ReadingProgressDto? = null,
+    val resumeChapterTitle: String? = null,
+)
+
+@Serializable
 data class SeriesBookDto(
     val id: String,
     val title: String,

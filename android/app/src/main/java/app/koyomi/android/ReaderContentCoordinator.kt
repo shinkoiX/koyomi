@@ -116,6 +116,8 @@ internal class ReaderContentCoordinator(
         mangaOptions: MangaReaderRequestOptions = DefaultMangaReaderRequestOptions,
         restorePosition: ReaderPosition? = null,
         entry: CatalogEntry? = null,
+        prepared: PreparedBook? = null,
+        progressVersion: String? = null,
     ) {
         flushProgress()
         pendingEntry = entry
@@ -145,6 +147,23 @@ internal class ReaderContentCoordinator(
         )
         cancelContentRequests()
         activeMangaPageIndexes = emptySet()
+        if (prepared != null) {
+            progressSync.restoreBaseline(restorePosition, progressVersion)
+            publish(ReaderContentUiState(request = request, cacheSettings = state.cacheSettings, isLoading = true))
+            readerJob = scope.launch {
+                localSnapshots.open(request)
+                if (state.request != request) return@launch
+                when (prepared) {
+                    is PreparedBook.Epub -> publishCachedEpub(request, prepared.reader, restorePosition)
+                    is PreparedBook.Manga -> publishCachedManga(
+                        request, CachedMangaVolume(prepared.reader, emptyMap()), restorePosition,
+                    )
+                }
+                persistLatestLocalPosition()
+                loadCacheSettings(request)
+            }
+            return
+        }
         when (bookType) {
             CatalogBookType.Epub -> {
                 readerPayloadCache.takeCachedEpub(bookId, contentId)
@@ -446,6 +465,9 @@ internal class ReaderContentCoordinator(
         if (!position.matchesCurrentReader()) return
         progressSync.update(position)
     }
+
+    suspend fun finishBook(position: ReaderPosition): Boolean =
+        position.matchesCurrentReader() && progressSync.finishBook(position) && position.matchesCurrentReader()
 
     fun flushProgress() {
         progressSync.flush()

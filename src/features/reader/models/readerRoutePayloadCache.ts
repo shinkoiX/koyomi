@@ -62,6 +62,15 @@ export function prefetchMangaReaderRoutePayload(
   return readerRoutePayloadCache.prefetch(getMangaReaderRoutePayloadKey(key), load);
 }
 
+export function primeTextReader(payload: ReaderBookPayload, chapterId: string | null) {
+  readerRoutePayloadCache.write(getTextReaderRoutePayloadKey(payload.bookId, chapterId), payload);
+  writeSelectedTextReaderRoutePayloadAlias(payload.bookId, chapterId, payload);
+}
+
+export function primeMangaReader(key: MangaReaderRoutePayloadKey, payload: MangaReaderPayload) {
+  readerRoutePayloadCache.write(getMangaReaderRoutePayloadKey(key), payload);
+}
+
 export function clearReaderRoutePayloadCache() {
   readerRoutePayloadCache.clear();
 }

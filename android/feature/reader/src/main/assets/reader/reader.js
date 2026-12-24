@@ -73,6 +73,7 @@
     window.KoyomiBookStyles?.apply(bookStylesheet);
     selectionController?.reset();
     scrollNavigation?.reset(false);
+    setNextBook("");
     publicationKey = key;
     currentChapterId = selectedChapterId;
     chapterTitle.textContent = title;
@@ -532,6 +533,7 @@
     }
 
     return {
+      atBookEnd: position.atBookEnd === true,
       paragraphIndex: Math.max(position.paragraphIndex, 0),
       paragraphOffsetPx: Number.isFinite(position.paragraphOffsetPx)
         ? position.paragraphOffsetPx
@@ -642,6 +644,12 @@
     if (!position) {
       scrollToPage(0, "auto");
       currentPage = 0;
+      return;
+    }
+
+    if (position.atBookEnd) {
+      scrollToPage(pageCount - 1, "auto");
+      currentPage = pageCount - 1;
       return;
     }
 
@@ -844,7 +852,7 @@
   }
 
   function requestPageTurn(direction) {
-    if (hasSelection()) {
+    if (hasSelection() || isLayoutPending) {
       return;
     }
     completePageTransition();
@@ -1326,7 +1334,19 @@
     requestPageTurn(next ? 1 : -1);
   });
 
+  const nextBook = document.getElementById("next-book");
+  nextBook.addEventListener("click", () => {
+    if (!isLayoutPending && !hasSelection()) send("next-page");
+  });
+
+  function setNextBook(label) {
+    nextBook.hidden = !label;
+    nextBook.textContent = label;
+    scrollNavigation.setNextBook(label);
+  }
+
   window.koyomiReader = {
+    setNextBook,
     applyConfig,
     clearSelection: () => selectionController?.clear(),
     goRelative,

@@ -41,6 +41,7 @@ export interface ReaderOverlayProps {
   onCloseReader: () => void;
   onCloseSettings: () => void;
   onCloseToc: () => void;
+  onBookEnd?: () => void;
   onNextChapter: () => void;
   onOpenSettings: () => void;
   onOpenToc: () => void;

@@ -1,5 +1,6 @@
 import type {Express} from 'express';
 
+import {getNextSeriesBook} from '../../catalog/readerContinuation.js';
 import {getBookContentRevision} from '../../books/bookFileRepository.js';
 import {getReadingProgressForRevision} from '../../library/readingProgressQueryService.js';
 import {listSeriesBooks} from '../../metadata/navigationRepository.js';
@@ -32,6 +33,18 @@ const readerResourceErrorMapping = [
 ];
 
 export function registerBookReaderRoutes(app: Express) {
+  app.get('/api/books/:bookId/next-book', (request, response) => {
+    try {
+      response.set('Cache-Control', 'no-store').json(getNextSeriesBook(request.params.bookId));
+    } catch (error) {
+      respondToRouteError({
+        error, expectedErrors: [], response, requestLogger: getRequestLogger(response),
+        fallbackMessage: 'Failed to look up the next book.',
+        loggerMessage: 'Failed to resolve the next series book',
+      });
+    }
+  });
+
   app.get('/api/books/:bookId/chapters', async (request, response) => {
     const requestLogger = getRequestLogger(response).child({bookId: request.params.bookId});
 

@@ -250,7 +250,12 @@ private fun EpubReaderUiState.toReaderPosition(
 ): ReaderPosition? {
     val chapterIndex = chapters.indexOfFirst { it.id == selectedChapterId }
     if (chapterIndex < 0) return null
-    val chapterProgress = event.chapterProgress.coerceIn(0f, 1f)
+    val chapterProgress = if (event.pageCount == 1 && position?.bookProgress == 1f) {
+        // A one-page final chapter has no scroll distance to express its restored end.
+        1f
+    } else {
+        event.chapterProgress.coerceIn(0f, 1f)
+    }
 
     return ReaderPosition(
         bookId = bookId,

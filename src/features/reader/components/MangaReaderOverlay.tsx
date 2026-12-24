@@ -48,6 +48,7 @@ interface MangaReaderOverlayProps {
   onCloseReader: () => void;
   onCloseSettings: () => void;
   onCloseToc: () => void;
+  onBookEnd?: () => void;
   onNextVolume: () => void;
   nextVolumePages: MangaReaderPage[];
   onOpenSettings: () => void;
@@ -91,6 +92,7 @@ export function MangaReaderOverlay({
   onCloseReader,
   onCloseSettings,
   onCloseToc,
+  onBookEnd,
   onNextVolume,
   nextVolumePages,
   onOpenSettings,
@@ -336,6 +338,7 @@ export function MangaReaderOverlay({
             isNextVolumeAvailable={isNextVolumeAvailable}
             isPointerInteractionBlocked={mangaImageContextMenu.isPointerInteractionBlocked}
             isPreviousVolumeAvailable={isPreviousVolumeAvailable}
+            onBookEnd={onBookEnd}
             onNextVolume={onNextVolume}
             onPageImageLoad={onPageImageLoad}
             onPreviousVolume={onPreviousVolume}
@@ -385,9 +388,10 @@ export function MangaReaderOverlay({
         />
 
         <VolumeNavigationButton
-          disabled={!isNextVolumeAvailable}
+          disabled={!isNextVolumeAvailable && !onBookEnd}
+          nextBook={!!onBookEnd}
           direction="next"
-          onClick={onNextVolume}
+          onClick={onBookEnd ?? onNextVolume}
         />
       </div>
     );
@@ -465,17 +469,19 @@ function MangaReaderScrollPages({
 }
 
 function VolumeNavigationButton({
+  nextBook,
   direction,
   disabled,
   onClick,
 }: {
+  nextBook?: boolean;
   direction: 'next' | 'previous';
   disabled: boolean;
   onClick: () => void;
 }) {
   const isNext = direction === 'next';
   const Icon = isNext ? ChevronDown : ChevronUp;
-  const label = isNext ? messages.reader.nextVolume : messages.reader.previousVolume;
+  const label = nextBook ? messages.reader.nextBook : isNext ? messages.reader.nextVolume : messages.reader.previousVolume;
 
   return (
     <div className="flex justify-center px-6 py-8">

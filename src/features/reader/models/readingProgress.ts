@@ -56,15 +56,30 @@ export function captureReaderProgress(
   };
 }
 
+export function isSingleReaderPage(element: HTMLDivElement, mode: ReaderProgressMode) {
+  if (mode === readerPageTurnMode) return element.dataset.readerHorizontalPageCount === '1';
+  if (mode === readerVerticalPageTurnMode) return element.dataset.readerVerticalPageCount === '1';
+  return getReaderMaxScrollOffset(element, mode) <= 0;
+}
+
 export function restoreReaderProgress(
   readerElement: HTMLDivElement,
   input: {
     paragraphIndex: number;
     paragraphOffsetPx: number;
     chapterProgress: number;
+    bookProgress?: number;
   },
   progressMode: ReaderProgressMode,
 ) {
+  // The final paragraph can span several pages. A completed book belongs at its actual end.
+  if (input.bookProgress === 1 && input.chapterProgress === 1) {
+    input = {...input, paragraphIndex: 0, paragraphOffsetPx: 0};
+    if (progressMode !== readerPageTurnMode && progressMode !== readerVerticalPageTurnMode) {
+      scrollReaderToOffset(readerElement, progressMode, getReaderMaxScrollOffset(readerElement, progressMode));
+      return;
+    }
+  }
   if (progressMode === readerPageTurnMode) {
     readerElement.dataset.readerHorizontalRestoreProgress = String(clampUnitInterval(input.chapterProgress));
     setReaderPageRestoreParagraphIndex(readerElement, 'horizontal', input);

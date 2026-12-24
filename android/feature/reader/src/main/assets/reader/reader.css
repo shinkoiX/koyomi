@@ -162,6 +162,23 @@ rp {
   text-align: center;
 }
 
+#next-book {
+  display: block;
+  writing-mode: horizontal-tb;
+  margin: 2rem auto;
+  padding: 0.75rem 1.5rem;
+  border-radius: 999px;
+  border: 1px solid currentColor;
+  color: var(--reader-text);
+  background: var(--reader-bg);
+  font: 600 14px sans-serif;
+}
+
+#next-book[hidden],
+body[data-mode="pageTurn"] #next-book {
+  display: none;
+}
+
 body[data-direction="vertical"] #viewport {
   overflow-x: auto;
   overflow-y: hidden;

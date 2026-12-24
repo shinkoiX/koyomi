@@ -59,6 +59,7 @@ export function ReaderOverlay({
   onCloseReader,
   onCloseSettings,
   onCloseToc,
+  onBookEnd,
   onNextChapter,
   onOpenSettings,
   onOpenToc,
@@ -104,9 +105,10 @@ export function ReaderOverlay({
     viewportRef: readerRef,
     isEnabled: isOpen && !hasPageTurnMode,
     isLoading,
-    isNextChapterAvailable,
+    hasNextBook: !!onBookEnd,
+    isNextChapterAvailable: isNextChapterAvailable || !!onBookEnd,
     isPreviousChapterAvailable,
-    onNextChapter,
+    onNextChapter: onBookEnd ?? onNextChapter,
     onPreviousChapter,
     onReaderActivity,
   });
@@ -268,6 +270,7 @@ export function ReaderOverlay({
               isPreviousChapterAvailable={isPreviousChapterAvailable}
               isRestoringProgress={isRestoringProgress}
               nextChapterId={nextChapterId}
+              onBookEnd={onBookEnd}
               onNextChapter={onNextChapter}
               onPreviousChapter={onPreviousChapter}
               onReaderActivity={onReaderActivity}
@@ -294,6 +297,7 @@ export function ReaderOverlay({
               isPreviousChapterAvailable={isPreviousChapterAvailable}
               isRestoringProgress={isRestoringProgress}
               nextChapterId={nextChapterId}
+              onBookEnd={onBookEnd}
               onNextChapter={onNextChapter}
               onPreviousChapter={onPreviousChapter}
               onReaderActivity={onReaderActivity}
@@ -379,8 +383,9 @@ export function ReaderOverlay({
                 afterContent={isVerticalScroll
                   ? renderVerticalChapterNavigation({
                     direction: 'next',
-                    disabled: !isNextChapterAvailable || isLoading,
-                    onNavigate: onNextChapter,
+                    disabled: (!isNextChapterAvailable && !onBookEnd) || isLoading,
+                    nextBook: !!onBookEnd,
+                    onNavigate: onBookEnd ?? onNextChapter,
                   })
                   : undefined}
                 beforeContent={isVerticalScroll
@@ -398,17 +403,17 @@ export function ReaderOverlay({
               )}
 
               {!isVerticalScroll && !hasPageTurnMode && (
-              <div className="mt-16 hidden items-center justify-center border-t border-border-subtle pb-12 pt-12 md:flex">
+              <div className={`mt-16 items-center justify-center border-t border-border-subtle pb-12 pt-12 ${onBookEnd ? 'flex' : 'hidden md:flex'}`}>
                 <button
                   className="group flex items-center gap-2 rounded-full border border-border-subtle bg-surface px-6 py-3.5 text-sm font-bold text-fg-primary shadow-sm transition-all hover:border-accent hover:text-accent disabled:cursor-not-allowed disabled:opacity-40 sm:px-8"
-                  disabled={!isNextChapterAvailable || isLoading}
+                  disabled={(!isNextChapterAvailable && !onBookEnd) || isLoading}
                   onClick={(event) => {
                     event.stopPropagation();
-                    onNextChapter();
+                    (onBookEnd ?? onNextChapter)();
                   }}
                   type="button"
                 >
-                  {messages.reader.nextChapter}
+                  {onBookEnd ? messages.reader.nextBook : messages.reader.nextChapter}
                   <ChevronRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
                 </button>
               </div>
@@ -450,21 +455,23 @@ export function ReaderOverlay({
 }
 
 function renderVerticalChapterNavigation({
+  nextBook,
   direction,
   disabled,
   onNavigate,
 }: {
+  nextBook?: boolean;
   direction: 'next' | 'previous';
   disabled: boolean;
   onNavigate: () => void;
 }) {
   const isNext = direction === 'next';
   const Icon = isNext ? ChevronLeft : ChevronRight;
-  const label = isNext ? messages.reader.nextChapter : messages.reader.previous;
+  const label = nextBook ? messages.reader.nextBook : isNext ? messages.reader.nextChapter : messages.reader.previous;
 
   return (
     <div
-      className="hidden h-full min-h-[28rem] w-44 items-center justify-center px-6 align-top sm:w-56 md:inline-flex"
+      className={`h-full min-h-[28rem] w-44 items-center justify-center px-6 align-top sm:w-56 ${nextBook ? 'inline-flex' : 'hidden md:inline-flex'}`}
       style={{
         textOrientation: 'mixed',
         writingMode: 'horizontal-tb',

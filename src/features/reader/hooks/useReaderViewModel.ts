@@ -38,6 +38,7 @@ interface ReaderViewModel {
   getCachedChapterEntry: (chapterId: string) => CachedChapterEntry | null;
   goToChapter: (chapterId: string) => void;
   isReaderCacheSettingsReady: boolean;
+  canPreload: boolean;
   isReaderLoading: boolean;
   readerData: ReaderBookPayload | null;
   readerError: string | null;
@@ -51,7 +52,7 @@ export function useReaderViewModel({
   initialChapterId,
   useRoutePayloadCache = true,
 }: UseReaderViewModelOptions): ReaderViewModel {
-  const [activeChapterId, setActiveChapterId] = useState<string | null>(null);
+  const [activeChapterId, setActiveChapterId] = useState<string | null>(initialChapterId ?? null);
   const [chapterCacheVersion, setChapterCacheVersion] = useState(0);
   const [isReaderCacheSettingsReady, setIsReaderCacheSettingsReady] = useState(false);
   const [isReaderLoading, setIsReaderLoading] = useState(true);
@@ -303,6 +304,7 @@ export function useReaderViewModel({
 
   return {
     chapterCacheVersion,
+    canPreload: isReaderCacheSettingsReady && readerCacheSettings.preloadAheadChapterCount !== 0 && readerCacheSettings.textCacheLimitMb !== 0,
     getCachedChapterEntry,
     goToChapter,
     isReaderCacheSettingsReady,

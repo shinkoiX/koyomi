@@ -4,6 +4,7 @@ import type {ReaderBookPayload, ReadingProgress} from '@/features/library/models
 import {
   captureReaderProgress,
   getReaderPageRestoreAppliedEvent,
+  isSingleReaderPage,
   restoreReaderProgress,
   type ReaderProgressMode,
 } from '@/features/reader/models/readingProgress';
@@ -38,6 +39,7 @@ export function useReadingProgress({
 }: UseReadingProgressInput) {
   const [pendingRestoreProgress, setPendingRestoreProgress] = useState<ReadingProgress | null>(null);
   const [isRestoringProgress, setIsRestoringProgress] = useState(() => enabled && restoreProgress);
+  const restoredEnd = useRef<ReadingProgress | null>(null);
   const enabledRef = useRef(enabled);
   const hasLoadedRestoreProgressRef = useRef(false);
   const isReaderLoadingRef = useRef(isReaderLoading);
@@ -126,6 +128,7 @@ export function useReadingProgress({
       return;
     }
 
+    restoredEnd.current = pendingRestoreProgress.bookProgress === 1 ? pendingRestoreProgress : null;
     return restoreProgressAfterLayout(readerElement, pendingRestoreProgress, progressMode, () => {
       completeProgressRestore();
     });
@@ -200,7 +203,7 @@ export function useReadingProgress({
     saveProgress();
   }
 
-  function saveProgress() {
+  function saveProgress(terminal = false) {
     if (shouldSkipProgressSave()) {
       return;
     }
@@ -211,7 +214,12 @@ export function useReadingProgress({
       return;
     }
 
-    void progressSaveQueue.enqueue({bookId, progress});
+    if (terminal) return progressSaveQueue.finish({bookId, progress});
+    const end = restoredEnd.current;
+    if (end && end.chapterId === progress.chapterId && end.contentRevision === progress.contentRevision &&
+      readerRef.current && isSingleReaderPage(readerRef.current, progressModeRef.current)) return;
+    restoredEnd.current = null;
+    progressSaveQueue.enqueue({bookId, progress});
   }
 
   function clearScheduledSave() {
@@ -232,6 +240,10 @@ export function useReadingProgress({
   }
 
   return {
+    finishBook: () => {
+      clearScheduledSave();
+      return saveProgress(true);
+    },
     flushProgress,
     isRestoringProgress,
     scheduleProgressSave,
@@ -276,15 +288,7 @@ function restoreProgressAfterLayout(
       readerElement.addEventListener(restoreAppliedEvent, handlePageRestoreApplied, {once: true});
     }
 
-    restoreReaderProgress(
-      readerElement,
-      {
-        chapterProgress: progress.chapterProgress,
-        paragraphIndex: progress.paragraphIndex,
-        paragraphOffsetPx: progress.paragraphOffsetPx,
-      },
-      progressMode,
-    );
+    restoreReaderProgress(readerElement, progress, progressMode);
 
     if (!restoreAppliedEvent) {
       onComplete();

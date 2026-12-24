@@ -22,6 +22,27 @@ export interface SeriesBook {
   coverThumbnail: string;
 }
 
+export interface NextSeriesBook {
+  id: string;
+  title: string;
+  volume?: VolumeInfo;
+  resumeChapterTitle?: string;
+  sourceRevision: string;
+  contentRevision: string;
+  isCompleted: boolean;
+  progress: {
+    bookId: string;
+    contentRevision: string;
+    chapterId: string;
+    chapterTitle: string;
+    paragraphIndex: number;
+    paragraphOffsetPx: number;
+    chapterProgress: number;
+    bookProgress: number;
+    updatedAt: string;
+  } | null;
+}
+
 export interface SeriesMembership {
   key: string;
   name: string;

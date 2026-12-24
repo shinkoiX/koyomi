@@ -27,6 +27,7 @@
     "test:performance": "npm run test:performance:cache && npm run test:performance:browser",
     "test:performance:browser": "npm run build:client && node --import tsx server/benchmarks/clientBrowserPerformance.ts",
     "test:performance:cache": "node --import tsx --test src/services/library/routeDataCache.performance.test.ts src/features/reader/models/readerPaginationScheduler.test.ts",
+    "test:reader-continuation:browser": "npm run build:client && node --import tsx server/browserTests/readerContinuationBrowserTest.ts",
     "test:reader-selection:browser": "npm run build:client && node --import tsx server/browserTests/readerSelectionBrowserTest.ts",
     "test:android-reader:browser": "node --import tsx server/browserTests/androidReaderBrowserTest.ts",
     "test:reader-book-styles:browser": "node --import tsx server/browserTests/readerBookStylesBrowserTest.ts",

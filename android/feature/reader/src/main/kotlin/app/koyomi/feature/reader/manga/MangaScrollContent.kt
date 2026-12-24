@@ -44,6 +44,7 @@ internal fun MangaScrollContent(
     onImageLongPress: (Int) -> Unit,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
+    hasNextBook: Boolean,
     onToggleReaderUi: () -> Unit,
     onReaderActivity: () -> Unit,
     tablet: Boolean,
@@ -140,10 +141,10 @@ internal fun MangaScrollContent(
         item(key = "next-volume") {
             TextButton(
                 onClick = onNext,
-                enabled = state.nextVolumeId != null,
+                enabled = state.nextVolumeId != null || hasNextBook,
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Text(stringResource(R.string.reader_next_volume))
+                Text(stringResource(if (hasNextBook) R.string.reader_next_book else R.string.reader_next_volume))
                 Spacer(Modifier.width(8.dp))
                 Icon(
                     ReaderIcons.ChevronDown,

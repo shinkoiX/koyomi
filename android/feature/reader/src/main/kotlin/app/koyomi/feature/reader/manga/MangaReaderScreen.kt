@@ -55,6 +55,7 @@ import androidx.compose.ui.res.stringResource
 @Composable
 fun MangaReaderRoute(
     onBack: () -> Unit,
+    onBookEnd: ((ReaderPosition) -> Unit)? = null,
     publication: MangaPublication? = null,
     appearance: MangaReaderAppearanceSettings,
     editorAppearance: MangaReaderAppearanceSettings = appearance,
@@ -188,6 +189,7 @@ fun MangaReaderRoute(
                     else -> boundaryMessage = startMessage
                 }
             },
+            hasNextBook = onBookEnd != null,
             onNext = {
                 when {
                     state.spreadIndex + 1 < state.spreads.size ->
@@ -197,6 +199,7 @@ fun MangaReaderRoute(
                             checkNotNull(state.nextVolumeId),
                             viewModel.readerRequestOptions(),
                         )
+                    onBookEnd != null && !isContentLoading -> viewModel.currentPosition()?.let(onBookEnd)
                     else -> boundaryMessage = endMessage
                 }
             },
@@ -276,6 +279,7 @@ private fun MangaReaderScreen(
     onBack: () -> Unit,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
+    hasNextBook: Boolean,
     onSpreadChange: (Int) -> Unit,
     onViewportWidthChange: (Float) -> Unit,
     onSettingsVisibilityChange: (Boolean) -> Unit,
@@ -372,6 +376,7 @@ private fun MangaReaderScreen(
                 )
             } else {
                 MangaScrollContent(
+                    hasNextBook = hasNextBook,
                     state = state,
                     pageImages = pageImages,
                     pageProgress = pageProgress,

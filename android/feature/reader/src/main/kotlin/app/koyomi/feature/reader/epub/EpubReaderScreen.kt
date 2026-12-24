@@ -59,6 +59,7 @@ import kotlinx.coroutines.delay
 @Composable
 fun EpubReaderRoute(
     onBack: () -> Unit,
+    onBookEnd: ((ReaderPosition) -> Unit)? = null,
     publication: EpubPublication? = null,
     preloadedPublications: List<EpubPreloadedPublication> = emptyList(),
     appearance: EpubReaderAppearanceSettings,
@@ -149,12 +150,17 @@ fun EpubReaderRoute(
                     EpubReaderNavigation.BookBoundary -> boundaryMessage = startMessage
                 }
             },
+            hasNextBook = onBookEnd != null,
             onNext = {
                 when (val navigation = viewModel.navigateNext()) {
                     EpubReaderNavigation.PageTurnIssued -> Unit
                     is EpubReaderNavigation.Chapter ->
                         onNavigateToChapter(navigation.chapterId, navigation.target)
-                    EpubReaderNavigation.BookBoundary -> boundaryMessage = endMessage
+                    EpubReaderNavigation.BookBoundary -> {
+                        val end = state.position
+                        if (onBookEnd != null && end != null && !isContentLoading) onBookEnd(end)
+                        else boundaryMessage = endMessage
+                    }
                 }
             },
             onGoToPage = viewModel::goToPage,
@@ -230,6 +236,7 @@ private fun EpubReaderScreen(
     onBridgeEvent: (EpubBridgeEvent) -> Unit,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
+    hasNextBook: Boolean,
     onGoToPage: (Int) -> Unit,
     onOpenContents: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -287,6 +294,7 @@ private fun EpubReaderScreen(
                     )
                 },
                 preloadedPublications = preloadedPublications,
+                nextBookLabel = if (hasNextBook) stringResource(R.string.reader_next_book) else null,
                 scrollNavigationLabels = EpubScrollNavigationLabels(
                     firstChapter = stringResource(R.string.reader_pull_first_chapter),
                     lastChapter = stringResource(R.string.reader_pull_last_chapter),

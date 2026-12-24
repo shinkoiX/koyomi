@@ -50,6 +50,7 @@ data class EpubRendererConfig(
     val restoreToken: String?,
     val preloadedPublications: List<EpubPreloadedPublication>,
     val scrollNavigationLabels: EpubScrollNavigationLabels,
+    val nextBookLabel: String? = null,
 )
 
 data class EpubScrollNavigationLabels(
@@ -99,6 +100,7 @@ private fun RestrictedEpubWebViewInstance(
     var appliedPublicationKey by remember { mutableStateOf<String?>(null) }
     var appliedLayoutKey by remember { mutableStateOf<String?>(null) }
     var appliedRestoreToken by remember { mutableStateOf<String?>(null) }
+    var appliedNextBook by remember { mutableStateOf<String?>(null) }
     var appliedPreloadKey by remember { mutableStateOf<String?>(null) }
     var appliedWhileReady by remember { mutableStateOf(false) }
     var appliedCommandSequence by remember {
@@ -137,6 +139,7 @@ private fun RestrictedEpubWebViewInstance(
             )
             if (rendererReady && (!appliedWhileReady || appliedPublicationKey != publicationKey)) {
                 appliedPublicationKey = publicationKey
+                appliedNextBook = null
                 appliedLayoutKey = layoutKey
                 appliedRestoreToken = config.restoreToken
                 appliedPreloadKey = preloadKey
@@ -154,6 +157,11 @@ private fun RestrictedEpubWebViewInstance(
             } else if (rendererReady && appliedPreloadKey != preloadKey) {
                 appliedPreloadKey = preloadKey
                 webView.evaluateJavascript(config.toPreloadJavaScript(), null)
+            }
+            if (rendererReady && appliedNextBook != config.nextBookLabel) {
+                appliedNextBook = config.nextBookLabel
+                val label = JSONObject.quote(config.nextBookLabel.orEmpty())
+                webView.evaluateJavascript("window.koyomiReader?.setNextBook($label)", null)
             }
             if (rendererReady &&
                 command != null &&
@@ -371,6 +379,7 @@ private fun ReaderPosition?.toJavaScript(): String = this?.let {
         .put("paragraphIndex", anchorIndex)
         .put("paragraphOffsetPx", anchorOffsetPx.toDouble())
         .put("chapterProgress", contentProgress.toDouble())
+        .put("atBookEnd", bookProgress == 1f)
         .toString()
 } ?: "null"
 

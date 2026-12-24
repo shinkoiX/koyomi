@@ -388,7 +388,7 @@ export function useMangaReaderRouteViewModel({
     saveProgress();
   }
 
-  function saveProgress() {
+  function saveProgress(terminal = false) {
     if (isReaderLoadingRef.current) {
       return;
     }
@@ -410,7 +410,7 @@ export function useMangaReaderRouteViewModel({
     const sourcePageIndex = anchoredSource(readerData, pageIndex, anchorRef.current);
     const chapterProgress = getMangaSourcePageProgress(readerData, pageIndex);
 
-    void progressSaveQueue.enqueue({
+    const request = {
       bookId,
       progress: {
         bookProgress: readerData.volumes.length > 0
@@ -423,7 +423,9 @@ export function useMangaReaderRouteViewModel({
         paragraphIndex: sourcePageIndex,
         paragraphOffsetPx: sourcePageOffset,
       },
-    });
+    };
+    if (terminal) return progressSaveQueue.finish(request);
+    progressSaveQueue.enqueue(request);
   }
 
   function restorePagePosition(pageIndex: number) {
@@ -498,6 +500,15 @@ export function useMangaReaderRouteViewModel({
 
   return {
     book,
+    continuation: book && reader.readerData && !isReaderLoading && !reader.readerError &&
+      activeVolumeIndex >= 0 && nextVolumeId === null ? {
+        revision: reader.readerData.contentRevision,
+        canPreload: reader.readerCacheSettings.mangaPreloadAheadPageCount !== 0,
+        finishBook: () => {
+          clearScheduledProgressSave();
+          return saveProgress(true);
+        },
+      } : null,
     mangaReaderOverlayProps: {
       activeBook: book,
       currentPageIndex: visiblePageIndex,

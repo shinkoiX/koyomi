@@ -27,6 +27,7 @@ export function applyReaderPullPresentation(
   previousIndicator: HTMLDivElement,
   nextIndicator: HTMLDivElement,
   content: HTMLDivElement,
+  hasNextBook = false,
 ) {
   const {animate, canNavigate, direction, distance, isReady} = state;
   const offsetDistance = Math.min(distance, CHAPTER_PULL_TRIGGER_PX);
@@ -46,7 +47,9 @@ export function applyReaderPullPresentation(
     const isActive = direction === indicatorDirection;
     const progress = isActive && canNavigate ? fraction : 0;
     const hiddenOffset = getPullIndicatorHiddenOffset(axis, indicatorDirection);
-    const label = getPullIndicatorLabel(indicatorDirection, isActive && isReady, canNavigate);
+    const label = hasNextBook && indicatorDirection === 'next'
+      ? messages.reader.nextBook
+      : getPullIndicatorLabel(indicatorDirection, isActive && isReady, canNavigate);
     indicator.style.transitionDuration = transitionDuration;
     const offset = isActive
       ? hiddenOffset * (1 - fraction)

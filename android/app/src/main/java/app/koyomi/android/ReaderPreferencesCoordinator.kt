@@ -90,6 +90,9 @@ internal class ReaderPreferencesCoordinator(
     private val mangaSaveMutex = Mutex()
     private val menuSaveMutex = Mutex()
 
+    fun mangaSettingsForBook(bookId: String): MangaReaderAppearanceSettings =
+        state.manga.copy(bookOverride = readBookManga(bookKey(bookId))).effectiveSettings
+
     fun load(bookId: String?, shelfId: String?) {
         loadJob?.cancel()
         val bookKey = bookId?.let(::bookKey)
@@ -105,7 +108,7 @@ internal class ReaderPreferencesCoordinator(
                     bookOverride = epubBookOverride,
                     scope = effectiveScope(epubBookOverride != null, false),
                 ),
-                manga = MangaPreferencesState(
+                manga = (state.manga.takeIf { shelfId != null && shelfId == state.shelfId } ?: MangaPreferencesState()).copy(
                     bookOverride = mangaBookOverride,
                     scope = effectiveScope(mangaBookOverride != null, false),
                 ),

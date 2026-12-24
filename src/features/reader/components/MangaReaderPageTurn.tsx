@@ -44,6 +44,7 @@ interface MangaReaderPageTurnProps {
   isPointerInteractionBlocked: (pointerId: number) => boolean;
   isPreviousVolumeAvailable: boolean;
   nextVolumePages: MangaReaderPage[];
+  onBookEnd?: () => void;
   onNextVolume: () => void;
   onPageImageLoad: (pageIndex: number) => void;
   onPreviousVolume: () => void;
@@ -65,6 +66,7 @@ export function MangaReaderPageTurn({
   isPointerInteractionBlocked,
   isPreviousVolumeAvailable,
   nextVolumePages,
+  onBookEnd,
   onNextVolume,
   onPageImageLoad,
   onPreviousVolume,
@@ -171,7 +173,8 @@ export function MangaReaderPageTurn({
       return;
     }
 
-    showToast(messages.reader.lastPage);
+    if (onBookEnd) onBookEnd();
+    else showToast(messages.reader.lastPage);
   }
 
   function goToPreviousPage() {

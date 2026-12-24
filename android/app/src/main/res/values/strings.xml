@@ -60,4 +60,13 @@
     <string name="koyomi_update_check_failed">Could not check for app updates.</string>
     <string name="koyomi_update_download_failed">Could not download the update package.</string>
     <string name="koyomi_update_install_failed">Could not open the Android installer.</string>
+    <string name="koyomi_book_progress_percent">%1$d%%</string>
+    <string name="koyomi_next_book">Continue to the next book?</string>
+    <string name="koyomi_stay_here">Stay Here</string>
+    <string name="koyomi_next_start">Start Reading</string>
+    <string name="koyomi_next_resume">Continue Reading</string>
+    <string name="koyomi_next_restart">Start Over</string>
+    <string name="koyomi_next_changed">This book is no longer next in the series.</string>
+    <string name="koyomi_next_save_failed">Could not save your position. Please try again.</string>
+    <string name="koyomi_next_open_failed">Could not open the next book. Please try again.</string>
 </resources>
