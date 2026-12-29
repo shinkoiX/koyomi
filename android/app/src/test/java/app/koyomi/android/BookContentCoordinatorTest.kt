@@ -2,14 +2,16 @@ package app.koyomi.android
 
 import app.koyomi.feature.catalog.CatalogChapter
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class BookContentCoordinatorTest {
     @Test
     fun openingAVolumeSetsTheDetailRootAndOnlySiblingSelectionsPushHistory() = runTest {
@@ -42,12 +44,13 @@ class BookContentCoordinatorTest {
     }
 
     @Test
-    fun loadsRealContentsAndPublishesLoadingState() = runBlocking {
+    fun loadsRealContentsAndPublishesLoadingState() = runTest {
         var state = BookContentUiState()
+        val loadGate = CompletableDeferred<Unit>()
         val coordinator = BookContentCoordinator(
             scope = this,
             loadChapters = {
-                delay(1)
+                loadGate.await()
                 BookContentUiState(chapters = listOf(chapter("chapter-1", 0)))
             },
             updateVolumeCompletion = { _, _, _, _ -> },
@@ -57,24 +60,28 @@ class BookContentCoordinatorTest {
         )
 
         coordinator.load("book-1")
+        runCurrent()
         assertEquals("book-1", state.bookId)
         assertTrue(state.isLoading)
 
-        delay(10)
+        loadGate.complete(Unit)
+        advanceUntilIdle()
 
         assertEquals(listOf("chapter-1"), state.chapters.map(CatalogChapter::id))
         assertFalse(state.isLoading)
     }
 
     @Test
-    fun optimisticallyUpdatesAndRestoresVolumeCompletion() = runBlocking {
+    fun optimisticallyUpdatesAndRestoresVolumeCompletion() = runTest {
         var state = BookContentUiState()
         val original = listOf(chapter("volume-1", 0), chapter("volume-2", 1))
+        val updateGate = CompletableDeferred<Unit>()
         var updateCount = 0
         val coordinator = BookContentCoordinator(
             scope = this,
             loadChapters = { BookContentUiState(chapters = original) },
             updateVolumeCompletion = { _, _, _, _ ->
+                updateGate.await()
                 updateCount += 1
                 error("offline")
             },
@@ -84,13 +91,15 @@ class BookContentCoordinatorTest {
         )
 
         coordinator.load("book-1")
-        delay(1)
+        advanceUntilIdle()
         coordinator.updateVolumeCompletion("volume-2", completed = true, through = true)
+        runCurrent()
 
         assertTrue(state.chapters.all(CatalogChapter::isCompleted))
         assertTrue(state.isMutationPending)
 
-        delay(1)
+        updateGate.complete(Unit)
+        advanceUntilIdle()
 
         assertEquals(1, updateCount)
         assertTrue(state.chapters.none(CatalogChapter::isCompleted))
@@ -129,7 +138,7 @@ class BookContentCoordinatorTest {
     }
 
     @Test
-    fun exposesARecoverableLoadError() = runBlocking {
+    fun exposesARecoverableLoadError() = runTest {
         var state = BookContentUiState()
         val coordinator = BookContentCoordinator(
             scope = this,
@@ -141,7 +150,7 @@ class BookContentCoordinatorTest {
         )
 
         coordinator.load("book-1")
-        delay(1)
+        advanceUntilIdle()
 
         assertEquals("Contents could not be loaded.", state.error)
         assertFalse(state.isLoading)
