@@ -1,6 +1,7 @@
 import {createPortal} from 'react-dom';
 import type {PointerEventHandler} from 'react';
 
+import {useReaderPortalContainer} from './useReaderPortalContainer';
 import type {ReaderTouchSelectionController} from './useReaderTouchSelection';
 
 interface ReaderTouchSelectionOverlayProps {
@@ -10,6 +11,7 @@ interface ReaderTouchSelectionOverlayProps {
 export function ReaderTouchSelectionOverlay({
   selection,
 }: ReaderTouchSelectionOverlayProps) {
+  const portalContainer = useReaderPortalContainer();
   const presentation = selection.presentation;
 
   if (!presentation) {
@@ -49,7 +51,7 @@ export function ReaderTouchSelectionOverlay({
         point={presentation.geometry.focusHandle}
       />
     </div>,
-    document.body,
+    portalContainer,
   );
 }
 

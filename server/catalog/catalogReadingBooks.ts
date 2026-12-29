@@ -1,8 +1,12 @@
+import fs from 'node:fs';
+
+import {getBookFileById} from '../books/bookFileRepository.js';
 import {
   formatRelativeTime,
   getCatalogBookById,
   toCatalogLibraryBookRecord,
 } from '../books/catalogBookRepository.js';
+import {getCoverThumbnailAssetPaths} from '../epub/coverAssetProcessor.js';
 import type {
   CatalogBookRecord,
   CatalogLibraryBookRecord,
@@ -43,14 +47,44 @@ export function toProgressAwareBookRecord(
 
 function toReadingBookRecord(book: CatalogBookRecord, progress: ReadingProgressRecord): ReadingBookRecord {
   const roundedProgress = Math.min(Math.max(Math.round(progress.bookProgress * 100), 1), 100);
+  const volumeCover = resolveCurrentMangaVolumeCover(book, progress);
 
   return {
     ...toCatalogLibraryBookRecord(book),
+    ...(volumeCover ?? {}),
     chapter: progress.chapterTitle || progress.chapterId,
     lastRead: formatRelativeTime(progress.updatedAt),
     lastReadChapterId: progress.chapterId,
     lastReadParagraphIndex: progress.paragraphIndex,
     lastReadParagraphOffsetPx: progress.paragraphOffsetPx,
     progress: roundedProgress,
+  };
+}
+
+function resolveCurrentMangaVolumeCover(
+  book: CatalogBookRecord,
+  progress: ReadingProgressRecord,
+) {
+  if (book.bookType !== 'Manga') {
+    return null;
+  }
+
+  const volumeFile = getBookFileById(progress.chapterId);
+
+  if (!volumeFile || volumeFile.bookId !== book.id || volumeFile.isMissing) {
+    return null;
+  }
+
+  const thumbnail = getCoverThumbnailAssetPaths({
+    contentFingerprint: volumeFile.contentFingerprint,
+  });
+
+  if (thumbnail.publicPath === book.coverThumbnail || !fs.existsSync(thumbnail.filePath)) {
+    return null;
+  }
+
+  return {
+    cover: thumbnail.publicPath,
+    coverThumbnail: thumbnail.publicPath,
   };
 }

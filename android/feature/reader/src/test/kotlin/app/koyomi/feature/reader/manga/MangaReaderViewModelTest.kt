@@ -216,6 +216,46 @@ class MangaReaderViewModelTest {
         assertEquals(MangaReadingDirection.LeftToRight, options.readingDirection)
         assertTrue(options.includeCoverInDoublePage)
     }
+
+    @Test
+    fun matchesPublicationDetectsStaleStateAcrossVolumeLayoutAndRestoreChanges() {
+        val viewModel = MangaReaderViewModel()
+        val firstVolume = volume(20).copy(id = "volume-1", title = "Volume 1", order = 0)
+        val secondVolume = volume(15).copy(id = "volume-2", title = "Volume 2", order = 1)
+        val firstPublication = publication(pages(20)).copy(
+            volumes = listOf(firstVolume, secondVolume),
+            selectedVolumeId = firstVolume.id,
+            selectedVolumeTitle = firstVolume.title,
+        )
+        val secondPublication = firstPublication.copy(
+            pages = pages(15),
+            selectedVolumeId = secondVolume.id,
+            selectedVolumeTitle = secondVolume.title,
+        )
+
+        assertTrue(viewModel.state.value.matchesPublication(null))
+        assertFalse(viewModel.state.value.matchesPublication(firstPublication))
+
+        viewModel.setPublication(firstPublication)
+        viewModel.goToSpread(19)
+        assertTrue(viewModel.state.value.matchesPublication(firstPublication))
+        assertFalse(viewModel.state.value.matchesPublication(secondPublication))
+
+        viewModel.setPublication(secondPublication)
+        assertTrue(viewModel.state.value.matchesPublication(secondPublication))
+        assertEquals(0, viewModel.state.value.spreadIndex)
+
+        val doublePagePublication = secondPublication.copy(
+            pages = listOf(
+                MangaPage(0, "Cover", 0.69f, listOf(0)),
+                MangaPage(1, "Pages 2–3", 1.38f, listOf(1, 2)),
+            ),
+        )
+        assertFalse(viewModel.state.value.matchesPublication(doublePagePublication))
+
+        val restoredPublication = secondPublication.copy(restoreToken = "entry-1")
+        assertFalse(viewModel.state.value.matchesPublication(restoredPublication))
+    }
 }
 
 private fun pages(count: Int) = List(count) { index ->

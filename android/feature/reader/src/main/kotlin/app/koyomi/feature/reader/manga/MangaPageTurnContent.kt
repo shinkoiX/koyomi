@@ -1,8 +1,5 @@
 package app.koyomi.feature.reader.manga
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
@@ -10,16 +7,8 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -38,13 +27,8 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import app.koyomi.core.designsystem.KoyomiColors
-import app.koyomi.core.designsystem.KoyomiRadii
-import app.koyomi.feature.reader.R
-import app.koyomi.feature.reader.ReaderIcons
 import app.koyomi.feature.reader.ReaderPageSlideDurationMs
 import app.koyomi.feature.reader.ReaderTapZone
 import app.koyomi.feature.reader.ReaderZoomState
@@ -53,8 +37,8 @@ import app.koyomi.feature.reader.readerTapZone
 import app.koyomi.feature.reader.shouldCommitReaderPageDrag
 import app.koyomi.feature.reader.shouldStartReaderPageDrag
 import app.koyomi.feature.reader.updateReaderZoom
-import app.koyomi.shared.reader.MangaReadingDirection
 import app.koyomi.shared.reader.MangaPageLoadProgress
+import app.koyomi.shared.reader.MangaReadingDirection
 import app.koyomi.shared.reader.MangaSpread
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -99,6 +83,29 @@ internal fun MangaPageTurnContent(
     var zoomState by remember { mutableStateOf(ReaderZoomState()) }
     var zoomViewport by remember { mutableStateOf(IntSize.Zero) }
 
+    fun clearTransitionState() {
+        dragOffsetPx = 0f
+        totalDrag = Offset.Zero
+        transitionDirection = 0
+        transitionCommits = false
+        transitionActive = false
+    }
+
+    LaunchedEffect(
+        state.bookId,
+        state.contentRevision,
+        state.selectedVolumeId,
+        state.spreads,
+    ) {
+        transitionJob?.cancel()
+        transitionJob = null
+        clearTransitionState()
+        gestureActive = false
+        dragDirection = 0
+        visualBaseIndexOverride = null
+        zoomState = ReaderZoomState()
+    }
+
     LaunchedEffect(
         state.spreadIndex,
         state.pageScale,
@@ -118,15 +125,11 @@ internal fun MangaPageTurnContent(
             transitionBaseIndex
         }
         if (transitionCommits) {
-            visualBaseIndexOverride = settledIndex
+            visualBaseIndexOverride = settledIndex.takeIf { it in latestState.spreads.indices }
             zoomState = ReaderZoomState()
             if (transitionDirection > 0) latestOnNext() else latestOnPrevious()
         }
-        dragOffsetPx = 0f
-        totalDrag = Offset.Zero
-        transitionDirection = 0
-        transitionCommits = false
-        transitionActive = false
+        clearTransitionState()
         return settledIndex
     }
 
@@ -164,15 +167,12 @@ internal fun MangaPageTurnContent(
                 dragOffsetPx = value
             }
             if (commit) {
-                visualBaseIndexOverride = transitionBaseIndex + direction
+                visualBaseIndexOverride = (transitionBaseIndex + direction)
+                    .takeIf { it in latestState.spreads.indices }
                 zoomState = ReaderZoomState()
                 if (direction > 0) latestOnNext() else latestOnPrevious()
             }
-            dragOffsetPx = 0f
-            totalDrag = Offset.Zero
-            transitionDirection = 0
-            transitionCommits = false
-            transitionActive = false
+            clearTransitionState()
             transitionJob = null
         }
     }
@@ -190,14 +190,19 @@ internal fun MangaPageTurnContent(
 
     LaunchedEffect(
         state.spreadIndex,
+        state.spreads.size,
         gestureActive,
         transitionActive,
         visualBaseIndexOverride,
     ) {
         if (
-            !gestureActive &&
-            !transitionActive &&
-            visualBaseIndexOverride == state.spreadIndex
+            shouldClearVisualBaseIndexOverride(
+                visualBaseIndexOverride = visualBaseIndexOverride,
+                spreadIndex = state.spreadIndex,
+                spreadCount = state.spreads.size,
+                gestureActive = gestureActive,
+                transitionActive = transitionActive,
+            )
         ) {
             visualBaseIndexOverride = null
         }
@@ -217,6 +222,7 @@ internal fun MangaPageTurnContent(
                     onPress = {
                         interruptPageTurn()?.let { interruptedIndex ->
                             visualBaseIndexOverride = interruptedIndex
+                                .takeIf { it in latestState.spreads.indices }
                         }
                     },
                     onTap = { position ->
@@ -249,11 +255,12 @@ internal fun MangaPageTurnContent(
                     },
                     onLongPress = {
                         if (zoomState.scale <= 1f && !transitionActive) {
-                            onImageLongPress(
-                                latestState.spreads[
-                                    latestState.spreadIndex
-                                ].pages.first().index,
-                            )
+                            latestState.spreads
+                                .getOrNull(latestState.spreadIndex)
+                                ?.pages
+                                ?.firstOrNull()
+                                ?.index
+                                ?.let(onImageLongPress)
                         }
                     },
                 )
@@ -336,11 +343,15 @@ internal fun MangaPageTurnContent(
             },
     ) {
         val tablet = maxWidth >= 768.dp
-        val visualBaseIndex = when {
-            transitionActive -> transitionBaseIndex
-            gestureActive -> gestureBaseIndex
-            else -> visualBaseIndexOverride ?: state.spreadIndex
-        }
+        val visualBaseIndex = resolveMangaVisualBaseIndex(
+            spreadIndex = state.spreadIndex,
+            spreadCount = state.spreads.size,
+            transitionActive = transitionActive,
+            transitionBaseIndex = transitionBaseIndex,
+            gestureActive = gestureActive,
+            gestureBaseIndex = gestureBaseIndex,
+            visualBaseIndexOverride = visualBaseIndexOverride,
+        )
         val warmSpreadIndexes = listOf(
             visualBaseIndex,
             visualBaseIndex - 1,
@@ -439,47 +450,5 @@ private fun MangaPageSurface(
                     scaleY = scale
                 },
         )
-    }
-}
-
-@Composable
-private fun ReaderZoomControl(
-    visible: Boolean,
-    scale: Float,
-    raised: Boolean,
-    onReset: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    AnimatedVisibility(
-        visible = visible,
-        modifier = modifier
-            .navigationBarsPadding()
-            .padding(bottom = if (raised) 96.dp else 24.dp),
-        enter = fadeIn(),
-        exit = fadeOut(),
-    ) {
-        Surface(
-            color = KoyomiColors.Surface.copy(alpha = 0.95f),
-            shape = RoundedCornerShape(KoyomiRadii.Pill),
-            shadowElevation = 8.dp,
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(start = 14.dp),
-            ) {
-                Text(
-                    text = "${(scale * 100).toInt()}%",
-                    color = KoyomiColors.FgSecondary,
-                )
-                IconButton(onClick = onReset) {
-                    Icon(
-                        ReaderIcons.RotateCounterClockwise,
-                        contentDescription = stringResource(R.string.reader_reset_zoom),
-                        tint = KoyomiColors.FgSecondary,
-                        modifier = Modifier.size(16.dp),
-                    )
-                }
-            }
-        }
     }
 }

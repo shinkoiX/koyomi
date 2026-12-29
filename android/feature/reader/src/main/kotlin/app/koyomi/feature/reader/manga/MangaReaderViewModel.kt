@@ -47,6 +47,15 @@ data class MangaReaderUiState(
     val isSettingsOpen: Boolean = false,
 )
 
+internal fun MangaReaderUiState.matchesPublication(publication: MangaPublication?): Boolean =
+    publication == null || (
+        bookId == publication.bookId &&
+            contentRevision == publication.contentRevision &&
+            selectedVolumeId == publication.selectedVolumeId &&
+            restoreToken == publication.restoreToken &&
+            pages == publication.pages
+        )
+
 class MangaReaderViewModel : ViewModel() {
     private val mutableState = MutableStateFlow(MangaReaderUiState())
     val state = mutableState.asStateFlow()

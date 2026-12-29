@@ -9,6 +9,7 @@ import {messages} from '@/i18n';
 
 import {ReaderTranslationDialog} from './ReaderTranslationDialog';
 import {ReaderToast} from './ReaderToast';
+import {useReaderPortalContainer} from './useReaderPortalContainer';
 import {useReaderSelectionContextMenu} from './useReaderSelectionContextMenu';
 import type {ReaderTouchSelectionController} from './useReaderTouchSelection';
 
@@ -27,6 +28,7 @@ export function ReaderSelectionContextMenu({
   readerRef,
   touchSelection,
 }: ReaderSelectionContextMenuProps) {
+  const portalContainer = useReaderPortalContainer();
   const viewModel = useReaderSelectionContextMenu({
     bookId,
     contentContainerRef,
@@ -93,7 +95,7 @@ export function ReaderSelectionContextMenu({
       </AnimatePresence>
       {auxiliaryContent}
     </>,
-    document.body,
+    portalContainer,
   );
 }
 

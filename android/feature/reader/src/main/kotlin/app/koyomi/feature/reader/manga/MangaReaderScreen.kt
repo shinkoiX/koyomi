@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -104,6 +105,7 @@ fun MangaReaderRoute(
     viewModel: MangaReaderViewModel = viewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val publicationSynced = state.matchesPublication(publication)
     var boundaryMessage by remember { mutableStateOf<String?>(null) }
     var imageActionPageIndex by remember { mutableStateOf<Int?>(null) }
     val startMessage = stringResource(R.string.reader_start_of_volume)
@@ -127,15 +129,19 @@ fun MangaReaderRoute(
         }
     }
     LaunchedEffect(
+        state.bookId,
+        state.contentRevision,
+        state.selectedVolumeId,
         state.spreadIndex,
         state.spreads,
+        publicationSynced,
         pageImages.keys,
         loadingPageIndexes,
         pageErrors.keys,
         cacheSettings,
         isContentLoading,
     ) {
-        if (isContentLoading) return@LaunchedEffect
+        if (isContentLoading || !publicationSynced) return@LaunchedEffect
         val activePageIndexes = state.spreads
             .getOrNull(state.spreadIndex)
             ?.pages
@@ -178,27 +184,33 @@ fun MangaReaderRoute(
             scopeChangePending = scopeChangePending,
             onBack = onBack,
             onPrevious = {
-                when {
-                    state.readingMode == MangaReadingMode.PageTurn && state.spreadIndex > 0 ->
-                        viewModel.previousSpread()?.let(onPositionChanged)
-                    state.previousVolumeId != null ->
-                        viewModel.requestVolumeChange(checkNotNull(state.previousVolumeId))
-                    else -> boundaryMessage = startMessage
+                if (publicationSynced) {
+                    when {
+                        state.readingMode == MangaReadingMode.PageTurn && state.spreadIndex > 0 ->
+                            viewModel.previousSpread()?.let(onPositionChanged)
+                        state.previousVolumeId != null ->
+                            viewModel.requestVolumeChange(checkNotNull(state.previousVolumeId))
+                        else -> boundaryMessage = startMessage
+                    }
                 }
             },
             hasNextBook = onBookEnd != null,
             onNext = {
-                when {
-                    state.readingMode == MangaReadingMode.PageTurn && state.spreadIndex + 1 < state.spreads.size ->
-                        viewModel.nextSpread()?.let(onPositionChanged)
-                    state.nextVolumeId != null ->
-                        viewModel.requestVolumeChange(checkNotNull(state.nextVolumeId))
-                    onBookEnd != null && !isContentLoading -> viewModel.currentPosition()?.let(onBookEnd)
-                    else -> boundaryMessage = endMessage
+                if (publicationSynced) {
+                    when {
+                        state.readingMode == MangaReadingMode.PageTurn && state.spreadIndex + 1 < state.spreads.size ->
+                            viewModel.nextSpread()?.let(onPositionChanged)
+                        state.nextVolumeId != null ->
+                            viewModel.requestVolumeChange(checkNotNull(state.nextVolumeId))
+                        onBookEnd != null && !isContentLoading -> viewModel.currentPosition()?.let(onBookEnd)
+                        else -> boundaryMessage = endMessage
+                    }
                 }
             },
             onSpreadChange = { index ->
-                viewModel.goToSpread(index)?.let(onPositionChanged)
+                if (publicationSynced) {
+                    viewModel.goToSpread(index)?.let(onPositionChanged)
+                }
             },
             onViewportWidthChange = { viewportWidthDp ->
                 onReaderOptionsChanged(
@@ -360,21 +372,23 @@ private fun MangaReaderScreen(
 
         if (state.spreads.isNotEmpty()) {
             if (state.readingMode == MangaReadingMode.PageTurn) {
-                MangaPageTurnContent(
-                    state = state,
-                    pageImages = pageImages,
-                    pageProgress = pageProgress,
-                    loadingPageIndexes = loadingPageIndexes,
-                    pageErrors = pageErrors,
-                    onPrevious = onPrevious,
-                    onNext = onNext,
-                    onRetryPage = onRetryPage,
-                    onImageLongPress = onImageLongPress,
-                    onToggleReaderUi = chromeState::toggle,
-                    onReaderActivity = chromeState::activity,
-                    readerUiVisible = chromeVisible,
-                    modifier = Modifier.fillMaxSize(),
-                )
+                key(state.bookId, state.contentRevision, state.selectedVolumeId) {
+                    MangaPageTurnContent(
+                        state = state,
+                        pageImages = pageImages,
+                        pageProgress = pageProgress,
+                        loadingPageIndexes = loadingPageIndexes,
+                        pageErrors = pageErrors,
+                        onPrevious = onPrevious,
+                        onNext = onNext,
+                        onRetryPage = onRetryPage,
+                        onImageLongPress = onImageLongPress,
+                        onToggleReaderUi = chromeState::toggle,
+                        onReaderActivity = chromeState::activity,
+                        readerUiVisible = chromeVisible,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
             } else {
                 MangaScrollContent(
                     hasNextBook = hasNextBook,

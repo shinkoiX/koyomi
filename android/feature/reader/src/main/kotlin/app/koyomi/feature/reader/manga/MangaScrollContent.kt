@@ -54,7 +54,7 @@ internal fun MangaScrollContent(
     modifier: Modifier = Modifier,
 ) {
     // The first list item is the previous-volume control.
-    val listState = key(state.bookId, state.selectedVolumeId, state.spreads) {
+    val listState = key(state.bookId, state.contentRevision, state.selectedVolumeId, state.spreads) {
         rememberLazyListState(initialFirstVisibleItemIndex = state.spreadIndex + 1)
     }
     var listIndex by remember(listState) { mutableIntStateOf(state.spreadIndex) }

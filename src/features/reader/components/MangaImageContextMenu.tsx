@@ -9,12 +9,14 @@ import {messages} from '@/i18n';
 import {ReaderToast} from './ReaderToast';
 import {ReaderTranslationDialog} from './ReaderTranslationDialog';
 import type {useMangaImageContextMenu} from './useMangaImageContextMenu';
+import {useReaderPortalContainer} from './useReaderPortalContainer';
 
 interface MangaImageContextMenuProps {
   viewModel: ReturnType<typeof useMangaImageContextMenu>;
 }
 
 export function MangaImageContextMenu({viewModel}: MangaImageContextMenuProps) {
+  const portalContainer = useReaderPortalContainer();
   const actionCount = 2
     + Number(viewModel.isChatGptEnabled)
     + Number(viewModel.isTranslateEnabled);
@@ -101,7 +103,7 @@ export function MangaImageContextMenu({viewModel}: MangaImageContextMenuProps) {
         />
       ) : null}
     </>,
-    document.body,
+    portalContainer,
   );
 }
 
