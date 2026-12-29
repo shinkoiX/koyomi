@@ -14,6 +14,22 @@ export function clampReaderPageOffset(offset: number) {
   return Math.max(-pageWidth, Math.min(pageWidth, offset));
 }
 
+export function snapReaderPageOffsetToDevicePixel(
+  offsetPx: number,
+  devicePixelRatio = typeof window === 'undefined' ? 1 : window.devicePixelRatio,
+) {
+  if (!Number.isFinite(offsetPx)) {
+    return 0;
+  }
+
+  const normalizedRatio = Number.isFinite(devicePixelRatio) && devicePixelRatio > 0
+    ? devicePixelRatio
+    : 1;
+  const snappedOffsetPx = Math.round(offsetPx * normalizedRatio) / normalizedRatio;
+
+  return Object.is(snappedOffsetPx, -0) ? 0 : snappedOffsetPx;
+}
+
 export function pageHtmlContainsElementId(pageHtml: string, id: string) {
   const wrapper = document.createElement('div');
   wrapper.innerHTML = pageHtml;

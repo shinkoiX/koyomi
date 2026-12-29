@@ -3,6 +3,7 @@ import {useLayoutEffect, useRef, type CSSProperties} from 'react';
 import type {ReaderAppearanceSettings} from '@/features/reader/config/appearanceSettings';
 import type {ReaderPageFlow} from '@/features/reader/models/readerPageFlow';
 
+import {snapReaderPageOffsetToDevicePixel} from './readerPageDom';
 import {ReaderPageSurface} from './ReaderPageSurface';
 import {
   resetReaderCrossPageTrackForwardOffset,
@@ -142,7 +143,9 @@ function getPageTrackStyle(
   }
 
   return {
-    transform: slideState ? `translate3d(${slideState.offsetPx}px, 0, 0)` : undefined,
+    transform: slideState
+      ? `translate3d(${snapReaderPageOffsetToDevicePixel(slideState.offsetPx)}px, 0, 0)`
+      : undefined,
     transition: slideState?.phase === 'settling'
       ? `transform ${readerPageSlideDurationMs}ms cubic-bezier(0.22, 1, 0.36, 1)`
       : undefined,

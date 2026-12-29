@@ -360,7 +360,7 @@ internal fun MangaPageTurnContent(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .graphicsLayer { translationX = dragOffsetPx },
+                .graphicsLayer { translationX = resolveMangaTrackTranslationX(dragOffsetPx) },
         ) {
             warmSpreadIndexes.forEach { spreadIndex ->
                 val spread = state.spreads[spreadIndex]

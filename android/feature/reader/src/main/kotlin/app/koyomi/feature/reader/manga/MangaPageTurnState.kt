@@ -1,5 +1,12 @@
 package app.koyomi.feature.reader.manga
 
+import kotlin.math.roundToInt
+
+internal fun resolveMangaTrackTranslationX(dragOffsetPx: Float): Float {
+    if (!dragOffsetPx.isFinite()) return 0f
+    return dragOffsetPx.roundToInt().toFloat()
+}
+
 internal fun resolveMangaVisualBaseIndex(
     spreadIndex: Int,
     spreadCount: Int,

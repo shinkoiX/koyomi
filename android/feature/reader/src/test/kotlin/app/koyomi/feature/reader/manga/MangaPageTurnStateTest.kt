@@ -7,6 +7,17 @@ import org.junit.Test
 
 class MangaPageTurnStateTest {
     @Test
+    fun resolveMangaTrackTranslationXSnapsToPhysicalPixelsAndGuardsNonFiniteValues() {
+        assertEquals(257f, resolveMangaTrackTranslationX(257.2f), 0f)
+        assertEquals(258f, resolveMangaTrackTranslationX(257.5f), 0f)
+        assertEquals(-309f, resolveMangaTrackTranslationX(-308.6f), 0f)
+        assertEquals(0f, resolveMangaTrackTranslationX(-0.4f), 0f)
+        assertEquals(0f, resolveMangaTrackTranslationX(Float.NaN), 0f)
+        assertEquals(0f, resolveMangaTrackTranslationX(Float.POSITIVE_INFINITY), 0f)
+        assertEquals(0f, resolveMangaTrackTranslationX(Float.NEGATIVE_INFINITY), 0f)
+    }
+
+    @Test
     fun resolveMangaVisualBaseIndexFallsBackWhenOverrideExceedsCurrentVolumeBounds() {
         assertEquals(
             0,
