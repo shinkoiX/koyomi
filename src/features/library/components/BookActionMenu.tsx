@@ -58,15 +58,13 @@ export function BookActionMenu({
         label={messages.book.downloadAction}
         onClick={onDownload}
       />
-      {book.bookType !== 'Manga' || !book.isCompleted ? (
-        <LibraryMenuItem
-          disabled={isCompletedPending}
-          icon={CompletionIcon}
-          busy={isCompletedPending}
-          label={book.isCompleted ? messages.book.markAsNotCompleted : messages.book.markAsCompleted}
-          onClick={onToggleCompleted}
-        />
-      ) : null}
+      <LibraryMenuItem
+        disabled={isCompletedPending}
+        icon={CompletionIcon}
+        busy={isCompletedPending}
+        label={book.isCompleted ? messages.book.markAsNotCompleted : messages.book.markAsCompleted}
+        onClick={onToggleCompleted}
+      />
       <LibraryMenuItem
         disabled={isFavoritePending}
         icon={FavoriteIcon}

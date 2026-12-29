@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import path from 'node:path';
 
 import type {Logger} from 'pino';
 
@@ -12,18 +13,13 @@ import {
   listBookFilesByShelfId,
   markBookFileMissing,
 } from '../books/bookFileRepository.js';
+import {clearBookCompleted} from '../library/completedBookRepository.js';
 import {getAllowedShelfFileExtensions} from '../library/shelfFileCompatibility.js';
 import {resolveAllowedStoredLibraryPath} from '../library/libraryPathPolicy.js';
 import {createLogger} from '../logger.js';
-import {describeMangaBookFile, type MangaBookFileDescriptor} from '../manga/mangaBookGrouping.js';
-import {
-  resetMangaVolumeCompletion,
-  synchronizeMangaBookCompletion,
-} from '../manga/mangaVolumeCompletionService.js';
+import {stripMangaArchiveExtension} from '../manga/mangaBookGrouping.js';
 import {isPathWithinDirectory, resolveStoredShelfPath, toClientPath} from '../pathUtils.js';
-import {compareNaturalText} from '../sortUtils.js';
 import {scanBookCompanions} from './scanBookCompanions.js';
-import {reconcileScannedMangaProgress} from './scannedMangaProgress.js';
 import {applyPreparedScanResult} from './shelfScanMerge.js';
 import {
   collectSupportedFiles,
@@ -41,7 +37,6 @@ interface ScanRoot {
 interface PendingFileScanCandidate {
   absolutePath: string;
   existingBookFile: BookFileRecord | null;
-  mangaDescriptor: MangaBookFileDescriptor | null;
   sourceType: BookFileSourceType;
   storedPath: string;
 }
@@ -52,7 +47,6 @@ const scanConcurrency = resolveScanConcurrency(process.env.SCAN_CONCURRENCY);
 export function pruneOutOfScopeShelfBookFiles(shelf: ShelfRecord) {
   const scanRoots = getScanRoots(shelf);
   const existingBookFiles = listBookFilesByShelfId(shelf.id);
-  const affectedBookIds = new Set<string>();
   let deletedFileCount = 0;
 
   for (const bookFile of existingBookFiles) {
@@ -61,24 +55,12 @@ export function pruneOutOfScopeShelfBookFiles(shelf: ShelfRecord) {
     }
 
     deleteBookFile(bookFile.id);
-    affectedBookIds.add(bookFile.bookId);
     deletedFileCount += 1;
   }
 
   const deletedBookCount = deletedFileCount > 0
     ? deleteOrphanedBooksByShelfId(shelf.id)
     : 0;
-
-  if (shelf.bookType === 'Manga' && affectedBookIds.size > 0) {
-    reconcileScannedMangaProgress(existingBookFiles, affectedBookIds);
-    const survivingBookIds = new Set(listBooksByShelfId(shelf.id).map((book) => book.id));
-
-    for (const bookId of affectedBookIds) {
-      if (survivingBookIds.has(bookId)) {
-        synchronizeMangaBookCompletion(bookId);
-      }
-    }
-  }
 
   return {
     deletedBookCount,
@@ -179,34 +161,29 @@ export async function scanShelf(shelf: ShelfRecord): Promise<ShelfScanResult> {
       for (const absolutePath of files.files) {
         const storedPath = toClientPath(absolutePath);
         const sourceType = resolveSourceType(scanRoots, absolutePath);
-        const sourceRootPath = getSourceRootPath(scanRoots, sourceType);
         const existingBookFile = existingBookFilesByStoredPath.get(storedPath) ?? null;
-        const mangaDescriptor = shelf.bookType === 'Manga'
-          ? describeMangaBookFile({absolutePath, rootPath: sourceRootPath, sourceType})
-          : null;
 
         encounteredPaths.add(storedPath);
         result.scannedFileCount += 1;
         pendingCandidates.push({
           absolutePath,
           existingBookFile,
-          mangaDescriptor,
           sourceType,
           storedPath,
         });
       }
     }
 
-    const primaryMangaStoredPaths = getPrimaryMangaStoredPaths(pendingCandidates);
     const candidates: FileScanCandidate[] = pendingCandidates.map((candidate) => ({
       absolutePath: candidate.absolutePath,
-      bookFingerprint: candidate.mangaDescriptor?.bookFingerprint,
-      bookTitle: candidate.mangaDescriptor?.bookTitle,
+      bookTitle: shelf.bookType === 'Manga'
+        ? stripMangaArchiveExtension(path.basename(candidate.absolutePath))
+        : undefined,
       bookType: shelf.bookType,
       existingBookFile: candidate.existingBookFile,
       shouldExtractMangaCover: shelf.bookType === 'Manga',
       shouldRescanMetadata: shouldRescanExistingBookFile(shelf, candidate.existingBookFile, existingBooksById),
-      shouldUpdateBookMetadata: shelf.bookType !== 'Manga' || primaryMangaStoredPaths.has(candidate.storedPath),
+      shouldUpdateBookMetadata: true,
       sourceType: candidate.sourceType,
       storedPath: candidate.storedPath,
     }));
@@ -217,7 +194,6 @@ export async function scanShelf(shelf: ShelfRecord): Promise<ShelfScanResult> {
       logger,
     });
 
-    const changedMangaBooks = new Set<string>();
     for (const preparedScanResult of preparedScanResults) {
       result.errors.push(...preparedScanResult.errorMessages);
 
@@ -248,19 +224,8 @@ export async function scanShelf(shelf: ShelfRecord): Promise<ShelfScanResult> {
         shelf,
       });
 
-      if (shelf.bookType === 'Manga' && preparedScanResult.existingBookFile) {
-        changedMangaBooks.add(preparedScanResult.existingBookFile.bookId);
-      }
       if (appliedScanResult?.mangaContentChange) {
-        changedMangaBooks.add(appliedScanResult.mangaContentChange.bookId);
-        resetMangaVolumeCompletion(
-          appliedScanResult.mangaContentChange.bookId,
-          appliedScanResult.mangaContentChange.volumeId,
-        );
-
-        if (appliedScanResult.mangaContentChange.previousBookId !== appliedScanResult.mangaContentChange.bookId) {
-          synchronizeMangaBookCompletion(appliedScanResult.mangaContentChange.previousBookId);
-        }
+        clearBookCompleted(appliedScanResult.mangaContentChange.bookId);
       }
     }
 
@@ -277,17 +242,12 @@ export async function scanShelf(shelf: ShelfRecord): Promise<ShelfScanResult> {
       }
 
       markBookFileMissing(bookFile.id, scanTimestamp);
-
-      if (shelf.bookType === 'Manga') {
-        if (!bookFile.isMissing) changedMangaBooks.add(bookFile.bookId);
-        synchronizeMangaBookCompletion(bookFile.bookId);
-      }
     }
 
     await scanBookCompanions(shelf, new Map(preparedScanResults.flatMap((entry) =>
       entry.kind === 'scanned' ? [[entry.storedPath, entry.metadata.embedded ?? {}] as const] : [],
     )), encounteredPaths, seenFilePaths, result.errors);
-    reconcileScannedMangaProgress(existingBookFiles, changedMangaBooks);
+
     logger.info(
       {
         durationMs: Number(process.hrtime.bigint() - startedAt) / 1_000_000,
@@ -339,47 +299,6 @@ function resolveSourceType(scanRoots: ScanRoot[], absolutePath: string): BookFil
   }
 
   return 'watch';
-}
-
-function getSourceRootPath(scanRoots: ScanRoot[], sourceType: BookFileSourceType) {
-  return scanRoots.find((root) => root.sourceType === sourceType)?.absolutePath ?? scanRoots[0].absolutePath;
-}
-
-function getPrimaryMangaStoredPaths(candidates: PendingFileScanCandidate[]) {
-  const primaryPaths = new Set<string>();
-  const candidatesByBookFingerprint = new Map<string, PendingFileScanCandidate[]>();
-
-  for (const candidate of candidates) {
-    if (!candidate.mangaDescriptor) {
-      continue;
-    }
-
-    const entries = candidatesByBookFingerprint.get(candidate.mangaDescriptor.bookFingerprint) ?? [];
-    entries.push(candidate);
-    candidatesByBookFingerprint.set(candidate.mangaDescriptor.bookFingerprint, entries);
-  }
-
-  for (const entries of candidatesByBookFingerprint.values()) {
-    entries.sort((left, right) => {
-      const leftDescriptor = left.mangaDescriptor;
-      const rightDescriptor = right.mangaDescriptor;
-
-      if (!leftDescriptor || !rightDescriptor) {
-        return 0;
-      }
-
-      return compareNaturalText(leftDescriptor.volumeTitle, rightDescriptor.volumeTitle)
-        || compareNaturalText(leftDescriptor.relativePath, rightDescriptor.relativePath);
-    });
-
-    const [primaryCandidate] = entries;
-
-    if (primaryCandidate) {
-      primaryPaths.add(primaryCandidate.storedPath);
-    }
-  }
-
-  return primaryPaths;
 }
 
 function shouldRescanExistingBookFile(

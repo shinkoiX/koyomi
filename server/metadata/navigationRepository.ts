@@ -45,9 +45,19 @@ export function saveCompanion(bookId: string, metadata?: CompanionFields, series
 }
 
 export function getCompanionInfo(bookId: string) {
-  const row = database.prepare('SELECT metadata, series_name FROM book_companions WHERE book_id = ?')
-    .get(bookId) as {metadata: string; series_name: string | null} | undefined;
-  return row && {fields: Object.keys(JSON.parse(row.metadata)), seriesName: row.series_name};
+  const row = database.prepare('SELECT metadata, series_name, series_position FROM book_companions WHERE book_id = ?')
+    .get(bookId) as {metadata: string; series_name: string | null; series_position: number | null} | undefined;
+  return row && {
+    fields: Object.keys(JSON.parse(row.metadata)),
+    seriesName: row.series_name,
+    seriesPosition: row.series_position,
+  };
+}
+
+export function getBookSeriesKey(bookId: string): string | null {
+  const row = database.prepare('SELECT series_key FROM book_companions WHERE book_id = ?')
+    .get(bookId) as {series_key: string | null} | undefined;
+  return row?.series_key ?? null;
 }
 
 export function listSeriesBooks(bookId: string): SeriesBook[] {

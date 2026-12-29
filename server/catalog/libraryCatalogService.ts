@@ -65,7 +65,7 @@ export function getLibraryCatalog(): LibraryCatalogPayload {
   const shelfStandaloneBooksByShelfId = Object.fromEntries(
     shelves.map((shelf) => [shelf.id, []]),
   ) as LibraryCatalogPayload['shelfStandaloneBooksByShelfId'];
-  const recentProgress = listCurrentReadingProgress(20);
+  const recentProgress = listCurrentReadingProgress();
   const progressByBookId = new Map(recentProgress.map((progress) => [progress.bookId, progress]));
   const favoriteBooksByShelfId = listFavoriteBooksByShelfId();
 

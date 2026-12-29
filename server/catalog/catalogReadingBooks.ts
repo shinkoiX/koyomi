@@ -7,6 +7,7 @@ import {
   toCatalogLibraryBookRecord,
 } from '../books/catalogBookRepository.js';
 import {getCoverThumbnailAssetPaths} from '../epub/coverAssetProcessor.js';
+import {getBookSeriesKey} from '../metadata/navigationRepository.js';
 import type {
   CatalogBookRecord,
   CatalogLibraryBookRecord,
@@ -20,12 +21,22 @@ export function getCurrentlyReadingBook(progressRecords: ReadingProgressRecord[]
 
 export function getRecentlyReadingBooks(progressRecords: ReadingProgressRecord[], limit: number): ReadingBookRecord[] {
   const readingBooks: ReadingBookRecord[] = [];
+  const seenSeries = new Set<string>();
 
   for (const progress of progressRecords) {
     const book = getCatalogBookById(progress.bookId);
 
     if (!book) {
       continue;
+    }
+
+    const seriesKey = getBookSeriesKey(book.id);
+    if (seriesKey) {
+      const seriesIdentity = `${book.shelfId}\0${seriesKey}`;
+      if (seenSeries.has(seriesIdentity)) {
+        continue;
+      }
+      seenSeries.add(seriesIdentity);
     }
 
     readingBooks.push(toReadingBookRecord(book, progress));

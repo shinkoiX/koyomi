@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import type {ShelfRecord} from '../types.js';
-import {inferNovelSeries} from './novelSeries.js';
+import {inferNovelSeries, inferShelfSeries} from './novelSeries.js';
 
 const shelf: ShelfRecord = {
   id: 'shelf', name: 'Novels', bookType: 'NovelPublished', uploadsPath: './uploads',
@@ -60,4 +60,45 @@ test('keeps unrelated books, different source roots and different directories se
     {title: 'Paper'}, {title: 'Water'},
   ]);
   assert.equal(series.size, 0);
+});
+
+test('manga series inference groups folder volumes including unnumbered artbooks and root numbered files', () => {
+  const mangaShelf: ShelfRecord = {
+    id: 'manga', name: 'Manga', bookType: 'Manga', uploadsPath: './manga',
+    watchedPath: '', createdAt: '', updatedAt: '',
+  };
+  const books = [
+    {id: 'm1', title: '[Artist] Witch Vol 01'},
+    {id: 'm2', title: '[Artist] Witch Vol 02'},
+    {id: 'a1', title: '[Artist] Artbook Cuties'},
+    {id: 'a2', title: '[Artist] Artbook Anniversary'},
+    {id: 'r1', title: 'Solo 1'},
+    {id: 'r2', title: 'Solo 2'},
+    {id: 's1', title: '[Artist] Single Vol 01'},
+  ];
+  const files = [
+    {bookId: 'm1', fileName: '[Artist] Witch Vol 01.epub', sourceType: 'upload' as const, storedPath: './manga/[Artist] Witch/[Artist] Witch Vol 01.epub'},
+    {bookId: 'm2', fileName: '[Artist] Witch Vol 02', sourceType: 'upload' as const, storedPath: './manga/[Artist] Witch/[Artist] Witch Vol 02'},
+    {bookId: 'a1', fileName: '[Artist] Artbook Cuties', sourceType: 'upload' as const, storedPath: './manga/[Artist] Artbooks/[Artist] Artbook Cuties'},
+    {bookId: 'a2', fileName: '[Artist] Artbook Anniversary', sourceType: 'upload' as const, storedPath: './manga/[Artist] Artbooks/[Artist] Artbook Anniversary'},
+    {bookId: 'r1', fileName: 'Solo 1.cbz', sourceType: 'upload' as const, storedPath: './manga/Solo 1.cbz'},
+    {bookId: 'r2', fileName: 'Solo 2.cbz', sourceType: 'upload' as const, storedPath: './manga/Solo 2.cbz'},
+    {bookId: 's1', fileName: '[Artist] Single Vol 01', sourceType: 'upload' as const, storedPath: './manga/[Artist] Single/[Artist] Single Vol 01'},
+  ];
+
+  const series = inferShelfSeries(mangaShelf, files, books);
+  assert.equal(series.get('m1')?.name, 'Witch');
+  assert.equal(series.get('m1')?.position, 1);
+  assert.equal(series.get('m2')?.position, 2);
+  assert.equal(series.get('m1')?.key, series.get('m2')?.key);
+
+  assert.equal(series.get('a1')?.name, 'Artbooks');
+  assert.equal(series.get('a1')?.position, undefined);
+  assert.equal(series.get('a1')?.key, series.get('a2')?.key);
+
+  assert.equal(series.get('r1')?.position, 1);
+  assert.equal(series.get('r2')?.position, 2);
+  assert.equal(series.get('r1')?.key, series.get('r2')?.key);
+
+  assert.equal(series.get('s1'), undefined);
 });

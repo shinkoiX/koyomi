@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import path from 'node:path';
 
 export const appRootPath = path.resolve(process.cwd());
@@ -46,4 +47,43 @@ export function isPathWithinDirectory(directoryPath: string, candidatePath: stri
   const relativePath = path.relative(directoryPath, candidatePath);
 
   return relativePath === '' || (!relativePath.startsWith('..') && !path.isAbsolute(relativePath));
+}
+
+export function resolveRelativeStoredPath(rootStoredPath: string, targetStoredPath: string) {
+  const resolvedRoot = resolveStoredShelfPath(rootStoredPath);
+  const resolvedTarget = resolveStoredShelfPath(targetStoredPath);
+  const direct = path.relative(resolvedRoot, resolvedTarget);
+
+  if (direct === '' || (!direct.startsWith('..') && !path.isAbsolute(direct))) {
+    return direct;
+  }
+
+  const canonicalRoot = tryCanonicalizeExistingPath(resolvedRoot);
+  const canonicalTarget = tryCanonicalizeExistingPath(resolvedTarget);
+  const canonical = path.relative(canonicalRoot, canonicalTarget);
+
+  if (canonical === '' || (!canonical.startsWith('..') && !path.isAbsolute(canonical))) {
+    return canonical;
+  }
+
+  return null;
+}
+
+function tryCanonicalizeExistingPath(candidatePath: string) {
+  let existingPath = path.resolve(candidatePath);
+
+  while (!fs.existsSync(existingPath)) {
+    const parentPath = path.dirname(existingPath);
+    if (parentPath === existingPath) {
+      return candidatePath;
+    }
+    existingPath = parentPath;
+  }
+
+  try {
+    const canonicalAncestor = fs.realpathSync.native(existingPath);
+    return path.resolve(canonicalAncestor, path.relative(existingPath, candidatePath));
+  } catch {
+    return candidatePath;
+  }
 }

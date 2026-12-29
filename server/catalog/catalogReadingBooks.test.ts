@@ -15,9 +15,9 @@ async function writeTestCbz(filePath: string, background: string) {
   await fs.writeFile(filePath, await zip.generateAsync({type: 'nodebuffer'}));
 }
 
-test('recently reading manga updates cover to the currently read volume and falls back safely', async (t) => {
+test('recently reading collapses manga and novel series to their latest read volume across home and library', async (t) => {
   const cwd = process.cwd();
-  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'reading-manga-cover-'));
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'reading-series-dedup-'));
   process.chdir(root);
   t.after(async () => {
     process.chdir(cwd);
@@ -26,81 +26,85 @@ test('recently reading manga updates cover to the currently read volume and fall
 
   const {database} = await import('../database.js');
   const {listBooksByShelfId} = await import('../books/bookRepository.js');
-  const {getBookContentRevision, listBookFilesByBookId} = await import('../books/bookFileRepository.js');
-  const {getCoverThumbnailAssetPaths} = await import('../epub/coverAssetProcessor.js');
+  const {getActiveBookFileByBookId, getBookContentRevision} = await import('../books/bookFileRepository.js');
   const {createShelf} = await import('../library/shelfRepository.js');
   const {saveReadingProgress} = await import('../library/readingProgressService.js');
   const {scanShelf} = await import('../scanning/shelfScanner.js');
-  const {getBookDetail, getHomeCatalog} = await import('./homeCatalogService.js');
+  const {getHomeCatalog} = await import('./homeCatalogService.js');
   const {getLibraryCatalog} = await import('./libraryCatalogService.js');
 
-  const seriesDir = path.join(root, 'library', 'MultiVol');
-  await fs.mkdir(seriesDir, {recursive: true});
-  await writeTestCbz(path.join(seriesDir, 'Vol 01.cbz'), '#1e40af');
-  await writeTestCbz(path.join(seriesDir, 'Vol 02.cbz'), '#ea580c');
+  const mangaDir = path.join(root, 'manga', 'StarSaga');
+  await fs.mkdir(mangaDir, {recursive: true});
+  await writeTestCbz(path.join(mangaDir, 'StarSaga Vol 01.cbz'), '#1e40af');
+  await writeTestCbz(path.join(mangaDir, 'StarSaga Vol 02.cbz'), '#ea580c');
 
-  const shelf = createShelf({
-    name: 'Manga',
-    bookType: 'Manga',
-    uploadsPath: './library',
-    watchedPath: '',
-  });
-  assert.deepEqual((await scanShelf(shelf)).errors, []);
+  const novelDir = path.join(root, 'novels', 'Moonlight');
+  await fs.mkdir(novelDir, {recursive: true});
+  await fs.writeFile(path.join(novelDir, 'Moonlight 1.txt'), 'Chapter 1\n\nOpening line.');
+  await fs.writeFile(path.join(novelDir, 'Moonlight 2.txt'), 'Chapter 1\n\nSecond volume.');
+  await fs.writeFile(path.join(root, 'novels', 'Standalone.txt'), 'Chapter 1\n\nSolo story.');
 
-  const [mangaBook] = listBooksByShelfId(shelf.id);
-  const [vol1File, vol2File] = listBookFilesByBookId(mangaBook.id)
-    .sort((left, right) => left.fileName.localeCompare(right.fileName));
-  const vol1Thumb = getCoverThumbnailAssetPaths(vol1File).publicPath;
-  const vol2Thumb = getCoverThumbnailAssetPaths(vol2File);
+  const mangaShelf = createShelf({name: 'Manga', bookType: 'Manga', uploadsPath: './manga', watchedPath: ''});
+  const novelShelf = createShelf({name: 'Novels', bookType: 'NovelPublished', uploadsPath: './novels', watchedPath: ''});
+  assert.deepEqual((await scanShelf(mangaShelf)).errors, []);
+  assert.deepEqual((await scanShelf(novelShelf)).errors, []);
 
-  // Reading Vol 1 preserves the primary book cover and thumbnail.
-  saveReadingProgress({
-    bookId: mangaBook.id,
-    contentRevision: getBookContentRevision(mangaBook.id),
-    chapterId: vol1File.id,
-    chapterTitle: 'Vol 01',
-    paragraphIndex: 0,
-    paragraphOffsetPx: 0,
-    chapterProgress: 0.5,
-    bookProgress: 0.25,
-  });
+  const mangaBooks = listBooksByShelfId(mangaShelf.id).sort((a, b) => a.title.localeCompare(b.title));
+  const [mangaVol1, mangaVol2] = mangaBooks;
+  assert.equal(mangaBooks.length, 2);
 
-  const homeVol1 = getHomeCatalog();
-  assert.equal(homeVol1.currentlyReading?.coverThumbnail, vol1Thumb);
-  assert.equal(homeVol1.currentlyReading?.cover, mangaBook.cover);
+  const novelBooks = listBooksByShelfId(novelShelf.id);
+  const novelVol1 = novelBooks.find((book) => book.title.includes('1'))!;
+  const novelVol2 = novelBooks.find((book) => book.title.includes('2'))!;
+  const standaloneNovel = novelBooks.find((book) => book.title === 'Standalone')!;
 
-  // Advancing to Vol 2 updates cover and coverThumbnail in home, library, and detail projections.
-  saveReadingProgress({
-    bookId: mangaBook.id,
-    contentRevision: getBookContentRevision(mangaBook.id),
-    chapterId: vol2File.id,
-    chapterTitle: 'Vol 02',
-    paragraphIndex: 0,
-    paragraphOffsetPx: 0,
-    chapterProgress: 0.5,
-    bookProgress: 0.75,
-  });
+  const save = async (bookId: string, chapterId: string, chapterTitle: string, progress: number) => {
+    await new Promise((resolve) => setTimeout(resolve, 2));
+    saveReadingProgress({
+      bookId,
+      contentRevision: getBookContentRevision(bookId),
+      chapterId,
+      chapterTitle,
+      paragraphIndex: 0,
+      paragraphOffsetPx: 0,
+      chapterProgress: progress,
+      bookProgress: progress,
+    });
+  };
 
-  const homeVol2 = getHomeCatalog();
-  assert.equal(homeVol2.currentlyReading?.chapter, 'Vol 02');
-  assert.equal(homeVol2.currentlyReading?.coverThumbnail, vol2Thumb.publicPath);
-  assert.equal(homeVol2.currentlyReading?.cover, vol2Thumb.publicPath);
-  assert.equal(homeVol2.recentlyReading[0]?.coverThumbnail, vol2Thumb.publicPath);
-  assert.equal(homeVol2.recentlyReading[0]?.cover, vol2Thumb.publicPath);
-  // Recently added retains the primary catalog cover.
-  assert.equal(homeVol2.recentlyAdded[0]?.coverThumbnail, vol1Thumb);
+  const vol1File = getActiveBookFileByBookId(mangaVol1.id)!;
+  const vol2File = getActiveBookFileByBookId(mangaVol2.id)!;
 
-  const libraryVol2 = getLibraryCatalog();
-  assert.equal(libraryVol2.currentlyReading?.coverThumbnail, vol2Thumb.publicPath);
-  assert.equal(libraryVol2.recentlyReading[0]?.coverThumbnail, vol2Thumb.publicPath);
-  assert.equal(libraryVol2.shelfBooksByShelfId[shelf.id][0]?.coverThumbnail, vol2Thumb.publicPath);
-  assert.equal(getBookDetail(mangaBook.id)?.book.coverThumbnail, vol2Thumb.publicPath);
+  await save(standaloneNovel.id, 'txt-chapter-1', 'Chapter 1', 0.3);
+  await save(novelVol1.id, 'txt-chapter-1', 'Chapter 1', 1);
+  await save(novelVol2.id, 'txt-chapter-1', 'Chapter 1', 0.4);
+  await save(mangaVol1.id, vol1File.id, mangaVol1.title, 1);
+  await save(mangaVol2.id, vol2File.id, mangaVol2.title, 0.5);
 
-  // Removing the Vol 2 thumbnail falls back safely to the book's primary cover.
-  await fs.rm(vol2Thumb.filePath);
-  const homeFallback = getHomeCatalog();
-  assert.equal(homeFallback.currentlyReading?.coverThumbnail, vol1Thumb);
-  assert.equal(homeFallback.currentlyReading?.cover, mangaBook.cover);
+  const home = getHomeCatalog();
+  assert.equal(home.currentlyReading?.id, mangaVol2.id);
+  assert.equal(home.currentlyReading?.coverThumbnail, mangaVol2.coverThumbnail);
+  assert.deepEqual(
+    home.recentlyReading.map((book) => book.id),
+    [mangaVol2.id, novelVol2.id, standaloneNovel.id],
+  );
+
+  const library = getLibraryCatalog();
+  assert.equal(library.currentlyReading?.id, mangaVol2.id);
+  assert.deepEqual(
+    library.recentlyReading.map((book) => book.id),
+    [mangaVol2.id, novelVol2.id, standaloneNovel.id],
+  );
+
+  // Returning to an earlier volume in the same series makes that volume the single entry for the series.
+  await save(mangaVol1.id, vol1File.id, mangaVol1.title, 0.25);
+  const homeAfterReturn = getHomeCatalog();
+  assert.equal(homeAfterReturn.currentlyReading?.id, mangaVol1.id);
+  assert.equal(homeAfterReturn.currentlyReading?.coverThumbnail, mangaVol1.coverThumbnail);
+  assert.deepEqual(
+    homeAfterReturn.recentlyReading.map((book) => book.id),
+    [mangaVol1.id, novelVol2.id, standaloneNovel.id],
+  );
 
   database.close();
 });

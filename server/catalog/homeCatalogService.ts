@@ -9,7 +9,7 @@ import {
 import {listShelfCards} from './shelfCatalogService.js';
 
 export function getHomeCatalog(): HomeCatalogPayload {
-  const recentProgress = listCurrentReadingProgress(20);
+  const recentProgress = listCurrentReadingProgress();
 
   return {
     currentlyReading: getCurrentlyReadingBook(recentProgress),
@@ -20,7 +20,7 @@ export function getHomeCatalog(): HomeCatalogPayload {
 }
 
 export function getCurrentReadingBook() {
-  return getCurrentlyReadingBook(listCurrentReadingProgress(20));
+  return getCurrentlyReadingBook(listCurrentReadingProgress());
 }
 
 export function getBookDetail(bookId: string): BookDetailPayload | null {

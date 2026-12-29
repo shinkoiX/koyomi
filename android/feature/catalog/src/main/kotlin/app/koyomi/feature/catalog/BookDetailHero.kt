@@ -70,7 +70,8 @@ internal fun BookDetailHero(
     isMutationPending: Boolean,
     onSetCompleted: (String, Boolean, Boolean) -> Unit,
 ) {
-    val canRead = book.type != CatalogBookType.Manga || volume != null
+    val isMultiVolume = volumes.size > 1
+    val canRead = !isMultiVolume || volume != null
     Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
         Row(
             horizontalArrangement = Arrangement.spacedBy(if (isWide) 32.dp else 16.dp),
@@ -78,18 +79,18 @@ internal fun BookDetailHero(
         ) {
             val cover: @Composable () -> Unit = {
                 DetailCover(
-                    book = if (volume == null) book else book.copy(
+                    book = if (!isMultiVolume || volume == null) book else book.copy(
                         coverUrl = volume.coverThumbnailUrl,
                         isCompleted = volume.isCompleted,
                     ),
-                    onToggleCompleted = if (volume == null) onToggleCompleted else {
+                    onToggleCompleted = if (!isMultiVolume || volume == null) onToggleCompleted else {
                         { onSetCompleted(volume.id, !volume.isCompleted, false) }
                     },
-                    isCompletedPending = if (volume == null) isCompletedPending || book.type == CatalogBookType.Manga else isMutationPending,
+                    isCompletedPending = if (!isMultiVolume || volume == null) isCompletedPending else isMutationPending,
                     width = if (isWide) 160.dp else 100.dp,
                 )
             }
-            if (volume != null) {
+            if (isMultiVolume && volume != null) {
                 MangaVolumeItem(
                     volume = volume,
                     volumes = volumes,
@@ -101,17 +102,17 @@ internal fun BookDetailHero(
             } else cover()
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = volume?.bookTitle ?: book.title,
+                    text = if (isMultiVolume) (volume?.bookTitle ?: book.title) else book.title,
                     color = KoyomiColors.FgPrimary,
                     style = if (isWide) KoyomiTextStyles.DetailTitleWide else KoyomiTextStyles.TextLg.copy(
                         fontSize = 21.sp, fontWeight = FontWeight.Bold,
                     ),
                 )
-                volume?.volume?.subtitle?.let {
+                (volume?.volume?.subtitle ?: book.volume?.subtitle)?.let {
                     Text(it, color = KoyomiColors.FgSecondary, fontSize = 14.sp)
                 }
                 Spacer(Modifier.height(6.dp))
-                Text(volume?.author ?: book.author, color = KoyomiColors.Accent, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                Text(if (isMultiVolume) (volume?.author ?: book.author) else book.author, color = KoyomiColors.Accent, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                 Spacer(Modifier.height(14.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     if (isChapterLoading) {
@@ -121,8 +122,12 @@ internal fun BookDetailHero(
                         )
                     } else if (volume != null) {
                         val count = volume.pageCount?.let { pluralStringResource(R.plurals.catalog_page_count, it, it) }
-                        val label = volume.volume?.number?.let { volumeLabel(it) } ?: volume.title
-                        MetadataItem(Icons.AutoMirrored.Outlined.MenuBook, listOfNotNull(label, count).joinToString(" · "))
+                        val label = (volume.volume?.number ?: book.volume?.number)?.let { volumeLabel(it) }
+                            ?: volume.title.takeIf { isMultiVolume }
+                        val metadata = listOfNotNull(label, count).joinToString(" · ")
+                        if (metadata.isNotBlank()) {
+                            MetadataItem(Icons.AutoMirrored.Outlined.MenuBook, metadata)
+                        }
                     } else if (chapterCount > 0) {
                         val label = book.volume?.number?.let { volumeLabel(it) }
                         val count = pluralStringResource(R.plurals.catalog_chapter_count, chapterCount, chapterCount)

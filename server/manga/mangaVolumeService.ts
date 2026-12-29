@@ -3,7 +3,8 @@ import fs from 'node:fs';
 import {volumeInfo} from '../books/volumeLabels.js';
 import {listBookFilesByBookId, updateBookFilePageCount} from '../books/bookFileRepository.js';
 import {getCoverThumbnailAssetPaths} from '../epub/coverAssetProcessor.js';
-import {getFileNavigation} from '../metadata/navigationRepository.js';
+import {isBookCompleted} from '../library/completedBookRepository.js';
+import {getCompanionInfo, getFileNavigation} from '../metadata/navigationRepository.js';
 import {resolveStoredShelfPath} from '../pathUtils.js';
 import {compareNaturalText} from '../sortUtils.js';
 import type {BookChaptersPayload, BookFileRecord, ReaderChapterRecord} from '../types.js';
@@ -34,6 +35,7 @@ export async function getMangaBookVolumes(bookId: string): Promise<BookChaptersP
 
 export async function getMangaBookVolumeRecords(bookId: string): Promise<MangaBookVolumeRecord[]> {
   const volumes = getMangaBookVolumeFileRecords(bookId);
+  const bookCompleted = isBookCompleted(bookId);
   const completedVolumeIds = new Set(listCompletedMangaVolumeIds(bookId));
 
   return Promise.all(volumes.map(async (volume) => {
@@ -57,20 +59,26 @@ export async function getMangaBookVolumeRecords(bookId: string): Promise<MangaBo
       coverThumbnail: pageEntries
         ? await getMangaVolumeCoverThumbnail(bookFile, filePath, pageEntries)
         : existingThumbnail.publicPath,
-      isCompleted: completedVolumeIds.has(bookFile.id),
+      isCompleted: volumes.length === 1 ? bookCompleted : completedVolumeIds.has(bookFile.id),
       pageCount,
     };
   }));
 }
 
 export function getMangaBookVolumeFileRecords(bookId: string): MangaBookVolumeFileRecord[] {
+  const companion = getCompanionInfo(bookId);
   return listBookFilesByBookId(bookId)
     .filter((file) => !file.isMissing)
     .map((file) => {
       const data = getFileNavigation(file);
       const fileTitle = stripMangaArchiveExtension(file.fileName);
       const title = data.title ?? fileTitle;
-      const volume = volumeInfo({fileTitle, title, position: data.position});
+      const volume = volumeInfo({
+        fileTitle,
+        position: data.position ?? companion?.seriesPosition,
+        seriesName: companion?.seriesName,
+        title,
+      });
       return {
         id: file.id,
         bookFile: file,

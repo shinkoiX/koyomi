@@ -137,7 +137,7 @@ function getFullShelfCollectionDetail(
 }
 
 function getRecentProgressByBookId() {
-  const recentProgress = listCurrentReadingProgress(20);
+  const recentProgress = listCurrentReadingProgress();
 
   return new Map(recentProgress.map((progress) => [progress.bookId, progress]));
 }

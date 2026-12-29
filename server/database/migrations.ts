@@ -1,14 +1,18 @@
 import type Database from 'better-sqlite3';
 
 import {backfillReadingProgressContentRevisions} from '../library/readingProgressMigration.js';
+import {migrateMangaBooksToPerVolumeModel} from '../manga/mangaBookModelMigration.js';
 import {runInDatabaseTransaction} from './transaction.js';
 
 export interface DatabaseMigrationReport {
   addedColumns: string[];
   backfilledReadingProgressCount: number;
+  backfilledSeriesCompanions: number;
   migratedCompletedMangaVolumes: number;
+  migratedMangaBooks: number;
   migratedNotificationTypes: boolean;
   migratedShelfBookTypes: number;
+  splitMangaVolumes: number;
 }
 
 export function runDatabaseMigrations(database: Database.Database): DatabaseMigrationReport {
@@ -23,14 +27,18 @@ export function runDatabaseMigrations(database: Database.Database): DatabaseMigr
     const migratedNotificationTypes = migrateNotificationTypes(database);
     const migratedShelfBookTypes = migrateShelfBookTypes(database);
     const migratedCompletedMangaVolumes = migrateCompletedMangaVolumes(database);
+    const mangaMigration = migrateMangaBooksToPerVolumeModel(database);
     const backfilledReadingProgressCount = backfillReadingProgressContentRevisions(database);
 
     return {
       addedColumns,
       backfilledReadingProgressCount,
+      backfilledSeriesCompanions: mangaMigration.backfilledSeriesCompanions,
       migratedCompletedMangaVolumes,
+      migratedMangaBooks: mangaMigration.migratedMangaBooks,
       migratedNotificationTypes,
       migratedShelfBookTypes,
+      splitMangaVolumes: mangaMigration.splitMangaVolumes,
     };
   });
 }

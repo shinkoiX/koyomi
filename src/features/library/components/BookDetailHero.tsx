@@ -53,29 +53,38 @@ export function BookDetailHero({
   onToggleFavorite: () => void;
 }) {
   const isManga = book.bookType === 'Manga';
+  const isMultiVolumeManga = isManga && chapters.length > 1;
   const FavoriteActionIcon = isFavorite ? HeartOff : Heart;
 
   const cover = (
     <CoverImage
-      cover={volume?.coverThumbnail || book.cover}
+      cover={isMultiVolumeManga ? (volume?.coverThumbnail || book.cover) : book.cover}
       imageClassName="aspect-[2/3] w-full rounded-lg border border-border-subtle object-cover shadow-md"
-      title={volume?.title ?? book.title}
+      title={isMultiVolumeManga ? (volume?.title ?? book.title) : book.title}
     />
   );
   const count = navigation?.length ?? chapters.length;
   const position = volume?.volume?.number ?? book.volume?.number;
-  const volumeLabel = position == null ? volume?.title : messages.book.volumeNumber(position);
+  const volumeLabel = position != null
+    ? messages.book.volumeNumber(position)
+    : isMultiVolumeManga
+      ? volume?.title
+      : undefined;
+  const mangaMetadataParts = [
+    volumeLabel,
+    volume?.pageCount != null ? messages.book.pageCount(volume.pageCount) : undefined,
+  ].filter(Boolean);
   return (
     <div className="grid grid-cols-[30%_minmax(0,1fr)] items-center gap-x-4 gap-y-5 md:grid-cols-[10rem_minmax(0,1fr)] md:gap-x-9">
       <div className="relative md:row-span-2">
-        {volume ? (
+        {isMultiVolumeManga && volume ? (
           <VolumeCover actions={mangaVolumeActions} volume={volume} volumes={chapters}>{cover}</VolumeCover>
         ) : cover}
         <BookCompletionBadge
           className="absolute left-3 top-3 z-10"
-          isCompleted={volume?.isCompleted ?? book.isCompleted}
-          isPending={volume ? mangaVolumeActions.isPending : isCompletedPending}
-          onToggle={volume ? () => mangaVolumeActions.onToggle(volume.id) : isManga ? undefined : onToggleCompleted}
+          isCompleted={isMultiVolumeManga && volume ? volume.isCompleted : book.isCompleted}
+          isPending={isMultiVolumeManga && volume ? mangaVolumeActions.isPending : isCompletedPending}
+          onToggle={isMultiVolumeManga && volume ? () => mangaVolumeActions.onToggle(volume.id) : onToggleCompleted}
         />
       </div>
 
@@ -89,17 +98,16 @@ export function BookDetailHero({
         </div>
 
         <div className={`flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-medium md:text-sm ${themeClasses.textSecondary}`}>
-          {volumeLabel && (
+          {mangaMetadataParts.length > 0 && (
             <span className="flex items-center gap-1.5">
-              <BookOpen className="h-4 w-4 shrink-0" />{volumeLabel}
-              {volume?.pageCount != null && ' · ' + messages.book.pageCount(volume.pageCount)}
+              <BookOpen className="h-4 w-4 shrink-0" />{mangaMetadataParts.join(' · ')}
             </span>
           )}
           {!isManga && count > 0 && <span>{count} {contentLabels.itemPlural}</span>}
           {canResume && <>
             <span className="flex items-center gap-1.5">
               <Gauge className="h-4 w-4" />
-              {volume && book.lastReadParagraphIndex != null
+              {isManga && book.lastReadParagraphIndex != null
                 ? messages.book.sourcePage(book.lastReadParagraphIndex + 1)
                 : getReadingProgressLabel(book)}
             </span>
@@ -112,7 +120,7 @@ export function BookDetailHero({
         <div className="flex items-center gap-2 md:flex-wrap">
           <button
             className={`min-h-11 flex-1 rounded-full px-3 py-2 text-sm font-semibold md:w-48 md:flex-none ${themeClasses.primaryButton}`}
-            disabled={isManga && (isChapterLoading || !volume)}
+            disabled={isMultiVolumeManga && (isChapterLoading || !volume)}
             onClick={onStartReading}
             type="button"
           >

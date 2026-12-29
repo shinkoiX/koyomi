@@ -37,7 +37,7 @@ A unit of a manga book that can be opened, downloaded, and marked complete indep
 _Avoid_: Chapter, page
 
 **Book Series**:
-An ordered set of related works that readers can browse together. A series can span separately cataloged books or the volumes of one manga book.
+An ordered set of related works that readers can browse together across separately cataloged novel or manga volume books.
 _Avoid_: Shelf, folder, collection
 
 **Chapter**:

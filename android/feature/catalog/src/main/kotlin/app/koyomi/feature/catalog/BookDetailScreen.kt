@@ -60,11 +60,12 @@ fun BookDetailScreen(
     val detail = detailSeries(book, chapters, series, selectedVolumeId, currentVolumeId)
     val volume = detail.selected
     val manga = book.type == CatalogBookType.Manga
+    val isMultiVolume = detail.volumes.size > 1
     val directory = if (manga) volume?.entries.orEmpty() else entries
     val hasDirectory = directory?.isNotEmpty() ?: chapters.isNotEmpty()
-    val resume = if (manga) volume != null && volume.id == currentVolumeId else book.hasReadingProgress
+    val resume = if (isMultiVolume) volume != null && volume.id == currentVolumeId else book.hasReadingProgress
     val start = {
-        if (volume == null || resume) onStartReading() else onSelectContent(volume.id)
+        if (!isMultiVolume || volume == null || resume) onStartReading() else onSelectContent(volume.id)
     }
     KoyomiLibraryShell(
         navigation = navigation,

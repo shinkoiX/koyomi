@@ -29,9 +29,9 @@ const saveReadingProgressTransaction = database.transaction((input: UpdateReadin
   if (book?.bookType === 'Manga' && progress.chapterProgress === 1) {
     const change = markMangaVolumeCompletedFromProgress(input.bookId, progress.chapterId);
 
-    completionChanged = change?.bookCompletionChanged ?? false;
+    completionChanged = change?.bookCompletionChanged ?? markBookCompleted(input.bookId);
     volumeCompletionChanged = change?.volumeCompletionChanged ?? false;
-  } else if (book?.bookType !== 'Manga' && progress.bookProgress === 1) {
+  } else if (progress.bookProgress === 1) {
     completionChanged = markBookCompleted(input.bookId);
   }
 

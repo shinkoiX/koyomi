@@ -1,11 +1,8 @@
 import path from 'node:path';
 
-import {mangaCollectionId} from '../../shared/library/bookNavigation.js';
-import {getCoverThumbnailAssetPaths} from '../epub/coverAssetProcessor.js';
 import {compareVolumeTitles} from '../books/volumeLabels.js';
 import {listBookFilesByShelfId} from '../books/bookFileRepository.js';
-import {describeMangaBookFile} from '../manga/mangaBookGrouping.js';
-import {resolveStoredShelfPath} from '../pathUtils.js';
+import {resolveRelativeStoredPath} from '../pathUtils.js';
 import {compareNaturalText} from '../sortUtils.js';
 import type {
   BookFileRecord,
@@ -29,38 +26,11 @@ export function buildShelfCollectionView(
   const booksById = new Map(books.map((book) => [book.id, book]));
   const collections = new Map<string, CollectionAccumulator>();
   const standaloneBookIds = new Set<string>();
-  const volumesByBook = new Map<string, BookFileRecord[]>();
-  if (shelf.bookType === 'Manga') {
-    for (const file of activeBookFiles) {
-      const volumes = volumesByBook.get(file.bookId) ?? [];
-      volumes.push(file);
-      volumesByBook.set(file.bookId, volumes);
-    }
-  }
 
   for (const bookFile of activeBookFiles) {
     const book = booksById.get(bookFile.bookId);
 
     if (!book) {
-      continue;
-    }
-
-    const volumes = volumesByBook.get(book.id);
-    if (volumes && volumes.length > 1) {
-      const id = mangaCollectionId(book.id);
-      if (!collections.has(id)) {
-        const covers = volumes.map((file) => getCoverThumbnailAssetPaths(file).publicPath);
-        collections.set(id, {
-          id,
-          name: book.title,
-          sourceType: bookFile.sourceType,
-          bookCount: volumes.length,
-          bookIds: new Set([book.id]),
-          books: [toProgressAwareBookRecord(book, progressByBookId.get(book.id) ?? null)],
-          cover: book.coverThumbnail || covers[0],
-          covers: [...new Set(covers)],
-        });
-      }
       continue;
     }
 
@@ -74,12 +44,16 @@ export function buildShelfCollectionView(
     const existingCollection = collections.get(collectionDescriptor.id);
 
     if (existingCollection) {
+      existingCollection.hasNestedSubfolder ||= collectionDescriptor.hasNestedSubfolder;
       addBookToCollection(existingCollection, book, progressByBookId);
       continue;
     }
 
     collections.set(collectionDescriptor.id, {
-      ...collectionDescriptor,
+      id: collectionDescriptor.id,
+      name: collectionDescriptor.name,
+      sourceType: collectionDescriptor.sourceType,
+      hasNestedSubfolder: collectionDescriptor.hasNestedSubfolder,
       bookCount: 1,
       bookIds: new Set([book.id]),
       books: [toProgressAwareBookRecord(book, progressByBookId.get(book.id) ?? null)],
@@ -88,24 +62,43 @@ export function buildShelfCollectionView(
     });
   }
 
+  // Single-volume manga in its own direct folder opens directly instead of a one-item series card.
+  if (shelf.bookType === 'Manga') {
+    for (const [collectionId, collection] of [...collections.entries()]) {
+      if (collection.bookCount === 1 && !collection.hasNestedSubfolder) {
+        const [onlyBookId] = collection.bookIds;
+        if (onlyBookId) {
+          standaloneBookIds.add(onlyBookId);
+        }
+        collections.delete(collectionId);
+      }
+    }
+  }
+
   const standaloneBooks = books
     .filter((book) => standaloneBookIds.has(book.id))
     .map((book) => toProgressAwareBookRecord(book, progressByBookId.get(book.id) ?? null))
     .sort(compareVolumeTitles);
   const collectionList = [...collections.values()]
     .sort(compareCollections)
-    .map((collection) => ({
-      id: collection.id,
-      name: collection.name,
-      sourceType: collection.sourceType,
-      bookCount: collection.bookCount,
-      books: collection.books,
-      cover: collection.cover,
-      covers: collection.covers,
-    }));
+    .map((collection) => {
+      collection.books.sort(compareVolumeTitles);
+      const primaryBook = collection.books[0];
+      const cover = primaryBook?.coverThumbnail || primaryBook?.cover || collection.cover;
+
+      return {
+        id: collection.id,
+        name: collection.name,
+        sourceType: collection.sourceType,
+        bookCount: collection.bookCount,
+        books: collection.books,
+        cover,
+        covers: collection.covers,
+      };
+    });
 
   return {
-    totalBookCount: shelf.bookType === 'Manga' ? activeBookFiles.length : books.length,
+    totalBookCount: books.length,
     collectionById: new Map(collectionList.map((collection) => [collection.id, collection])),
     collections: collectionList,
     standaloneBooks,
@@ -131,12 +124,7 @@ function addBookToCollection(
   if (!collection.bookIds.has(book.id)) {
     collection.bookIds.add(book.id);
     collection.books.push(toProgressAwareBookRecord(book, progressByBookId.get(book.id) ?? null));
-    collection.books.sort(compareVolumeTitles);
     collection.bookCount += 1;
-  }
-
-  if (!collection.cover) {
-    collection.cover = book.coverThumbnail || book.cover;
   }
 
   addCollectionCover(collection, book.coverThumbnail || book.cover);
@@ -175,36 +163,16 @@ function compareCollections(left: CollectionAccumulator, right: CollectionAccumu
 function describeCollectionMembership(
   shelf: ShelfRecord,
   bookFile: BookFileRecord,
-): {id: string; name: string; sourceType: BookFileSourceType} | null {
-  const rootPath = getSourceRootPath(shelf, bookFile.sourceType);
+): {hasNestedSubfolder: boolean; id: string; name: string; sourceType: BookFileSourceType} | null {
+  const rootStoredPath = getSourceRootPath(shelf, bookFile.sourceType);
 
-  if (!rootPath) {
+  if (!rootStoredPath) {
     return null;
   }
 
-  const absoluteFilePath = resolveStoredShelfPath(bookFile.storedPath);
+  const relativePath = resolveRelativeStoredPath(rootStoredPath, bookFile.storedPath);
 
-  if (shelf.bookType === 'Manga') {
-    const mangaDescriptor = describeMangaBookFile({
-      absolutePath: absoluteFilePath,
-      rootPath,
-      sourceType: bookFile.sourceType,
-    });
-
-    if (!mangaDescriptor?.collectionName) {
-      return null;
-    }
-
-    return {
-      id: buildCollectionId(bookFile.sourceType, mangaDescriptor.collectionName),
-      name: mangaDescriptor.collectionName,
-      sourceType: bookFile.sourceType,
-    };
-  }
-
-  const relativePath = path.relative(rootPath, absoluteFilePath);
-
-  if (!relativePath || relativePath.startsWith('..') || path.isAbsolute(relativePath)) {
+  if (!relativePath) {
     return null;
   }
 
@@ -215,6 +183,7 @@ function describeCollectionMembership(
   }
 
   return {
+    hasNestedSubfolder: segments.length >= 3,
     id: buildCollectionId(bookFile.sourceType, segments[0]),
     name: segments[0],
     sourceType: bookFile.sourceType,
@@ -227,16 +196,13 @@ function buildCollectionId(sourceType: BookFileSourceType, name: string) {
 
 function getSourceRootPath(shelf: ShelfRecord, sourceType: BookFileSourceType) {
   if (sourceType === 'upload') {
-    return resolveStoredShelfPath(shelf.uploadsPath);
+    return shelf.uploadsPath;
   }
 
-  if (!shelf.watchedPath) {
-    return null;
-  }
-
-  return resolveStoredShelfPath(shelf.watchedPath);
+  return shelf.watchedPath || null;
 }
 
 interface CollectionAccumulator extends ShelfCollectionDetailRecord {
   bookIds: Set<string>;
+  hasNestedSubfolder: boolean;
 }

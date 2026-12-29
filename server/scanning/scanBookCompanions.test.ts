@@ -17,7 +17,7 @@ test('reversible series and chapter navigation does not replace saved content po
     const {getBookContentRevision, listBookFilesByShelfId} = await import('../books/bookFileRepository.js');
     const {getMangaBookVolumes} = await import('../manga/mangaVolumeService.js');
     const {getMangaReaderBook} = await import('../manga/mangaReaderService.js');
-    const {markAllMangaVolumesCompleted} = await import('../manga/mangaVolumeCompletionService.js');
+    const {markBookCompleted} = await import('../library/completedBookRepository.js');
     const {getCurrentReadingProgress} = await import('../library/readingProgressQueryService.js');
     const {saveReadingProgress} = await import('../library/readingProgressService.js');
     const {listSeriesBooks} = await import('../metadata/navigationRepository.js');
@@ -31,18 +31,25 @@ test('reversible series and chapter navigation does not replace saved content po
     await fs.writeFile('art/Series/01.cbz', await archive.generateAsync({type: 'nodebuffer'}));
     await fs.writeFile('art/Series/02.epub', await sampleEpub(pixel));
     assert.deepEqual((await scanShelf(shelf)).errors, []);
-    const [file] = listBookFilesByShelfId(shelf.id);
-    const bookId = file.bookId;
-    const [first, second] = (await getMangaBookVolumes(bookId)).chapters;
+    const mangaFiles = listBookFilesByShelfId(shelf.id).sort((a, b) => a.fileName.localeCompare(b.fileName));
+    assert.equal(mangaFiles.length, 2);
+    const [firstFile, secondFile] = mangaFiles;
+    const firstBookId = firstFile.bookId;
+    const secondBookId = secondFile.bookId;
+    assert.notEqual(firstBookId, secondBookId);
+    assert.deepEqual(listSeriesBooks(firstBookId).map((item) => item.id), [firstBookId, secondBookId]);
+    const [first] = (await getMangaBookVolumes(firstBookId)).chapters;
+    const [second] = (await getMangaBookVolumes(secondBookId)).chapters;
     assert.deepEqual(second.navigation?.map((item) => item.index), [1, 2]);
-    const revision = getBookContentRevision(bookId);
+    const revision = getBookContentRevision(secondBookId);
     saveReadingProgress({
-      bookId, chapterId: second.id, chapterTitle: second.title, contentRevision: revision,
-      paragraphIndex: 2, paragraphOffsetPx: 0, chapterProgress: 0.5, bookProgress: 0.75,
+      bookId: secondBookId, chapterId: second.id, chapterTitle: second.title, contentRevision: revision,
+      paragraphIndex: 2, paragraphOffsetPx: 0, chapterProgress: 0.5, bookProgress: 0.5,
     });
-    const saved = getCurrentReadingProgress(bookId);
+    const saved = getCurrentReadingProgress(secondBookId);
     assert.equal(saved?.paragraphIndex, 2);
-    markAllMangaVolumesCompleted(bookId);
+    markBookCompleted(firstBookId);
+    markBookCompleted(secondBookId);
     const group = 'art/Series/koyomi.json';
     const local = 'art/Series/02.epub.koyomi.json';
     await fs.writeFile(group, JSON.stringify({
@@ -53,25 +60,31 @@ test('reversible series and chapter navigation does not replace saved content po
       version: 1, chapters: [{title: 'Second', start: {href: 'Text/a.xhtml#two'}}],
     }));
     assert.deepEqual((await scanShelf(shelf)).errors, []);
-    const volumes = (await getMangaBookVolumes(bookId)).chapters;
-    assert.equal(volumes[0].id, first.id);
-    assert.equal(volumes[0].title, 'First');
-    assert.equal(volumes[0].navigation?.[0].index, 2);
-    assert.equal(volumes[1].navigation?.[0].index, 2);
-    assert.ok(volumes.every((volume) => volume.isCompleted));
-    assert.equal(getCatalogBookById(bookId)?.author, 'Artist');
-    assert.equal(searchCatalogBooks('Lighthouse', 5)[0].id, bookId);
-    assert.equal((await getMangaReaderBook(bookId))?.selectedVolumeId, second.id);
+    const [updatedFirst] = (await getMangaBookVolumes(firstBookId)).chapters;
+    const [updatedSecond] = (await getMangaBookVolumes(secondBookId)).chapters;
+    assert.equal(updatedFirst.id, first.id);
+    assert.equal(updatedFirst.title, 'First');
+    assert.equal(updatedFirst.navigation?.[0].index, 2);
+    assert.equal(updatedSecond.navigation?.[0].index, 2);
+    assert.equal(updatedFirst.isCompleted, true);
+    assert.equal(updatedSecond.isCompleted, true);
+    assert.equal(getCatalogBookById(firstBookId)?.author, 'Artist');
+    assert.equal(getCatalogBookById(firstBookId)?.title, 'First');
+    assert.equal(getCatalogBookById(secondBookId)?.author, 'Artist');
+    assert.equal(listSeriesBooks(firstBookId)[0].volume?.title, 'Lighthouse');
+    assert.equal(searchCatalogBooks('First', 5)[0].id, firstBookId);
+    assert.equal((await getMangaReaderBook(secondBookId))?.selectedVolumeId, second.id);
     await fs.writeFile(local, '{"version":1,"chapters":[{"title":"Bad","start":{"page":200}}]}');
     assert.equal((await scanShelf(shelf)).errors.length, 1);
-    assert.equal((await getMangaBookVolumes(bookId)).chapters[1].navigation?.[0].title, 'Second');
+    assert.equal((await getMangaBookVolumes(secondBookId)).chapters[0].navigation?.[0].title, 'Second');
     await fs.unlink(local);
     await fs.unlink(group);
     await scanShelf(shelf);
-    assert.equal(getCatalogBookById(bookId)?.title, 'Series');
-    assert.equal((await getMangaBookVolumes(bookId)).chapters[1].navigation?.length, 2);
-    assert.equal(getBookContentRevision(bookId), revision);
-    assert.deepEqual(getCurrentReadingProgress(bookId), saved);
+    assert.equal(getCatalogBookById(firstBookId)?.title, '01');
+    assert.equal(listSeriesBooks(firstBookId)[0].volume?.title, 'Series');
+    assert.equal((await getMangaBookVolumes(secondBookId)).chapters[0].navigation?.length, 2);
+    assert.equal(getBookContentRevision(secondBookId), revision);
+    assert.deepEqual(getCurrentReadingProgress(secondBookId), saved);
 
     await fs.mkdir('novels');
     const novels = createShelf({name: 'Fiction', bookType: 'NovelWeb', watchedPath: '', uploadsPath: './novels'});

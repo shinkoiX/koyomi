@@ -12,6 +12,7 @@ export async function checkMangaVolumePrompt(
   const {createShelf} = await import('../library/shelfRepository.js');
   const {scanShelf} = await import('../scanning/shelfScanner.js');
   const {listBooksByShelfId} = await import('../books/bookRepository.js');
+  const {listBookFilesByShelfId} = await import('../books/bookFileRepository.js');
   const {getMangaReaderAppearanceSettings, updateMangaReaderAppearanceSettings} =
     await import('../settings/mangaReaderAppearanceSettingsRepository.js');
   const folder = path.join(root, 'manga');
@@ -21,7 +22,7 @@ export async function checkMangaVolumePrompt(
     await fs.mkdir(book, {recursive: true});
     for (const volume of [0, 0.5]) {
       const zip = new JSZip();
-      const background = volume === 0 ? 'blue' : 'orange';
+      const background = volume === 0 ? (mode === 'scroll' ? 'blue' : 'teal') : (mode === 'scroll' ? 'orange' : 'purple');
       const image = await sharp({create: {width: 160, height: 240, channels: 3, background}}).png().toBuffer();
       zip.file('001.png', image);
       await fs.writeFile(path.join(book, `Volume ${volume}.cbz`), await zip.generateAsync({type: 'nodebuffer'}));
@@ -30,38 +31,38 @@ export async function checkMangaVolumePrompt(
   const shelf = createShelf({name: 'Manga', bookType: 'Manga', uploadsPath: folder, watchedPath: ''});
   assert.deepEqual((await scanShelf(shelf)).errors, []);
   const books = listBooksByShelfId(shelf.id);
-  assert.equal(books.length, modes.length);
+  const files = listBookFilesByShelfId(shelf.id);
+  assert.equal(books.length, modes.length * 2);
 
   const run = (expression: string) => evaluate(client, sessionId, expression);
   const until = (expression: string) => waitForExpression(client, sessionId, expression);
   const page = (volume: number) => `document.querySelector('img[alt^="Volume ${volume} "]')?.naturalWidth > 0`;
-  for (const [index, readingMode] of modes.entries()) {
+  for (const readingMode of modes) {
+    const firstFile = files.find((file) => file.storedPath.includes(`/${readingMode}/Volume 0.cbz`))!;
     updateMangaReaderAppearanceSettings({...getMangaReaderAppearanceSettings(), readingMode});
-    await navigate(client, sessionId, `${url}/read/${books[index].id}`);
+    await navigate(client, sessionId, `${url}/read/${firstFile.bookId}`);
     await until(page(0));
-    const request = async (next: boolean) => {
+    await until(`performance.getEntriesByType('resource').some(r => r.name.endsWith('/next-book'))`);
+    const requestNext = async () => {
       if (readingMode === 'scroll') {
-        const name = next ? 'Next Volume' : 'Previous Volume';
-        await run(`Array.from(document.querySelectorAll('button')).find(b => b.innerText === '${name}').click()`);
+        await until(`!!Array.from(document.querySelectorAll('button')).find(b => b.innerText === 'Next Book')`);
+        await run(`Array.from(document.querySelectorAll('button')).find(b => b.innerText === 'Next Book').click()`);
       } else {
-        const point = {x: next ? 32 : 355, y: 420};
+        const point = {x: 32, y: 420};
         await until(`document.elementFromPoint(${point.x}, ${point.y})?.closest('.reader-manga-page-turn') != null`);
         await dispatchMouse(client, sessionId, 'mousePressed', point);
         await dispatchMouse(client, sessionId, 'mouseReleased', point);
       }
-      await until(`document.querySelector('dialog[open]')?.innerText.includes('Vol. ${next ? 0.5 : 0}')`);
-      assert.equal(await run(page(next ? 0 : 0.5)), true);
+      await until(`document.querySelector('dialog[open]')?.innerText.includes('Vol. 0.5')`);
+      assert.equal(await run(page(0)), true);
     };
-    await request(true);
+    await requestNext();
     await run(`document.querySelector('dialog button').click()`);
     await until(`!document.querySelector('dialog')`);
     assert.equal(await run(page(0)), true);
-    await request(true);
+    await requestNext();
     await run(`document.querySelector('dialog button:last-child').click()`);
     await until(page(0.5));
-    await request(false);
-    await run(`document.querySelector('dialog button:last-child').click()`);
-    await until(page(0));
   }
-  console.log('Manga volume confirmation passed for scroll, page turn, cancel and reverse navigation.');
+  console.log('Manga series continuation passed for scroll, page turn, and cancel.');
 }

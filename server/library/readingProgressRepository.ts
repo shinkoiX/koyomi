@@ -28,6 +28,28 @@ const selectReadingProgressByBookIdStatement = database.prepare(`
   WHERE book_id = ?
 `);
 
+const selectAllRecentReadingProgressStatement = database.prepare(`
+  SELECT
+    rp.book_id,
+    rp.content_revision,
+    rp.chapter_id,
+    rp.chapter_title,
+    rp.paragraph_index,
+    rp.paragraph_offset_px,
+    rp.chapter_progress,
+    rp.book_progress,
+    rp.updated_at
+  FROM reading_progress rp
+  WHERE EXISTS (
+    SELECT 1
+    FROM books b
+    JOIN book_files f ON f.book_id = b.id
+    WHERE b.id = rp.book_id
+      AND f.is_missing = 0
+  )
+  ORDER BY rp.updated_at DESC, rp.book_id DESC
+`);
+
 const selectRecentReadingProgressStatement = database.prepare(`
   SELECT
     rp.book_id,
@@ -47,7 +69,7 @@ const selectRecentReadingProgressStatement = database.prepare(`
     WHERE b.id = rp.book_id
       AND f.is_missing = 0
   )
-  ORDER BY datetime(rp.updated_at) DESC, rp.book_id DESC
+  ORDER BY rp.updated_at DESC, rp.book_id DESC
   LIMIT ?
 `);
 
@@ -98,9 +120,10 @@ export function getReadingProgress(bookId: string) {
   return row ? mapReadingProgressRow(row) : null;
 }
 
-export function listRecentReadingProgress(limit: number) {
-  const boundedLimit = Math.min(Math.max(Math.trunc(limit), 1), 20);
-  const rows = selectRecentReadingProgressStatement.all(boundedLimit) as ReadingProgressRow[];
+export function listRecentReadingProgress(limit?: number) {
+  const rows = limit === undefined
+    ? selectAllRecentReadingProgressStatement.all() as ReadingProgressRow[]
+    : selectRecentReadingProgressStatement.all(Math.max(Math.trunc(limit), 1)) as ReadingProgressRow[];
 
   return rows.map(mapReadingProgressRow);
 }

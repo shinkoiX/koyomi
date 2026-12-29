@@ -182,9 +182,9 @@ async function prepareFileScan(
     const fileSize = directoryStats ? directoryStats.fileSize : fileStat.size;
     const previous = candidate.existingBookFile;
     let fingerprint = directoryStats?.fileFingerprint;
-    if (candidate.bookType !== 'Manga' && previous && previous.fileSize === fileSize && previous.fileMtime !== fileMtime) {
-      // The original timestamp participates in the reader revision. A copy can lose subsecond precision.
-      fingerprint = await hashFile(candidate.absolutePath);
+    if (previous && previous.fileSize === fileSize && previous.fileMtime !== fileMtime) {
+      // The original timestamp participates in the reader revision. A copy or directory touch can change mtime without changing content.
+      fingerprint ??= await hashFile(candidate.absolutePath);
       if (previous.contentFingerprint === fingerprint) fileMtime = previous.fileMtime;
     }
 

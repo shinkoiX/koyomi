@@ -43,7 +43,7 @@ export function ShelfCollectionDetailView({
           <p className={`text-sm font-medium ${themeClasses.textSecondary}`}>{shelf.name}</p>
           <h2 className="text-2xl font-bold text-fg-primary">{collection.name}</h2>
           <p className={`text-sm font-medium ${themeClasses.textSecondary}`}>
-            {collection.bookCount} {children ? messages.book.volumes : messages.shelf.booksInCollection}
+            {collection.bookCount} {children || shelf.bookType === 'Manga' ? messages.book.volumes : messages.shelf.booksInCollection}
           </p>
         </div>
       </div>

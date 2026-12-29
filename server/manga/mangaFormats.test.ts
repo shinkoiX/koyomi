@@ -46,7 +46,13 @@ test('scans and renders RAR, CBR, 7Z, CB7, EPUB, and PDF manga formats', async (
       );
 
       const disguisedCbzPath = path.join(uploadsDirectoryPath, 'DisguisedRar.cbz');
-      await fs.promises.copyFile(rarPath, disguisedCbzPath);
+      await fs.promises.writeFile(
+        disguisedCbzPath,
+        createStoredRar5Archive([
+          {data: bluePortraitPng, name: '001.png'},
+          {data: redPortraitPng, name: '002.png'},
+        ]),
+      );
       assert.equal(await detectMangaFormat(disguisedCbzPath), 'rar');
 
       const sevenZipPath = path.join(uploadsDirectoryPath, 'SevenZipManga.cb7');

@@ -12,7 +12,7 @@ export function getReadingProgressForRevision(bookId: string, contentRevision: s
   return progress?.contentRevision === contentRevision ? progress : null;
 }
 
-export function listCurrentReadingProgress(limit: number): ReadingProgressRecord[] {
+export function listCurrentReadingProgress(limit?: number): ReadingProgressRecord[] {
   return listRecentReadingProgress(limit).filter(
     (progress) => progress.contentRevision === getBookContentRevision(progress.bookId),
   );

@@ -99,7 +99,8 @@ export default function BookRoute({
         : sourceBook.isFavorite,
   };
   const isFavorite = book.isFavorite;
-  const canResume = volume ? volume.id === currentVolumeId : hasReadingProgress(book);
+  const isMultiVolumeManga = manga && chapters.length > 1;
+  const canResume = isMultiVolumeManga && volume ? volume.id === currentVolumeId : hasReadingProgress(book);
   const showDetail = (id: string, volumeId?: string) => {
     const path = volumeId ? appRoutes.bookVolume(id, volumeId) : appRoutes.book(id);
     setRouteScrollPosition(path, 0);

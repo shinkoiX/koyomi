@@ -184,9 +184,7 @@ export function applyPreparedScanResult(input: {
   input.existingBookFilesByStoredPath.set(preparedScanResult.storedPath, createdBookFile);
 
   if (bookExisted) {
-    if (input.shelf.bookType !== 'Manga') {
-      input.result.duplicateFileCount += 1;
-    }
+    input.result.duplicateFileCount += 1;
 
     input.logger.info(
       {
@@ -196,17 +194,9 @@ export function applyPreparedScanResult(input: {
         storedPath: preparedScanResult.storedPath,
         title: preparedScanResult.metadata.title,
       },
-      input.shelf.bookType === 'Manga' ? 'Linked scanned manga volume file' : 'Linked duplicate scanned book file',
+      'Linked duplicate scanned book file',
     );
-    return input.shelf.bookType === 'Manga'
-      ? {
-          mangaContentChange: {
-            bookId: book.id,
-            previousBookId: book.id,
-            volumeId: createdBookFile.id,
-          },
-        }
-      : null;
+    return null;
   }
 
   input.logger.info(
