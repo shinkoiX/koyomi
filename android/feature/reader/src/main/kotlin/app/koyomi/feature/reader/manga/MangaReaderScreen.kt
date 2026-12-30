@@ -50,6 +50,7 @@ import app.koyomi.shared.reader.MangaReadingMode
 import app.koyomi.shared.reader.ReaderCacheSettings
 import app.koyomi.shared.reader.ReaderPosition
 import app.koyomi.shared.reader.ReaderSelectionMenuSettings
+import app.koyomi.shared.reader.ReaderSeriesVolumeItem
 import app.koyomi.shared.reader.ReaderSettingsScope
 import app.koyomi.shared.reader.TranslationSettingsStatus
 import app.koyomi.shared.reader.buildReaderPreloadIndexSequence
@@ -90,6 +91,7 @@ fun MangaReaderRoute(
     onCompleteTranslationFlight: (String) -> Unit = {},
     onChromeVisibilityChanged: (Boolean) -> Unit = {},
     onSelectEntry: (app.koyomi.shared.reader.ReaderEntry) -> Unit = {},
+    onSelectSeriesBook: (String) -> Unit = {},
     onNavigateToVolume: (String, MangaReaderRequestOptions) -> Unit = { _, _ -> },
     pageImages: Map<Int, ByteArray> = emptyMap(),
     pageProgress: Map<Int, MangaPageLoadProgress> = emptyMap(),
@@ -230,6 +232,10 @@ fun MangaReaderRoute(
                 viewModel.showVolumes(false)
                 onSelectEntry(it)
             },
+            onSelectSeriesBook = {
+                viewModel.showVolumes(false)
+                onSelectSeriesBook(it)
+            },
             onSelectVolume = {
                 viewModel.showVolumes(false)
                 onNavigateToVolume(it, viewModel.readerRequestOptions())
@@ -304,6 +310,7 @@ private fun MangaReaderScreen(
     onSettingsVisibilityChange: (Boolean) -> Unit,
     onVolumesVisibilityChange: (Boolean) -> Unit,
     onSelectVolume: (String) -> Unit,
+    onSelectSeriesBook: (String) -> Unit,
     onSelectEntry: (app.koyomi.shared.reader.ReaderEntry) -> Unit,
     onAppearanceChange: (
         MangaAppearanceSettingKey,
@@ -463,15 +470,37 @@ private fun MangaReaderScreen(
         val directory = app.koyomi.shared.reader.readerDirectory(
             state.volumes, state.selectedVolumeId, state.position?.anchorIndex ?: 0,
         )
-        val hasChapters = directory.targets.isNotEmpty()
+        val hasChapters = directory.hasChapters
+        val hasSeriesVolumes = state.series.size > 1
+        val drawerVolumes = if (hasSeriesVolumes) {
+            state.series
+        } else if (state.volumes.size > 1) {
+            state.volumes.map { volume ->
+                ReaderSeriesVolumeItem(
+                    id = volume.id,
+                    title = volume.title,
+                    coverThumbnail = volume.coverThumbnail,
+                    volumeNumber = volume.volumeNumber,
+                    volumeSubtitle = volume.volumeSubtitle,
+                    pageCount = volume.pageCount,
+                    isActive = volume.id == state.selectedVolumeId,
+                )
+            }
+        } else {
+            emptyList()
+        }
         ReaderContentDrawer(
-            title = stringResource(if (hasChapters) R.string.reader_contents else R.string.reader_volumes),
-            itemPluralLabel = stringResource(if (hasChapters) R.string.reader_chapters_lowercase else R.string.reader_volumes_lowercase),
-            items = directory.items,
+            title = stringResource(if (!hasChapters && drawerVolumes.size > 1) R.string.reader_volumes else R.string.reader_contents),
+            itemPluralLabel = stringResource(R.string.reader_chapters_lowercase),
+            items = if (hasChapters) directory.chapterItems else emptyList(),
             selectedId = directory.selectedId,
+            hasToc = hasChapters,
+            volumes = drawerVolumes,
             onSelect = { id ->
-                val entry = directory.targets[id]
-                if (entry != null) onSelectEntry(entry) else onSelectVolume(id)
+                directory.targets[id]?.let(onSelectEntry)
+            },
+            onSelectVolume = { id ->
+                if (hasSeriesVolumes) onSelectSeriesBook(id) else onSelectVolume(id)
             },
             onDismiss = { onVolumesVisibilityChange(false) },
         )

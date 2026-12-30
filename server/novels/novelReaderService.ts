@@ -1,7 +1,7 @@
 import {getReaderZipArchiveVersion} from '../archive/readerZipArchiveCache.js';
 import {getActiveBookFileByBookId, getBookContentRevision} from '../books/bookFileRepository.js';
 import {getCatalogBookById} from '../books/catalogBookRepository.js';
-import {getFileNavigation} from '../metadata/navigationRepository.js';
+import {getFileNavigation, listSeriesBooks} from '../metadata/navigationRepository.js';
 import {selectChapter} from '../epub/epubChapterReader.js';
 import type {ParsedChapter} from '../epub/epubReaderTypes.js';
 import {ReaderBookUnavailableError, ReaderResourceUnavailableError} from '../readerErrors.js';
@@ -30,11 +30,14 @@ export async function getReaderBook(bookId: string, chapterId?: string): Promise
   }
 
   const selectedChapter = await readerDocument.document.resolveChapter(chapterId);
+  const series = listSeriesBooks(bookId);
+  const implicit = readerDocument.document.chapterSummaries.every((chapter) => chapter.implicitTitle);
 
   return {
     author: readerDocument.author,
     bookId,
-    navigation: readerDocument.navigation,
+    navigation: readerDocument.navigation ?? (implicit ? [] : undefined),
+    ...(series.length > 1 ? {series} : {}),
     bookStylesheet: readerDocument.document.bookStylesheet,
     chapterParagraphs: selectedChapter.paragraphs,
     chapters: chapterSummaries(readerDocument.document.chapterSummaries, readerDocument.title),

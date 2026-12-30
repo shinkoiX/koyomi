@@ -1,6 +1,6 @@
 import type {RefObject, UIEvent} from 'react';
 
-import type {TocChapter} from '@/features/library/models/types';
+import type {ReaderVolumeItem, TocChapter} from '@/features/library/models/types';
 import type {
   ReaderAppearanceSettingKey,
   ReaderAppearanceSettings,
@@ -19,6 +19,7 @@ export interface ReaderOverlayProps {
   chapters: TocChapter[];
   error: string | null;
   getCachedChapterEntry: (chapterId: string) => CachedChapterEntry | null;
+  hasToc?: boolean;
   horizontalPagePosition: ReaderPagePosition;
   isOpen: boolean;
   isLoading: boolean;
@@ -53,6 +54,7 @@ export interface ReaderOverlayProps {
   onResetReaderAppearanceSettings: () => void;
   onRetry: () => void;
   onSelectChapter: (chapterId: string) => void;
+  onSelectVolume?: (volumeId: string) => void;
   onShowReaderUI: () => void;
   onUpdateReaderAppearanceScope: (scope: ReaderAppearanceScope) => void;
   onUpdateReaderAppearanceSetting: <K extends ReaderAppearanceSettingKey>(
@@ -60,4 +62,5 @@ export interface ReaderOverlayProps {
     value: ReaderAppearanceSettings[K],
   ) => void;
   verticalPagePosition: ReaderPagePosition;
+  volumes?: ReaderVolumeItem[];
 }

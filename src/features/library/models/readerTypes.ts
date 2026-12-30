@@ -9,8 +9,18 @@ export interface TocChapter {
   pageCount?: number;
 }
 
+export interface ReaderVolumeItem {
+  id: string;
+  title: string;
+  subtitle?: string;
+  detail?: string;
+  coverThumbnail?: string;
+  isActive: boolean;
+}
+
 export interface ReaderBookPayload {
   navigation?: NavigationEntry[];
+  series?: SeriesBook[];
   bookId: string;
   contentRevision: string;
   title: string;
@@ -101,6 +111,7 @@ export interface MangaReaderPayload {
   readerKind: 'manga';
   selectedVolumeId: string;
   selectedVolumeTitle: string;
+  series?: SeriesBook[];
   title: string;
   volumes: BookChapter[];
 }

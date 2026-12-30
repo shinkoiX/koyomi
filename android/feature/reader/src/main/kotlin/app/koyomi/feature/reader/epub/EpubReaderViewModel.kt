@@ -8,6 +8,7 @@ import app.koyomi.shared.reader.EpubReaderAppearanceSettings
 import app.koyomi.shared.reader.EpubSelection
 import app.koyomi.shared.reader.ReaderContentItem
 import app.koyomi.shared.reader.ReaderPosition
+import app.koyomi.shared.reader.ReaderSeriesVolumeItem
 import app.koyomi.shared.reader.epubReaderAppearanceDefaults
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -62,6 +63,8 @@ data class EpubReaderUiState(
     val navigationTarget: EpubNavigationTarget? = null,
     val isContentsOpen: Boolean = false,
     val isSettingsOpen: Boolean = false,
+    val series: List<ReaderSeriesVolumeItem> = emptyList(),
+    val hasImplicitChaptersOnly: Boolean = false,
     val command: EpubReaderCommand? = null,
 ) {
     val direction: EpubReadingDirection
@@ -241,6 +244,8 @@ private fun EpubReaderUiState.withPublication(
         pageIndex = if (shouldApplyRestore) 0 else pageIndex,
         position = if (shouldApplyRestore) restoredPosition else position,
         navigationTarget = publication.navigationTarget,
+        series = publication.series,
+        hasImplicitChaptersOnly = publication.hasImplicitChaptersOnly,
         selection = null,
     )
 }

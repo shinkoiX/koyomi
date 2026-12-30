@@ -405,6 +405,36 @@ class KoyomiAppViewModel(application: Application) : AndroidViewModel(applicatio
         openReader(selected, entry.chapterId, entry)
     }
 
+    fun switchReaderSeriesBook(targetBookId: String) {
+        val currentBookId = state.value.reader.request?.bookId ?: state.value.selectedBookId
+        if (targetBookId.isBlank() || targetBookId == currentBookId) return
+        val knownBook = state.value.catalog.books.firstOrNull { it.id == targetBookId }
+        val bookType = knownBook?.type ?: state.value.reader.request?.bookType ?: return
+        val shelfId = knownBook?.shelfId ?: state.value.readerPreferences.shelfId
+        cancelStartupSeriesReconcile()
+        val mangaOptions = readerPreferencesCoordinator.mangaRequestOptionsForBook(
+            targetBookId,
+            currentScreenWidthDp(),
+        )
+        readerStartupCoordinator.readerOpened(targetBookId)
+        mutableState.update { current ->
+            val updated = if (knownBook != null) current.selectBook(targetBookId) else current
+            updated.copy(
+                isStartupReaderResumePending = false,
+                isStartupResumedReader = false,
+            )
+        }
+        if (shelfId != null) {
+            readerPreferencesCoordinator.load(targetBookId, shelfId)
+        }
+        readerContentCoordinator.open(
+            bookId = targetBookId,
+            bookType = bookType,
+            contentId = null,
+            mangaOptions = mangaOptions,
+        )
+    }
+
     private fun openReader(
         selectedBook: CatalogBook,
         chapterId: String?,

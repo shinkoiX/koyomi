@@ -8,6 +8,7 @@ import type {
   MangaReaderPage,
   MangaReaderPayload,
   ReaderCacheSettings,
+  ReaderVolumeItem,
   SelectableBook,
   TocChapter,
 } from '@/features/library/models/types';
@@ -39,8 +40,10 @@ import '../reader.css';
 
 interface MangaReaderOverlayProps {
   activeBook: SelectableBook | null;
+  chapters: TocChapter[];
   currentPageIndex: number;
   error: string | null;
+  hasToc: boolean;
   isLoading: boolean;
   isNextVolumeAvailable: boolean;
   isOpen: boolean;
@@ -63,6 +66,7 @@ interface MangaReaderOverlayProps {
   onReaderScroll: (event: UIEvent<HTMLDivElement>) => void;
   onResetMangaReaderAppearanceSettings: () => void;
   onRetry: () => void;
+  onSelectChapter: (chapterId: string) => void;
   onSelectPage: (pageIndex: number) => void;
   onSelectVolume: (volumeId: string) => void;
   onShowReaderUI: () => void;
@@ -79,13 +83,15 @@ interface MangaReaderOverlayProps {
   readerRef: RefObject<HTMLDivElement | null>;
   resolvedPageLayout: MangaReaderResolvedPageLayout;
   showReaderUI: boolean;
-  volumes: TocChapter[];
+  volumes: ReaderVolumeItem[];
 }
 
 export function MangaReaderOverlay({
   activeBook,
+  chapters,
   currentPageIndex,
   error,
+  hasToc,
   isLoading,
   isNextVolumeAvailable,
   isOpen,
@@ -108,6 +114,7 @@ export function MangaReaderOverlay({
   onReaderScroll,
   onResetMangaReaderAppearanceSettings,
   onRetry,
+  onSelectChapter,
   onSelectPage,
   onSelectVolume,
   onShowReaderUI,
@@ -126,8 +133,9 @@ export function MangaReaderOverlay({
   const isStandaloneDisplayMode = useStandaloneDisplayMode();
   const volumePrompt = useMangaVolumePrompt(readerData, onNextVolume, onPreviousVolume);
   const readerTitle = readerData?.title ?? activeBook?.title ?? messages.header.brand;
-  const hasChapters = volumes.some((item) => item.majorTitle);
-  const directoryLabel = hasChapters ? messages.reader.tableOfContents : messages.reader.volumes;
+  const directoryLabel = !hasToc && volumes.length > 1
+    ? messages.reader.volumes
+    : messages.reader.tableOfContents;
   const pageCount = readerData?.pages.length ?? 0;
   const isPageTurnMode = readerAppearanceSettings.readingMode === 'pageTurn';
   const {
@@ -267,12 +275,15 @@ export function MangaReaderOverlay({
 
           {volumePrompt.dialog && <ReaderContinuationDialog {...volumePrompt.dialog} />}
           <ReaderTocDrawer
-            chapters={volumes}
+            chapters={chapters}
+            hasToc={hasToc}
             isOpen={isTocOpen}
-            itemPluralLabel={hasChapters ? messages.book.chapters : messages.book.volumes}
+            itemPluralLabel={messages.book.chapters}
             onClose={onCloseToc}
-            onSelectChapter={onSelectVolume}
+            onSelectChapter={onSelectChapter}
+            onSelectVolume={onSelectVolume}
             title={directoryLabel}
+            volumes={volumes}
           />
 
           {showReaderUI && readerData && !isPageTurnMode && pageCount > 0 ? (

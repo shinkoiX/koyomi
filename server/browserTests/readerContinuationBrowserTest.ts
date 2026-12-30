@@ -51,8 +51,13 @@ try {
       version: 1, series: {name: 'Example', position, key: 'example'},
     }));
   }
+  await fs.writeFile(path.join(folder, 'Standalone.txt'), 'Just a standalone plain paragraph.');
   assert.deepEqual((await scanShelf(shelf)).errors, []);
-  const [first, second] = listBooksByShelfId(shelf.id).sort((a, b) => a.title.localeCompare(b.title));
+  const shelfBooks = listBooksByShelfId(shelf.id);
+  const standalone = shelfBooks.find((book) => book.title === 'Standalone')!;
+  const [first, second] = shelfBooks
+    .filter((book) => book.id !== standalone.id)
+    .sort((a, b) => a.title.localeCompare(b.title));
   saveReadingProgress({
     bookId: second.id, contentRevision: getBookContentRevision(second.id),
     chapterId: 'txt-chapter-2', chapterTitle: 'Chapter 2', paragraphIndex: 1,
@@ -180,7 +185,25 @@ try {
   await until(`document.body.innerText.includes('Resumed scene.')`);
   await wait(1100);
   assert.equal(getCurrentReadingProgress(second.id)?.bookProgress, 1);
-  console.log('Series continuation passed for scroll, page turn, cancel, resume, previous volume, completed 100%, request reuse and return.');
+
+  // Verify reader TOC drawer shows Contents/Volumes tabs (prioritizing Contents) and switches volumes.
+  await navigate(client, sessionId, `${url}/read/${first.id}`);
+  await until(`document.body.innerText.includes('A brief ending.')`);
+  await run(`document.querySelector('button[title="Table of Contents"]')?.click() || document.querySelectorAll('header button, .fixed button')[2]?.click()`);
+  await until(`document.querySelector('[role="tablist"]') !== null`);
+  assert.equal(await run(`document.querySelector('[role="tab"][aria-selected="true"]')?.textContent`), 'Contents');
+  await run(`Array.from(document.querySelectorAll('[role="tab"]')).find(b => b.textContent === 'Volumes').click()`);
+  await until(`Array.from(document.querySelectorAll('button')).some(b => b.textContent?.includes('Vol. 0.5'))`);
+  await run(`Array.from(document.querySelectorAll('button')).find(b => b.textContent?.includes('Vol. 0.5')).click()`);
+  await until(`document.body.innerText.includes('Resumed scene.')`);
+
+  // Verify standalone no-TOC novel shows empty TOC hint without tabs.
+  await navigate(client, sessionId, `${url}/read/${standalone.id}`);
+  await until(`document.body.innerText.includes('Just a standalone plain paragraph.')`);
+  await run(`document.querySelector('button[title="Table of Contents"]')?.click() || document.querySelectorAll('.fixed button')[2]?.click()`);
+  await until(`document.body.innerText.includes('No table of contents available.')`);
+  assert.equal(await run(`document.querySelector('[role="tablist"]') === null`), true);
+  console.log('Series continuation passed for scroll, page turn, cancel, resume, previous volume, completed 100%, TOC/volume drawer, request reuse and return.');
   await checkMangaVolumePrompt(client, sessionId, url, root);
 } finally {
   await chrome?.close();

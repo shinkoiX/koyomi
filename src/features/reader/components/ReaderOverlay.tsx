@@ -37,6 +37,7 @@ export function ReaderOverlay({
   chapters,
   error,
   getCachedChapterEntry,
+  hasToc = true,
   horizontalPagePosition,
   isOpen,
   isLoading,
@@ -71,13 +72,18 @@ export function ReaderOverlay({
   onResetReaderAppearanceSettings,
   onRetry,
   onSelectChapter,
+  onSelectVolume,
   onShowReaderUI,
   onUpdateReaderAppearanceScope,
   onUpdateReaderAppearanceSetting,
   verticalPagePosition,
+  volumes = [],
 }: ReaderOverlayProps) {
   const isStandaloneDisplayMode = useStandaloneDisplayMode();
   const readerTitle = activeBook?.title ?? messages.header.brand;
+  const directoryLabel = !hasToc && volumes.length > 1
+    ? messages.reader.volumes
+    : messages.reader.tableOfContents;
   const isVerticalScroll = isVerticalScrollReader(readerAppearanceSettings);
   const hasPageTurnMode = isPageTurnMode || isVerticalPageTurnMode;
   const readerPullAxis = isVerticalScroll ? 'horizontal' : 'vertical';
@@ -243,7 +249,7 @@ export function ReaderOverlay({
                 {[
                   {label: messages.common.back, icon: ArrowLeft, action: onCloseReader},
                   {label: messages.reader.readingSettings, icon: Settings, action: onOpenSettings},
-                  {label: messages.reader.tableOfContents, icon: List, action: onOpenToc},
+                  {label: directoryLabel, icon: List, action: onOpenToc},
                 ].map(({label, icon: Icon, action}) => (
                   <button
                     key={label}
@@ -438,9 +444,12 @@ export function ReaderOverlay({
 
           <ReaderTocDrawer
             chapters={chapters}
+            hasToc={hasToc}
             isOpen={isTocOpen}
             onClose={onCloseToc}
             onSelectChapter={onSelectChapter}
+            onSelectVolume={onSelectVolume}
+            volumes={volumes}
           />
 
             <ReaderSettingsSheet

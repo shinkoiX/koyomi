@@ -90,6 +90,21 @@ function ReaderSession({refreshVersion, returning, markFinished}: RefreshableRou
     }
   }, [hasRouteState, location]);
 
+  const flushActiveReaderProgressRef = useRef<() => void>(() => undefined);
+  const handleSelectSeriesBook = (targetBookId: string) => {
+    if (!targetBookId || targetBookId === bookId) {
+      return;
+    }
+
+    flushActiveReaderProgressRef.current();
+    markFinished();
+    void navigate(appRoutes.reader(targetBookId), {state: {
+      backTo,
+      closeTo: closeTo ?? undefined,
+      restoreProgress: true,
+    } satisfies BookRouteState});
+  };
+
   const readerRouteViewModel = useReaderRouteViewModel({
     backTo,
     book: textBook,
@@ -99,6 +114,7 @@ function ReaderSession({refreshVersion, returning, markFinished}: RefreshableRou
     resumeChapterId: pushed && shouldRestoreProgress ? location.state?.resumeChapterId : undefined,
     initialIndex: location.state?.initialIndex,
     navigate,
+    onSelectSeriesBook: handleSelectSeriesBook,
     restoreProgress: shouldRestoreProgress,
   });
   const mangaReaderRouteViewModel = useMangaReaderRouteViewModel({
@@ -110,8 +126,12 @@ function ReaderSession({refreshVersion, returning, markFinished}: RefreshableRou
     initialIndex: location.state?.initialIndex,
     initialSide: location.state?.initialSide,
     navigate,
+    onSelectSeriesBook: handleSelectSeriesBook,
     restoreProgress: shouldRestoreProgress,
   });
+  flushActiveReaderProgressRef.current = mangaBook
+    ? mangaReaderRouteViewModel.flushProgress
+    : readerRouteViewModel.flushProgress;
 
   const continuation = useSeriesContinuation(
     book,

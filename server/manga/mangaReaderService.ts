@@ -9,6 +9,7 @@ import {
 import {getCatalogBookById} from '../books/catalogBookRepository.js';
 import {mangaPageAssetsDirectoryPath} from '../dataPaths.js';
 import {getReadingProgressForRevision} from '../library/readingProgressQueryService.js';
+import {listSeriesBooks} from '../metadata/navigationRepository.js';
 import {ReaderBookUnavailableError, ReaderResourceUnavailableError} from '../readerErrors.js';
 import type {
   BookFileRecord,
@@ -99,6 +100,8 @@ export async function getMangaReaderBook(
     doublePageIncludesCover,
   );
 
+  const series = listSeriesBooks(bookId);
+
   return {
     author: selectedVolume.metadata?.author ?? book.author,
     bookId,
@@ -114,6 +117,7 @@ export async function getMangaReaderBook(
     readerKind: 'manga',
     selectedVolumeId: selectedVolume.id,
     selectedVolumeTitle: selectedVolume.title,
+    ...(series.length > 1 ? {series} : {}),
     title: selectedVolume.metadata?.title ?? book.title,
     volumes: volumes.map((volume) => toReaderChapterRecord(volume, volumePageCounts.get(volume.id))),
   };

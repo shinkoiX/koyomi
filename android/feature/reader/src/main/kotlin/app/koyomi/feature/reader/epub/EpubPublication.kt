@@ -3,6 +3,7 @@ package app.koyomi.feature.reader.epub
 import app.koyomi.shared.reader.EpubNavigationTarget
 import app.koyomi.shared.reader.ReaderContentItem
 import app.koyomi.shared.reader.ReaderPosition
+import app.koyomi.shared.reader.ReaderSeriesVolumeItem
 
 data class EpubPublication(
     val bookId: String,
@@ -18,6 +19,8 @@ data class EpubPublication(
     val restoredPosition: ReaderPosition?,
     val navigationTarget: EpubNavigationTarget?,
     val restoreToken: String? = null,
+    val series: List<ReaderSeriesVolumeItem> = emptyList(),
+    val hasImplicitChaptersOnly: Boolean = false,
 )
 
 data class EpubPreloadedPublication(

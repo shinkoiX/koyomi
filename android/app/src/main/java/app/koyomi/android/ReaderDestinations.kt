@@ -80,6 +80,9 @@ internal fun EpubReaderDestination(
                     ?.takeIf { it.contentId == reader.selectedChapterId }
                     ?.epubNavigationTarget,
                 restoreToken = state.reader.positionRestoreToken,
+                series = reader.series.map { it.toReaderSeriesVolumeItem(reader.bookId) },
+                hasImplicitChaptersOnly = reader.navigation?.isEmpty() == true &&
+                    reader.chapters.size <= 1,
             ),
             preloadedPublications = state.reader.preloadedEpubReaders.map { preloaded ->
                 EpubPreloadedPublication(
@@ -126,6 +129,7 @@ internal fun EpubReaderDestination(
             onPositionChanged = viewModel.readerActions::updateProgress,
             entries = reader.navigation.orEmpty().map { it.toReaderEntry() },
             onSelectEntry = viewModel.readerActions::navigateToEntry,
+            onSelectSeriesBook = viewModel::switchReaderSeriesBook,
             onNavigateToChapter = viewModel.readerActions::navigateToChapter,
             onNavigationTargetConsumed = viewModel.readerActions::consumeEpubNavigationTarget,
             isContentLoading = state.reader.isLoading,
@@ -187,6 +191,7 @@ internal fun MangaReaderDestination(
                 isEntryJump = state.reader.request?.entry != null,
                 restoredPosition = state.reader.restoredPosition,
                 restoreToken = state.reader.positionRestoreToken,
+                series = reader.series.map { it.toReaderSeriesVolumeItem(reader.bookId) },
             ),
             appearance = state.readerPreferences.manga.effectiveSettings,
             editorAppearance = state.readerPreferences.manga.editorSettings,
@@ -202,6 +207,7 @@ internal fun MangaReaderDestination(
             onCancelSettingsScopeChange = viewModel.readerActions::cancelSettingsScope,
             onResetSettings = viewModel.readerActions::resetMangaSettings,
             onSelectEntry = viewModel.readerActions::navigateToEntry,
+            onSelectSeriesBook = viewModel::switchReaderSeriesBook,
             onNavigateToVolume = viewModel.readerActions::navigateToVolume,
             selectionMenu = state.readerPreferences.selectionMenu,
             translationSettings = state.readerPreferences.translationSettings,

@@ -34,11 +34,15 @@ export async function checkMangaVolumePrompt(
       await fs.writeFile(path.join(book, `Volume ${volume}.cbz`), await zip.generateAsync({type: 'nodebuffer'}));
     }
   }
+  const standaloneZip = new JSZip();
+  const standaloneImage = await sharp({create: {width: 160, height: 240, channels: 3, background: 'gray'}}).png().toBuffer();
+  standaloneZip.file('001.png', standaloneImage);
+  await fs.writeFile(path.join(folder, 'OneShot.cbz'), await standaloneZip.generateAsync({type: 'nodebuffer'}));
   const shelf = createShelf({name: 'Manga', bookType: 'Manga', uploadsPath: folder, watchedPath: ''});
   assert.deepEqual((await scanShelf(shelf)).errors, []);
   const books = listBooksByShelfId(shelf.id);
   const files = listBookFilesByShelfId(shelf.id);
-  assert.equal(books.length, modes.length * 2);
+  assert.equal(books.length, modes.length * 2 + 1);
 
   const run = (expression: string) => evaluate(client, sessionId, expression);
   const until = (expression: string) => waitForExpression(client, sessionId, expression);
@@ -125,7 +129,21 @@ export async function checkMangaVolumePrompt(
       await run(`document.querySelector('dialog button:last-child').click()`);
       await until(page(0, 1));
       assert.equal(await run(page(0, 2)), false);
+
+      // Verify manga without internal TOC opens drawer directly on series Volumes and switches to Vol 0.5.
+      await run(`document.querySelector('button[title="Volumes"]')?.click()`);
+      await until(`document.body.innerText.includes('Vol. 0.5')`);
+      assert.equal(await run(`document.querySelector('[role="tablist"]') === null`), true);
+      await run(`Array.from(document.querySelectorAll('button')).find(b => b.textContent?.includes('Vol. 0.5')).click()`);
+      await until(page(0.5, 1));
     }
   }
-  console.log('Manga series continuation passed for scroll, page turn, cancel, previous volume, and 100% persistence.');
+  // Verify standalone 1-volume manga without TOC or series shows empty TOC message.
+  const oneShotFile = files.find((file) => file.storedPath.endsWith('/OneShot.cbz'))!;
+  await navigate(client, sessionId, `${url}/read/${oneShotFile.bookId}`);
+  await until(`document.querySelector('img[alt="OneShot Page 1"]')?.naturalWidth > 0`);
+  await run(`document.querySelector('button[title="Table of Contents"]')?.click()`);
+  await until(`document.body.innerText.includes('No table of contents available.')`);
+  assert.equal(await run(`document.querySelector('[role="tablist"]') === null`), true);
+  console.log('Manga series continuation passed for scroll, page turn, cancel, previous volume, TOC/volume drawer, and 100% persistence.');
 }

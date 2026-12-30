@@ -33,6 +33,8 @@ import {useMangaReaderResolvedPageLayout} from '@/features/reader/hooks/useManga
 import {useMangaReaderViewModel} from '@/features/reader/hooks/useMangaReaderViewModel';
 import {useReadingProgressSaveQueue} from '@/features/reader/hooks/useReadingProgressSaveQueue';
 import type {ReaderAppearanceScope} from '@/features/reader/models/readerAppearanceSettings';
+import {toInBookVolumeItems, toSeriesVolumeItems} from '@/features/reader/models/readerTocSections';
+import {messages} from '@/i18n';
 
 const progressSaveDelayMs = 800;
 
@@ -47,6 +49,7 @@ interface MangaReaderRouteViewModelInput {
   initialIndex?: number;
   initialSide?: ReadingTarget['side'];
   navigate: NavigateFunction;
+  onSelectSeriesBook?: (bookId: string) => void;
   restoreProgress?: boolean;
 }
 
@@ -59,6 +62,7 @@ export function useMangaReaderRouteViewModel({
   initialIndex,
   initialSide,
   navigate,
+  onSelectSeriesBook,
   restoreProgress = false,
 }: MangaReaderRouteViewModelInput) {
   const [currentPageIndex, setCurrentPageIndex] = useState(0);
@@ -119,7 +123,17 @@ export function useMangaReaderRouteViewModel({
   });
   const sourcePage = reader.readerData ? anchoredSource(reader.readerData, visiblePageIndex, anchorRef.current) : 0;
   const directory = mangaDirectory(reader.readerData, sourcePage);
-  const volumes = directory.entries;
+  const seriesVolumes = toSeriesVolumeItems(reader.readerData?.series, bookId, messages.book.volumeNumber);
+  const hasSeriesVolumes = seriesVolumes.length > 1;
+  const drawerVolumes = hasSeriesVolumes
+    ? seriesVolumes
+    : toInBookVolumeItems(
+      reader.readerData?.volumes,
+      reader.readerData?.selectedVolumeId,
+      messages.book.volumeNumber,
+      messages.book.pageCount,
+    );
+  const tocChapters = directory.hasChapters ? directory.chapterEntries : [];
   const nextVolumePages = nextVolumeId ? reader.preloadedVolumePayloads[nextVolumeId]?.pages ?? [] : [];
   const previousVolumePages = previousVolumeId ? reader.preloadedVolumePayloads[previousVolumeId]?.pages ?? [] : [];
 
@@ -505,6 +519,7 @@ export function useMangaReaderRouteViewModel({
 
   return {
     book,
+    flushProgress,
     continuation: book && reader.readerData && !isReaderLoading && !reader.readerError &&
       activeVolumeIndex >= 0 && (previousVolumeId === null || nextVolumeId === null) ? {
         atEnd: nextVolumeId === null,
@@ -519,8 +534,10 @@ export function useMangaReaderRouteViewModel({
       } : null,
     mangaReaderOverlayProps: {
       activeBook: book,
+      chapters: tocChapters,
       currentPageIndex: visiblePageIndex,
       error: reader.readerError,
+      hasToc: directory.hasChapters,
       isLoading: isReaderLoading,
       isNextVolumeAvailable: nextVolumeId !== null,
       isOpen: true,
@@ -540,14 +557,22 @@ export function useMangaReaderRouteViewModel({
       onReaderScroll: handleReaderScroll,
       onResetMangaReaderAppearanceSettings: resetMangaReaderAppearanceSettings,
       onRetry: reader.retryReader,
-      onSelectVolume: (id: string) => {
+      onSelectChapter: (id: string) => {
         const target = directory.targets.get(id);
-        if (!target) return selectVolume(id);
+        if (!target) return;
         if (target.chapterId !== readerDataRef.current?.selectedVolumeId) selectVolume(target.chapterId);
         anchorRef.current = target;
         setIsTocOpen(false);
         setPendingRestoreSourcePageIndex(target.index);
         setPendingRestoreSourcePageOffset(sourceOffset(target.side, mangaReaderAppearance.settings.pageTurnDirection));
+      },
+      onSelectVolume: (id: string) => {
+        if (hasSeriesVolumes) {
+          setIsTocOpen(false);
+          onSelectSeriesBook?.(id);
+          return;
+        }
+        selectVolume(id);
       },
       onSelectPage: goToPage,
       onShowReaderUI: toggleReaderUI,
@@ -562,7 +587,7 @@ export function useMangaReaderRouteViewModel({
       readerRef,
       previousVolumePages,
       showReaderUI,
-      volumes,
+      volumes: drawerVolumes,
     },
   };
 }

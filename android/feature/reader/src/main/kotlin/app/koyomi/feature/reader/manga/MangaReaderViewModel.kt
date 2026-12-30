@@ -12,6 +12,7 @@ import app.koyomi.shared.reader.MangaResolvedPageLayout
 import app.koyomi.shared.reader.MangaSpread
 import app.koyomi.shared.reader.ReaderContentItem
 import app.koyomi.shared.reader.ReaderPosition
+import app.koyomi.shared.reader.ReaderSeriesVolumeItem
 import app.koyomi.shared.reader.nextMangaSpreadIndex
 import app.koyomi.shared.reader.resolve
 import app.koyomi.shared.reader.mangaReaderAppearanceDefaults
@@ -45,6 +46,7 @@ data class MangaReaderUiState(
     val position: ReaderPosition? = null,
     val isVolumesOpen: Boolean = false,
     val isSettingsOpen: Boolean = false,
+    val series: List<ReaderSeriesVolumeItem> = emptyList(),
 )
 
 internal fun MangaReaderUiState.matchesPublication(publication: MangaPublication?): Boolean =
@@ -103,6 +105,7 @@ class MangaReaderViewModel : ViewModel() {
                 spreads = spreads,
                 spreadIndex = spreads.findSpreadIndex(publication.pages, restorePosition),
                 position = if (shouldApplyRestore) publication.restoredPosition else current.position,
+                series = publication.series,
             )
         }
     }

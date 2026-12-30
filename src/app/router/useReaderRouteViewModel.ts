@@ -38,6 +38,7 @@ import {
   scrollReaderToStart,
 } from '@/features/reader/models/readerScrollAxis';
 import {hasAnyActiveReaderTextSelection} from '@/features/reader/models/textSelection';
+import {toSeriesVolumeItems} from '@/features/reader/models/readerTocSections';
 import {messages} from '@/i18n';
 import type {ReaderDocumentGateway} from '@/services/library/readerGateway';
 
@@ -58,6 +59,7 @@ interface ReaderRouteViewModelInput {
   initialIndex?: number;
   isTemporary?: boolean;
   navigate: NavigateFunction;
+  onSelectSeriesBook?: (bookId: string) => void;
   readerGateway?: ReaderDocumentGateway;
   restoreProgress?: boolean;
 }
@@ -72,6 +74,7 @@ export function useReaderRouteViewModel({
   initialIndex,
   isTemporary = false,
   navigate,
+  onSelectSeriesBook,
   readerGateway,
   restoreProgress = false,
 }: ReaderRouteViewModelInput) {
@@ -311,16 +314,28 @@ export function useReaderRouteViewModel({
   };
 
   const navigation = reader.readerData?.navigation;
-  const activeEntry = navigation?.filter((entry) =>
-    entry.chapterId === reader.readerData?.selectedChapterId && entry.index <= tocParagraph).at(-1);
-  const chapters = navigation?.length ? navigation.map((entry, index) => ({
-    id: String(index), title: entry.title, isActive: entry === activeEntry,
-  })) : reader.readerData?.chapters.map((chapter) => ({
-    id: chapter.id,
-    isActive: chapter.id === reader.readerData.selectedChapterId,
-    majorTitle: chapter.majorTitle,
-    title: chapter.title,
-  })) ?? [];
+  const rawChapters = reader.readerData?.chapters ?? [];
+  const hasExplicitNavigation = Array.isArray(navigation) && navigation.length > 0;
+  const hasImplicitSingleChapter = Array.isArray(navigation) && navigation.length === 0 && rawChapters.length <= 1;
+  const hasToc = hasExplicitNavigation || (!hasImplicitSingleChapter && rawChapters.length > 1);
+  const activeEntry = hasExplicitNavigation
+    ? navigation.filter((entry) => entry.chapterId === reader.readerData?.selectedChapterId && entry.index <= tocParagraph).at(-1)
+    : undefined;
+  const chapters = hasExplicitNavigation
+    ? navigation.map((entry, index) => ({
+      id: String(index), title: entry.title, isActive: entry === activeEntry,
+    }))
+    : hasImplicitSingleChapter
+      ? []
+      : rawChapters.map((chapter) => ({
+        id: chapter.id,
+        isActive: chapter.id === reader.readerData?.selectedChapterId,
+        majorTitle: chapter.majorTitle,
+        title: chapter.title,
+      }));
+  const seriesVolumes = isTemporary
+    ? []
+    : toSeriesVolumeItems(reader.readerData?.series, bookId, messages.book.volumeNumber);
   const activeChapterIndex = reader.readerData
     ? reader.readerData.chapters.findIndex((chapter) => chapter.id === reader.readerData.selectedChapterId)
     : -1;
@@ -331,6 +346,7 @@ export function useReaderRouteViewModel({
 
   return {
     book,
+    flushProgress: readingProgress.flushProgress,
     continuation: book && reader.readerData && !isTemporary && !isReaderLoading && !reader.readerError &&
       !readingProgress.isRestoringProgress && activeChapterIndex >= 0 &&
       (previousChapterId === null || nextChapterId === null) ? {
@@ -356,6 +372,7 @@ export function useReaderRouteViewModel({
       chapters,
       error: reader.readerError,
       getCachedChapterEntry: reader.getCachedChapterEntry,
+      hasToc,
       horizontalPagePosition,
       isLoading: isReaderLoading,
       isNextChapterAvailable: nextChapterId !== null,
@@ -432,6 +449,7 @@ export function useReaderRouteViewModel({
         hideReaderUI();
         reader.goToChapter(chapterId);
       },
+      onSelectVolume: onSelectSeriesBook,
       onShowReaderUI: () => {
         setShowReaderUI((current) => {
           const next = !current;
@@ -454,6 +472,7 @@ export function useReaderRouteViewModel({
       showReaderUI,
       showReaderAppearanceScopeSelector: !isTemporary,
       verticalPagePosition,
+      volumes: seriesVolumes,
     },
   };
 

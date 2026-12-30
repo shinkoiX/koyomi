@@ -34,6 +34,8 @@ export const readerMessages = {
     speed ? `${loadedSize} · ${speed}` : loadedSize,
   mangaPageLoading: (pageNumber: number) => `Loading page ${pageNumber}`,
   tableOfContents: 'Table of Contents',
+  contents: 'Contents',
+  emptyContents: 'No table of contents available.',
   volumes: 'Volumes',
   readingSettings: 'Reading Settings',
   mangaReadingSettings: 'Manga Settings',

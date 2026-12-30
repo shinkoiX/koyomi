@@ -3,8 +3,11 @@ import type {MangaReaderPayload, TocChapter} from '@/features/library/models/rea
 
 export function mangaDirectory(reader: MangaReaderPayload | null, sourcePage: number) {
   const entries: TocChapter[] = [];
+  const chapterEntries: TocChapter[] = [];
   const targets = new Map<string, NavigationEntry>();
-  for (const volume of reader?.volumes ?? []) {
+  const volumes = reader?.volumes ?? [];
+  const includeVolumeGroup = volumes.length > 1;
+  for (const volume of volumes) {
     const selected = volume.id === reader?.selectedVolumeId;
     const chapters = volume.navigation ?? [];
     const current = chapters.filter((item) => item.index <= sourcePage).at(-1);
@@ -16,9 +19,15 @@ export function mangaDirectory(reader: MangaReaderPayload | null, sourcePage: nu
       const id = volume.id + ':' + item.index;
       targets.set(id, item);
       entries.push({id, majorTitle: volume.title, title: item.title, isActive: selected && item === current});
+      chapterEntries.push({
+        id,
+        ...(includeVolumeGroup ? {majorTitle: volume.title} : {}),
+        title: item.title,
+        isActive: selected && item === current,
+      });
     }
   }
-  return {entries, targets};
+  return {entries, chapterEntries, hasChapters: chapterEntries.length > 0, targets};
 }
 
 export function sourceOffset(side: ReadingTarget['side'], direction: 'leftToRight' | 'rightToLeft') {

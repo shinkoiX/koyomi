@@ -3,6 +3,7 @@ package app.koyomi.feature.reader.manga
 import app.koyomi.shared.reader.MangaPage
 import app.koyomi.shared.reader.ReaderContentItem
 import app.koyomi.shared.reader.ReaderPosition
+import app.koyomi.shared.reader.ReaderSeriesVolumeItem
 
 data class MangaPublication(
     val bookId: String,
@@ -16,4 +17,5 @@ data class MangaPublication(
     val restoredPosition: ReaderPosition?,
     val restoreToken: String? = null,
     val isEntryJump: Boolean = false,
+    val series: List<ReaderSeriesVolumeItem> = emptyList(),
 )

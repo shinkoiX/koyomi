@@ -16,6 +16,7 @@ export interface ReaderChapterRecord {
 
 export interface ReaderBookPayload {
   navigation?: NavigationEntry[];
+  series?: SeriesBook[];
   bookId: string;
   contentRevision: string;
   title: string;
@@ -86,6 +87,7 @@ export interface MangaReaderPayload {
   readerKind: 'manga';
   selectedVolumeId: string;
   selectedVolumeTitle: string;
+  series?: SeriesBook[];
   title: string;
   volumes: ReaderChapterRecord[];
 }

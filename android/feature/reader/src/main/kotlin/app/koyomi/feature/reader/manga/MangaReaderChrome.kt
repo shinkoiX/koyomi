@@ -24,13 +24,17 @@ internal fun MangaReaderChrome(
     onActivity: () -> Unit,
 ) {
     Box(Modifier.fillMaxSize()) {
+        val hasChapters = state.volumes.any { it.entries.isNotEmpty() }
+        val hasVolumes = state.series.size > 1 || state.volumes.size > 1
         ReaderResponsiveChrome(
             visible = visible,
             tablet = tablet,
             title = state.title,
             contentTitle = state.selectedVolumeTitle,
             contentsIcon = ReaderIcons.List,
-            contentsDescription = stringResource(R.string.reader_volumes),
+            contentsDescription = stringResource(
+                if (!hasChapters && hasVolumes) R.string.reader_volumes else R.string.reader_contents,
+            ),
             onBack = onBack,
             onOpenContents = onOpenVolumes,
             onOpenSettings = onOpenSettings,

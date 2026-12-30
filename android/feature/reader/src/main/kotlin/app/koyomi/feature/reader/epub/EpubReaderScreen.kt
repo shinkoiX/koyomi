@@ -96,6 +96,7 @@ fun EpubReaderRoute(
     onPositionChanged: (ReaderPosition) -> Unit = {},
     entries: List<app.koyomi.shared.reader.ReaderEntry> = emptyList(),
     onSelectEntry: (app.koyomi.shared.reader.ReaderEntry) -> Unit = {},
+    onSelectSeriesBook: (String) -> Unit = {},
     onNavigateToChapter: (String, EpubNavigationTarget) -> Unit = { _, _ -> },
     onNavigationTargetConsumed: () -> Unit = {},
     isContentLoading: Boolean = false,
@@ -178,6 +179,7 @@ fun EpubReaderRoute(
             onGoToPage = viewModel::goToPage,
             onOpenContents = { viewModel.showContents(true) },
             onOpenSettings = { viewModel.showSettings(true) },
+            hasExplicitEntries = entries.isNotEmpty(),
             isContentLoading = isContentLoading,
             contentError = contentError,
             onRetryContent = onRetryContent,
@@ -192,15 +194,24 @@ fun EpubReaderRoute(
         val directory = app.koyomi.shared.reader.readerDirectory(
             state.chapters, state.selectedChapterId, state.position?.anchorIndex ?: 0, entries,
         )
+        val hasExplicitNavigation = entries.isNotEmpty()
+        val hasToc = hasExplicitNavigation || (!state.hasImplicitChaptersOnly && state.chapters.size > 1)
+        val tocItems = if (state.hasImplicitChaptersOnly && !hasExplicitNavigation) emptyList() else directory.items
         ReaderContentDrawer(
             title = stringResource(R.string.reader_contents),
             itemPluralLabel = stringResource(R.string.reader_chapters_lowercase),
-            items = directory.items,
+            items = tocItems,
             selectedId = directory.selectedId,
+            hasToc = hasToc,
+            volumes = state.series,
             onSelect = {
                 viewModel.showContents(false)
                 val entry = directory.targets[it]
                 if (entry != null) onSelectEntry(entry) else onNavigateToChapter(it, EpubNavigationTarget.Start)
+            },
+            onSelectVolume = { id ->
+                viewModel.showContents(false)
+                onSelectSeriesBook(id)
             },
             onDismiss = { viewModel.showContents(false) },
         )
@@ -252,6 +263,7 @@ private fun EpubReaderScreen(
     onGoToPage: (Int) -> Unit,
     onOpenContents: () -> Unit,
     onOpenSettings: () -> Unit,
+    hasExplicitEntries: Boolean,
     isContentLoading: Boolean,
     contentError: String?,
     onRetryContent: () -> Unit,
@@ -345,13 +357,16 @@ private fun EpubReaderScreen(
             modifier = Modifier.fillMaxSize(),
         )
 
+        val hasToc = hasExplicitEntries || (!state.hasImplicitChaptersOnly && state.chapters.size > 1)
         ReaderResponsiveChrome(
             visible = chromeVisible,
             tablet = tablet,
             title = state.title,
             contentTitle = state.chapterTitle,
             contentsIcon = ReaderIcons.List,
-            contentsDescription = stringResource(R.string.reader_contents),
+            contentsDescription = stringResource(
+                if (!hasToc && state.series.size > 1) R.string.reader_volumes else R.string.reader_contents,
+            ),
             onBack = onBack,
             onOpenContents = onOpenContents,
             onOpenSettings = onOpenSettings,

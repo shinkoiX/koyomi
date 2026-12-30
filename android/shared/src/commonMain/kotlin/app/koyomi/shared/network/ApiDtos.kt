@@ -223,6 +223,7 @@ data class EpubReaderDto(
     /** The book's stylesheet scoped to the reader content; null from servers that predate it. */
     val bookStylesheet: String? = null,
     val navigation: List<NavigationEntryDto>? = null,
+    val series: List<SeriesBookDto> = emptyList(),
 )
 
 @Serializable
@@ -283,6 +284,7 @@ data class MangaReaderDto(
     val pages: List<MangaPageDto>,
     val selectedVolumeId: String,
     val selectedVolumeTitle: String,
+    val series: List<SeriesBookDto> = emptyList(),
     val title: String,
     val volumes: List<ReaderChapterDto>,
 )

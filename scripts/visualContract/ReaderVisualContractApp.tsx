@@ -163,10 +163,9 @@ function MangaReaderVisualScenario({fixture}: {fixture: MangaReaderVisualFixture
   }), [fixture]);
   const volumes = useMemo<TocChapter[]>(
     () => fixture.volumes.map((volume) => ({
+      detail: volume.pageCount != null ? `${volume.pageCount} pages` : undefined,
       id: volume.id,
       isActive: volume.id === fixture.selectedVolumeId,
-      majorTitle: volume.majorTitle,
-      pageCount: volume.pageCount,
       title: volume.title,
     })),
     [fixture],
@@ -182,8 +181,10 @@ function MangaReaderVisualScenario({fixture}: {fixture: MangaReaderVisualFixture
   return (
     <MangaReaderOverlay
       activeBook={activeBook}
+      chapters={[]}
       currentPageIndex={currentPageIndex}
       error={null}
+      hasToc={false}
       isLoading={false}
       isNextVolumeAvailable
       isOpen
@@ -204,6 +205,7 @@ function MangaReaderVisualScenario({fixture}: {fixture: MangaReaderVisualFixture
       onResetMangaReaderAppearanceSettings={() =>
         setAppearance(mangaReaderAppearanceSettingsDefaults)}
       onRetry={noOp}
+      onSelectChapter={noOp}
       onSelectPage={setCurrentPageIndex}
       onSelectVolume={noOp}
       onShowReaderUI={() => setShowReaderUI(true)}

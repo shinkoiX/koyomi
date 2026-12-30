@@ -73,7 +73,9 @@ test('reversible series and chapter navigation does not replace saved content po
     assert.equal(getCatalogBookById(secondBookId)?.author, 'Artist');
     assert.equal(listSeriesBooks(firstBookId)[0].volume?.title, 'Lighthouse');
     assert.equal(searchCatalogBooks('First', 5)[0].id, firstBookId);
-    assert.equal((await getMangaReaderBook(secondBookId))?.selectedVolumeId, second.id);
+    const mangaPayload = await getMangaReaderBook(secondBookId);
+    assert.equal(mangaPayload?.selectedVolumeId, second.id);
+    assert.deepEqual(mangaPayload?.series?.map((book) => book.id), [firstBookId, secondBookId]);
     await fs.writeFile(local, '{"version":1,"chapters":[{"title":"Bad","start":{"page":200}}]}');
     assert.equal((await scanShelf(shelf)).errors.length, 1);
     assert.equal((await getMangaBookVolumes(secondBookId)).chapters[0].navigation?.[0].title, 'Second');
@@ -103,6 +105,7 @@ test('reversible series and chapter navigation does not replace saved content po
     assert.equal(payload?.navigation?.[0].index, 2);
     assert.equal(payload?.navigation?.[0].chapterId, 'txt-chapter-1');
     assert.equal(payload?.chapters.length, 2);
+    assert.deepEqual(payload?.series?.map((book) => book.title), ['Part 1', 'Part 2', 'Part 3']);
     const textRevision = getBookContentRevision(novel.bookId);
     saveReadingProgress({
       bookId: novel.bookId, chapterId: 'txt-chapter-1', chapterTitle: 'Chapter 1',
@@ -129,7 +132,10 @@ test('reversible series and chapter navigation does not replace saved content po
     const plain = listBookFilesByShelfId(novels.id).find((item) => item.fileName === 'Plain.txt')!;
     const {getBookChapters} = await import('../novels/novelReaderService.js');
     assert.deepEqual((await getBookChapters(plain.bookId))?.navigation, []);
-    assert.equal((await getReaderBook(plain.bookId))?.chapterParagraphs.length, 2);
+    const plainReader = await getReaderBook(plain.bookId);
+    assert.equal(plainReader?.chapterParagraphs.length, 2);
+    assert.deepEqual(plainReader?.navigation, []);
+    assert.equal(plainReader?.series?.length, 3);
     assert.equal(listSeriesBooks(plain.bookId).length, 3);
     const {getBookById, updateBookFromScan} = await import('../books/bookRepository.js');
     await fs.mkdir('print/Garden', {recursive: true});
