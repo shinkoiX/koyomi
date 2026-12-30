@@ -1,6 +1,8 @@
 package app.koyomi.android
 
 import app.koyomi.feature.catalog.CatalogBookType
+import app.koyomi.feature.reader.ReaderTranslationOriginPoint
+import app.koyomi.feature.reader.ReaderTranslationTaskStatus
 import app.koyomi.shared.reader.EpubAppearanceSettingKey
 import app.koyomi.shared.reader.EpubBookAppearanceOverride
 import app.koyomi.shared.reader.MangaAppearanceSettingKey
@@ -13,6 +15,7 @@ import app.koyomi.shared.reader.TranslationSettingsStatus
 import app.koyomi.shared.reader.epubReaderAppearanceDefaults
 import app.koyomi.shared.reader.mangaReaderAppearanceDefaults
 import app.koyomi.shared.reader.readerSelectionMenuDefaults
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
@@ -106,7 +109,7 @@ class ReaderPreferencesCoordinatorTest {
     }
 
     @Test
-    fun publishesTranslationDeltasAndPersistsMenuOrder() {
+    fun publishesBackgroundTranslationTasksAndDismissesViewedCompletedTasks() {
         val environment = ReaderPreferencesEnvironment()
         val coordinator = environment.coordinator()
         coordinator.load(null, null)
@@ -117,21 +120,76 @@ class ReaderPreferencesCoordinatorTest {
         coordinator.updateSelectionMenu(reversedMenu)
         coordinator.translate(
             ReaderTranslationRequest(selectedText = "Hello"),
+            origin = ReaderTranslationOriginPoint(120f, 340f),
         )
 
         assertEquals(reversedMenu, environment.savedMenu)
-        assertEquals("Translated text", environment.state.translation.text)
-        assertEquals("model", environment.state.translation.selectedModel)
-        assertFalse(environment.state.translation.isStreaming)
-        assertTrue(environment.state.translation.isOpen)
+        assertFalse(environment.state.translation.isDialogOpen)
+        assertEquals(1, environment.state.translation.tasks.size)
+        assertEquals(1, environment.state.translation.flights.size)
 
-        coordinator.changeTranslationModel("model-2")
+        val task = environment.state.translation.tasks.single()
+        assertEquals("Translated text", task.text)
+        assertEquals("model", task.selectedModel)
+        assertEquals(ReaderTranslationTaskStatus.Ready, task.status)
+
+        coordinator.openTranslationTask(task.id)
+        assertTrue(environment.state.translation.isDialogOpen)
+
+        coordinator.changeTranslationModel(task.id, "model-2")
         assertEquals("model-2", environment.translationRequests.last().model)
-        assertEquals("model-2", environment.state.translation.selectedModel)
-        assertEquals("Translated text", environment.state.translation.text)
+        assertEquals("model-2", environment.state.translation.activeTask?.selectedModel)
+        assertEquals("Translated text", environment.state.translation.activeTask?.text)
 
         coordinator.closeTranslation()
-        assertFalse(environment.state.translation.isOpen)
+        assertFalse(environment.state.translation.isDialogOpen)
+        assertTrue(environment.state.translation.tasks.isEmpty())
+    }
+
+    @Test
+    fun keepsStreamingTaskPinnedOnCloseAndRemovesOnCancel() {
+        val firstGate = CompletableDeferred<Unit>()
+        val secondGate = CompletableDeferred<Unit>()
+        val environment = ReaderPreferencesEnvironment(
+            onTranslate = { request, onEvent ->
+                if (request.selectedText == "First") {
+                    onEvent(ReaderTranslationEvent.Thinking("Step 1"))
+                    firstGate.await()
+                    onEvent(ReaderTranslationEvent.Text("Done 1"))
+                    onEvent(ReaderTranslationEvent.Done(cacheHit = false))
+                } else {
+                    secondGate.await()
+                    onEvent(ReaderTranslationEvent.Text("Done 2"))
+                    onEvent(ReaderTranslationEvent.Done(cacheHit = false))
+                }
+            },
+        )
+        val coordinator = environment.coordinator()
+        coordinator.load("book-1", "shelf-1")
+
+        coordinator.translate(ReaderTranslationRequest(bookId = "book-1", selectedText = "First"))
+        coordinator.translate(ReaderTranslationRequest(bookId = "book-1", selectedText = "Second"))
+
+        assertEquals(2, environment.state.translation.tasks.size)
+        assertFalse(environment.state.translation.isDialogOpen)
+
+        val firstId = environment.state.translation.tasks[0].id
+        val secondId = environment.state.translation.tasks[1].id
+
+        coordinator.openTranslationTask(firstId)
+        assertEquals(firstId, environment.state.translation.activeTaskId)
+        coordinator.closeTranslation()
+        assertFalse(environment.state.translation.isDialogOpen)
+        assertEquals(2, environment.state.translation.tasks.size)
+
+        coordinator.openTranslationTask(firstId)
+        coordinator.cancelTranslationTask(firstId)
+        assertFalse(environment.state.translation.isDialogOpen)
+        assertEquals(listOf(secondId), environment.state.translation.tasks.map { it.id })
+
+        secondGate.complete(Unit)
+        assertEquals(ReaderTranslationTaskStatus.Ready, environment.state.translation.tasks.single().status)
+        assertEquals("Done 2", environment.state.translation.tasks.single().text)
     }
 
     @Test
@@ -164,12 +222,14 @@ class ReaderPreferencesCoordinatorTest {
             ReaderTranslationRequest(selectedText = "おはよう"),
         )
 
+        val task = environment.state.translation.tasks.single()
         assertEquals("gemini-2.5-flash", environment.translationRequests.last().model)
-        assertEquals("gemini-2.5-flash", environment.state.translation.selectedModel)
-        assertEquals("Analyzing text", environment.state.translation.thinkingText)
-        assertEquals("Translated text", environment.state.translation.text)
-        assertEquals(1_000L, environment.state.translation.startedAtMillis)
-        assertEquals(1_400L, environment.state.translation.elapsedMillis)
+        assertEquals("gemini-2.5-flash", task.selectedModel)
+        assertEquals("Analyzing text", task.thinkingText)
+        assertEquals("Translated text", task.text)
+        assertEquals(1_000L, task.startedAtMillis)
+        assertEquals(1_400L, task.elapsedMillis)
+        assertEquals(ReaderTranslationTaskStatus.Ready, task.status)
     }
 }
 

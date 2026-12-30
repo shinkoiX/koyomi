@@ -24,6 +24,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -42,6 +45,9 @@ import app.koyomi.feature.reader.ReaderResponsiveChrome
 import app.koyomi.feature.reader.ReaderSelectionMenuMotionDurationMs
 import app.koyomi.feature.reader.ReaderSelectionActionMenu
 import app.koyomi.feature.reader.ReaderTranslationDialog
+import app.koyomi.feature.reader.ReaderTranslationOriginPoint
+import app.koyomi.feature.reader.ReaderTranslationOverlay
+import app.koyomi.feature.reader.ReaderTranslationUiState
 import app.koyomi.feature.reader.rememberReaderChromeState
 import app.koyomi.shared.reader.EpubAppearanceSettingKey
 import app.koyomi.shared.reader.EpubNavigationTarget
@@ -77,17 +83,14 @@ fun EpubReaderRoute(
     onResetSettings: () -> Unit = {},
     selectionMenu: ReaderSelectionMenuSettings = readerSelectionMenuDefaults,
     translationSettings: TranslationSettingsStatus? = null,
-    translationText: String = "",
-    translationThinkingText: String = "",
-    translationError: String? = null,
-    isTranslationOpen: Boolean = false,
-    isTranslationStreaming: Boolean = false,
-    translationStartedAtMillis: Long? = null,
-    translationElapsedMillis: Long? = null,
-    translationSelectedModel: String = "",
-    onTranslationModelChange: (String) -> Unit = {},
-    onTranslate: (String) -> Unit = {},
+    translationState: ReaderTranslationUiState = ReaderTranslationUiState(),
+    onTranslate: (String, ReaderTranslationOriginPoint?) -> Unit = { _, _ -> },
+    onOpenTranslationTask: (String) -> Unit = {},
+    onCancelTranslationTask: (String) -> Unit = {},
+    onRetryTranslationTask: (String) -> Unit = {},
+    onTranslationModelChange: (String, String) -> Unit = { _, _ -> },
     onCloseTranslation: () -> Unit = {},
+    onCompleteTranslationFlight: (String) -> Unit = {},
     onChromeVisibilityChanged: (Boolean) -> Unit = {},
     onPositionChanged: (ReaderPosition) -> Unit = {},
     entries: List<app.koyomi.shared.reader.ReaderEntry> = emptyList(),
@@ -125,7 +128,10 @@ fun EpubReaderRoute(
             boundaryMessage = boundaryMessage,
             selectionMenu = selectionMenu,
             translationSettings = translationSettings,
+            translationState = translationState,
             onTranslate = onTranslate,
+            onOpenTranslationTask = onOpenTranslationTask,
+            onCompleteTranslationFlight = onCompleteTranslationFlight,
             onSelectionActionFinished = viewModel::clearSelection,
             onBack = onBack,
             onBridgeEvent = { event ->
@@ -207,17 +213,13 @@ fun EpubReaderRoute(
             onReset = onResetSettings,
         )
     }
-    if (isTranslationOpen) {
+    translationState.activeTask?.let { activeTask ->
         ReaderTranslationDialog(
-            text = translationText,
-            thinkingText = translationThinkingText,
-            error = translationError,
-            isStreaming = isTranslationStreaming,
-            startedAtMillis = translationStartedAtMillis,
-            elapsedMillis = translationElapsedMillis,
+            task = activeTask,
             settings = translationSettings,
-            selectedModel = translationSelectedModel,
-            onModelChange = onTranslationModelChange,
+            onModelChange = { model -> onTranslationModelChange(activeTask.id, model) },
+            onRetry = { onRetryTranslationTask(activeTask.id) },
+            onCancel = { onCancelTranslationTask(activeTask.id) },
             onClose = onCloseTranslation,
         )
     }
@@ -230,7 +232,10 @@ private fun EpubReaderScreen(
     boundaryMessage: String?,
     selectionMenu: ReaderSelectionMenuSettings,
     translationSettings: TranslationSettingsStatus?,
-    onTranslate: (String) -> Unit,
+    translationState: ReaderTranslationUiState,
+    onTranslate: (String, ReaderTranslationOriginPoint?) -> Unit,
+    onOpenTranslationTask: (String) -> Unit,
+    onCompleteTranslationFlight: (String) -> Unit,
     onSelectionActionFinished: () -> Unit,
     onBack: () -> Unit,
     onBridgeEvent: (EpubBridgeEvent) -> Unit,
@@ -262,12 +267,14 @@ private fun EpubReaderScreen(
         onChromeVisibilityChanged(chromeVisible)
     }
     var displayedSelection by remember { mutableStateOf<EpubSelection?>(null) }
+    var containerOriginInWindow by remember { mutableStateOf(Offset.Zero) }
     LaunchedEffect(state.selection) {
         state.selection?.let { displayedSelection = it }
     }
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
+            .onGloballyPositioned { containerOriginInWindow = it.positionInWindow() }
             .background(state.appearance.backgroundColor.composeColor()),
     ) {
         val tablet = maxWidth >= 768.dp
@@ -417,6 +424,14 @@ private fun EpubReaderScreen(
                 )
             }
         }
+        ReaderTranslationOverlay(
+            state = translationState,
+            tablet = tablet,
+            chromeVisible = chromeVisible,
+            containerOriginInRoot = containerOriginInWindow,
+            onOpenTask = onOpenTranslationTask,
+            onCompleteFlight = onCompleteTranslationFlight,
+        )
     }
 }
 

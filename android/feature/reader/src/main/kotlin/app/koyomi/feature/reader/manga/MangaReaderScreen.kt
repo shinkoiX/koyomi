@@ -15,6 +15,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.Key
@@ -23,6 +24,8 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.foundation.focusable
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -33,6 +36,9 @@ import app.koyomi.feature.reader.ReaderBoundaryToast
 import app.koyomi.feature.reader.ReaderContentDrawer
 import app.koyomi.feature.reader.ReaderContentStateSurface
 import app.koyomi.feature.reader.ReaderTranslationDialog
+import app.koyomi.feature.reader.ReaderTranslationOriginPoint
+import app.koyomi.feature.reader.ReaderTranslationOverlay
+import app.koyomi.feature.reader.ReaderTranslationUiState
 import app.koyomi.feature.reader.rememberReaderChromeState
 import app.koyomi.shared.reader.MangaAppearanceSettingKey
 import app.koyomi.shared.reader.MangaBackgroundColor
@@ -73,17 +79,14 @@ fun MangaReaderRoute(
     onResetSettings: () -> Unit = {},
     selectionMenu: ReaderSelectionMenuSettings = readerSelectionMenuDefaults,
     translationSettings: TranslationSettingsStatus? = null,
-    translationText: String = "",
-    translationThinkingText: String = "",
-    translationError: String? = null,
-    isTranslationOpen: Boolean = false,
-    isTranslationStreaming: Boolean = false,
-    translationStartedAtMillis: Long? = null,
-    translationElapsedMillis: Long? = null,
-    translationSelectedModel: String = "",
-    onTranslationModelChange: (String) -> Unit = {},
-    onTranslateImage: (Int) -> Unit = {},
+    translationState: ReaderTranslationUiState = ReaderTranslationUiState(),
+    onTranslateImage: (Int, ReaderTranslationOriginPoint?) -> Unit = { _, _ -> },
+    onOpenTranslationTask: (String) -> Unit = {},
+    onCancelTranslationTask: (String) -> Unit = {},
+    onRetryTranslationTask: (String) -> Unit = {},
+    onTranslationModelChange: (String, String) -> Unit = { _, _ -> },
     onCloseTranslation: () -> Unit = {},
+    onCompleteTranslationFlight: (String) -> Unit = {},
     onChromeVisibilityChanged: (Boolean) -> Unit = {},
     onSelectEntry: (app.koyomi.shared.reader.ReaderEntry) -> Unit = {},
     onNavigateToVolume: (String, MangaReaderRequestOptions) -> Unit = { _, _ -> },
@@ -234,6 +237,9 @@ fun MangaReaderRoute(
             onCancelSettingsScopeChange = onCancelSettingsScopeChange,
             onResetSettings = onResetSettings,
             onImageLongPress = { imageActionPageIndex = it },
+            translationState = translationState,
+            onOpenTranslationTask = onOpenTranslationTask,
+            onCompleteTranslationFlight = onCompleteTranslationFlight,
             isContentLoading = isContentLoading,
             contentError = contentError,
             onRetryContent = onRetryContent,
@@ -261,17 +267,13 @@ fun MangaReaderRoute(
             onDismiss = { imageActionPageIndex = null },
         )
     }
-    if (isTranslationOpen) {
+    translationState.activeTask?.let { activeTask ->
         ReaderTranslationDialog(
-            text = translationText,
-            thinkingText = translationThinkingText,
-            error = translationError,
-            isStreaming = isTranslationStreaming,
-            startedAtMillis = translationStartedAtMillis,
-            elapsedMillis = translationElapsedMillis,
+            task = activeTask,
             settings = translationSettings,
-            selectedModel = translationSelectedModel,
-            onModelChange = onTranslationModelChange,
+            onModelChange = { model -> onTranslationModelChange(activeTask.id, model) },
+            onRetry = { onRetryTranslationTask(activeTask.id) },
+            onCancel = { onCancelTranslationTask(activeTask.id) },
             onClose = onCloseTranslation,
         )
     }
@@ -308,6 +310,9 @@ private fun MangaReaderScreen(
     onCancelSettingsScopeChange: () -> Unit,
     onResetSettings: () -> Unit,
     onImageLongPress: (Int) -> Unit,
+    translationState: ReaderTranslationUiState,
+    onOpenTranslationTask: (String) -> Unit,
+    onCompleteTranslationFlight: (String) -> Unit,
     isContentLoading: Boolean,
     contentError: String?,
     onRetryContent: () -> Unit,
@@ -327,10 +332,12 @@ private fun MangaReaderScreen(
         onChromeVisibilityChanged(chromeVisible)
     }
     val focusRequester = remember { FocusRequester() }
+    var containerOriginInWindow by remember { mutableStateOf(Offset.Zero) }
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
+            .onGloballyPositioned { containerOriginInWindow = it.positionInWindow() }
             .background(state.backgroundColor.composeColor())
             .focusRequester(focusRequester)
             .focusable()
@@ -436,6 +443,14 @@ private fun MangaReaderScreen(
             backgroundColor = state.backgroundColor.composeColor(),
             onRetry = onRetryContent,
             modifier = Modifier.fillMaxSize(),
+        )
+        ReaderTranslationOverlay(
+            state = translationState,
+            tablet = tablet,
+            chromeVisible = chromeVisible,
+            containerOriginInRoot = containerOriginInWindow,
+            onOpenTask = onOpenTranslationTask,
+            onCompleteFlight = onCompleteTranslationFlight,
         )
     }
 

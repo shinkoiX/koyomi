@@ -425,6 +425,7 @@ export function ReaderOverlay({
             bookId={activeBook?.id}
             contentContainerRef={contentContainerRef}
             isEnabled={!isLoading && !error}
+            isTopChromeVisible={showReaderUI}
             readerRef={readerRef}
             touchSelection={touchSelection}
           />

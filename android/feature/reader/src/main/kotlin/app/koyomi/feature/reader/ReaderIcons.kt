@@ -15,6 +15,13 @@ import androidx.compose.ui.unit.dp
  * from silently changing their meaning or silhouette.
  */
 internal object ReaderIcons {
+    val AlertCircle = lucideIcon(
+        name = "AlertCircle",
+        circlePath(centerX = 12f, centerY = 12f, radius = 10f),
+        "M12 8v4",
+        "M12 16h.01",
+    )
+
     val ArrowLeft = lucideIcon(
         name = "ArrowLeft",
         "m12 19-7-7 7-7",
@@ -29,6 +36,11 @@ internal object ReaderIcons {
         "M20 14h2",
         "M15 13v2",
         "M9 13v2",
+    )
+
+    val Check = lucideIcon(
+        name = "Check",
+        "M20 6 9 17l-5-5",
     )
 
     val ChevronDown = lucideIcon(

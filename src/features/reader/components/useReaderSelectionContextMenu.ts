@@ -391,28 +391,29 @@ export function useReaderSelectionContextMenu({
     closeContextMenu();
   }
 
-  function handleTranslate() {
+  function handleTranslate(originPoint?: {x: number; y: number} | null) {
     if (!contextMenu) {
       return;
     }
 
     const selectedText = contextMenu.text;
+    const fallbackOrigin = {
+      x: contextMenu.left + menuWidth / 2,
+      y: contextMenu.top + contextMenuHeight / 2,
+    };
     clearTextSelection(contextMenu.source, touchSelection);
     closeContextMenu();
-    readerTranslation.startTranslation({
-      bookId,
-      selectedText,
-    });
-  }
-
-  function closeTranslationDialog() {
-    readerTranslation.closeDialog();
+    readerTranslation.startTranslation(
+      {
+        bookId,
+        selectedText,
+      },
+      originPoint ?? fallbackOrigin,
+    );
   }
 
   return {
     contextMenu,
-    changeTranslationModel: readerTranslation.changeModel,
-    closeTranslationDialog,
     handleAskChatGpt,
     handleCopy,
     handleSearch,
@@ -422,9 +423,7 @@ export function useReaderSelectionContextMenu({
     menuActionIds: visibleMenuActionIds,
     menuWidth,
     toast,
-    translationDialog: readerTranslation.dialog,
-    translationModelOptions: readerTranslation.modelOptions,
-    selectedTranslationModel: readerTranslation.selectedModel,
+    translation: readerTranslation,
   };
 }
 

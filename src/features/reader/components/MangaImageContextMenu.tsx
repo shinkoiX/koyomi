@@ -1,4 +1,4 @@
-import {type CSSProperties} from 'react';
+import {type CSSProperties, type MouseEvent} from 'react';
 
 import {Bot, Copy, ExternalLink, Languages, type LucideIcon} from 'lucide-react';
 import {AnimatePresence, motion} from 'motion/react';
@@ -7,15 +7,19 @@ import {createPortal} from 'react-dom';
 import {messages} from '@/i18n';
 
 import {ReaderToast} from './ReaderToast';
-import {ReaderTranslationDialog} from './ReaderTranslationDialog';
+import {ReaderTranslationPortal} from './ReaderTranslationPortal';
 import type {useMangaImageContextMenu} from './useMangaImageContextMenu';
 import {useReaderPortalContainer} from './useReaderPortalContainer';
 
 interface MangaImageContextMenuProps {
+  isTopChromeVisible?: boolean;
   viewModel: ReturnType<typeof useMangaImageContextMenu>;
 }
 
-export function MangaImageContextMenu({viewModel}: MangaImageContextMenuProps) {
+export function MangaImageContextMenu({
+  isTopChromeVisible = false,
+  viewModel,
+}: MangaImageContextMenuProps) {
   const portalContainer = useReaderPortalContainer();
   const actionCount = 2
     + Number(viewModel.isChatGptEnabled)
@@ -80,7 +84,13 @@ export function MangaImageContextMenu({viewModel}: MangaImageContextMenuProps) {
                   <MangaImageMenuButton
                     icon={Languages}
                     label={messages.reader.selection.translate}
-                    onClick={viewModel.handleTranslate}
+                    onClick={(event) => {
+                      const rect = event.currentTarget.getBoundingClientRect();
+                      viewModel.handleTranslate({
+                        x: rect.left + rect.width / 2,
+                        y: rect.top + rect.height / 2,
+                      });
+                    }}
                   />
                 ) : null}
               </div>
@@ -89,19 +99,10 @@ export function MangaImageContextMenu({viewModel}: MangaImageContextMenuProps) {
         ) : null}
       </AnimatePresence>
       {viewModel.toast ? <ReaderToast message={viewModel.toast.message} /> : null}
-      {viewModel.translationDialog.isOpen ? (
-        <ReaderTranslationDialog
-          errorMessage={viewModel.translationDialog.errorMessage}
-          isStreaming={viewModel.translationDialog.isStreaming}
-          modelOptions={viewModel.translationModelOptions}
-          onClose={viewModel.closeTranslationDialog}
-          onModelChange={viewModel.changeTranslationModel}
-          selectedModel={viewModel.selectedTranslationModel}
-          status={viewModel.translationDialog.status}
-          text={viewModel.translationDialog.text}
-          thinkingText={viewModel.translationDialog.thinkingText}
-        />
-      ) : null}
+      <ReaderTranslationPortal
+        isTopChromeVisible={isTopChromeVisible}
+        translation={viewModel.translation}
+      />
     </>,
     portalContainer,
   );
@@ -116,7 +117,7 @@ function MangaImageMenuButton({
   disabled?: boolean;
   icon: LucideIcon;
   label: string;
-  onClick: () => void;
+  onClick: (event: MouseEvent<HTMLButtonElement>) => void;
 }) {
   return (
     <button

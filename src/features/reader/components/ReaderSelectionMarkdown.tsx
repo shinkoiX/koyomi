@@ -50,14 +50,20 @@ const readerMarkdownComponents = {
 export function ReaderSelectionMarkdown({
   isStreaming = false,
   text,
+  tone = 'default',
 }: {
   isStreaming?: boolean;
   text: string;
+  tone?: 'default' | 'muted';
 }) {
+  const toneClassName = tone === 'muted'
+    ? 'space-y-2 whitespace-normal text-xs leading-relaxed text-fg-tertiary'
+    : 'space-y-3 whitespace-normal leading-7 text-fg-primary';
+
   return (
     <Streamdown
       animated={false}
-      className="space-y-3 whitespace-normal leading-7 text-fg-primary"
+      className={toneClassName}
       components={readerMarkdownComponents}
       controls={false}
       mode={isStreaming ? 'streaming' : 'static'}

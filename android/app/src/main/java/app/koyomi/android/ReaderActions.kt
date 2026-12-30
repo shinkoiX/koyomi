@@ -1,6 +1,7 @@
 package app.koyomi.android
 
 import app.koyomi.feature.catalog.CatalogBookType
+import app.koyomi.feature.reader.ReaderTranslationOriginPoint
 import app.koyomi.feature.settings.ReaderSettingsKind
 import app.koyomi.feature.settings.SettingsAction
 import app.koyomi.shared.reader.EpubAppearanceSettingKey
@@ -112,11 +113,24 @@ internal class ReaderActions(
     fun updateSelectionMenu(settings: ReaderSelectionMenuSettings) =
         preferences.updateSelectionMenu(settings)
 
-    fun translate(request: ReaderTranslationRequest) = preferences.translate(request)
+    fun translate(
+        request: ReaderTranslationRequest,
+        origin: ReaderTranslationOriginPoint? = null,
+    ) = preferences.translate(request, origin)
 
-    fun changeTranslationModel(model: String) = preferences.changeTranslationModel(model)
+    fun openTranslationTask(taskId: String) = preferences.openTranslationTask(taskId)
+
+    fun cancelTranslationTask(taskId: String) = preferences.cancelTranslationTask(taskId)
+
+    fun retryTranslationTask(taskId: String) = preferences.retryTranslationTask(taskId)
+
+    fun changeTranslationModel(taskId: String, model: String) =
+        preferences.changeTranslationModel(taskId, model)
 
     fun closeTranslation() = preferences.closeTranslation()
+
+    fun completeTranslationFlight(flightId: String) =
+        preferences.completeTranslationFlight(flightId)
 
     fun loadGlobalPreferences() = preferences.load(bookId = null, shelfId = null)
 

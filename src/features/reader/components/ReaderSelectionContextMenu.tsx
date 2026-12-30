@@ -1,4 +1,4 @@
-import {type Key, type RefObject} from 'react';
+import {type Key, type MouseEvent, type RefObject} from 'react';
 import {createPortal} from 'react-dom';
 
 import {Bot, Copy, Languages, Search, Share2} from 'lucide-react';
@@ -7,7 +7,7 @@ import {AnimatePresence, motion} from 'motion/react';
 import type {ReaderSelectionMenuActionId} from '@/features/library/models/types';
 import {messages} from '@/i18n';
 
-import {ReaderTranslationDialog} from './ReaderTranslationDialog';
+import {ReaderTranslationPortal} from './ReaderTranslationPortal';
 import {ReaderToast} from './ReaderToast';
 import {useReaderPortalContainer} from './useReaderPortalContainer';
 import {useReaderSelectionContextMenu} from './useReaderSelectionContextMenu';
@@ -17,6 +17,7 @@ interface ReaderSelectionContextMenuProps {
   bookId?: string;
   contentContainerRef: RefObject<HTMLDivElement | null>;
   isEnabled: boolean;
+  isTopChromeVisible?: boolean;
   readerRef: RefObject<HTMLDivElement | null>;
   touchSelection: ReaderTouchSelectionController;
 }
@@ -25,6 +26,7 @@ export function ReaderSelectionContextMenu({
   bookId,
   contentContainerRef,
   isEnabled,
+  isTopChromeVisible = false,
   readerRef,
   touchSelection,
 }: ReaderSelectionContextMenuProps) {
@@ -39,19 +41,10 @@ export function ReaderSelectionContextMenu({
   const auxiliaryContent = (
     <>
       {viewModel.toast && <ReaderToast message={viewModel.toast.message} />}
-      {viewModel.translationDialog.isOpen ? (
-        <ReaderTranslationDialog
-          errorMessage={viewModel.translationDialog.errorMessage}
-          isStreaming={viewModel.translationDialog.isStreaming}
-          modelOptions={viewModel.translationModelOptions}
-          onClose={viewModel.closeTranslationDialog}
-          onModelChange={viewModel.changeTranslationModel}
-          selectedModel={viewModel.selectedTranslationModel}
-          status={viewModel.translationDialog.status}
-          text={viewModel.translationDialog.text}
-          thinkingText={viewModel.translationDialog.thinkingText}
-        />
-      ) : null}
+      <ReaderTranslationPortal
+        isTopChromeVisible={isTopChromeVisible}
+        translation={viewModel.translation}
+      />
     </>
   );
 
@@ -86,7 +79,7 @@ export function ReaderSelectionContextMenu({
                   key={actionId}
                   icon={action.icon}
                   label={action.label}
-                  onClick={action.getHandler(viewModel)}
+                  onClick={(event) => action.run(viewModel, event)}
                 />
               );
             })}
@@ -100,34 +93,43 @@ export function ReaderSelectionContextMenu({
 }
 
 const menuActions: Record<ReaderSelectionMenuActionId, {
-  getHandler: (viewModel: ReturnType<typeof useReaderSelectionContextMenu>) => () => void;
   icon: typeof Copy;
   label: string;
+  run: (
+    viewModel: ReturnType<typeof useReaderSelectionContextMenu>,
+    event: MouseEvent<HTMLButtonElement>,
+  ) => void;
 }> = {
   chatgpt: {
-    getHandler: (viewModel) => viewModel.handleAskChatGpt,
     icon: Bot,
     label: messages.reader.selection.chatgpt,
+    run: (viewModel) => viewModel.handleAskChatGpt(),
   },
   copy: {
-    getHandler: (viewModel) => viewModel.handleCopy,
     icon: Copy,
     label: messages.reader.selection.copy,
+    run: (viewModel) => viewModel.handleCopy(),
   },
   search: {
-    getHandler: (viewModel) => viewModel.handleSearch,
     icon: Search,
     label: messages.reader.selection.search,
+    run: (viewModel) => viewModel.handleSearch(),
   },
   share: {
-    getHandler: (viewModel) => viewModel.handleShare,
     icon: Share2,
     label: messages.reader.selection.share,
+    run: (viewModel) => viewModel.handleShare(),
   },
   translate: {
-    getHandler: (viewModel) => viewModel.handleTranslate,
     icon: Languages,
     label: messages.reader.selection.translate,
+    run: (viewModel, event) => {
+      const rect = event.currentTarget.getBoundingClientRect();
+      viewModel.handleTranslate({
+        x: rect.left + rect.width / 2,
+        y: rect.top + rect.height / 2,
+      });
+    },
   },
 };
 
@@ -139,7 +141,7 @@ function ReaderSelectionMenuButton({
   icon: typeof Copy;
   key?: Key;
   label: string;
-  onClick: () => void;
+  onClick: (event: MouseEvent<HTMLButtonElement>) => void;
 }) {
   return (
     <button

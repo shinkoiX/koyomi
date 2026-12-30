@@ -25,31 +25,33 @@ import com.mikepenz.markdown.model.markdownAnimations
 internal fun ReaderTranslationMarkdown(
     text: String,
     isStreaming: Boolean,
+    muted: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val chunks = remember(text) { splitReaderTranslationMarkdownChunks(text) }
+    val textColor = if (muted) KoyomiColors.FgTertiary else KoyomiColors.FgPrimary
     val bodyStyle = MaterialTheme.typography.bodyMedium.copy(
-        color = KoyomiColors.FgPrimary,
-        fontSize = 14.sp,
-        lineHeight = 28.sp,
+        color = textColor,
+        fontSize = if (muted) 12.sp else 14.sp,
+        lineHeight = if (muted) 20.sp else 28.sp,
     )
     val colors = markdownColor(
-        text = KoyomiColors.FgPrimary,
+        text = textColor,
         codeBackground = KoyomiColors.SurfaceMuted,
         inlineCodeBackground = KoyomiColors.SurfaceMuted,
         dividerColor = KoyomiColors.BorderStrong,
         tableBackground = KoyomiColors.SurfaceMuted,
     )
     val typography = markdownTypography(
-        h1 = bodyStyle.copy(fontSize = 18.sp, fontWeight = FontWeight.SemiBold),
-        h2 = bodyStyle.copy(fontSize = 16.sp, fontWeight = FontWeight.SemiBold),
+        h1 = bodyStyle.copy(fontSize = if (muted) 13.sp else 18.sp, fontWeight = FontWeight.SemiBold),
+        h2 = bodyStyle.copy(fontSize = if (muted) 13.sp else 16.sp, fontWeight = FontWeight.SemiBold),
         h3 = bodyStyle.copy(fontWeight = FontWeight.SemiBold),
         h4 = bodyStyle.copy(fontWeight = FontWeight.SemiBold),
         h5 = bodyStyle.copy(fontWeight = FontWeight.SemiBold),
         h6 = bodyStyle.copy(fontWeight = FontWeight.SemiBold),
         text = bodyStyle,
-        code = bodyStyle.copy(fontFamily = FontFamily.Monospace, fontSize = 12.sp),
-        inlineCode = bodyStyle.copy(fontFamily = FontFamily.Monospace, fontSize = 12.sp),
+        code = bodyStyle.copy(fontFamily = FontFamily.Monospace, fontSize = if (muted) 11.sp else 12.sp),
+        inlineCode = bodyStyle.copy(fontFamily = FontFamily.Monospace, fontSize = if (muted) 11.sp else 12.sp),
         quote = bodyStyle.copy(color = KoyomiColors.FgSecondary, fontStyle = FontStyle.Italic),
         paragraph = bodyStyle,
         ordered = bodyStyle,

@@ -637,6 +637,7 @@ class KoyomiAppViewModel(application: Application) : AndroidViewModel(applicatio
             return
         }
         readerSeries.clear()
+        readerPreferencesCoordinator.clearTranslations()
         readerStartupCoordinator.readerClosed()
         readerContentCoordinator.reset()
     }

@@ -23,9 +23,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -39,6 +45,7 @@ import app.koyomi.feature.reader.R
 import app.koyomi.feature.reader.ReaderAnimatedBottomSheet
 import app.koyomi.feature.reader.ReaderIcons
 import app.koyomi.feature.reader.ReaderSheetMotion
+import app.koyomi.feature.reader.ReaderTranslationOriginPoint
 import app.koyomi.feature.reader.isTranslationConfigured
 import app.koyomi.feature.reader.launchChatGptIntent
 import app.koyomi.shared.reader.ReaderSelectionActionId
@@ -52,10 +59,11 @@ internal fun MangaImageActionSheet(
     imageBytes: ByteArray?,
     menuSettings: ReaderSelectionMenuSettings,
     translationSettings: TranslationSettingsStatus?,
-    onTranslate: (Int) -> Unit,
+    onTranslate: (Int, ReaderTranslationOriginPoint?) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
+    var translateButtonOrigin by remember { mutableStateOf<ReaderTranslationOriginPoint?>(null) }
     val chatGptEnabled = menuSettings.actions.any {
         it.id == ReaderSelectionActionId.ChatGpt && it.enabled
     }
@@ -139,10 +147,18 @@ internal fun MangaImageActionSheet(
                         )
                     },
                     onClick = {
-                        onTranslate(pageIndex)
+                        onTranslate(pageIndex, translateButtonOrigin)
                         requestDismiss()
                     },
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .onGloballyPositioned { coords ->
+                            val pos = coords.positionInWindow()
+                            translateButtonOrigin = ReaderTranslationOriginPoint(
+                                xPx = pos.x + coords.size.width / 2f,
+                                yPx = pos.y + coords.size.height / 2f,
+                            )
+                        },
                 )
             }
         }

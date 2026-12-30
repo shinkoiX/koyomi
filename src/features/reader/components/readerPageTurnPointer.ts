@@ -22,7 +22,8 @@ export function getReaderPageTurnPointerZone(clientX: number, viewportWidth = wi
 }
 
 export function isReaderPageTurnControlTarget(target: EventTarget | null) {
-  return target instanceof Element && target.closest('a, button, input, [role="button"]') !== null;
+  return target instanceof Element
+    && target.closest('a, button, input, [role="button"], [data-reader-translation-ui="true"]') !== null;
 }
 
 export function updateReaderPageTurnHoverCursor(event: MouseEvent<HTMLElement>) {

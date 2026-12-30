@@ -152,7 +152,7 @@ export function useMangaImageContextMenu({
     void shareMangaImageWithChatGpt(target, chatGptPrompt, imageBlob, showToast);
   }
 
-  function handleTranslate() {
+  function handleTranslate(originPoint?: {x: number; y: number} | null) {
     const target = menuTargetRef.current;
 
     if (!target) {
@@ -175,28 +175,28 @@ export function useMangaImageContextMenu({
       return;
     }
 
-    readerTranslation.startTranslation({
-      bookId,
-      mangaImage: {
-        doublePageIncludesCover,
-        pageIndex: target.pageIndex,
-        pageLayout,
-        pageTurnDirection,
-        volumeId: volumeId!,
+    readerTranslation.startTranslation(
+      {
+        bookId,
+        mangaImage: {
+          doublePageIncludesCover,
+          pageIndex: target.pageIndex,
+          pageLayout,
+          pageTurnDirection,
+          volumeId: volumeId!,
+        },
+        prompt: chatGptPrompt,
+        selectedText: '',
       },
-      prompt: chatGptPrompt,
-      selectedText: '',
-    });
-  }
-
-  function closeTranslationDialog() {
-    readerTranslation.closeDialog();
+      originPoint ?? {
+        x: window.innerWidth / 2,
+        y: Math.max(window.innerHeight - 64, 0),
+      },
+    );
   }
 
   return {
     closeMenu,
-    changeTranslationModel: readerTranslation.changeModel,
-    closeTranslationDialog,
     handleAskChatGpt,
     handleCopy,
     handleOpenInNewTab,
@@ -206,10 +206,8 @@ export function useMangaImageContextMenu({
     isPointerInteractionBlocked,
     isTranslateEnabled,
     menuTarget,
-    selectedTranslationModel: readerTranslation.selectedModel,
     toast,
-    translationDialog: readerTranslation.dialog,
-    translationModelOptions: readerTranslation.modelOptions,
+    translation: readerTranslation,
   };
 }
 

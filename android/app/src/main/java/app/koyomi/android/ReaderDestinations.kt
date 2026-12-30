@@ -101,24 +101,22 @@ internal fun EpubReaderDestination(
             onResetSettings = viewModel.readerActions::resetEpubSettings,
             selectionMenu = state.readerPreferences.selectionMenu,
             translationSettings = state.readerPreferences.translationSettings,
-            translationText = state.readerPreferences.translation.text,
-            translationThinkingText = state.readerPreferences.translation.thinkingText,
-            translationError = state.readerPreferences.translation.error,
-            isTranslationOpen = state.readerPreferences.translation.isOpen,
-            isTranslationStreaming = state.readerPreferences.translation.isStreaming,
-            translationStartedAtMillis = state.readerPreferences.translation.startedAtMillis,
-            translationElapsedMillis = state.readerPreferences.translation.elapsedMillis,
-            translationSelectedModel = state.readerPreferences.translation.selectedModel,
-            onTranslationModelChange = viewModel.readerActions::changeTranslationModel,
-            onTranslate = { selectedText ->
+            translationState = state.readerPreferences.translation,
+            onTranslate = { selectedText, origin ->
                 viewModel.readerActions.translate(
-                    ReaderTranslationRequest(
+                    request = ReaderTranslationRequest(
                         bookId = reader.bookId,
                         selectedText = selectedText,
                     ),
+                    origin = origin,
                 )
             },
+            onOpenTranslationTask = viewModel.readerActions::openTranslationTask,
+            onCancelTranslationTask = viewModel.readerActions::cancelTranslationTask,
+            onRetryTranslationTask = viewModel.readerActions::retryTranslationTask,
+            onTranslationModelChange = viewModel.readerActions::changeTranslationModel,
             onCloseTranslation = viewModel.readerActions::closeTranslation,
+            onCompleteTranslationFlight = viewModel.readerActions::completeTranslationFlight,
             onChromeVisibilityChanged = onChromeVisibilityChanged,
             onPositionChanged = viewModel.readerActions::updateProgress,
             entries = reader.navigation.orEmpty().map { it.toReaderEntry() },
@@ -197,19 +195,11 @@ internal fun MangaReaderDestination(
             onNavigateToVolume = viewModel.readerActions::navigateToVolume,
             selectionMenu = state.readerPreferences.selectionMenu,
             translationSettings = state.readerPreferences.translationSettings,
-            translationText = state.readerPreferences.translation.text,
-            translationThinkingText = state.readerPreferences.translation.thinkingText,
-            translationError = state.readerPreferences.translation.error,
-            isTranslationOpen = state.readerPreferences.translation.isOpen,
-            isTranslationStreaming = state.readerPreferences.translation.isStreaming,
-            translationStartedAtMillis = state.readerPreferences.translation.startedAtMillis,
-            translationElapsedMillis = state.readerPreferences.translation.elapsedMillis,
-            translationSelectedModel = state.readerPreferences.translation.selectedModel,
-            onTranslationModelChange = viewModel.readerActions::changeTranslationModel,
-            onTranslateImage = { pageIndex ->
+            translationState = state.readerPreferences.translation,
+            onTranslateImage = { pageIndex, origin ->
                 val options = checkNotNull(state.reader.request?.mangaOptions)
                 viewModel.readerActions.translate(
-                    ReaderTranslationRequest(
+                    request = ReaderTranslationRequest(
                         bookId = reader.bookId,
                         mangaImage = MangaTranslationTarget(
                             doublePageIncludesCover = options.includeCoverInDoublePage,
@@ -220,9 +210,15 @@ internal fun MangaReaderDestination(
                         ),
                         selectedText = "",
                     ),
+                    origin = origin,
                 )
             },
+            onOpenTranslationTask = viewModel.readerActions::openTranslationTask,
+            onCancelTranslationTask = viewModel.readerActions::cancelTranslationTask,
+            onRetryTranslationTask = viewModel.readerActions::retryTranslationTask,
+            onTranslationModelChange = viewModel.readerActions::changeTranslationModel,
             onCloseTranslation = viewModel.readerActions::closeTranslation,
+            onCompleteTranslationFlight = viewModel.readerActions::completeTranslationFlight,
             onChromeVisibilityChanged = onChromeVisibilityChanged,
             pageImages = state.reader.mangaPageImages,
             pageProgress = state.reader.mangaPageProgress,

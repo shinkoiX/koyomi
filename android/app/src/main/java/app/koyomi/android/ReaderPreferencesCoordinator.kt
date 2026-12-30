@@ -1,6 +1,7 @@
 package app.koyomi.android
 
 import app.koyomi.feature.catalog.CatalogBookType
+import app.koyomi.feature.reader.ReaderTranslationOriginPoint
 import app.koyomi.shared.reader.EpubAppearanceSettingKey
 import app.koyomi.shared.reader.EpubBookAppearanceOverride
 import app.koyomi.shared.reader.EpubReaderAppearanceSettings
@@ -14,7 +15,6 @@ import app.koyomi.shared.reader.ReaderTranslationRequest
 import app.koyomi.shared.reader.TranslationSettingsStatus
 import app.koyomi.shared.reader.epubReaderAppearanceDefaults
 import app.koyomi.shared.reader.mangaReaderAppearanceDefaults
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -66,26 +66,16 @@ internal class ReaderPreferencesCoordinator(
 ) {
     private var state = ReaderPreferencesUiState()
     private var loadJob: Job? = null
-    private var translationJob: Job? = null
-    private var translationRequest: ReaderTranslationRequest? = null
-    private val translationThinkingStreamBuffer = ReaderTranslationStreamBuffer(scope) { thinking ->
-        publish(
-            state.copy(
-                translation = state.translation.copy(
-                    thinkingText = state.translation.thinkingText + thinking,
-                ),
-            ),
-        )
-    }
-    private val translationStreamBuffer = ReaderTranslationStreamBuffer(scope) { text ->
-        publish(
-            state.copy(
-                translation = state.translation.copy(
-                    text = state.translation.text + text,
-                ),
-            ),
-        )
-    }
+    private val translationCoordinator = ReaderTranslationCoordinator(
+        scope = scope,
+        translateRequest = translate,
+        failureMessage = failureMessage,
+        translationSettings = { state.translationSettings },
+        onStateChange = { translation ->
+            publish(state.copy(translation = translation))
+        },
+        nowMillis = nowMillis,
+    )
     private val epubSaveMutex = Mutex()
     private val mangaSaveMutex = Mutex()
     private val menuSaveMutex = Mutex()
@@ -95,6 +85,9 @@ internal class ReaderPreferencesCoordinator(
 
     fun load(bookId: String?, shelfId: String?) {
         loadJob?.cancel()
+        if (bookId != state.bookId) {
+            translationCoordinator.clearAll()
+        }
         val bookKey = bookId?.let(::bookKey)
         val epubBookOverride = bookKey?.let(readBookEpub)
         val cachedEffectiveEpub = bookKey?.let(readEffectiveEpub)
@@ -112,6 +105,7 @@ internal class ReaderPreferencesCoordinator(
                     bookOverride = mangaBookOverride,
                     scope = effectiveScope(mangaBookOverride != null, false),
                 ),
+                translation = translationCoordinator.currentState(),
                 isLoading = true,
             ),
         )
@@ -335,95 +329,26 @@ internal class ReaderPreferencesCoordinator(
         }
     }
 
-    fun translate(request: ReaderTranslationRequest) {
-        translationJob?.cancel()
-        translationThinkingStreamBuffer.clear()
-        translationStreamBuffer.clear()
-        val startedAt = nowMillis()
-        val selectedModel = request.model
-            ?: state.translationSettings
-                ?.takeIf { it.isLlmProvider }
-                ?.defaultModel
-                .orEmpty()
-        val effectiveRequest = request.copy(model = selectedModel.ifEmpty { null })
-        translationRequest = effectiveRequest
-        publish(
-            state.copy(
-                translation = ReaderTranslationUiState(
-                    isOpen = true,
-                    isStreaming = true,
-                    selectedModel = selectedModel,
-                    startedAtMillis = startedAt,
-                ),
-            ),
-        )
-        translationJob = scope.launch {
-            runCatching {
-                translate(effectiveRequest) { event ->
-                    when (event) {
-                        is ReaderTranslationEvent.Thinking ->
-                            translationThinkingStreamBuffer.append(event.value)
-                        is ReaderTranslationEvent.Text -> {
-                            translationThinkingStreamBuffer.flush()
-                            translationStreamBuffer.append(event.value)
-                        }
-                        is ReaderTranslationEvent.Done -> {
-                            translationThinkingStreamBuffer.flush()
-                            translationStreamBuffer.flush()
-                            publish(
-                                state.copy(
-                                    translation = state.translation.copy(
-                                        isStreaming = false,
-                                        elapsedMillis = (nowMillis() - startedAt).coerceAtLeast(0L),
-                                    ),
-                                ),
-                            )
-                        }
-                        is ReaderTranslationEvent.Error -> {
-                            translationThinkingStreamBuffer.flush()
-                            translationStreamBuffer.flush()
-                            publish(
-                                state.copy(
-                                    translation = state.translation.copy(
-                                        isStreaming = false,
-                                        elapsedMillis = null,
-                                        error = event.message,
-                                    ),
-                                ),
-                            )
-                        }
-                    }
-                }
-            }.onFailure { error ->
-                if (error is CancellationException) return@onFailure
-                translationThinkingStreamBuffer.flush()
-                translationStreamBuffer.flush()
-                publish(
-                    state.copy(
-                        translation = state.translation.copy(
-                            isStreaming = false,
-                            elapsedMillis = null,
-                            error = failureMessage(error),
-                        ),
-                    ),
-                )
-            }
-        }
-    }
+    fun translate(
+        request: ReaderTranslationRequest,
+        origin: ReaderTranslationOriginPoint? = null,
+    ) = translationCoordinator.translate(request, origin)
 
-    fun changeTranslationModel(model: String) {
-        val request = translationRequest ?: return
-        translate(request.copy(model = model))
-    }
+    fun openTranslationTask(taskId: String) = translationCoordinator.openTask(taskId)
 
-    fun closeTranslation() {
-        translationJob?.cancel()
-        translationJob = null
-        translationThinkingStreamBuffer.clear()
-        translationStreamBuffer.clear()
-        translationRequest = null
-        publish(state.copy(translation = ReaderTranslationUiState()))
-    }
+    fun cancelTranslationTask(taskId: String) = translationCoordinator.cancelTask(taskId)
+
+    fun retryTranslationTask(taskId: String) = translationCoordinator.retryTask(taskId)
+
+    fun changeTranslationModel(taskId: String, model: String) =
+        translationCoordinator.changeModel(taskId, model)
+
+    fun closeTranslation() = translationCoordinator.closeDialog()
+
+    fun completeTranslationFlight(flightId: String) =
+        translationCoordinator.completeFlight(flightId)
+
+    fun clearTranslations() = translationCoordinator.clearAll()
 
     private suspend fun loadPreferences(shelfId: String?): LoadedPreferences = coroutineScope {
         val globalEpub = async { loadGlobalEpub() }

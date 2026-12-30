@@ -1,6 +1,7 @@
 package app.koyomi.android
 
 import app.koyomi.feature.catalog.CatalogBookType
+import app.koyomi.feature.reader.ReaderTranslationUiState
 import app.koyomi.shared.reader.EpubBookAppearanceOverride
 import app.koyomi.shared.reader.EpubReaderAppearanceSettings
 import app.koyomi.shared.reader.MangaBookAppearanceOverride
@@ -56,17 +57,6 @@ data class ReaderScopeChangeRequest(
     val targetScope: ReaderSettingsScope,
     val clearsBookOverride: Boolean,
     val clearsShelfSettings: Boolean,
-)
-
-data class ReaderTranslationUiState(
-    val isOpen: Boolean = false,
-    val isStreaming: Boolean = false,
-    val selectedModel: String = "",
-    val text: String = "",
-    val thinkingText: String = "",
-    val startedAtMillis: Long? = null,
-    val elapsedMillis: Long? = null,
-    val error: String? = null,
 )
 
 data class ReaderPreferencesUiState(

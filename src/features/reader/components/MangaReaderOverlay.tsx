@@ -258,7 +258,10 @@ export function MangaReaderOverlay({
           </motion.div>
 
           {renderReaderContent()}
-          <MangaImageContextMenu viewModel={mangaImageContextMenu} />
+          <MangaImageContextMenu
+            isTopChromeVisible={showReaderUI}
+            viewModel={mangaImageContextMenu}
+          />
 
           {volumePrompt.dialog && <ReaderContinuationDialog {...volumePrompt.dialog} />}
           <ReaderTocDrawer
