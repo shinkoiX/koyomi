@@ -43,7 +43,9 @@ try {
   const shelf = createShelf({name: 'Books', bookType: 'NovelPublished', uploadsPath: folder, watchedPath: ''});
   for (const position of [0, 0.5]) {
     const filename = path.join(folder, `Example ${position}.txt`);
-    const body = position === 0 ? 'A brief ending.' : 'First scene.\nChapter 2\nResumed scene.';
+    const body = position === 0
+      ? 'First volume intro.\nChapter 2\nA brief ending.'
+      : 'First scene.\nChapter 2\nResumed scene.';
     await fs.writeFile(filename, 'Chapter 1\n' + body);
     await fs.writeFile(filename + '.koyomi.json', JSON.stringify({
       version: 1, series: {name: 'Example', position, key: 'example'},
@@ -73,9 +75,18 @@ try {
   const run = (expression: string) => evaluate(client, sessionId, expression);
   const until = (expression: string) => waitForExpression(client, sessionId, expression);
   const nextButton = `Array.from(document.querySelectorAll("button")).find(b => b.innerText === "Next Book")`;
+  const previousButton = `Array.from(document.querySelectorAll("button")).find(b => b.innerText === "Previous Book")`;
   for (const readingMode of ['scroll', 'pageTurn'] as const) {
     updateReaderAppearanceSettings({...getReaderAppearanceSettings(), readingMode, readingDirection: 'horizontal'});
     await navigate(client, sessionId, `${url}/read/${first.id}`);
+    await until(`document.body.innerText.includes('First volume intro.')`);
+    if (readingMode === 'scroll') {
+      await run(`Array.from(document.querySelectorAll("button")).find(b => b.innerText === "Next Chapter")?.click()`);
+    } else {
+      await dispatchMouse(client, sessionId, 'mousePressed', {x: 360, y: 390});
+      await dispatchMouse(client, sessionId, 'mouseReleased', {x: 360, y: 390});
+      await wait(400);
+    }
     await until(`document.body.innerText.includes('A brief ending.')`);
     await until(`performance.getEntriesByType('resource').some(r => r.name.endsWith('/next-book'))`);
     await wait(200);
@@ -103,12 +114,73 @@ try {
     await until(`document.body.innerText.includes('Resumed scene.')`);
     assert.equal(payloads - before, 1);
     assert.equal(getCurrentReadingProgress(first.id)?.bookProgress, 1);
+
+    // Navigate to Chapter 1 of Vol 0.5 and verify turning back restores Vol 0's saved 100% position.
+    await dispatchMouse(client, sessionId, 'mousePressed', {x: 30, y: 390});
+    await dispatchMouse(client, sessionId, 'mouseReleased', {x: 30, y: 390});
+    await until(`document.body.innerText.includes('First scene.')`);
+    await until(`performance.getEntriesByType('resource').some(r => r.name.endsWith('/previous-book'))`);
+    await wait(400);
+    await dispatchMouse(client, sessionId, 'mousePressed', {x: 30, y: 390});
+    await dispatchMouse(client, sessionId, 'mouseReleased', {x: 30, y: 390});
+    await until(`document.querySelector('dialog[open]')?.innerText.includes('Previous Book')`);
+    assert.equal(await run(`document.querySelector('dialog').innerText.includes('100%')`), true);
+    await run(`document.querySelector('dialog button:last-child').click()`);
+    await until(`document.body.innerText.includes('A brief ending.')`);
+    await wait(300);
+    assert.equal(getCurrentReadingProgress(first.id)?.bookProgress, 1);
+    assert.notEqual(getCurrentReadingProgress(second.id)?.bookProgress, 1);
+    await run('history.back()');
+    await until(`document.body.innerText.includes('Resumed scene.') || document.body.innerText.includes('First scene.')`);
     await run('history.back()');
     await until(`document.body.innerText.includes('A brief ending.')`);
     await wait(1100);
     assert.equal(getCurrentReadingProgress(first.id)?.bookProgress, 1);
   }
-  console.log('Series continuation passed for scroll, page turn, cancel, resume, request reuse and return.');
+  // Verify scroll-mode Previous Book restores a partially read previous book to its exact saved chapter (not forced to end).
+  updateReaderAppearanceSettings({...getReaderAppearanceSettings(), readingMode: 'scroll', readingDirection: 'horizontal'});
+  saveReadingProgress({
+    bookId: first.id, contentRevision: getBookContentRevision(first.id),
+    chapterId: 'txt-chapter-1', chapterTitle: 'Chapter 1', paragraphIndex: 0,
+    paragraphOffsetPx: 0, chapterProgress: 0.2, bookProgress: 0.1,
+  });
+  saveReadingProgress({
+    bookId: second.id, contentRevision: getBookContentRevision(second.id),
+    chapterId: 'txt-chapter-1', chapterTitle: 'Chapter 1', paragraphIndex: 0,
+    paragraphOffsetPx: 0, chapterProgress: 0, bookProgress: 0.1,
+  });
+  await navigate(client, sessionId, `${url}/read/${second.id}`);
+  await until(`document.body.innerText.includes('First scene.')`);
+  await until(`!!(${previousButton})`);
+  await run(`(${previousButton}).click()`);
+  await until(`document.querySelector('dialog[open]')?.innerText.includes('Previous Book')`);
+  assert.equal(await run(`document.querySelector('dialog').innerText.includes('10%')`), true);
+  await run(`document.querySelector('dialog button:last-child').click()`);
+  await until(`document.body.innerText.includes('First volume intro.')`);
+
+  // Verify advancing to a completed (100%) next book restores its 100% position instead of resetting to 0%.
+  saveReadingProgress({
+    bookId: first.id, contentRevision: getBookContentRevision(first.id),
+    chapterId: 'txt-chapter-2', chapterTitle: 'Chapter 2', paragraphIndex: 0,
+    paragraphOffsetPx: 0, chapterProgress: 1, bookProgress: 1,
+  });
+  saveReadingProgress({
+    bookId: second.id, contentRevision: getBookContentRevision(second.id),
+    chapterId: 'txt-chapter-2', chapterTitle: 'Chapter 2', paragraphIndex: 0,
+    paragraphOffsetPx: 0, chapterProgress: 1, bookProgress: 1,
+  });
+  await navigate(client, sessionId, `${url}/read/${first.id}`);
+  await until(`document.body.innerText.includes('A brief ending.')`);
+  await until(`!!(${nextButton})`);
+  await run(`(${nextButton}).click()`);
+  await until(`document.querySelector('dialog[open]')?.innerText.includes('Continue Reading')`);
+  assert.equal(await run(`document.querySelector('dialog').innerText.includes('100%')`), true);
+  assert.equal(await run(`document.querySelector('dialog').innerText.includes('Start Over')`), false);
+  await run(`document.querySelector('dialog button:last-child').click()`);
+  await until(`document.body.innerText.includes('Resumed scene.')`);
+  await wait(1100);
+  assert.equal(getCurrentReadingProgress(second.id)?.bookProgress, 1);
+  console.log('Series continuation passed for scroll, page turn, cancel, resume, previous volume, completed 100%, request reuse and return.');
   await checkMangaVolumePrompt(client, sessionId, url, root);
 } finally {
   await chrome?.close();

@@ -332,9 +332,15 @@ export function useReaderRouteViewModel({
   return {
     book,
     continuation: book && reader.readerData && !isTemporary && !isReaderLoading && !reader.readerError &&
-      !readingProgress.isRestoringProgress && activeChapterIndex >= 0 && nextChapterId === null ? {
+      !readingProgress.isRestoringProgress && activeChapterIndex >= 0 &&
+      (previousChapterId === null || nextChapterId === null) ? {
+        atEnd: nextChapterId === null,
+        atStart: previousChapterId === null,
         revision: reader.readerData.contentRevision,
         canPreload: reader.canPreload,
+        flushProgress: () => {
+          void readingProgress.flushProgress();
+        },
         finishBook: readingProgress.finishBook,
       } : null,
     bookStylesheet: reader.readerData?.bookStylesheet ?? null,

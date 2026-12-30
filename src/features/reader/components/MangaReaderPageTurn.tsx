@@ -47,6 +47,7 @@ interface MangaReaderPageTurnProps {
   isPreviousVolumeAvailable: boolean;
   nextVolumePages: MangaReaderPage[];
   onBookEnd?: () => void;
+  onBookStart?: () => void;
   onRequestVolume: RequestVolume;
   onPageImageLoad: (pageIndex: number) => void;
   onReaderActivity: () => void;
@@ -68,6 +69,7 @@ export function MangaReaderPageTurn({
   isPreviousVolumeAvailable,
   nextVolumePages,
   onBookEnd,
+  onBookStart,
   onRequestVolume,
   onPageImageLoad,
   onReaderActivity,
@@ -198,7 +200,8 @@ export function MangaReaderPageTurn({
       return;
     }
 
-    showToast(messages.reader.firstPage);
+    if (onBookStart) onBookStart();
+    else showToast(messages.reader.firstPage);
   }
 
   function goToRequestedPage(pageIndex: number) {

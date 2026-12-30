@@ -47,6 +47,7 @@ export function ReaderPageTurn({
   isRestoringProgress,
   nextChapterId,
   onBookEnd,
+  onBookStart,
   onNextChapter,
   onPreviousChapter,
   onReaderActivity,
@@ -261,7 +262,8 @@ export function ReaderPageTurn({
       return;
     }
 
-    showToast(messages.reader.firstPage);
+    if (onBookStart) onBookStart();
+    else showToast(messages.reader.firstPage);
   };
 
   useReaderPageKeys({

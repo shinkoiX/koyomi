@@ -121,7 +121,7 @@ function ReaderSession({refreshVersion, returning, markFinished}: RefreshableRou
       void navigate(appRoutes.reader(target.id), {state: {
         backTo,
         closeTo: closeTo ?? undefined,
-        restoreProgress: !target.isCompleted && !!target.progress,
+        restoreProgress: !!target.progress,
         resumeChapterId: resumeChapter(target) ?? undefined,
       } satisfies BookRouteState});
     },
@@ -141,11 +141,19 @@ function ReaderSession({refreshVersion, returning, markFinished}: RefreshableRou
   return (
     <>
       {mangaBook ? (
-        <MangaReaderOverlay {...mangaReaderRouteViewModel.mangaReaderOverlayProps} onBookEnd={continuation.onBookEnd} />
+        <MangaReaderOverlay
+          {...mangaReaderRouteViewModel.mangaReaderOverlayProps}
+          onBookEnd={continuation.onBookEnd}
+          onBookStart={continuation.onBookStart}
+        />
       ) : (
         <>
           <ReaderBookStylesheet css={readerRouteViewModel.bookStylesheet} />
-          <ReaderOverlay {...readerRouteViewModel.readerOverlayProps} onBookEnd={continuation.onBookEnd} />
+          <ReaderOverlay
+            {...readerRouteViewModel.readerOverlayProps}
+            onBookEnd={continuation.onBookEnd}
+            onBookStart={continuation.onBookStart}
+          />
         </>
       )}
       {continuation.dialog && <SeriesContinuationDialog {...continuation.dialog} />}

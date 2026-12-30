@@ -62,6 +62,7 @@ import androidx.compose.ui.res.stringResource
 @Composable
 fun MangaReaderRoute(
     onBack: () -> Unit,
+    onBookStart: ((ReaderPosition) -> Unit)? = null,
     onBookEnd: ((ReaderPosition) -> Unit)? = null,
     publication: MangaPublication? = null,
     appearance: MangaReaderAppearanceSettings,
@@ -186,6 +187,7 @@ fun MangaReaderRoute(
             shelfSettingsAvailable = shelfSettingsAvailable,
             scopeChangePending = scopeChangePending,
             onBack = onBack,
+            hasPreviousBook = onBookStart != null,
             onPrevious = {
                 if (publicationSynced) {
                     when {
@@ -193,6 +195,7 @@ fun MangaReaderRoute(
                             viewModel.previousSpread()?.let(onPositionChanged)
                         state.previousVolumeId != null ->
                             viewModel.requestVolumeChange(checkNotNull(state.previousVolumeId))
+                        onBookStart != null && !isContentLoading -> viewModel.currentPosition()?.let(onBookStart)
                         else -> boundaryMessage = startMessage
                     }
                 }
@@ -205,7 +208,7 @@ fun MangaReaderRoute(
                             viewModel.nextSpread()?.let(onPositionChanged)
                         state.nextVolumeId != null ->
                             viewModel.requestVolumeChange(checkNotNull(state.nextVolumeId))
-                        onBookEnd != null && !isContentLoading -> viewModel.currentPosition()?.let(onBookEnd)
+                        onBookEnd != null && !isContentLoading -> viewModel.endPosition()?.let(onBookEnd)
                         else -> boundaryMessage = endMessage
                     }
                 }
@@ -292,6 +295,7 @@ private fun MangaReaderScreen(
     shelfSettingsAvailable: Boolean,
     scopeChangePending: Boolean,
     onBack: () -> Unit,
+    hasPreviousBook: Boolean,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
     hasNextBook: Boolean,
@@ -398,6 +402,7 @@ private fun MangaReaderScreen(
                 }
             } else {
                 MangaScrollContent(
+                    hasPreviousBook = hasPreviousBook,
                     hasNextBook = hasNextBook,
                     state = state,
                     pageImages = pageImages,

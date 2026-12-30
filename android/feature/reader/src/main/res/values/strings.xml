@@ -44,6 +44,7 @@
     <string name="reader_release_previous_chapter">Release to go to previous chapter</string>
     <string name="reader_release_next_chapter">Release to go to next chapter</string>
     <string name="reader_previous_volume">Previous volume</string>
+    <string name="reader_previous_book">Previous Book</string>
     <string name="reader_next_book">Next Book</string>
     <string name="reader_confirm_next_volume">Continue to the next volume?</string>
     <string name="reader_confirm_previous_volume">Return to the previous volume?</string>

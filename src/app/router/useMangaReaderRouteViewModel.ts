@@ -9,6 +9,7 @@ import {
 import {
   findMangaDisplayPageIndexBySourcePage,
   getCurrentMangaPageIndex,
+  getMangaDisplayPageSourceIndex,
   getMangaDisplayPageSourceOffset,
   getMangaInitialProgressRestoreKey,
   getMangaLayoutRestoreTarget,
@@ -404,10 +405,15 @@ export function useMangaReaderRouteViewModel({
       return;
     }
 
-    const pageIndex = Math.min(currentPageIndexRef.current, Math.max(readerData.pages.length - 1, 0));
+    const lastPageIndex = Math.max(readerData.pages.length - 1, 0);
+    const pageIndex = terminal
+      ? lastPageIndex
+      : Math.min(currentPageIndexRef.current, lastPageIndex);
     const sourcePageOffset = getMangaDisplayPageSourceOffset(readerData, pageIndex);
-    const sourcePageIndex = anchoredSource(readerData, pageIndex, anchorRef.current);
-    const chapterProgress = getMangaSourcePageProgress(readerData, pageIndex);
+    const sourcePageIndex = terminal
+      ? getMangaDisplayPageSourceIndex(readerData, pageIndex)
+      : anchoredSource(readerData, pageIndex, anchorRef.current);
+    const chapterProgress = terminal ? 1 : getMangaSourcePageProgress(readerData, pageIndex);
 
     const request = {
       bookId,
@@ -500,9 +506,12 @@ export function useMangaReaderRouteViewModel({
   return {
     book,
     continuation: book && reader.readerData && !isReaderLoading && !reader.readerError &&
-      activeVolumeIndex >= 0 && nextVolumeId === null ? {
+      activeVolumeIndex >= 0 && (previousVolumeId === null || nextVolumeId === null) ? {
+        atEnd: nextVolumeId === null,
+        atStart: previousVolumeId === null,
         revision: reader.readerData.contentRevision,
         canPreload: reader.readerCacheSettings.mangaPreloadAheadPageCount !== 0,
+        flushProgress: () => flushProgress(),
         finishBook: () => {
           clearScheduledProgressSave();
           return saveProgress(true);

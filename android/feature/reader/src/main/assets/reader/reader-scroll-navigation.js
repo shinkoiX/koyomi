@@ -22,6 +22,7 @@
     let labels = null;
     let hasPreviousChapter = false;
     let hasNextChapter = false;
+    let previousBook = "";
     let nextBook = "";
     const indicators = createPullIndicators(viewport);
 
@@ -224,6 +225,7 @@
           : labels.lastChapter;
       }
       if (direction === "previous") {
+        if (previousBook && !hasPreviousChapter) return previousBook;
         return isReady ? labels.releasePrevious : labels.pullPrevious;
       }
       if (nextBook && !hasNextChapter) return nextBook;
@@ -232,7 +234,7 @@
 
     function canNavigate(direction) {
       return direction === "previous"
-        ? hasPreviousChapter
+        ? hasPreviousChapter || !!previousBook
         : hasNextChapter || !!nextBook;
     }
 
@@ -279,6 +281,7 @@
         hasPreviousChapter = previous;
         hasNextChapter = next;
       },
+      setPreviousBook: (label) => { previousBook = label; },
       setNextBook: (label) => { nextBook = label; },
       setLabels: (nextLabels) => {
         labels = nextLabels;

@@ -51,6 +51,7 @@ interface MangaReaderOverlayProps {
   onCloseSettings: () => void;
   onCloseToc: () => void;
   onBookEnd?: () => void;
+  onBookStart?: () => void;
   onNextVolume: () => void;
   nextVolumePages: MangaReaderPage[];
   onOpenSettings: () => void;
@@ -95,6 +96,7 @@ export function MangaReaderOverlay({
   onCloseSettings,
   onCloseToc,
   onBookEnd,
+  onBookStart,
   onNextVolume,
   nextVolumePages,
   onOpenSettings,
@@ -346,6 +348,7 @@ export function MangaReaderOverlay({
             isPointerInteractionBlocked={mangaImageContextMenu.isPointerInteractionBlocked}
             isPreviousVolumeAvailable={isPreviousVolumeAvailable}
             onBookEnd={onBookEnd}
+            onBookStart={onBookStart}
             onRequestVolume={volumePrompt.request}
             onPageImageLoad={onPageImageLoad}
             onReaderActivity={onReaderActivity}
@@ -377,9 +380,10 @@ export function MangaReaderOverlay({
         }}
       >
         <VolumeNavigationButton
-          disabled={!isPreviousVolumeAvailable}
+          disabled={!isPreviousVolumeAvailable && !onBookStart}
+          previousBook={!!onBookStart}
           direction="previous"
-          onClick={() => volumePrompt.request('previous')}
+          onClick={onBookStart ?? (() => volumePrompt.request('previous'))}
         />
 
         <MangaReaderScrollPages
@@ -476,18 +480,26 @@ function MangaReaderScrollPages({
 
 function VolumeNavigationButton({
   nextBook,
+  previousBook,
   direction,
   disabled,
   onClick,
 }: {
   nextBook?: boolean;
+  previousBook?: boolean;
   direction: 'next' | 'previous';
   disabled: boolean;
   onClick: () => void;
 }) {
   const isNext = direction === 'next';
   const Icon = isNext ? ChevronDown : ChevronUp;
-  const label = nextBook ? messages.reader.nextBook : isNext ? messages.reader.nextVolume : messages.reader.previousVolume;
+  const label = nextBook
+    ? messages.reader.nextBook
+    : previousBook
+      ? messages.reader.previousBook
+      : isNext
+        ? messages.reader.nextVolume
+        : messages.reader.previousVolume;
 
   return (
     <div className="flex justify-center px-6 py-8">

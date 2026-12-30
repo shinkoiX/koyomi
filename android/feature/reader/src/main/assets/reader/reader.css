@@ -162,6 +162,7 @@ rp {
   text-align: center;
 }
 
+#previous-book,
 #next-book {
   display: block;
   writing-mode: horizontal-tb;
@@ -174,7 +175,9 @@ rp {
   font: 600 14px sans-serif;
 }
 
+#previous-book[hidden],
 #next-book[hidden],
+body[data-mode="pageTurn"] #previous-book,
 body[data-mode="pageTurn"] #next-book {
   display: none;
 }

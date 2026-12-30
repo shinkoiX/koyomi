@@ -51,6 +51,7 @@ data class EpubRendererConfig(
     val restoreToken: String?,
     val preloadedPublications: List<EpubPreloadedPublication>,
     val scrollNavigationLabels: EpubScrollNavigationLabels,
+    val previousBookLabel: String? = null,
     val nextBookLabel: String? = null,
 )
 
@@ -101,6 +102,7 @@ private fun RestrictedEpubWebViewInstance(
     var appliedPublicationKey by remember { mutableStateOf<String?>(null) }
     var appliedLayoutKey by remember { mutableStateOf<String?>(null) }
     var appliedRestoreToken by remember { mutableStateOf<String?>(null) }
+    var appliedPreviousBook by remember { mutableStateOf<String?>(null) }
     var appliedNextBook by remember { mutableStateOf<String?>(null) }
     var appliedPreloadKey by remember { mutableStateOf<String?>(null) }
     var appliedWhileReady by remember { mutableStateOf(false) }
@@ -140,6 +142,7 @@ private fun RestrictedEpubWebViewInstance(
             )
             if (rendererReady && (!appliedWhileReady || appliedPublicationKey != publicationKey)) {
                 appliedPublicationKey = publicationKey
+                appliedPreviousBook = null
                 appliedNextBook = null
                 appliedLayoutKey = layoutKey
                 appliedRestoreToken = config.restoreToken
@@ -158,6 +161,11 @@ private fun RestrictedEpubWebViewInstance(
             } else if (rendererReady && appliedPreloadKey != preloadKey) {
                 appliedPreloadKey = preloadKey
                 webView.evaluateJavascript(config.toPreloadJavaScript(), null)
+            }
+            if (rendererReady && appliedPreviousBook != config.previousBookLabel) {
+                appliedPreviousBook = config.previousBookLabel
+                val label = JSONObject.quote(config.previousBookLabel.orEmpty())
+                webView.evaluateJavascript("window.koyomiReader?.setPreviousBook($label)", null)
             }
             if (rendererReady && appliedNextBook != config.nextBookLabel) {
                 appliedNextBook = config.nextBookLabel

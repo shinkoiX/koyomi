@@ -5,7 +5,7 @@ export function bookProgressPercent(book: NextSeriesBook) {
 }
 
 export function resumeChapter(book: NextSeriesBook) {
-  return book.isCompleted ? null : book.progress?.chapterId ?? null;
+  return book.progress?.chapterId ?? null;
 }
 
 export function sameContinuation(a: NextSeriesBook, b: NextSeriesBook) {

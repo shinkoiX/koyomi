@@ -55,7 +55,7 @@ internal fun EpubReaderDestination(
         return
     }
 
-    val onBookEnd = readerSeriesEndAction(state, viewModel.readerSeries)
+    val seriesActions = readerSeriesBoundaryActions(state, viewModel.readerSeries)
     ReaderEntryAnimation(
         manga = false,
         animate = !state.isStartupResumedReader,
@@ -63,7 +63,8 @@ internal fun EpubReaderDestination(
     ) {
         EpubReaderRoute(
             onBack = viewModel::closeReader,
-            onBookEnd = onBookEnd,
+            onBookStart = seriesActions.onBookStart,
+            onBookEnd = seriesActions.onBookEnd,
             publication = EpubPublication(
                 bookId = reader.bookId,
                 title = reader.title,
@@ -155,7 +156,7 @@ internal fun MangaReaderDestination(
         return
     }
 
-    val onBookEnd = readerSeriesEndAction(state, viewModel.readerSeries)
+    val seriesActions = readerSeriesBoundaryActions(state, viewModel.readerSeries)
     ReaderEntryAnimation(
         manga = true,
         animate = !state.isStartupResumedReader,
@@ -163,7 +164,8 @@ internal fun MangaReaderDestination(
     ) {
         MangaReaderRoute(
             onBack = viewModel::closeReader,
-            onBookEnd = onBookEnd,
+            onBookStart = seriesActions.onBookStart,
+            onBookEnd = seriesActions.onBookEnd,
             publication = MangaPublication(
                 bookId = reader.bookId,
                 title = reader.title,

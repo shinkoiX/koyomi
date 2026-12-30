@@ -195,6 +195,14 @@ class MangaReaderViewModel : ViewModel() {
     fun currentPosition(): ReaderPosition? =
         mutableState.value.toReaderPosition() ?: mutableState.value.position
 
+    fun endPosition(): ReaderPosition? {
+        val current = mutableState.value
+        val lastSpreadIndex = current.spreads.lastIndex
+        if (lastSpreadIndex < 0) return currentPosition()
+        return current.copy(spreadIndex = lastSpreadIndex, position = null).toReaderPosition()
+            ?: currentPosition()
+    }
+
     fun readerRequestOptions(): MangaReaderRequestOptions {
         val current = mutableState.value
         val resolvedPageLayout = current.pageLayout.resolve(current.viewportWidthDp)

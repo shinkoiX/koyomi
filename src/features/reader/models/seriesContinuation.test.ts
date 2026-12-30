@@ -22,9 +22,9 @@ test('the prompt shows whole-book progress independently of the chapter percenta
   }
 });
 
-test('only an unfinished target resumes and a changed candidate requires fresh confirmation', () => {
+test('saved progress resumes even when completed and a changed candidate requires fresh confirmation', () => {
   assert.equal(resumeChapter(next), 'ch2');
-  assert.equal(resumeChapter({...next, isCompleted: true}), null);
+  assert.equal(resumeChapter({...next, isCompleted: true}), 'ch2');
   assert.equal(resumeChapter({...next, progress: null}), null);
   assert(sameContinuation(next, structuredClone(next)));
   for (const change of [

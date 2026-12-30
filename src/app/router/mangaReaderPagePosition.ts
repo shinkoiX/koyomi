@@ -8,6 +8,17 @@ export function getCurrentMangaPageIndex(readerElement: HTMLDivElement, fallback
     return fallbackPageIndex;
   }
 
+  if (
+    readerElement.scrollHeight > readerElement.clientHeight &&
+    readerElement.scrollTop + readerElement.clientHeight >= readerElement.scrollHeight - 2
+  ) {
+    const lastPageIndex = Number(pageElements.at(-1)?.dataset.mangaPageIndex);
+
+    if (Number.isInteger(lastPageIndex) && lastPageIndex >= 0) {
+      return lastPageIndex;
+    }
+  }
+
   const readerRect = readerElement.getBoundingClientRect();
   const anchorY = readerRect.top + readerRect.height * 0.35;
   let currentPageIndex = 0;

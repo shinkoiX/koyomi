@@ -16,6 +16,11 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
+internal enum class ReaderSeriesDirection {
+    Next,
+    Previous,
+}
+
 internal sealed interface PreparedBook {
     val revision: String
     val id: String
@@ -33,7 +38,7 @@ internal val NextSeriesBookDto.bookProgressPercent: Int?
     get() = progress?.let { (it.bookProgress * 100).roundToInt() }
 
 internal val NextSeriesBookDto.resumePosition: ReaderPosition?
-    get() = if (isCompleted) null else progress?.toReaderPosition()
+    get() = progress?.toReaderPosition()
 
 internal class ReaderSeriesController(
     private val scope: CoroutineScope,
@@ -43,6 +48,7 @@ internal class ReaderSeriesController(
     private val prepare: suspend (NextSeriesBookDto) -> PreparedBook,
     private val finishBook: suspend (ReaderPosition) -> Boolean,
     private val open: (NextSeriesBookDto, PreparedBook, ReaderPosition) -> Unit,
+    val direction: ReaderSeriesDirection = ReaderSeriesDirection.Next,
 ) {
     private var next by mutableStateOf<NextSeriesBookDto?>(null)
     private var position: ReaderPosition? = null
@@ -93,13 +99,21 @@ internal class ReaderSeriesController(
                 if (latest != candidate) {
                     content.cancel()
                     next = latest?.takeIf { it.sourceRevision == revision }
-                    error = R.string.koyomi_next_changed
+                    error = if (direction == ReaderSeriesDirection.Previous) {
+                        R.string.koyomi_previous_changed
+                    } else {
+                        R.string.koyomi_next_changed
+                    }
                     return@launch
                 }
                 val payload = content.await().getOrThrow()
                 if (payload.id != candidate.id || payload.revision != candidate.contentRevision) {
                     next = null
-                    error = R.string.koyomi_next_changed
+                    error = if (direction == ReaderSeriesDirection.Previous) {
+                        R.string.koyomi_previous_changed
+                    } else {
+                        R.string.koyomi_next_changed
+                    }
                     return@launch
                 }
                 if (!finishBook(end)) {
@@ -113,7 +127,11 @@ internal class ReaderSeriesController(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
-                error = R.string.koyomi_next_open_failed
+                error = if (direction == ReaderSeriesDirection.Previous) {
+                    R.string.koyomi_previous_open_failed
+                } else {
+                    R.string.koyomi_next_open_failed
+                }
             } finally {
                 if (error != null) {
                     request?.cancel()

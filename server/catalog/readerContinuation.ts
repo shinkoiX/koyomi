@@ -15,24 +15,33 @@ function getResumeChapterTitle(progress: NonNullable<NextSeriesBook['progress']>
 }
 
 export function getNextSeriesBook(bookId: string): NextSeriesBook | null {
+  return getAdjacentSeriesBook(bookId, 1);
+}
+
+export function getPreviousSeriesBook(bookId: string): NextSeriesBook | null {
+  return getAdjacentSeriesBook(bookId, -1);
+}
+
+function getAdjacentSeriesBook(bookId: string, offset: -1 | 1): NextSeriesBook | null {
   const series = listSeriesBooks(bookId);
   const index = series.findIndex((book) => book.id === bookId);
-  if (index < 0 || index === series.length - 1) return null;
+  const targetIndex = index + offset;
+  if (index < 0 || targetIndex < 0 || targetIndex >= series.length) return null;
 
-  const next = series[index + 1];
-  const book = getCatalogBookById(next.id)!;
-  const contentRevision = getBookContentRevision(next.id);
-  const progress = getReadingProgressForRevision(next.id, contentRevision);
+  const target = series[targetIndex];
+  const book = getCatalogBookById(target.id)!;
+  const contentRevision = getBookContentRevision(target.id);
+  const progress = getReadingProgressForRevision(target.id, contentRevision);
   const isCompleted = book.isCompleted || progress?.bookProgress === 1;
-  const chapter = progress && !isCompleted ? getResumeChapterTitle(progress, book.bookType === 'Manga') : undefined;
+  const chapter = progress ? getResumeChapterTitle(progress, book.bookType === 'Manga') : undefined;
   return {
-    id: next.id,
-    title: next.title,
-    volume: next.volume,
+    id: target.id,
+    title: target.title,
+    volume: target.volume,
     contentRevision,
     sourceRevision: getBookContentRevision(bookId),
     isCompleted,
-    resumeChapterTitle: chapter && chapter !== next.title && chapter !== next.volume?.title ? chapter : undefined,
+    resumeChapterTitle: chapter && chapter !== target.title && chapter !== target.volume?.title ? chapter : undefined,
     progress,
   };
 }

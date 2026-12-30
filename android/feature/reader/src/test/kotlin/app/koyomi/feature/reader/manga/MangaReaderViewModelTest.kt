@@ -256,6 +256,17 @@ class MangaReaderViewModelTest {
         val restoredPublication = secondPublication.copy(restoreToken = "entry-1")
         assertFalse(viewModel.state.value.matchesPublication(restoredPublication))
     }
+
+    @Test
+    fun endPositionReturnsLastSpreadWithFullProgress() {
+        val viewModel = MangaReaderViewModel()
+        viewModel.setPublication(publication(pages(5)))
+
+        val end = viewModel.endPosition()
+        assertEquals(4, end?.anchorIndex)
+        assertEquals(1f, end?.contentProgress)
+        assertEquals(1f, end?.bookProgress)
+    }
 }
 
 private fun pages(count: Int) = List(count) { index ->

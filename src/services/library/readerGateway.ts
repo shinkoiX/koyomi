@@ -44,6 +44,7 @@ export interface ReaderDocumentGateway {
 
 export interface ReaderGateway extends ReaderDocumentGateway {
   getNextSeriesBook(bookId: string, signal: AbortSignal): Promise<NextSeriesBook | null>;
+  getPreviousSeriesBook(bookId: string, signal: AbortSignal): Promise<NextSeriesBook | null>;
   getSeriesResumeTarget(bookId: string, signal?: AbortSignal): Promise<SeriesResumeTarget>;
   getReaderBootstrap(bookId: string, options?: ReaderBootstrapQueryOptions): Promise<ReaderBootstrapPayload>;
   getMangaReaderBook(bookId: string, options?: {
@@ -63,6 +64,9 @@ export interface ReaderGateway extends ReaderDocumentGateway {
 export const readerGateway: ReaderGateway = {
   getNextSeriesBook(bookId, signal) {
     return apiRequest<NextSeriesBook | null>(`/api/books/${bookId}/next-book`, {signal});
+  },
+  getPreviousSeriesBook(bookId, signal) {
+    return apiRequest<NextSeriesBook | null>(`/api/books/${bookId}/previous-book`, {signal});
   },
   getSeriesResumeTarget(bookId, signal) {
     return apiRequest<SeriesResumeTarget>(`/api/books/${encodeURIComponent(bookId)}/resume-target`, {signal});

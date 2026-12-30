@@ -60,6 +60,7 @@ export function ReaderOverlay({
   onCloseSettings,
   onCloseToc,
   onBookEnd,
+  onBookStart,
   onNextChapter,
   onOpenSettings,
   onOpenToc,
@@ -106,10 +107,11 @@ export function ReaderOverlay({
     isEnabled: isOpen && !hasPageTurnMode,
     isLoading,
     hasNextBook: !!onBookEnd,
+    hasPreviousBook: !!onBookStart,
     isNextChapterAvailable: isNextChapterAvailable || !!onBookEnd,
-    isPreviousChapterAvailable,
+    isPreviousChapterAvailable: isPreviousChapterAvailable || !!onBookStart,
     onNextChapter: onBookEnd ?? onNextChapter,
-    onPreviousChapter,
+    onPreviousChapter: onBookStart ?? onPreviousChapter,
     onReaderActivity,
   });
 
@@ -271,6 +273,7 @@ export function ReaderOverlay({
               isRestoringProgress={isRestoringProgress}
               nextChapterId={nextChapterId}
               onBookEnd={onBookEnd}
+              onBookStart={onBookStart}
               onNextChapter={onNextChapter}
               onPreviousChapter={onPreviousChapter}
               onReaderActivity={onReaderActivity}
@@ -298,6 +301,7 @@ export function ReaderOverlay({
               isRestoringProgress={isRestoringProgress}
               nextChapterId={nextChapterId}
               onBookEnd={onBookEnd}
+              onBookStart={onBookStart}
               onNextChapter={onNextChapter}
               onPreviousChapter={onPreviousChapter}
               onReaderActivity={onReaderActivity}
@@ -332,9 +336,9 @@ export function ReaderOverlay({
               style={getReaderContentContainerStyle(readerAppearanceSettings)}
             >
               {!isVerticalScroll && !hasPageTurnMode && (
-              <div className="reader-scroll-actions mb-16 hidden items-center justify-between gap-6 md:flex">
+              <div className={`reader-scroll-actions mb-16 items-center justify-between gap-6 ${onBookStart ? 'flex' : 'hidden md:flex'}`}>
                 <button
-                  className="group flex items-center gap-2 text-sm font-semibold text-fg-secondary transition-colors hover:text-fg-primary"
+                  className="group hidden items-center gap-2 text-sm font-semibold text-fg-secondary transition-colors hover:text-fg-primary md:flex"
                   onClick={(event) => {
                     event.stopPropagation();
                     onCloseReader();
@@ -347,15 +351,15 @@ export function ReaderOverlay({
 
                 <button
                   className="group flex items-center gap-2 rounded-full px-2 py-3.5 text-sm font-medium text-fg-secondary transition-colors hover:text-fg-primary disabled:cursor-not-allowed disabled:opacity-40 sm:px-6"
-                  disabled={!isPreviousChapterAvailable || isLoading}
+                  disabled={(!isPreviousChapterAvailable && !onBookStart) || isLoading}
                   onClick={(event) => {
                     event.stopPropagation();
-                    onPreviousChapter();
+                    (onBookStart ?? onPreviousChapter)();
                   }}
                   type="button"
                 >
                   <ChevronUp className="h-4 w-4 transition-transform group-hover:-translate-y-1" />
-                  {messages.reader.previous}
+                  {onBookStart ? messages.reader.previousBook : messages.reader.previous}
                 </button>
               </div>
               )}
@@ -391,8 +395,9 @@ export function ReaderOverlay({
                 beforeContent={isVerticalScroll
                   ? renderVerticalChapterNavigation({
                     direction: 'previous',
-                    disabled: !isPreviousChapterAvailable || isLoading,
-                    onNavigate: onPreviousChapter,
+                    disabled: (!isPreviousChapterAvailable && !onBookStart) || isLoading,
+                    previousBook: !!onBookStart,
+                    onNavigate: onBookStart ?? onPreviousChapter,
                   })
                   : undefined}
                 chapterParagraphs={chapterParagraphs}
@@ -457,22 +462,30 @@ export function ReaderOverlay({
 
 function renderVerticalChapterNavigation({
   nextBook,
+  previousBook,
   direction,
   disabled,
   onNavigate,
 }: {
   nextBook?: boolean;
+  previousBook?: boolean;
   direction: 'next' | 'previous';
   disabled: boolean;
   onNavigate: () => void;
 }) {
   const isNext = direction === 'next';
   const Icon = isNext ? ChevronLeft : ChevronRight;
-  const label = nextBook ? messages.reader.nextBook : isNext ? messages.reader.nextChapter : messages.reader.previous;
+  const label = nextBook
+    ? messages.reader.nextBook
+    : previousBook
+      ? messages.reader.previousBook
+      : isNext
+        ? messages.reader.nextChapter
+        : messages.reader.previous;
 
   return (
     <div
-      className={`h-full min-h-[28rem] w-44 items-center justify-center px-6 align-top sm:w-56 ${nextBook ? 'inline-flex' : 'hidden md:inline-flex'}`}
+      className={`h-full min-h-[28rem] w-44 items-center justify-center px-6 align-top sm:w-56 ${nextBook || previousBook ? 'inline-flex' : 'hidden md:inline-flex'}`}
       style={{
         textOrientation: 'mixed',
         writingMode: 'horizontal-tb',

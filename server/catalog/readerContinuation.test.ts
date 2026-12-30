@@ -18,7 +18,7 @@ test('resolves the immediate available successor and its current position withou
   const {getCurrentReadingProgress} = await import('../library/readingProgressQueryService.js');
   const {saveReadingProgress} = await import('../library/readingProgressService.js');
   const {scanShelf} = await import('../scanning/shelfScanner.js');
-  const {getNextSeriesBook} = await import('./readerContinuation.js');
+  const {getNextSeriesBook, getPreviousSeriesBook} = await import('./readerContinuation.js');
   const shelf = createShelf({name: 'Fiction', uploadsPath: './library', watchedPath: '', bookType: 'NovelPublished'});
   const other = createShelf({name: 'Other', uploadsPath: './elsewhere', watchedPath: '', bookType: 'NovelPublished'});
   for (const [folder, volumes] of [['library', [0, 0.5, 3]], ['elsewhere', [0.25]]] as const) {
@@ -45,6 +45,11 @@ test('resolves the immediate available successor and its current position withou
   assert.equal(getNextSeriesBook(last), null);
   assert.equal(getNextSeriesBook(id('Alone')), null);
   assert.equal(getNextSeriesBook('missing'), null);
+  assert.equal(getPreviousSeriesBook(first), null);
+  assert.equal(getPreviousSeriesBook(next)?.id, first);
+  assert.equal(getPreviousSeriesBook(last)?.id, next);
+  assert.equal(getPreviousSeriesBook(id('Alone')), null);
+  assert.equal(getPreviousSeriesBook('missing'), null);
 
   const position = {
     bookId: next, chapterId: 'txt-chapter-1', contentRevision: getBookContentRevision(next),
@@ -65,10 +70,16 @@ test('resolves the immediate available successor and its current position withou
   assert.deepEqual(getCurrentReadingProgress(next), before);
   saveReadingProgress({...position, chapterProgress: 1, bookProgress: 1});
   assert.equal(getNextSeriesBook(first)?.isCompleted, true);
-  assert.equal(getNextSeriesBook(first)?.resumeChapterTitle, undefined);
+  assert.equal(getNextSeriesBook(first)?.resumeChapterTitle, 'Interlude');
+  assert.equal(getNextSeriesBook(first)?.progress?.bookProgress, 1);
+  assert.equal(getPreviousSeriesBook(last)?.isCompleted, true);
+  assert.equal(getPreviousSeriesBook(last)?.resumeChapterTitle, 'Interlude');
+  assert.equal(getPreviousSeriesBook(last)?.progress?.bookProgress, 1);
   await fs.unlink('library/Book 0.5.txt');
   await scanShelf(shelf);
   assert.equal(getNextSeriesBook(first)?.id, last);
   assert.equal(getNextSeriesBook(next), null);
+  assert.equal(getPreviousSeriesBook(last)?.id, first);
+  assert.equal(getPreviousSeriesBook(next), null);
   database.close();
 });

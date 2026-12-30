@@ -47,6 +47,7 @@ internal fun MangaScrollContent(
     onImageLongPress: (Int) -> Unit,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
+    hasPreviousBook: Boolean,
     hasNextBook: Boolean,
     onToggleReaderUi: () -> Unit,
     onReaderActivity: () -> Unit,
@@ -105,7 +106,7 @@ internal fun MangaScrollContent(
             TextButton(
                 colors = volumeColors,
                 onClick = onPrevious,
-                enabled = state.previousVolumeId != null,
+                enabled = state.previousVolumeId != null || hasPreviousBook,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Icon(
@@ -114,7 +115,7 @@ internal fun MangaScrollContent(
                     modifier = Modifier.size(16.dp),
                 )
                 Spacer(Modifier.width(8.dp))
-                Text(stringResource(R.string.reader_previous_volume))
+                Text(stringResource(if (hasPreviousBook) R.string.reader_previous_book else R.string.reader_previous_volume))
             }
         }
         items(

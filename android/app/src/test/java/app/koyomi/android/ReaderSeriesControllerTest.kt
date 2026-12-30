@@ -127,10 +127,42 @@ class ReaderSeriesControllerTest {
     }
 
     @Test
-    fun resumesOnlyUnfinishedBooks() {
+    fun resumesSavedPositionEvenWhenCompleted() {
         val book = candidate.copy(progress = ReadingProgressDto("B", "two", "Two", "b1", 8, 2f, 0.4f, 0.6f, "t"))
         assertEquals(8, book.resumePosition?.anchorIndex)
-        assertNull(book.copy(isCompleted = true).resumePosition)
+        assertEquals(8, book.copy(isCompleted = true).resumePosition?.anchorIndex)
         assertNull(candidate.resumePosition)
+    }
+
+    @Test
+    fun previousDirectionReportsPreviousErrorsAndOpensPreviousBook() = runTest {
+        var previous: NextSeriesBookDto? = candidate
+        var opens = 0
+        val controller = ReaderSeriesController(
+            scope = this,
+            revision = "a1",
+            allowPreload = false,
+            lookup = { previous },
+            prepare = { payload },
+            finishBook = { true },
+            open = { _, _, _ -> opens++ },
+            direction = ReaderSeriesDirection.Previous,
+        )
+        controller.discover()
+        controller.ask(end)
+        previous = null
+        controller.confirm()
+        runCurrent()
+        assertEquals(R.string.koyomi_previous_changed, controller.error)
+        assertEquals(0, opens)
+
+        previous = candidate
+        controller.dismiss()
+        controller.discover()
+        controller.ask(end)
+        controller.confirm()
+        runCurrent()
+        assertEquals(1, opens)
+        assertNull(controller.prompt)
     }
 }

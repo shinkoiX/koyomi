@@ -73,6 +73,7 @@
     window.KoyomiBookStyles?.apply(bookStylesheet);
     selectionController?.reset();
     scrollNavigation?.reset(false);
+    setPreviousBook("");
     setNextBook("");
     publicationKey = key;
     currentChapterId = selectedChapterId;
@@ -1335,10 +1336,21 @@
     requestPageTurn(next ? 1 : -1);
   });
 
+  const previousBook = document.getElementById("previous-book");
+  previousBook.addEventListener("click", () => {
+    if (!isLayoutPending && !hasSelection()) send("previous-page");
+  });
+
   const nextBook = document.getElementById("next-book");
   nextBook.addEventListener("click", () => {
     if (!isLayoutPending && !hasSelection()) send("next-page");
   });
+
+  function setPreviousBook(label) {
+    previousBook.hidden = !label;
+    previousBook.textContent = label;
+    scrollNavigation.setPreviousBook(label);
+  }
 
   function setNextBook(label) {
     nextBook.hidden = !label;
@@ -1347,6 +1359,7 @@
   }
 
   window.koyomiReader = {
+    setPreviousBook,
     setNextBook,
     applyConfig,
     clearSelection: () => selectionController?.clear(),

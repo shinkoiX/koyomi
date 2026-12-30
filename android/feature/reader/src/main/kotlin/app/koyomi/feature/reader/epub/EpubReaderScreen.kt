@@ -65,6 +65,7 @@ import kotlinx.coroutines.delay
 @Composable
 fun EpubReaderRoute(
     onBack: () -> Unit,
+    onBookStart: ((ReaderPosition) -> Unit)? = null,
     onBookEnd: ((ReaderPosition) -> Unit)? = null,
     publication: EpubPublication? = null,
     preloadedPublications: List<EpubPreloadedPublication> = emptyList(),
@@ -148,12 +149,17 @@ fun EpubReaderRoute(
                 }
                 viewModel.onBridgeEvent(event)?.let(onPositionChanged)
             },
+            hasPreviousBook = onBookStart != null,
             onPrevious = {
                 when (val navigation = viewModel.navigatePrevious()) {
                     EpubReaderNavigation.PageTurnIssued -> Unit
                     is EpubReaderNavigation.Chapter ->
                         onNavigateToChapter(navigation.chapterId, navigation.target)
-                    EpubReaderNavigation.BookBoundary -> boundaryMessage = startMessage
+                    EpubReaderNavigation.BookBoundary -> {
+                        val pos = state.position
+                        if (onBookStart != null && pos != null && !isContentLoading) onBookStart(pos)
+                        else boundaryMessage = startMessage
+                    }
                 }
             },
             hasNextBook = onBookEnd != null,
@@ -241,6 +247,7 @@ private fun EpubReaderScreen(
     onBridgeEvent: (EpubBridgeEvent) -> Unit,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
+    hasPreviousBook: Boolean,
     hasNextBook: Boolean,
     onGoToPage: (Int) -> Unit,
     onOpenContents: () -> Unit,
@@ -301,6 +308,7 @@ private fun EpubReaderScreen(
                     )
                 },
                 preloadedPublications = preloadedPublications,
+                previousBookLabel = if (hasPreviousBook) stringResource(R.string.reader_previous_book) else null,
                 nextBookLabel = if (hasNextBook) stringResource(R.string.reader_next_book) else null,
                 scrollNavigationLabels = EpubScrollNavigationLabels(
                     firstChapter = stringResource(R.string.reader_pull_first_chapter),

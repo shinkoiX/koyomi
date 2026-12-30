@@ -20,6 +20,7 @@ internal class ReaderSeriesNavigation(
 
     fun controller(
         scope: CoroutineScope,
+        direction: ReaderSeriesDirection,
         request: ReaderContentRequest,
         revision: String,
         allowPreload: Boolean,
@@ -28,20 +29,32 @@ internal class ReaderSeriesNavigation(
         val connection = services()
         val api = connection?.apiClient
         val source = request.bookId
+        val isPrevious = direction == ReaderSeriesDirection.Previous
         fun active() = connection != null && services() === connection &&
             state().reader.request == request && state().selectedBookId == source
 
         return ReaderSeriesController(
-            scope, revision, allowPreload,
+            scope = scope,
+            direction = direction,
+            revision = revision,
+            allowPreload = allowPreload,
             lookup = {
-                if (active()) api?.getNextSeriesBook(source)?.takeIf { candidate ->
-                    state().catalog.books.any { it.id == candidate.id }
-                } else null
+                if (!active()) return@ReaderSeriesController null
+                val candidate = if (isPrevious) {
+                    api?.getPreviousSeriesBook(source)
+                } else {
+                    api?.getNextSeriesBook(source)
+                }
+                candidate?.takeIf { target ->
+                    state().catalog.books.any { it.id == target.id }
+                }
             },
             prepare = { target ->
                 val id = target.resumePosition?.contentId
                 when (request.bookType) {
-                    CatalogBookType.Epub -> PreparedBook.Epub(checkNotNull(api).getEpubReader(target.id, id))
+                    CatalogBookType.Epub -> PreparedBook.Epub(
+                        checkNotNull(api).getEpubReader(target.id, id),
+                    )
                     CatalogBookType.Manga -> {
                         val settings = mangaSettings(target.id)
                         val layout = settings.pageLayoutMode.resolve(viewportWidth)
@@ -50,30 +63,41 @@ internal class ReaderSeriesNavigation(
                             readingDirection = settings.pageTurnDirection,
                             includeCoverInDoublePage = settings.doublePageIncludesCover && layout == MangaResolvedPageLayout.Double,
                         )
-                        PreparedBook.Manga(checkNotNull(api).getMangaReader(target.id, id, options), options)
+                        PreparedBook.Manga(
+                            checkNotNull(api).getMangaReader(target.id, id, options),
+                            options,
+                        )
                     }
                 }
             },
-            finishBook = { end -> active() && content.finishBook(end) && active() },
-            open = { next, prepared, end ->
-                check(state().catalog.books.any { it.id == next.id })
-                open(next, prepared)
-                history.addLast(end.bookId)
+            finishBook = { end ->
+                if (isPrevious) {
+                    if (!active()) return@ReaderSeriesController false
+                    content.flushProgress()
+                    active()
+                } else {
+                    active() && content.finishBook(end) && active()
+                }
+            },
+            open = { target, prepared, currentPosition ->
+                check(state().catalog.books.any { it.id == target.id })
+                open(target, prepared)
+                history.addLast(currentPosition.bookId)
             },
         )
     }
 
-    private fun open(next: NextSeriesBookDto, prepared: PreparedBook) {
-        select(next.id)
+    private fun open(target: NextSeriesBookDto, prepared: PreparedBook) {
+        select(target.id)
         val book = checkNotNull(state().selectedBookSnapshot)
         content.open(
-            bookId = next.id,
+            bookId = target.id,
             bookType = book.type,
-            contentId = next.resumePosition?.contentId,
+            contentId = target.resumePosition?.contentId,
             mangaOptions = (prepared as? PreparedBook.Manga)?.options ?: DefaultMangaReaderRequestOptions,
-            restorePosition = next.resumePosition,
+            restorePosition = target.resumePosition,
             prepared = prepared,
-            progressVersion = next.progress?.updatedAt,
+            progressVersion = target.progress?.updatedAt,
         )
     }
 
