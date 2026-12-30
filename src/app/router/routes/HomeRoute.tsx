@@ -5,6 +5,7 @@ import {markHomeUsable} from '@/app/performance/appPerformance';
 import {appRoutes} from '@/app/router/paths';
 import {
   warmBookRouteData,
+  warmReaderRouteData,
   warmShelfRouteData,
 } from '@/app/router/catalogRoutePreload';
 import {ErrorPanel, LoadingPanel} from '@/app/router/RoutePanels';
@@ -53,12 +54,18 @@ export function HomeRoute({bookActions, refreshVersion}: BookCardRouteProps) {
           backTo: `${location.pathname}${location.search}`,
           closeTo: `${location.pathname}${location.search}`,
           restoreProgress: true,
+          ...(book.lastReadChapterId ? {resumeChapterId: book.lastReadChapterId} : {}),
         } satisfies BookRouteState,
       })}
       onOpenBook={(book) => navigateToBook(navigate, book.id, location)}
       onOpenCreateShelf={() => navigate(`${appRoutes.settings}?tab=shelves&create=1`)}
       onOpenShelf={(shelfId) => navigate(appRoutes.shelf(shelfId))}
-      onPrefetchBook={(book) => warmBookRouteData(book.id)}
+      onPrefetchBook={(book) => {
+        warmBookRouteData(book.id);
+        if ('lastReadChapterId' in book && book.lastReadChapterId) {
+          warmReaderRouteData(book);
+        }
+      }}
       onPrefetchShelf={warmShelfRouteData}
       onViewAllShelves={() =>
         navigateWithBackTarget(navigate, appRoutes.bookshelfCollections, `${location.pathname}${location.search}`)

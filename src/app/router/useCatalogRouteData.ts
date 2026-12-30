@@ -163,6 +163,7 @@ export function useFavoriteCatalogRouteData(refreshVersion: number) {
 export function useBookDetailRouteData(
   bookId: string,
   refreshVersion: number,
+  enabled = true,
 ) {
   const loadBookDetail = useCallback(
     () => libraryGateway.getBookDetail(bookId),
@@ -171,6 +172,7 @@ export function useBookDetailRouteData(
 
   return useCachedRouteData({
     cacheKey: getBookDetailRouteCacheKey(bookId),
+    enabled,
     getErrorMessage,
     load: loadBookDetail,
     refreshVersion,

@@ -56,7 +56,11 @@ internal fun EpubReaderDestination(
     }
 
     val onBookEnd = readerSeriesEndAction(state, viewModel.readerSeries)
-    ReaderEntryAnimation(manga = false, modifier = modifier) {
+    ReaderEntryAnimation(
+        manga = false,
+        animate = !state.isStartupResumedReader,
+        modifier = modifier,
+    ) {
         EpubReaderRoute(
             onBack = viewModel::closeReader,
             onBookEnd = onBookEnd,
@@ -152,7 +156,11 @@ internal fun MangaReaderDestination(
     }
 
     val onBookEnd = readerSeriesEndAction(state, viewModel.readerSeries)
-    ReaderEntryAnimation(manga = true, modifier = modifier) {
+    ReaderEntryAnimation(
+        manga = true,
+        animate = !state.isStartupResumedReader,
+        modifier = modifier,
+    ) {
         MangaReaderRoute(
             onBack = viewModel::closeReader,
             onBookEnd = onBookEnd,
@@ -241,9 +249,16 @@ internal fun MangaReaderDestination(
 @Composable
 private fun ReaderEntryAnimation(
     manga: Boolean,
+    animate: Boolean = true,
     modifier: Modifier,
     content: @Composable () -> Unit,
 ) {
+    if (!animate) {
+        Box(modifier = modifier.fillMaxSize()) {
+            content()
+        }
+        return
+    }
     val visible = remember {
         MutableTransitionState(false).apply { targetState = true }
     }

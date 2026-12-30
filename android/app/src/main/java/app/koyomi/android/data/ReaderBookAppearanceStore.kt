@@ -4,6 +4,7 @@ import android.content.Context
 import app.koyomi.shared.reader.EpubBookAppearanceOverride
 import app.koyomi.shared.reader.EpubReaderAppearanceSettings
 import app.koyomi.shared.reader.MangaBookAppearanceOverride
+import app.koyomi.shared.reader.MangaReaderAppearanceSettings
 import app.koyomi.shared.reader.ReaderBookAppearanceOverrides
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -69,6 +70,25 @@ class ReaderBookAppearanceStore(context: Context) {
         preferences.edit().remove(EffectiveEpubStateKey).apply()
     }
 
+    fun readEffectiveManga(bookKey: String): MangaReaderAppearanceSettings? =
+        preferences.getString(EffectiveMangaStateKey, null)
+            ?.let { runCatching { json.decodeFromString<CachedEffectiveMangaAppearance>(it) }.getOrNull() }
+            ?.takeIf { it.bookKey == bookKey }
+            ?.settings
+
+    fun writeEffectiveManga(bookKey: String, settings: MangaReaderAppearanceSettings) {
+        preferences.edit()
+            .putString(
+                EffectiveMangaStateKey,
+                json.encodeToString(CachedEffectiveMangaAppearance(bookKey, settings)),
+            )
+            .apply()
+    }
+
+    fun clearEffectiveManga() {
+        preferences.edit().remove(EffectiveMangaStateKey).apply()
+    }
+
     private fun read(): ReaderBookAppearanceOverrides =
         preferences.getString(StateKey, null)
             ?.let {
@@ -85,6 +105,7 @@ class ReaderBookAppearanceStore(context: Context) {
     private companion object {
         const val StateKey = "state"
         const val EffectiveEpubStateKey = "effective_epub"
+        const val EffectiveMangaStateKey = "effective_manga"
     }
 }
 
@@ -92,4 +113,10 @@ class ReaderBookAppearanceStore(context: Context) {
 private data class CachedEffectiveEpubAppearance(
     val bookKey: String,
     val settings: EpubReaderAppearanceSettings,
+)
+
+@Serializable
+private data class CachedEffectiveMangaAppearance(
+    val bookKey: String,
+    val settings: MangaReaderAppearanceSettings,
 )

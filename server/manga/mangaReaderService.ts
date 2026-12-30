@@ -40,6 +40,7 @@ export async function getMangaReaderBook(
   pageLayout: MangaReaderResolvedPageLayout = 'original',
   pageTurnDirection: MangaReaderPageTurnDirection = 'rightToLeft',
   doublePageIncludesCover = false,
+  options?: {prewarm?: boolean},
 ): Promise<MangaReaderPayload | null> {
   const book = getCatalogBookById(bookId);
 
@@ -58,9 +59,8 @@ export async function getMangaReaderBook(
   }
 
   const contentRevision = getBookContentRevision(bookId);
-  const progressVolumeId = volumeId
-    ? undefined
-    : getReadingProgressForRevision(bookId, contentRevision)?.chapterId;
+  const progress = getReadingProgressForRevision(bookId, contentRevision);
+  const progressVolumeId = volumeId ? undefined : progress?.chapterId;
   const selectedVolume = selectMangaVolume(volumes, volumeId ?? progressVolumeId);
   const {pages: imageEntries} = await getCachedMangaVolumeSource(selectedVolume.bookFile);
 
@@ -74,6 +74,22 @@ export async function getMangaReaderBook(
     pageTurnDirection,
     doublePageIncludesCover,
   );
+  const shouldPrewarm = options?.prewarm ?? !process.env.NODE_TEST_CONTEXT;
+  if (shouldPrewarm) {
+    const targetDisplayPageIndex = resolveInitialMangaDisplayPageIndex(
+      displayPages,
+      progress?.chapterId === selectedVolume.id ? progress : null,
+    );
+    scheduleMangaDisplayPagePrewarm({
+      bookFile: selectedVolume.bookFile,
+      displayPages,
+      doublePageIncludesCover,
+      imageEntries,
+      pageLayout,
+      pageTurnDirection,
+      startPageIndex: targetDisplayPageIndex,
+    });
+  }
   const volumePageCounts = await getMangaReaderVolumePageCounts(
     volumes,
     selectedVolume,
@@ -133,6 +149,15 @@ export async function getMangaReaderPage(
     };
   }
 
+  const inFlight = inFlightMangaPageRenders.get(cachePath);
+
+  if (inFlight !== undefined) {
+    return {
+      buffer: await inFlight,
+      contentType: 'image/webp',
+    };
+  }
+
   const {pages: imageEntries} = await getCachedMangaVolumeSource(bookFile);
 
   if (bookFile.pageCount !== imageEntries.length) {
@@ -151,10 +176,7 @@ export async function getMangaReaderPage(
     throw new ReaderResourceUnavailableError('Manga page not found.');
   }
 
-  const renderedBuffer = await renderMangaReaderDisplayPage(displayPage, imageEntries);
-
-  await fs.promises.mkdir(path.dirname(cachePath), {recursive: true});
-  await fs.promises.writeFile(cachePath, renderedBuffer);
+  const renderedBuffer = await renderAndCacheMangaDisplayPage(cachePath, displayPage, imageEntries);
 
   return {
     buffer: renderedBuffer,
@@ -356,6 +378,109 @@ function toReaderChapterRecord(volume: MangaReaderVolumeRecord, pageCountOverrid
 
 interface MangaReaderVolumeRecord extends ReaderChapterRecord {
   bookFile: BookFileRecord;
+}
+
+const mangaPrewarmPageCount = 3;
+const inFlightMangaPageRenders = new Map<string, Promise<Buffer>>();
+const activeMangaPrewarms = new Set<Promise<void>>();
+
+export async function flushMangaPagePrewarms() {
+  await Promise.allSettled(Array.from(activeMangaPrewarms));
+}
+
+function renderAndCacheMangaDisplayPage(
+  cachePath: string,
+  displayPage: Awaited<ReturnType<typeof getMangaReaderDisplayPages>>[number],
+  imageEntries: Awaited<ReturnType<typeof getCachedMangaVolumeSource>>['pages'],
+): Promise<Buffer> {
+  const existing = inFlightMangaPageRenders.get(cachePath);
+
+  if (existing !== undefined) {
+    return existing;
+  }
+
+  const renderPromise = (async () => {
+    if (fs.existsSync(cachePath)) {
+      return fs.promises.readFile(cachePath);
+    }
+
+    const renderedBuffer = await renderMangaReaderDisplayPage(displayPage, imageEntries);
+    await fs.promises.mkdir(path.dirname(cachePath), {recursive: true});
+    await fs.promises.writeFile(cachePath, renderedBuffer);
+    return renderedBuffer;
+  })().finally(() => {
+    inFlightMangaPageRenders.delete(cachePath);
+  });
+
+  inFlightMangaPageRenders.set(cachePath, renderPromise);
+  return renderPromise;
+}
+
+function resolveInitialMangaDisplayPageIndex(
+  displayPages: Awaited<ReturnType<typeof getMangaReaderDisplayPages>>,
+  progress: ReturnType<typeof getReadingProgressForRevision>,
+) {
+  if (!progress) {
+    return 0;
+  }
+
+  const sourcePageIndex = Math.max(0, Math.trunc(progress.paragraphIndex));
+  const sourcePageOffset = Math.max(0, Math.trunc(progress.paragraphOffsetPx));
+  const matches = displayPages.filter((page) => page.sourcePageIndexes.includes(sourcePageIndex));
+
+  if (matches.length === 0) {
+    return 0;
+  }
+
+  const target = matches[Math.min(sourcePageOffset, matches.length - 1)];
+  return target?.index ?? 0;
+}
+
+function scheduleMangaDisplayPagePrewarm(input: {
+  bookFile: BookFileRecord;
+  displayPages: Awaited<ReturnType<typeof getMangaReaderDisplayPages>>;
+  doublePageIncludesCover: boolean;
+  imageEntries: Awaited<ReturnType<typeof getCachedMangaVolumeSource>>['pages'];
+  pageLayout: MangaReaderResolvedPageLayout;
+  pageTurnDirection: MangaReaderPageTurnDirection;
+  startPageIndex: number;
+}) {
+  const pagesToPrewarm = input.displayPages.slice(
+    input.startPageIndex,
+    input.startPageIndex + mangaPrewarmPageCount,
+  );
+
+  if (pagesToPrewarm.length === 0) {
+    return;
+  }
+
+  const task = (async () => {
+    for (const displayPage of pagesToPrewarm) {
+      if (!fs.existsSync(input.bookFile.storedPath)) {
+        return;
+      }
+
+      const cachePath = getMangaPageCachePath(
+        input.bookFile,
+        input.pageLayout,
+        input.pageTurnDirection,
+        input.doublePageIncludesCover,
+        displayPage.index,
+      );
+
+      if (fs.existsSync(cachePath)) {
+        continue;
+      }
+
+      await renderAndCacheMangaDisplayPage(cachePath, displayPage, input.imageEntries);
+    }
+  })()
+    .catch(() => undefined)
+    .finally(() => {
+      activeMangaPrewarms.delete(task);
+    });
+
+  activeMangaPrewarms.add(task);
 }
 
 function getMangaPageCachePath(

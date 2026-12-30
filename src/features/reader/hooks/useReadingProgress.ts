@@ -76,7 +76,7 @@ export function useReadingProgress({
 
     async function loadProgress() {
       try {
-        const progress = await libraryGateway.refreshReadingProgress(bookId);
+        const progress = await libraryGateway.loadInitialReadingProgress(bookId);
 
         if (isCancelled) {
           return;

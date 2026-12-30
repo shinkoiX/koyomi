@@ -259,3 +259,38 @@ export interface UpdateReadingProgressRequest {
   bookProgress: number;
   expectedUpdatedAt?: string | null;
 }
+
+export interface SeriesResumeTarget {
+  changed: boolean;
+  progress: ReadingProgress | null;
+  requestedBookId: string;
+  targetBookId: string;
+}
+
+export type ReaderBootstrapAppearance =
+  | {
+    bookType: 'novel';
+    globalSettings: ReaderAppearanceSettings;
+    shelfSettings: ReaderAppearanceSettings | null;
+  }
+  | {
+    bookType: 'manga';
+    globalSettings: MangaReaderAppearanceSettings;
+    shelfSettings: MangaReaderAppearanceSettings | null;
+  };
+
+export interface ReaderBootstrapPayload {
+  appearance: ReaderBootstrapAppearance;
+  book: import('./bookTypes').LibraryBook;
+  cacheSettings: ReaderCacheSettings;
+  changed: boolean;
+  progress: ReadingProgress | null;
+  reader: ReaderBookPayload | MangaReaderPayload;
+  requestedBookId: string;
+  resolvedMangaOptions?: {
+    doublePageIncludesCover: boolean;
+    pageLayout: MangaReaderResolvedPageLayout;
+    pageTurnDirection: MangaReaderPageTurnDirection;
+  };
+  targetBookId: string;
+}

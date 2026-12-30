@@ -14,6 +14,26 @@ export interface StartupReaderRouteState {
 }
 
 export function readStartupReaderRouteState(): StartupReaderRouteState | null {
+  const parsedValue = readParsedStartupReaderRouteState();
+
+  if (!parsedValue) {
+    return null;
+  }
+
+  return {
+    bookId: parsedValue.bookId,
+    route: 'reader',
+  };
+}
+
+export function readStartupReaderRouteUpdatedAt(): string | undefined {
+  const parsedValue = readParsedStartupReaderRouteState();
+  return typeof parsedValue?.updatedAt === 'string' && parsedValue.updatedAt.length > 0
+    ? parsedValue.updatedAt
+    : undefined;
+}
+
+function readParsedStartupReaderRouteState(): StoredStartupRouteState | null {
   const storedValue = window.localStorage.getItem(startupRouteStorageKey);
 
   if (!storedValue) {
@@ -28,14 +48,7 @@ export function readStartupReaderRouteState(): StartupReaderRouteState | null {
     return null;
   }
 
-  if (!isStartupReaderRouteState(parsedValue)) {
-    return null;
-  }
-
-  return {
-    bookId: parsedValue.bookId,
-    route: 'reader',
-  };
+  return isStartupReaderRouteState(parsedValue) ? parsedValue : null;
 }
 
 export function writeStartupRouteState(location: Location) {

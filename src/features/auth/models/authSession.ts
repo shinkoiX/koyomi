@@ -8,6 +8,20 @@ export interface AuthSession {
 }
 
 const authSessionStorageKey = 'koyomi.authSession';
+const authHintStorageKey = 'koyomi.authHint';
+
+export function hasOptimisticAuthSessionHint(): boolean {
+  try {
+    const raw = window.localStorage.getItem(authHintStorageKey);
+    if (!raw) return false;
+    const parsed = JSON.parse(raw) as {expiresAt?: unknown};
+    if (typeof parsed.expiresAt !== 'string') return false;
+    const expiresAtMs = Date.parse(parsed.expiresAt);
+    return Number.isFinite(expiresAtMs) && expiresAtMs > Date.now();
+  } catch {
+    return false;
+  }
+}
 
 export function readAuthSession(): AuthSession | null {
   window.localStorage.removeItem(authSessionStorageKey);
@@ -34,10 +48,19 @@ export function readAuthSession(): AuthSession | null {
 
 export function saveAuthSession(session: AuthSession) {
   window.sessionStorage.setItem(authSessionStorageKey, JSON.stringify(session));
+  try {
+    window.localStorage.setItem(
+      authHintStorageKey,
+      JSON.stringify({expiresAt: session.expiresAt}),
+    );
+  } catch {
+    // Ignore storage quota or private mode restrictions.
+  }
 }
 
 export function clearAuthSession() {
   window.localStorage.removeItem(authSessionStorageKey);
+  window.localStorage.removeItem(authHintStorageKey);
   window.sessionStorage.removeItem(authSessionStorageKey);
 }
 

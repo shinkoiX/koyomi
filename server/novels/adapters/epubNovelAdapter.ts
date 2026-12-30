@@ -1,5 +1,6 @@
 import {getReaderZipArchive, getReaderZipArchiveVersion} from '../../archive/readerZipArchiveCache.js';
 import {readEpubChapterStructure, readEpubReaderDocument} from '../../epub/epubChapterReader.js';
+import {openLazyEpubReaderDocument} from '../../epub/epubLazyReader.js';
 import {scanEpubMetadata} from '../../epub/epubMetadataScanner.js';
 import {normalizeZipPath} from '../../epub/epubXmlUtils.js';
 import {ReaderBookUnavailableError, ReaderResourceUnavailableError} from '../../readerErrors.js';
@@ -22,6 +23,22 @@ export const epubNovelAdapter: NovelFormatAdapter = {
   async readChapterStructure(input) {
     const archive = await getReaderZipArchive(input.bookFile);
     return readEpubChapterStructure(input.bookId, archive, input.fallbackTitle, input.resourceVersion);
+  },
+
+  async openLazyDocument(input) {
+    const archive = await getReaderZipArchive(input.bookFile);
+    const document = await openLazyEpubReaderDocument(
+      input.bookId,
+      archive,
+      input.fallbackTitle,
+      input.resourceVersion,
+    );
+
+    if (document.chapterSummaries.length === 0) {
+      throw new ReaderBookUnavailableError('This EPUB does not contain readable chapters yet.');
+    }
+
+    return document;
   },
 
   async readDocument(input) {

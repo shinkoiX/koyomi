@@ -1,6 +1,6 @@
-import {useCallback, useEffect, useState} from 'react';
+import {lazy, Suspense, useEffect, useState} from 'react';
 
-import {useLocation, useNavigate} from 'react-router-dom';
+import {matchPath, Route, Routes, useLocation, useNavigate} from 'react-router-dom';
 
 import {appConfig} from '@/app/config';
 import {AppRoutes} from '@/app/router/AppRoutes';
@@ -11,12 +11,25 @@ import {
 } from '@/app/router/catalogRoutePrefetch';
 import {warmBookRouteData} from '@/app/router/catalogRoutePreload';
 import {appRoutes} from '@/app/router/paths';
-import {navigateWithBackTarget, type BookRouteState} from '@/app/router/routeNavigation';
-import {readStartupReaderRouteState, writeStartupRouteState} from '@/app/router/startupRouteState';
+import {
+  loadReaderBootstrap,
+  preloadReaderRouteChunk,
+  warmStartupReaderBootstrap,
+} from '@/app/router/readerBootstrapPreload';
+import {LoadingPanel} from '@/app/router/RoutePanels';
+import {hasBookRouteState, navigateWithBackTarget, type BookRouteState} from '@/app/router/routeNavigation';
+import {
+  readStartupReaderRouteState,
+  readStartupReaderRouteUpdatedAt,
+  writeStartupRouteState,
+} from '@/app/router/startupRouteState';
 import {useRouteScrollRestoration} from '@/app/router/useRouteScrollRestoration';
 import {AppHeader} from '@/components/shared/AppHeader';
 import {useAuthViewModel} from '@/features/auth/hooks/useAuthViewModel';
-import type {AuthSession} from '@/features/auth/models/authSession';
+import {
+  hasOptimisticAuthSessionHint,
+  type AuthSession,
+} from '@/features/auth/models/authSession';
 import {AuthView} from '@/features/auth/pages/AuthView';
 import {useLibraryCatalogViewModel} from '@/features/library/hooks/useLibraryCatalogViewModel';
 import {
@@ -26,6 +39,9 @@ import {
 import {messages} from '@/i18n';
 import {themeClasses} from '@/theme/tokens';
 
+const ReaderRoute = lazy(() => import('@/app/router/routes/ReaderRoute'));
+const TemporaryEpubReaderRoute = lazy(() => import('@/app/router/routes/TemporaryEpubReaderRoute'));
+
 export default function App() {
   const location = useLocation();
   const authViewModel = useAuthViewModel();
@@ -34,6 +50,28 @@ export default function App() {
   useEffect(() => {
     document.title = appConfig.appName;
   }, []);
+
+  useEffect(() => {
+    if (!authSession && !hasOptimisticAuthSessionHint()) {
+      return;
+    }
+
+    const directReaderMatch = matchPath({end: true, path: '/read/:bookId'}, location.pathname);
+    if (directReaderMatch?.params.bookId && !hasBookRouteState(location.state)) {
+      const startupReader = readStartupReaderRouteState();
+      const shouldResolveSeries =
+        startupReader?.bookId === directReaderMatch.params.bookId && !isBrowserReloadNavigation();
+      warmStartupReaderBootstrap(directReaderMatch.params.bookId, shouldResolveSeries);
+      return;
+    }
+
+    if (location.pathname === appRoutes.home && !location.search && !location.hash) {
+      const startupReader = readStartupReaderRouteState();
+      if (startupReader) {
+        warmStartupReaderBootstrap(startupReader.bookId, true);
+      }
+    }
+  }, [authSession, location.hash, location.pathname, location.search, location.state]);
 
   if (!authSession) {
     if (authViewModel.isInitializing) {
@@ -58,31 +96,51 @@ function AuthenticatedApp({
   onSignOut: () => void;
 }) {
   const location = useLocation();
+  const [initialPathname] = useState(() => location.pathname);
+  const [isReloadNavigation] = useState(isBrowserReloadNavigation);
   const [startupReaderRoute] = useState(readStartupReaderRouteState);
+  const [startupReaderUpdatedAt] = useState(readStartupReaderRouteUpdatedAt);
   const [hasHandledStartupRoute, setHasHandledStartupRoute] = useState(false);
-  const completeStartupRoute = useCallback(() => setHasHandledStartupRoute(true), []);
+  const directReaderMatch = matchPath({end: true, path: '/read/:bookId'}, location.pathname);
+  const directReaderBookId = directReaderMatch?.params.bookId ?? null;
   const shouldResumeReaderFromHome = !hasHandledStartupRoute &&
+    initialPathname === appRoutes.home &&
     location.pathname === appRoutes.home &&
     !location.search &&
     !location.hash &&
     startupReaderRoute !== null;
+  const shouldResumeDirectReader = !hasHandledStartupRoute &&
+    !isReloadNavigation &&
+    !hasBookRouteState(location.state) &&
+    directReaderBookId !== null &&
+    initialPathname === location.pathname &&
+    startupReaderRoute?.bookId === directReaderBookId;
+  const shouldResolveStartupReader = shouldResumeReaderFromHome || shouldResumeDirectReader;
+  const isStandaloneReaderRoute = Boolean(
+    directReaderBookId ||
+    matchPath({end: true, path: '/read/temporary/:documentId'}, location.pathname),
+  );
 
   useEffect(() => {
-    if (shouldResumeReaderFromHome) {
+    if (shouldResolveStartupReader) {
       return;
     }
 
     setHasHandledStartupRoute(true);
     writeStartupRouteState(location);
-  }, [location, shouldResumeReaderFromHome]);
+  }, [location, shouldResolveStartupReader]);
 
   return (
     <BookSelectionProvider scopeKey={`${location.pathname}${location.search}`}>
-      {shouldResumeReaderFromHome ? (
+      {shouldResolveStartupReader && startupReaderRoute ? (
         <StartupReaderRouteResolver
           bookId={startupReaderRoute.bookId}
-          onComplete={completeStartupRoute}
+          minProgressUpdatedAt={shouldResumeDirectReader ? startupReaderUpdatedAt : undefined}
+          onResolved={shouldResumeDirectReader ? () => setHasHandledStartupRoute(true) : undefined}
+          replace={shouldResumeDirectReader}
         />
+      ) : isStandaloneReaderRoute ? (
+        <ReaderAppShell />
       ) : (
         <CatalogAppShell
           authSession={authSession}
@@ -93,27 +151,124 @@ function AuthenticatedApp({
   );
 }
 
+function ReaderAppShell() {
+  return (
+    <Routes>
+      <Route
+        element={(
+          <Suspense fallback={<LoadingPanel />}>
+            <TemporaryEpubReaderRoute />
+          </Suspense>
+        )}
+        path="/read/temporary/:documentId"
+      />
+      <Route
+        element={(
+          <Suspense fallback={<LoadingPanel />}>
+            <ReaderRoute refreshVersion={0} />
+          </Suspense>
+        )}
+        path="/read/:bookId"
+      />
+    </Routes>
+  );
+}
+
 function StartupReaderRouteResolver({
   bookId,
-  onComplete,
+  minProgressUpdatedAt,
+  onResolved,
+  replace,
 }: {
   bookId: string;
-  onComplete: () => void;
+  minProgressUpdatedAt?: string;
+  onResolved?: () => void;
+  replace: boolean;
 }) {
   const navigate = useNavigate();
 
   useEffect(() => {
-    void navigate(appRoutes.reader(bookId), {
-      state: {
-        backTo: appRoutes.home,
-        closeTo: appRoutes.home,
-        restoreProgress: true,
-      } satisfies BookRouteState,
-    });
-    onComplete();
-  }, [bookId, navigate, onComplete]);
+    let isCancelled = false;
+    void preloadReaderRouteChunk();
+
+    async function resolveAndOpen() {
+      let targetBookId = bookId;
+      let resumeChapterId: string | undefined;
+      let shouldSkipSwitch = false;
+
+      try {
+        const bootstrap = await loadReaderBootstrap(bookId, {resolveSeries: true});
+
+        if (
+          bootstrap.changed &&
+          minProgressUpdatedAt !== undefined &&
+          !isProgressNewerThanTimestamp(bootstrap.progress?.updatedAt, minProgressUpdatedAt)
+        ) {
+          shouldSkipSwitch = true;
+        } else {
+          targetBookId = bootstrap.targetBookId;
+          resumeChapterId = bootstrap.progress?.chapterId;
+        }
+      } catch {
+        // Fall back to the stored bookId when bootstrap resolution fails.
+      }
+
+      if (isCancelled) {
+        return;
+      }
+
+      if (shouldSkipSwitch) {
+        onResolved?.();
+        return;
+      }
+
+      void navigate(appRoutes.reader(targetBookId), {
+        replace,
+        state: {
+          backTo: appRoutes.home,
+          closeTo: appRoutes.home,
+          restoreProgress: true,
+          ...(resumeChapterId ? {resumeChapterId} : {}),
+        } satisfies BookRouteState,
+      });
+      onResolved?.();
+    }
+
+    void resolveAndOpen();
+
+    return () => {
+      isCancelled = true;
+    };
+  }, [bookId, minProgressUpdatedAt, navigate, onResolved, replace]);
 
   return <LoadingAppShell />;
+}
+
+function isBrowserReloadNavigation() {
+  if (typeof performance === 'undefined' || typeof performance.getEntriesByType !== 'function') {
+    return false;
+  }
+
+  const entry = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
+  return entry?.type === 'reload';
+}
+
+function isProgressNewerThanTimestamp(
+  progressUpdatedAt: string | undefined,
+  referenceTimestamp: string,
+) {
+  if (!progressUpdatedAt) {
+    return false;
+  }
+
+  const progressMs = Date.parse(progressUpdatedAt);
+  const referenceMs = Date.parse(referenceTimestamp);
+
+  if (!Number.isFinite(progressMs) || !Number.isFinite(referenceMs)) {
+    return true;
+  }
+
+  return progressMs > referenceMs;
 }
 
 function CatalogAppShell({

@@ -90,7 +90,9 @@ internal class ReaderPayloadCache(
         bookId: String,
         chapterId: String?,
     ): EpubReaderDto =
-        takeCachedEpub(bookId, chapterId) ?: loadEpubReader(bookId, chapterId)
+        takeCachedEpub(bookId, chapterId)
+            ?: (if (chapterId == null) takeDefaultCachedEpub(bookId) else null)
+            ?: loadEpubReader(bookId, chapterId)
 
     fun takeCachedEpub(
         bookId: String,
@@ -98,6 +100,14 @@ internal class ReaderPayloadCache(
     ): EpubReaderDto? {
         val key = ReaderPayloadCacheKey(bookId, chapterId.orEmpty())
         return take(epubChapters, key)?.reader
+    }
+
+    private fun takeDefaultCachedEpub(bookId: String): EpubReaderDto? {
+        val matchingKey = epubChapters.entries.firstOrNull { (key, cached) ->
+            key.bookId == bookId &&
+                cached.reader.selectedChapterId == cached.reader.chapters.firstOrNull()?.id
+        }?.key ?: return null
+        return take(epubChapters, matchingKey)?.reader
     }
 
     fun adjacentEpubReaders(reader: EpubReaderDto): List<EpubReaderDto> {
@@ -185,6 +195,7 @@ internal class ReaderPayloadCache(
         options: MangaReaderRequestOptions,
     ): CachedMangaVolume =
         takeCachedManga(bookId, volumeId, options)
+            ?: (if (volumeId == null) takeDefaultCachedManga(bookId, options) else null)
             ?: CachedMangaVolume(
                 reader = loadMangaReader(bookId, volumeId, options),
                 images = emptyMap(),
@@ -200,6 +211,18 @@ internal class ReaderPayloadCache(
             mangaCacheContentKey(volumeId.orEmpty(), options),
         )
         return take(mangaVolumes, key)
+    }
+
+    private fun takeDefaultCachedManga(
+        bookId: String,
+        options: MangaReaderRequestOptions,
+    ): CachedMangaVolume? {
+        val matchingKey = mangaVolumes.entries.firstOrNull { (key, cached) ->
+            key.bookId == bookId &&
+                key.contentKey == mangaCacheContentKey(cached.reader.selectedVolumeId, options) &&
+                cached.reader.selectedVolumeId == cached.reader.volumes.firstOrNull()?.id
+        }?.key ?: return null
+        return take(mangaVolumes, matchingKey)
     }
 
     fun loadedManga(

@@ -47,7 +47,13 @@ internal fun AppUiState.navigateToSettings(panel: SettingsPanel): AppUiState {
 
 internal fun AppUiState.navigateToReader(destination: AppDestination): AppUiState = copy(
     destination = destination,
-    backStack = backStack + this.destination,
+    backStack = if (this.destination == AppDestination.EpubReader ||
+        this.destination == AppDestination.MangaReader
+    ) {
+        backStack
+    } else {
+        backStack + this.destination
+    },
 )
 
 internal fun AppUiState.selectBook(bookId: String): AppUiState = copy(

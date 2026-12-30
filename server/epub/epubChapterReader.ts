@@ -74,7 +74,7 @@ export async function readEpubChapterStructure(
 
 type ImageResolver = ReturnType<typeof createEpubDocumentImageDimensionResolver>;
 
-async function readEpubSpine(zip: JSZip, resolveImages?: ImageResolver) {
+export async function readEpubSpine(zip: JSZip, resolveImages?: ImageResolver) {
   const opfPath = await findPackageDocumentPath(zip);
   const opfDocument = await readZipText(zip, opfPath);
   const opf = parseXmlRecord(opfDocument);
@@ -183,7 +183,7 @@ async function readSpineDocuments(
   return documents;
 }
 
-function buildStandaloneChapterIdByPath(documents: ReadableSpineDocument[]) {
+export function buildStandaloneChapterIdByPath(documents: ReadableSpineDocument[]) {
   const chapterIdByPath = new Map<string, string>();
 
   for (const document of documents) {
@@ -204,7 +204,7 @@ function canReadManifestItem(manifestItem: ManifestItem | undefined): manifestIt
   );
 }
 
-function buildEmptyFallbackChapter(fallbackTitle: string): ParsedChapter {
+export function buildEmptyFallbackChapter(fallbackTitle: string): ParsedChapter {
   return {
     id: 'chapter-1',
     order: 1,

@@ -2,7 +2,9 @@ import type {Express} from 'express';
 
 import {getNextSeriesBook} from '../../catalog/readerContinuation.js';
 import {getBookContentRevision} from '../../books/bookFileRepository.js';
+import {resolveSeriesResumeTarget} from '../../books/seriesResumeService.js';
 import {getReadingProgressForRevision} from '../../library/readingProgressQueryService.js';
+import {getReaderBootstrap} from '../../library/readerBootstrapService.js';
 import {listSeriesBooks} from '../../metadata/navigationRepository.js';
 import {getCatalogBookById} from '../../books/catalogBookRepository.js';
 import {
@@ -22,6 +24,7 @@ import {
 import {getMangaBookVolumes} from '../../manga/mangaVolumeService.js';
 import {parseReaderChapterBatchInput} from '../bookRequestParsers.js';
 import {parseMangaPageIndex, parseMangaReaderOptions} from '../mangaReaderRequestParsers.js';
+import {parseReaderBootstrapRequest} from '../readerBootstrapRequestParsers.js';
 import {signMediaUrlsInPayload} from '../mediaRedirect.js';
 import {respondToRouteError} from '../routeErrorResponse.js';
 
@@ -41,6 +44,62 @@ export function registerBookReaderRoutes(app: Express) {
         error, expectedErrors: [], response, requestLogger: getRequestLogger(response),
         fallbackMessage: 'Failed to look up the next book.',
         loggerMessage: 'Failed to resolve the next series book',
+      });
+    }
+  });
+
+  app.get('/api/books/:bookId/resume-target', (request, response) => {
+    const requestLogger = getRequestLogger(response).child({bookId: request.params.bookId});
+
+    try {
+      const target = resolveSeriesResumeTarget(request.params.bookId);
+
+      if (!target) {
+        requestLogger.warn('Resume target book not found');
+        response.status(404).json({error: 'Book not found.'});
+        return;
+      }
+
+      response.set('Cache-Control', 'no-store').json(target);
+    } catch (error) {
+      respondToRouteError({
+        error,
+        expectedErrors: [],
+        fallbackMessage: 'Failed to resolve reading resume target.',
+        loggerMessage: 'Failed to resolve reading resume target',
+        requestLogger,
+        response,
+      });
+    }
+  });
+
+  app.get('/api/books/:bookId/reader/bootstrap', async (request, response) => {
+    const requestLogger = getRequestLogger(response).child({bookId: request.params.bookId});
+    const parsed = parseReaderBootstrapRequest(request.query);
+
+    if (parsed.success === false) {
+      response.status(400).json({error: parsed.error});
+      return;
+    }
+
+    try {
+      const bootstrap = await getReaderBootstrap(request.params.bookId, parsed.data);
+
+      if (!bootstrap) {
+        requestLogger.warn('Reader bootstrap book not found');
+        response.status(404).json({error: 'Book not found.'});
+        return;
+      }
+
+      response.set('Cache-Control', 'no-store').json(signMediaUrlsInPayload(request, bootstrap));
+    } catch (error) {
+      respondToRouteError({
+        error,
+        expectedErrors: readerBookErrorMapping,
+        fallbackMessage: 'Failed to bootstrap reader.',
+        loggerMessage: 'Failed to bootstrap reader',
+        requestLogger,
+        response,
       });
     }
   });

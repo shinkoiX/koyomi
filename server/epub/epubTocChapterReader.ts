@@ -5,13 +5,13 @@ import {
 import type {ParsedChapter, ReadableSpineDocument, TocEntry} from './epubReaderTypes.js';
 import {buildReaderTargetKey} from './readerHtmlLinks.js';
 
-interface PlannedChapterStart {
+export interface PlannedChapterStart {
   entry: TocEntry;
   id: string;
   paragraphIndex: number;
 }
 
-interface PlannedSpineDocument {
+export interface PlannedSpineDocument {
   document: ReadableSpineDocument;
   previewParagraphs: string[];
   skip: boolean;
@@ -133,7 +133,7 @@ function groupChapters(
   }
 }
 
-function buildDocumentPlans(input: {
+export function buildDocumentPlans(input: {
   bookId: string;
   documents: ReadableSpineDocument[];
   resourceVersion: string;
@@ -180,7 +180,7 @@ function buildDocumentPlans(input: {
   });
 }
 
-function buildChapterIdByTarget(plans: PlannedSpineDocument[]) {
+export function buildChapterIdByTarget(plans: PlannedSpineDocument[]) {
   const chapterIdByTarget = new Map<string, string>();
   let currentChapterId = 'front-matter';
 

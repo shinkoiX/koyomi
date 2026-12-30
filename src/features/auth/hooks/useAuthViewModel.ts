@@ -45,6 +45,26 @@ export function useAuthViewModel() {
 
     async function initializeAuth() {
       try {
+        const response = await getCurrentAuthSession();
+
+        if (!isActive) {
+          return;
+        }
+
+        saveAuthSession(response.session);
+        setSession(response.session);
+        setIsInitializing(false);
+        return;
+      } catch {
+        if (!isActive) {
+          return;
+        }
+
+        clearAuthSession();
+        setSession(null);
+      }
+
+      try {
         const config = await getAuthConfig();
 
         if (!isActive) {
@@ -55,27 +75,7 @@ export function useAuthViewModel() {
       } catch {
         if (isActive) {
           setFormError(messages.auth.configurationFailed);
-          setIsInitializing(false);
         }
-        return;
-      }
-
-      try {
-        const response = await getCurrentAuthSession();
-
-        if (!isActive) {
-          return;
-        }
-
-        saveAuthSession(response.session);
-        setSession(response.session);
-      } catch {
-        if (!isActive) {
-          return;
-        }
-
-        clearAuthSession();
-        setSession(null);
       } finally {
         if (isActive) {
           setIsInitializing(false);

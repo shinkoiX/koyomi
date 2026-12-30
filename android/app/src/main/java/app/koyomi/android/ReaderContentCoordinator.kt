@@ -13,6 +13,8 @@ import app.koyomi.shared.reader.readerCacheSettingsDefaults
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
@@ -53,6 +55,8 @@ internal class ReaderContentCoordinator(
     private var pendingEntry: CatalogEntry? = null
     private var entrySequence = 0L
     private var readerJob: Job? = null
+    private var prewarmJob: Job? = null
+    private var prewarmKey: Triple<String, CatalogBookType, MangaReaderRequestOptions>? = null
     private val mangaPageJobs = mutableMapOf<Int, Job>()
     private var activeMangaPageIndexes = emptySet<Int>()
     private var diskMangaPageIndexes = emptySet<Int>()
@@ -108,6 +112,44 @@ internal class ReaderContentCoordinator(
         },
     )
 
+    fun prewarm(
+        bookId: String,
+        bookType: CatalogBookType,
+        mangaOptions: MangaReaderRequestOptions = DefaultMangaReaderRequestOptions,
+    ) {
+        if (state.request != null) return
+        val nextKey = Triple(bookId, bookType, mangaOptions)
+        if (prewarmKey == nextKey && prewarmJob?.isActive == true) return
+        prewarmJob?.cancel()
+        prewarmKey = nextKey
+        prewarmJob = scope.launch {
+            runCatching {
+                when (bookType) {
+                    CatalogBookType.Manga -> {
+                        if (readerPayloadCache.takeCachedManga(bookId, null, mangaOptions) == null) {
+                            val cached = readerPayloadCache.loadManga(bookId, null, mangaOptions)
+                            val prewarmRequest = ReaderContentRequest(
+                                bookId = bookId,
+                                bookType = bookType,
+                                contentId = null,
+                                mangaOptions = mangaOptions,
+                            )
+                            readerPayloadCache.loadedManga(prewarmRequest, cached.reader, cached.images)
+                        }
+                    }
+                    CatalogBookType.Epub -> {
+                        val progress = runCatching { loadReadingProgress(bookId) }.getOrNull()
+                        val targetChapterId = progress?.contentId
+                        if (readerPayloadCache.takeCachedEpub(bookId, targetChapterId) == null) {
+                            val reader = readerPayloadCache.loadEpub(bookId, targetChapterId)
+                            readerPayloadCache.loadedEpub(reader)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     fun open(
         bookId: String,
         bookType: CatalogBookType,
@@ -145,7 +187,9 @@ internal class ReaderContentCoordinator(
             currentImages = state.mangaPageImages,
             nextRequest = request,
         )
-        cancelContentRequests()
+        val keepMatchingPrewarm =
+            prewarmKey == Triple(bookId, bookType, mangaOptions) && prewarmJob?.isActive == true
+        cancelContentRequests(keepPrewarm = keepMatchingPrewarm)
         activeMangaPageIndexes = emptySet()
         if (prepared != null) {
             progressSync.restoreBaseline(restorePosition, progressVersion)
@@ -488,7 +532,9 @@ internal class ReaderContentCoordinator(
         restorePosition: ReaderPosition?,
     ) {
         val snapshot = loadDiskSnapshot(request)
+        if (state.request != request) return
         val progress = loadRestorableProgress(request, restorePosition, snapshot)
+        if (state.request != request) return
         val snapshotReaderTarget = request.contentId ?: progress?.contentId
             ?: snapshot?.epubReaders?.firstOrNull()?.selectedChapterId
         val snapshotReader = snapshot
@@ -511,6 +557,7 @@ internal class ReaderContentCoordinator(
             refreshProgress()
         }
         runCatching {
+            awaitMatchingPrewarm(request)
             val chapterId = request.contentId ?: progress?.contentId
             if (snapshotReader != null) loadEpubReader(request.bookId, chapterId)
             else readerPayloadCache.loadEpub(request.bookId, chapterId)
@@ -634,7 +681,41 @@ internal class ReaderContentCoordinator(
     ) {
         diskMangaPageIndexes = emptySet()
         val snapshot = loadDiskSnapshot(request)
-        val progress = loadRestorableProgress(request, restorePosition, snapshot)
+        if (state.request != request) return
+        val canLoadColdMangaInParallel =
+            snapshot == null &&
+                restorePosition == null &&
+                request.contentId == null &&
+                request.entry == null
+
+        val progress: ReaderPosition?
+        val preloadedColdManga: Result<CachedMangaVolume>?
+        if (canLoadColdMangaInParallel) {
+            val (loadedProgress, loadedMangaResult) = coroutineScope {
+                val progressDeferred = async {
+                    val result = runCatching { loadReadingProgress(request.bookId) }
+                        .onFailure { if (it is CancellationException) throw it }
+                    if (result.isSuccess) {
+                        progressSync.recordLoadedServerProgress(result.getOrNull())
+                    }
+                    result.getOrNull()
+                }
+                val mangaDeferred = async {
+                    runCatching {
+                        awaitMatchingPrewarm(request)
+                        readerPayloadCache.loadManga(request.bookId, null, request.mangaOptions)
+                    }.onFailure { if (it is CancellationException) throw it }
+                }
+                progressDeferred.await() to mangaDeferred.await()
+            }
+            progress = loadedProgress
+            preloadedColdManga = loadedMangaResult
+        } else {
+            progress = loadRestorableProgress(request, restorePosition, snapshot)
+            preloadedColdManga = null
+        }
+        if (state.request != request) return
+
         val snapshotReaderTarget = request.contentId ?: progress?.contentId
             ?: snapshot?.mangaReader?.selectedVolumeId
         val snapshotReader = snapshot
@@ -658,27 +739,40 @@ internal class ReaderContentCoordinator(
             )
         }
 
-        val cached = runCatching {
-            if (snapshotReader != null) {
-                CachedMangaVolume(
-                    reader = loadMangaReader(
-                        request.bookId,
-                        snapshotReader.selectedVolumeId,
-                        request.mangaOptions,
-                    ),
-                    images = emptyMap(),
-                )
+        val cached = (
+            if (preloadedColdManga != null) {
+                preloadedColdManga.mapCatching { candidate ->
+                    val targetVolumeId = progress?.contentId
+                    if (targetVolumeId != null && candidate.reader.selectedVolumeId != targetVolumeId) {
+                        readerPayloadCache.loadManga(request.bookId, targetVolumeId, request.mangaOptions)
+                    } else {
+                        candidate
+                    }
+                }
             } else {
-                readerPayloadCache.loadManga(
-                    request.bookId,
-                    request.contentId ?: progress?.contentId,
-                    request.mangaOptions,
-                )
+                runCatching {
+                    if (snapshotReader != null) {
+                        CachedMangaVolume(
+                            reader = loadMangaReader(
+                                request.bookId,
+                                snapshotReader.selectedVolumeId,
+                                request.mangaOptions,
+                            ),
+                            images = emptyMap(),
+                        )
+                    } else {
+                        readerPayloadCache.loadManga(
+                            request.bookId,
+                            request.contentId ?: progress?.contentId,
+                            request.mangaOptions,
+                        )
+                    }
+                }
             }
-        }.getOrElse { error ->
-            if (snapshotReader == null) publishReaderFailure(request, error)
-            return
-        }
+            ).getOrElse { error ->
+                if (snapshotReader == null) publishReaderFailure(request, error)
+                return
+            }
         if (state.request != request) return
         val reader = cached.reader
         if (snapshotReader != null && reader.contentRevision == snapshotReader.contentRevision) {
@@ -731,6 +825,7 @@ internal class ReaderContentCoordinator(
             null
         } else {
             val result = runCatching { loadReadingProgress(request.bookId) }
+                .onFailure { if (it is CancellationException) throw it }
             if (result.isSuccess) {
                 progressSync.recordLoadedServerProgress(result.getOrNull())
             }
@@ -818,7 +913,18 @@ internal class ReaderContentCoordinator(
             contentId == selectedContentId
     }
 
-    private fun cancelContentRequests() {
+    private suspend fun awaitMatchingPrewarm(request: ReaderContentRequest) {
+        if (prewarmKey == Triple(request.bookId, request.bookType, request.mangaOptions)) {
+            prewarmJob?.join()
+        }
+    }
+
+    private fun cancelContentRequests(keepPrewarm: Boolean = false) {
+        if (!keepPrewarm) {
+            prewarmJob?.cancel()
+            prewarmJob = null
+            prewarmKey = null
+        }
         readerJob?.cancel()
         readerJob = null
         mangaPageJobs.values.forEach { it.cancel() }

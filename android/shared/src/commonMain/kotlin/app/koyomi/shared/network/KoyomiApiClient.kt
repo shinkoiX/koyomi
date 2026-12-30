@@ -138,6 +138,9 @@ class KoyomiApiClient(
     suspend fun getNextSeriesBook(bookId: String): NextSeriesBookDto? =
         authorizedGet("/api/books/$bookId/next-book").checkedBody()
 
+    suspend fun getSeriesResumeTarget(bookId: String): SeriesResumeTargetDto =
+        authorizedGet("/api/books/$bookId/resume-target").checkedBody()
+
     suspend fun getBookChapters(bookId: String): BookChaptersDto =
         authorizedGet("/api/books/$bookId/chapters").checkedBody()
 

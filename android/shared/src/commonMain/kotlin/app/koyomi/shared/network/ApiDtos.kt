@@ -163,6 +163,14 @@ data class NextSeriesBookDto(
 )
 
 @Serializable
+data class SeriesResumeTargetDto(
+    val requestedBookId: String,
+    val targetBookId: String,
+    val changed: Boolean,
+    val progress: ReadingProgressDto? = null,
+)
+
+@Serializable
 data class SeriesBookDto(
     val id: String,
     val title: String,

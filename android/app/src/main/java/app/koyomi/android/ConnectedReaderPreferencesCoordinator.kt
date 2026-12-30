@@ -75,6 +75,15 @@ internal fun createConnectedReaderPreferencesCoordinator(
         val profileId = checkNotNull(connectedServices()).profile.id
         bookAppearanceStore.writeManga("$profileId:$bookId", override)
     },
+    readEffectiveManga = { bookId ->
+        connectedServices()?.profile?.id?.let { profileId ->
+            bookAppearanceStore.readEffectiveManga("$profileId:$bookId")
+        }
+    },
+    writeEffectiveManga = { bookId, settings ->
+        val profileId = checkNotNull(connectedServices()).profile.id
+        bookAppearanceStore.writeEffectiveManga("$profileId:$bookId", settings)
+    },
     loadSelectionMenu = {
         checkNotNull(connectedServices()).apiClient.getReaderSelectionMenuSettings()
     },

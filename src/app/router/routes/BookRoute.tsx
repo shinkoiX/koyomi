@@ -74,7 +74,7 @@ export default function BookRoute({
   }, [favoriteOverride, serverBook]);
 
   useEffect(() => {
-    if (serverBook?.bookType === 'Manga') {
+    if (serverBook) {
       warmReaderRouteData(serverBook);
     }
   }, [serverBook]);
@@ -114,6 +114,9 @@ export default function BookRoute({
         initialIndex: target?.index,
         initialSide: target?.side,
         restoreProgress: !target && canResume,
+        ...(!target && canResume && book.lastReadChapterId
+          ? {resumeChapterId: book.lastReadChapterId}
+          : {}),
       } satisfies BookRouteState,
     });
   };

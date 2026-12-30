@@ -3,10 +3,13 @@ package app.koyomi.android
 import app.koyomi.shared.network.EpubReaderDto
 import app.koyomi.shared.network.MangaReaderDto
 import app.koyomi.shared.reader.ReaderPosition
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 
 internal class ReaderLocalSnapshotController(
@@ -18,12 +21,14 @@ internal class ReaderLocalSnapshotController(
 
     suspend fun open(request: ReaderContentRequest): ReaderDiskSnapshot? {
         val currentServerId = serverId() ?: return null
+        currentCoroutineContext().ensureActive()
         val snapshot = runCatching {
             repository.read(currentServerId, request.bookId)
-        }.getOrNull()
+        }.onFailure { if (it is CancellationException) throw it }.getOrNull()
+        currentCoroutineContext().ensureActive()
         runCatching {
             repository.prepare(currentServerId, request.bookId, request.bookType)
-        }
+        }.onFailure { if (it is CancellationException) throw it }
         return snapshot?.takeIf { it.bookType == request.bookType }
     }
 

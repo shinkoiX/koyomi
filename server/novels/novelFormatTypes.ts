@@ -27,6 +27,22 @@ export interface NovelReaderDocument {
   chapters: ParsedChapter[];
 }
 
+export interface LazyNovelChapterSummary {
+  bookTitleSuffix?: string;
+  id: string;
+  implicitTitle?: boolean;
+  majorTitle?: string;
+  order: number;
+  title: string;
+}
+
+export interface LazyNovelReaderDocument {
+  bookStylesheet: string;
+  chapterSummaries: LazyNovelChapterSummary[];
+  resolveChapter(chapterId?: string): Promise<ParsedChapter>;
+  resolveChapters(chapterIds: string[]): Promise<ParsedChapter[]>;
+}
+
 export interface NovelReaderResource {
   buffer: Buffer;
   contentType: string;
@@ -36,6 +52,7 @@ export interface NovelReaderResource {
 
 export interface NovelFormatAdapter {
   readonly extensions: readonly string[];
+  openLazyDocument?(input: ReadNovelDocumentInput): Promise<LazyNovelReaderDocument>;
   readChapterStructure(input: ReadNovelDocumentInput): Promise<ParsedChapter[]>;
   readDocument(input: ReadNovelDocumentInput): Promise<NovelReaderDocument>;
   readResource(bookFile: BookFileRecord, resourcePath: string): Promise<NovelReaderResource>;

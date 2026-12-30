@@ -3,14 +3,22 @@ import {getActiveBookFileByBookId, getBookContentRevision} from '../books/bookFi
 import {getCatalogBookById} from '../books/catalogBookRepository.js';
 import {getFileNavigation} from '../metadata/navigationRepository.js';
 import {selectChapter} from '../epub/epubChapterReader.js';
-import type {CachedReaderDocument} from '../epub/epubReaderTypes.js';
+import type {ParsedChapter} from '../epub/epubReaderTypes.js';
 import {ReaderBookUnavailableError, ReaderResourceUnavailableError} from '../readerErrors.js';
 import type {BookChaptersPayload, ReaderBookChaptersPayload, ReaderBookPayload} from '../types.js';
 import {chapterSummaries, chapterTitle, getNovelChapterIndex} from './novelChapterIndex.js';
 import {getNovelFormatAdapter} from './novelFormatRegistry.js';
+import type {LazyNovelReaderDocument} from './novelFormatTypes.js';
+
+interface CachedLazyReaderDocument {
+  author: string;
+  cacheKey: string;
+  document: LazyNovelReaderDocument;
+  title: string;
+}
 
 const maxCachedReaderDocuments = 24;
-const readerDocumentCache = new Map<string, CachedReaderDocument>();
+const readerDocumentCache = new Map<string, CachedLazyReaderDocument>();
 
 export {ReaderBookUnavailableError, ReaderResourceUnavailableError};
 
@@ -21,15 +29,15 @@ export async function getReaderBook(bookId: string, chapterId?: string): Promise
     return null;
   }
 
-  const selectedChapter = selectChapter(readerDocument.chapters, chapterId);
+  const selectedChapter = await readerDocument.document.resolveChapter(chapterId);
 
   return {
     author: readerDocument.author,
     bookId,
     navigation: readerDocument.navigation,
-    bookStylesheet: readerDocument.bookStylesheet,
+    bookStylesheet: readerDocument.document.bookStylesheet,
     chapterParagraphs: selectedChapter.paragraphs,
-    chapters: chapterSummaries(readerDocument.chapters, readerDocument.title),
+    chapters: chapterSummaries(readerDocument.document.chapterSummaries, readerDocument.title),
     contentRevision: getBookContentRevision(bookId),
     selectedChapterId: selectedChapter.id,
     selectedChapterTitle: chapterTitle(selectedChapter, readerDocument.title),
@@ -47,25 +55,19 @@ export async function getReaderBookChapters(
     return null;
   }
 
-  const chapters = chapterSummaries(readerDocument.chapters, readerDocument.title);
-  const chaptersById = new Map(readerDocument.chapters.map((chapter) => [chapter.id, chapter]));
-  const chapterContents = chapterIds.flatMap((chapterId) => {
-    const chapter = chaptersById.get(chapterId);
-
-    return chapter
-      ? [{
-        chapterId: chapter.id,
-        chapterParagraphs: chapter.paragraphs,
-        chapterTitle: chapterTitle(chapter, readerDocument.title),
-      }]
-      : [];
-  });
+  const chapters = chapterSummaries(readerDocument.document.chapterSummaries, readerDocument.title);
+  const resolved = await readerDocument.document.resolveChapters(chapterIds);
+  const chapterContents = resolved.map((chapter) => ({
+    chapterId: chapter.id,
+    chapterParagraphs: chapter.paragraphs,
+    chapterTitle: chapterTitle(chapter, readerDocument.title),
+  }));
 
   return {
     author: readerDocument.author,
     bookId,
     navigation: readerDocument.navigation,
-    bookStylesheet: readerDocument.bookStylesheet,
+    bookStylesheet: readerDocument.document.bookStylesheet,
     chapterContents,
     chapters,
     contentRevision: getBookContentRevision(bookId),
@@ -131,22 +133,24 @@ async function loadReaderDocument(
   book: {author: string; title: string},
 ) {
   const adapter = getNovelFormatAdapter(bookFile.storedPath);
-  const {bookStylesheet, chapters} = await adapter.readDocument({
+  const readInput = {
     bookFile,
     bookId,
     fallbackTitle: book.title,
     resourceVersion: cacheKey,
-  });
+  };
+  const document: LazyNovelReaderDocument = adapter.openLazyDocument
+    ? await adapter.openLazyDocument(readInput)
+    : wrapEagerDocument(await adapter.readDocument(readInput));
 
-  if (chapters.length === 0) {
+  if (document.chapterSummaries.length === 0) {
     throw new ReaderBookUnavailableError('This book does not contain readable chapters yet.');
   }
 
-  const readerDocument: CachedReaderDocument = {
+  const readerDocument: CachedLazyReaderDocument = {
     author: book.author,
-    bookStylesheet,
     cacheKey,
-    chapters,
+    document,
     title: book.title,
   };
 
@@ -154,12 +158,25 @@ async function loadReaderDocument(
   return readerDocument;
 }
 
-function touchCachedReaderDocument(bookId: string, document: CachedReaderDocument) {
+function wrapEagerDocument(eager: {bookStylesheet: string; chapters: ParsedChapter[]}): LazyNovelReaderDocument {
+  const chaptersById = new Map(eager.chapters.map((chapter) => [chapter.id, chapter]));
+  return {
+    bookStylesheet: eager.bookStylesheet,
+    chapterSummaries: eager.chapters.map(({paragraphs: _paragraphs, sourceSpans: _sourceSpans, ...summary}) => summary),
+    resolveChapter: async (chapterId) => selectChapter(eager.chapters, chapterId),
+    resolveChapters: async (chapterIds) => chapterIds.flatMap((id) => {
+      const chapter = chaptersById.get(id);
+      return chapter ? [chapter] : [];
+    }),
+  };
+}
+
+function touchCachedReaderDocument(bookId: string, document: CachedLazyReaderDocument) {
   readerDocumentCache.delete(bookId);
   readerDocumentCache.set(bookId, document);
 }
 
-function setCachedReaderDocument(bookId: string, document: CachedReaderDocument) {
+function setCachedReaderDocument(bookId: string, document: CachedLazyReaderDocument) {
   readerDocumentCache.delete(bookId);
   readerDocumentCache.set(bookId, document);
 

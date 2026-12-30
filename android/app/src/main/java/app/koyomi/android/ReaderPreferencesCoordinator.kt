@@ -8,6 +8,8 @@ import app.koyomi.shared.reader.EpubReaderAppearanceSettings
 import app.koyomi.shared.reader.MangaAppearanceSettingKey
 import app.koyomi.shared.reader.MangaBookAppearanceOverride
 import app.koyomi.shared.reader.MangaReaderAppearanceSettings
+import app.koyomi.shared.reader.MangaReaderRequestOptions
+import app.koyomi.shared.reader.MangaResolvedPageLayout
 import app.koyomi.shared.reader.ReaderSelectionMenuSettings
 import app.koyomi.shared.reader.ReaderSettingsScope
 import app.koyomi.shared.reader.ReaderTranslationEvent
@@ -15,6 +17,7 @@ import app.koyomi.shared.reader.ReaderTranslationRequest
 import app.koyomi.shared.reader.TranslationSettingsStatus
 import app.koyomi.shared.reader.epubReaderAppearanceDefaults
 import app.koyomi.shared.reader.mangaReaderAppearanceDefaults
+import app.koyomi.shared.reader.resolve
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -51,6 +54,8 @@ internal class ReaderPreferencesCoordinator(
     private val writeEffectiveEpub: (String, EpubReaderAppearanceSettings) -> Unit,
     private val readBookManga: (String) -> MangaBookAppearanceOverride?,
     private val writeBookManga: (String, MangaBookAppearanceOverride?) -> Unit,
+    private val readEffectiveManga: (String) -> MangaReaderAppearanceSettings? = { null },
+    private val writeEffectiveManga: (String, MangaReaderAppearanceSettings) -> Unit = { _, _ -> },
     private val loadSelectionMenu: suspend () -> ReaderSelectionMenuSettings,
     private val saveSelectionMenu: suspend (
         ReaderSelectionMenuSettings,
@@ -80,8 +85,30 @@ internal class ReaderPreferencesCoordinator(
     private val mangaSaveMutex = Mutex()
     private val menuSaveMutex = Mutex()
 
-    fun mangaSettingsForBook(bookId: String): MangaReaderAppearanceSettings =
-        state.manga.copy(bookOverride = readBookManga(bookKey(bookId))).effectiveSettings
+    fun mangaSettingsForBook(bookId: String): MangaReaderAppearanceSettings {
+        val key = bookKey(bookId)
+        val cachedEffective = readEffectiveManga(key)
+        val base = if (cachedEffective != null && state.bookId != bookId) {
+            MangaPreferencesState(globalSettings = cachedEffective)
+        } else {
+            state.manga
+        }
+        return base.copy(bookOverride = readBookManga(key)).effectiveSettings
+    }
+
+    fun mangaRequestOptionsForBook(
+        bookId: String,
+        viewportWidthDp: Float,
+    ): MangaReaderRequestOptions {
+        val effective = mangaSettingsForBook(bookId)
+        val resolvedLayout = effective.pageLayoutMode.resolve(viewportWidthDp)
+        return MangaReaderRequestOptions(
+            pageLayout = resolvedLayout,
+            readingDirection = effective.pageTurnDirection,
+            includeCoverInDoublePage = effective.doublePageIncludesCover &&
+                resolvedLayout == MangaResolvedPageLayout.Double,
+        )
+    }
 
     fun load(bookId: String?, shelfId: String?) {
         loadJob?.cancel()
@@ -92,6 +119,12 @@ internal class ReaderPreferencesCoordinator(
         val epubBookOverride = bookKey?.let(readBookEpub)
         val cachedEffectiveEpub = bookKey?.let(readEffectiveEpub)
         val mangaBookOverride = bookKey?.let(readBookManga)
+        val cachedEffectiveManga = bookKey?.let(readEffectiveManga)
+        val baseManga = when {
+            shelfId != null && shelfId == state.shelfId -> state.manga
+            cachedEffectiveManga != null -> MangaPreferencesState(globalSettings = cachedEffectiveManga)
+            else -> MangaPreferencesState()
+        }
         publish(
             ReaderPreferencesUiState(
                 bookId = bookId,
@@ -101,7 +134,7 @@ internal class ReaderPreferencesCoordinator(
                     bookOverride = epubBookOverride,
                     scope = effectiveScope(epubBookOverride != null, false),
                 ),
-                manga = (state.manga.takeIf { shelfId != null && shelfId == state.shelfId } ?: MangaPreferencesState()).copy(
+                manga = baseManga.copy(
                     bookOverride = mangaBookOverride,
                     scope = effectiveScope(mangaBookOverride != null, false),
                 ),
@@ -137,6 +170,7 @@ internal class ReaderPreferencesCoordinator(
                         )
                     bookKey?.let { key ->
                         writeEffectiveEpub(key, nextState.epub.effectiveSettings)
+                        writeEffectiveManga(key, nextState.manga.effectiveSettings)
                     }
                     publish(nextState)
                 }
@@ -445,11 +479,17 @@ internal class ReaderPreferencesCoordinator(
         if (
             state.bookId == nextState.bookId &&
             !state.isLoading &&
-            !nextState.isLoading &&
-            state.epub.effectiveSettings != nextState.epub.effectiveSettings
+            !nextState.isLoading
         ) {
-            nextState.bookId?.let { bookId ->
-                writeEffectiveEpub(bookKey(bookId), nextState.epub.effectiveSettings)
+            if (state.epub.effectiveSettings != nextState.epub.effectiveSettings) {
+                nextState.bookId?.let { bookId ->
+                    writeEffectiveEpub(bookKey(bookId), nextState.epub.effectiveSettings)
+                }
+            }
+            if (state.manga.effectiveSettings != nextState.manga.effectiveSettings) {
+                nextState.bookId?.let { bookId ->
+                    writeEffectiveManga(bookKey(bookId), nextState.manga.effectiveSettings)
+                }
             }
         }
         state = nextState

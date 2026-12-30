@@ -7,6 +7,9 @@ import app.koyomi.shared.reader.EpubAppearanceSettingKey
 import app.koyomi.shared.reader.EpubBookAppearanceOverride
 import app.koyomi.shared.reader.MangaAppearanceSettingKey
 import app.koyomi.shared.reader.MangaBackgroundColor
+import app.koyomi.shared.reader.MangaPageLayout
+import app.koyomi.shared.reader.MangaReadingDirection
+import app.koyomi.shared.reader.MangaResolvedPageLayout
 import app.koyomi.shared.reader.ReaderSelectionMenuSettings
 import app.koyomi.shared.reader.ReaderSettingsScope
 import app.koyomi.shared.reader.ReaderTranslationEvent
@@ -78,6 +81,35 @@ class ReaderPreferencesCoordinatorTest {
         assertEquals(cached, environment.publishedStates.first().epub.effectiveSettings)
         assertEquals(remote, environment.state.epub.effectiveSettings)
         assertEquals(remote, environment.cachedEffectiveEpub)
+    }
+
+    @Test
+    fun publishesCachedEffectiveMangaSettingsAndResolvesRequestOptionsBeforeLoad() {
+        val cachedManga = mangaReaderAppearanceDefaults.copy(
+            pageLayoutMode = MangaPageLayout.Adaptive,
+            pageTurnDirection = MangaReadingDirection.LeftToRight,
+            doublePageIncludesCover = true,
+        )
+        val remoteManga = mangaReaderAppearanceDefaults.copy(
+            pageLayoutMode = MangaPageLayout.Single,
+            pageTurnDirection = MangaReadingDirection.RightToLeft,
+            doublePageIncludesCover = false,
+        )
+        val environment = ReaderPreferencesEnvironment(
+            globalManga = remoteManga,
+            cachedEffectiveManga = cachedManga,
+        )
+        val coordinator = environment.coordinator()
+
+        val initialOptions = coordinator.mangaRequestOptionsForBook("book-1", viewportWidthDp = 1_100f)
+        assertEquals(MangaResolvedPageLayout.Double, initialOptions.pageLayout)
+        assertEquals(MangaReadingDirection.LeftToRight, initialOptions.readingDirection)
+        assertTrue(initialOptions.includeCoverInDoublePage)
+
+        coordinator.load("book-1", "shelf-1")
+        assertEquals(cachedManga, environment.publishedStates.first().manga.effectiveSettings)
+        assertEquals(remoteManga, environment.state.manga.effectiveSettings)
+        assertEquals(remoteManga, environment.cachedEffectiveManga)
     }
 
     @Test
@@ -242,6 +274,7 @@ private class ReaderPreferencesEnvironment(
         mangaReaderAppearanceDefaults,
     var shelfManga: app.koyomi.shared.reader.MangaReaderAppearanceSettings? = null,
     var cachedEffectiveEpub: app.koyomi.shared.reader.EpubReaderAppearanceSettings? = null,
+    var cachedEffectiveManga: app.koyomi.shared.reader.MangaReaderAppearanceSettings? = null,
     var translationStatus: TranslationSettingsStatus = translationStatus(),
     val nowMillis: () -> Long = { 0L },
     val onTranslate: suspend (
@@ -279,6 +312,8 @@ private class ReaderPreferencesEnvironment(
         writeEffectiveEpub = { _, settings -> cachedEffectiveEpub = settings },
         readBookManga = { bookManga },
         writeBookManga = { _, override -> bookManga = override },
+        readEffectiveManga = { cachedEffectiveManga },
+        writeEffectiveManga = { _, settings -> cachedEffectiveManga = settings },
         loadSelectionMenu = { readerSelectionMenuDefaults },
         saveSelectionMenu = { savedMenu = it; it },
         loadTranslationSettings = { translationStatus },

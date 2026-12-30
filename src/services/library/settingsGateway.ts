@@ -200,6 +200,28 @@ export const settingsGateway: SettingsGateway = {
   },
 };
 
+export function seedReaderAppearanceSettingsCache(
+  shelfId: string,
+  globalSettings: ReaderAppearanceSettings,
+  shelfSettings: ReaderAppearanceSettings | null,
+) {
+  writeRouteDataCache(readerAppearanceSettingsCacheKey, globalSettings);
+  writeRouteDataCache(getShelfReaderAppearanceSettingsCacheKey(shelfId), shelfSettings);
+}
+
+export function seedMangaReaderAppearanceSettingsCache(
+  shelfId: string,
+  globalSettings: MangaReaderAppearanceSettings,
+  shelfSettings: MangaReaderAppearanceSettings | null,
+) {
+  writeRouteDataCache(mangaReaderAppearanceSettingsCacheKey, globalSettings);
+  writeRouteDataCache(getShelfMangaReaderAppearanceSettingsCacheKey(shelfId), shelfSettings);
+}
+
+export function seedReaderCacheSettingsCache(settings: ReaderCacheSettings) {
+  writeRouteDataCache(readerCacheSettingsCacheKey, settings);
+}
+
 const mangaReaderAppearanceSettingsCacheKey = 'settings:manga-reader-appearance';
 const readerAppearanceSettingsCacheKey = 'settings:reader-appearance';
 const readerCacheSettingsCacheKey = 'settings:reader-cache';

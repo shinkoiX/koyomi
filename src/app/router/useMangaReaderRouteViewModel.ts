@@ -100,7 +100,6 @@ export function useMangaReaderRouteViewModel({
   const isReaderLoading =
     reader.isReaderLoading ||
     isReaderPayloadPending ||
-    !reader.isReaderCacheSettingsReady ||
     !mangaReaderAppearance.isReady ||
     !initialProgressRestore.isReady;
   const activeVolumeIndex = reader.readerData

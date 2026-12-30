@@ -1,4 +1,4 @@
-import {useLayoutEffect, useRef, useState} from 'react';
+import {useEffect, useLayoutEffect, useRef, useState} from 'react';
 
 import {useLocation, useNavigate, useNavigationType, useParams} from 'react-router-dom';
 
@@ -6,6 +6,7 @@ import {resumeChapter} from '@/features/reader/models/seriesContinuation';
 import {SeriesContinuationDialog} from '@/features/reader/components/SeriesContinuationDialog';
 import {useSeriesContinuation} from '@/app/router/useSeriesContinuation';
 import {appRoutes} from '@/app/router/paths';
+import {loadReaderBootstrap} from '@/app/router/readerBootstrapPreload';
 import {ensureReaderHomeFallbackHistory} from '@/app/router/readerHomeFallback';
 import {ErrorPanel, LoadingPanel} from '@/app/router/RoutePanels';
 import {getBackTarget, hasBookRouteState, type BookRouteState} from '@/app/router/routeNavigation';
@@ -41,12 +42,44 @@ function ReaderSession({refreshVersion, returning, markFinished}: RefreshableRou
   const hasSeededHomeFallbackRef = useRef(false);
   const {bookId = ''} = useParams();
   const hasRouteState = hasBookRouteState(location.state);
+  const needsDirectBootstrap = !hasRouteState && Boolean(bookId);
+  const [resolvedDirectBootstrapBookId, setResolvedDirectBootstrapBookId] = useState<string | null>(
+    () => (needsDirectBootstrap ? null : bookId),
+  );
+  const isWaitingForDirectBootstrap = needsDirectBootstrap && resolvedDirectBootstrapBookId !== bookId;
   const backTo = getBackTarget(location.state, appRoutes.home);
   const closeTo = getCloseTarget(location.state) ?? (hasRouteState ? null : appRoutes.home);
   const initialChapterId = returning ? undefined : getInitialChapterId(location.state);
   const shouldRestoreProgress = !initialChapterId && (returning || getRestoreProgress(location.state) || !hasRouteState);
-  const bookDetail = useBookDetailRouteData(bookId, refreshVersion);
-  const book = bookDetail.data?.book ?? null;
+
+  useEffect(() => {
+    if (!needsDirectBootstrap || resolvedDirectBootstrapBookId === bookId) {
+      return;
+    }
+
+    let isCancelled = false;
+
+    async function resolveDirectReaderOpen() {
+      try {
+        await loadReaderBootstrap(bookId, {resolveSeries: false});
+      } catch {
+        // Fall through to standard loading when bootstrap fails.
+      }
+
+      if (!isCancelled) {
+        setResolvedDirectBootstrapBookId(bookId);
+      }
+    }
+
+    void resolveDirectReaderOpen();
+
+    return () => {
+      isCancelled = true;
+    };
+  }, [bookId, needsDirectBootstrap, resolvedDirectBootstrapBookId]);
+
+  const bookDetail = useBookDetailRouteData(bookId, refreshVersion, !isWaitingForDirectBootstrap);
+  const book = isWaitingForDirectBootstrap ? null : (bookDetail.data?.book ?? null);
   const mangaBook = book?.bookType === 'Manga' ? book : null;
   const textBook = book && book.bookType !== 'Manga' ? book : null;
 
@@ -95,6 +128,9 @@ function ReaderSession({refreshVersion, returning, markFinished}: RefreshableRou
     refreshVersion,
   );
 
+  if (isWaitingForDirectBootstrap) {
+    return <LoadingPanel />;
+  }
   if (bookDetail.error && !bookDetail.data) {
     return <ErrorPanel message={bookDetail.error} onRetry={() => void bookDetail.retry()} />;
   }

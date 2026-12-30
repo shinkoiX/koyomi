@@ -12,6 +12,9 @@ internal class ReaderStartupCoordinator(
     val hasPendingReaderResume: Boolean
         get() = startupState.route == ReaderStartupRoute.Reader && startupState.bookId != null
 
+    fun peekBookIdToResume(): String? =
+        startupState.bookId?.takeIf { startupState.route == ReaderStartupRoute.Reader }
+
     fun resolveBookIdToResume(): String? {
         val state = startupState
         startupState = ReaderStartupState(ReaderStartupRoute.Home)

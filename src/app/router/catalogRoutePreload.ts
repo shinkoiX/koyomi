@@ -15,6 +15,10 @@ import {libraryGateway} from '@/services/library/libraryGateway';
 import {prefetchRouteData} from '@/services/library/routeDataCache';
 
 import {
+  loadReaderBootstrap,
+  preloadReaderRouteChunk,
+} from './readerBootstrapPreload';
+import {
   getBookChaptersRouteCacheKey,
   getBookDetailRouteCacheKey,
   getShelfCatalogRouteCacheKey,
@@ -74,33 +78,36 @@ export function warmShelfCollectionRouteData(
 }
 
 export function warmReaderRouteData(book: BookBase) {
+  void preloadReaderRouteChunk();
   void prefetchReaderRouteData(book).catch(() => undefined);
 }
 
 async function prefetchReaderRouteData(book: BookBase) {
+  try {
+    await loadReaderBootstrap(book.id, {resolveSeries: false});
+    return;
+  } catch {
+    // Fall back to legacy parallel prefetch when bootstrap is unavailable.
+  }
+
   const readerCacheSettingsRequest = libraryGateway.getReaderCacheSettings();
   const progressRequest = libraryGateway.getReadingProgress(book.id);
 
   if (book.bookType !== 'Manga') {
     const progress = await progressRequest;
-    const chapterIds = new Set<string | null>([
-      null,
-      progress?.chapterId ?? null,
-    ]);
+    const targetChapterId = progress?.chapterId ?? null;
 
     await Promise.all([
       readerCacheSettingsRequest,
       libraryGateway.getReaderAppearanceSettings(),
       libraryGateway.getShelfReaderAppearanceSettings(book.shelfId),
-      ...Array.from(chapterIds, (chapterId) => (
-        prefetchTextReaderRoutePayload(
-          book.id,
-          chapterId,
-          () => libraryGateway.getReaderBook(book.id, {
-            chapterId: chapterId ?? undefined,
-          }),
-        )
-      )),
+      prefetchTextReaderRoutePayload(
+        book.id,
+        targetChapterId,
+        () => libraryGateway.getReaderBook(book.id, {
+          chapterId: targetChapterId ?? undefined,
+        }),
+      ),
     ]);
     return;
   }
